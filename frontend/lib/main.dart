@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'accounts.dart';
+import 'report_library.dart';
 import 'l10n/app_localizations.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -579,6 +580,21 @@ class _Desk extends State<Desk> {
     if (!research) ensureScreen();
   }
 
+  Future<void> openReports() async {
+    final endpoint = Uri.parse('${base.replaceFirst(RegExp(r'/$'), '')}/api/research-index');
+    final ref = await showDialog<String>(context: context, builder: (_) => ReportLibrary(endpoint: endpoint));
+    if (!mounted || ref == null) return;
+    final draft = editor.text;
+    final text = draft.contains(ref) ? draft : [draft.trimRight(), ref].where((s) => s.isNotEmpty).join('\n');
+    if (text.length > 3000 || RegExp(r'\[\[report:').allMatches(text).length > 8) {
+      final zh = Localizations.localeOf(context).languageCode == 'zh';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(zh ? '请缩短问题，每个问题最多引用 8 篇。' : 'Shorten the question or use at most eight references.')));
+      return;
+    }
+    navigate(true);
+    editor.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  }
+
   void openStock(String symbol) {
     setState(() {
       active = symbol;
@@ -881,6 +897,9 @@ class _Desk extends State<Desk> {
                 onPressed: () => navigate(true)),
             const SizedBox(width: 16),
           ],
+          IconButton(icon: const Icon(Icons.library_books_outlined),
+            tooltip: Localizations.localeOf(context).languageCode == 'zh' ? '机构研报索引' : 'Institutional research',
+            onPressed: openReports),
           PopupMenuButton<String>(
               tooltip: l.language,
               icon: const Icon(Icons.language),

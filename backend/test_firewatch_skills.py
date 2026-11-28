@@ -15,7 +15,7 @@ class ResearchSkillTests(unittest.TestCase):
         skill, message = resolve_skill("/突破 崇达技术", "trend")
         self.assertEqual((skill.id, message), ("breakout", "崇达技术"))
         self.assertEqual(resolve_skill("/trend", None)[1], BY_ID["trend"].prompt)
-        self.assertEqual({item["id"] for item in catalog()}, {SCREENING_ID, "trend", "breakout", "sector", "review"})
+        self.assertEqual({item["id"] for item in catalog()}, {SCREENING_ID, "reports", "trend", "breakout", "sector", "review"})
         self.assertEqual(resolve_skill("$firewatcher-stock-screening 002815", None)[0].id, SCREENING_ID)
         self.assertEqual(resolve_skill("/选股 002815", None)[0].id, SCREENING_ID)
         with self.assertRaises(ValueError):
@@ -93,7 +93,7 @@ class ResearchSkillTests(unittest.TestCase):
 
         with TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
             listing = client.get("/api/catalog").json()["skills"]
-            self.assertEqual(len(listing), 5)
+            self.assertEqual(len(listing), 6)
             with client.websocket_connect("/ws/chat") as socket:
                 socket.send_json({"type": "ask", "id": "selected", "locale": "zh", "events": True,
                                   "skill": "breakout", "message": "分析崇达", "sources": {"quotes": False}})
@@ -244,9 +244,12 @@ class ResearchSkillTests(unittest.TestCase):
         payload = {"dataset": data, "question": "/选股 比较 002815、002463，复盘资金与连板",
                    "plan": {"criteria": {"min_rvol": 1.5}}}
         with TestClient(app) as client, patch("firewatch_chat.Research.evidence", side_effect=AssertionError):
+            ref = next(iter(app.state.report_index.items.values()))
+            payload["question"] += f" 《{ref['title']}》[[report:{ref['id']}]]"
             response = client.post("/api/research/screening", json=payload)
             self.assertEqual(response.status_code, 200, response.text)
             result = response.json()
+            self.assertIn(ref["url"], result["report"])
             self.assertEqual(result["scope"], "指定标的 · 导入文件")
             self.assertIn(f"最近可核验日线 {days[-2]}", result["report"])
             self.assertIn("确认放量收盘突破", result["report"])

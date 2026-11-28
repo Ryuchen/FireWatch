@@ -51,3 +51,5 @@ GitHub Actions 在每个 PR 和推送到 `master` 时自动运行。后端使用
 默认运行本地规则研究。在「设置 → 大模型 API」可选择 OpenAI、DeepSeek、Ollama 或自定义 OpenAI 兼容服务，修改并保存各自的接口地址，拉取模型列表后选择或手动填写模型 ID。本机 Ollama 默认使用 `http://127.0.0.1:11434`，模型列表来自本地已安装模型。服务商配置及密钥保存在本地后端的 `data/model-settings.json`，文件权限为仅当前用户可读写。`OPENAI_API_KEY` 和 `OPENAI_MODEL` 仍可作为初始 OpenAI 设置。启用通用模型研究后，问题、相关对话和本次公开市场证据会发往所选接口。选股规则与导入研究数据仍在本机计算。
 
 后端默认监听本机回环地址。行情推送使用公开报价快照，原始时间和延迟由数据源提供。
+
+[全球机构研报索引与技能调用说明](research-index/README.md)

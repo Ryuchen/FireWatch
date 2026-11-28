@@ -149,7 +149,7 @@ class Skill:
     def catalog_entry(self):
         return {**self.title(), "summary": self.summary, "prompt": self.prompt,
                 "command": "/" + self.id, "channels": [CHANNELS[key] for key in self.channels],
-                "required": CHANNELS[self.required], "max_symbols": self.max_symbols, "aliases": self.aliases,
+                "required": CHANNELS.get(self.required, "机构研报索引"), "max_symbols": self.max_symbols, "aliases": self.aliases,
                 "accepts_dataset": self.id == SCREENING_ID,
                 **({"workflows": WORKFLOWS} if self.id == SCREENING_ID else {})}
 
@@ -170,6 +170,8 @@ SKILLS = (
     Skill(SCREENING_ID, "吹哨人 A 股选股", "按同日证据排序，核对多周期金叉、放量突破和相对强弱。",
           "按吹哨人方法筛选所选 A 股，比较多周期趋势、量价突破与相对强弱。",
           ("screen", "选股", "a股选股"), ("quotes", "daily", "intraday"), "daily", None, 20),
+    Skill("reports", "机构研报检索", "按机构或标题关键词查找官方研报并返回原文链接。",
+          "列出近期收录的机构研报", ("研报",), (), "reports", None),
     Skill("trend", "多周期趋势", "核对 15、30、60 分钟的均线排列、金叉和共振。",
           "分析所选标的的 15、30、60 分钟趋势。", ("趋势", "多周期"),
           ("quotes", "intraday"), "intraday", trend),

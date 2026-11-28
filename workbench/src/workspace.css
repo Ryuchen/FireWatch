@@ -117,3 +117,32 @@
   #paper-content, .paper-status { margin-inline: 12px; }
   .mind-fold { min-width: 44px; min-height: 44px; }
 }
+
+@media (min-width: 681px) {
+  body:has(.shell[data-workspace-view="mind"]) {
+    display: grid;
+    block-size: 100dvh;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .shell[data-workspace-view="mind"] {
+    inline-size: 100%;
+    min-block-size: 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .shell[data-workspace-view="mind"] > .main { display: grid; min-block-size: 0; }
+  .shell[data-workspace-view="mind"] > .research-dock { block-size: auto; min-block-size: 0; }
+  .mind-view:not([hidden]) {
+    display: grid;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
+    min-block-size: 0;
+    overflow: clip;
+  }
+  .mind-workspace { min-block-size: 0; grid-template-rows: minmax(0, 1fr); }
+  .mind-viewport { block-size: auto; min-block-size: 0; }
+  .mind-reader { min-block-size: 0; max-block-size: none; }
+  @container (max-width: 625px) {
+    .mind-workspace { grid-template-rows: minmax(0, 1fr) auto; }
+    .mind-reader { max-block-size: 20dvh; }
+  }
+}

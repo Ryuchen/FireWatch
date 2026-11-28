@@ -29,6 +29,7 @@ import './research-dock.css';
 import './market-catalog.css';
 import './theme.css';
 import './select.css';
+import {setupReportLibrary} from './institutional-reports.js';
 import {createMarketCatalog} from './market-catalog.js';
 import {indexNames, marketStamp} from './market-state.js';
 import {runTime} from './research-state.js';
@@ -1585,6 +1586,7 @@ $('new-thread').addEventListener('click', () => {
   renderWorkspace();
   focusResearch();
 });
+setupReportLibrary(() => focusResearch());
 $('composer').addEventListener('submit', (event) => { event.preventDefault(); startResearch($('prompt').value); });
 $('prompt').addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
