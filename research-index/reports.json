@@ -910,6 +910,16 @@
       "published": "2026-10-19",
       "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
       "first_seen": "2026-11-29"
+    },
+    {
+      "id": "692a6b8745560d7fc74406cb",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Inflation after the Iran war",
+      "url": "https://www.bis.org/publications/working-paper-1384-inflation-after-iran-war",
+      "published": "2026-10-19",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-28"
     }
   ]
 }
