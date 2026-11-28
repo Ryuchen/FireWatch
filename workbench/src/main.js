@@ -22,6 +22,7 @@ import {createAgentWorkbench} from './agent-workbench.js';
 import './settings.css';
 import './market-layout.css';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
+import {removeChartAnnotations} from './chart-annotations.js';
 import {createStationBrief} from './station-brief.js';
 import './station-brief.css';
 import './research-dock.css';
@@ -1081,7 +1082,7 @@ function saveAccount(event) {
 function confirmAccountDelete() {
   if (workspace.accounts.length < 2) return;
   selectedForRemoval = account().id;
-  $('remove-copy').textContent = '将从本机删除“' + account().name + '”及其中的自选股、股票组合、脑图分支、研究会话、报告、跟踪任务与模拟盘记录。';
+  $('remove-copy').textContent = '将从本机删除“' + account().name + '”及其中的自选股、股票组合、K 线标注、脑图分支、研究会话、报告、跟踪任务与模拟盘记录。';
   $('account-dialog').close();
   $('remove-dialog').showModal();
 }
@@ -1100,6 +1101,8 @@ async function removeAccount() {
     return;
   }
   if (activeResearch?.thread.account === target) finishResearch(activeResearch, 'stopped');
+  try { removeChartAnnotations(localStorage, target); }
+  catch { notify('浏览器存储不可用，未能清理该账户的 K 线标注。'); }
   workspace.accounts = workspace.accounts.filter((item) => item.id !== target);
   workspace.threads = workspace.threads.filter((item) => item.account !== target);
   workspace.reportFiles = workspace.reportFiles.filter((item) => item.account !== target);

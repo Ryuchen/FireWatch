@@ -1,7 +1,9 @@
-import {averages, percent, price, quantity} from './market-state.js';
+import {percent, price, quantity} from './market-state.js';
 import {latestWindow, panWindow, resizeWindow, zoomWindow} from './chart-window.js';
+import {priceStudies, lowerStudy} from './chart-indicators.js';
+import {chanStructure} from './chart-chan.js';
+import {createChartAnnotations} from './chart-annotations.js';
 
-const spans = [5, 10, 20];
 const $ = (id) => document.getElementById(id);
 
 function label(time) {
@@ -26,36 +28,112 @@ export function createMarketChart(canvas, range, readout, onWindow) {
   const controls = $('detail-window-controls'), inspectControls = $('detail-chart-inspect');
   const navigator = $('detail-navigator'), brush = $('detail-brush');
   const preset = $('detail-window'), zoomIn = $('detail-zoom-in'), zoomOut = $('detail-zoom-out');
+  const studyControls = $('detail-chart-tools'), mainStudy = $('detail-main-study'), lowerSelect = $('detail-lower-study');
+  const chanToggle = $('detail-chan'), chanNotes = $('detail-chan-notes'), legend = $('detail-study-legend');
   const handles = [...brush.querySelectorAll('[data-edge]')];
   const font = '11px ' + getComputedStyle(canvas).fontFamily;
-  let full = [], fullMeans = [], rows = [], means = [], line = false, reference, selected = 0;
+  let full = [], rows = [], line = false, reference, selected = 0;
+  let overlays = [], lower = {lines: []}, chan, barIndexes = new Map(), legendNodes = [];
   let view = latestWindow(0, 0), presetSize = Number(preset.value), dimensions, drag;
   let wheelDistance = 0, zoomDistance = 0;
   let colors, accent;
+  const annotations = createChartAnnotations(canvas, draw);
 
   function readPalette() {
     const style = getComputedStyle(canvas);
     const token = (name) => style.getPropertyValue(name).trim();
-    colors = {grid: token('--border'), text: token('--muted'), up: token('--up'), down: token('--down')};
+    colors = {grid: token('--border'), text: token('--muted'), up: token('--up'), down: token('--down'),
+      annotation: token('--accent'), fill: token('--chart-selection')};
     accent = ['--chart-1', '--chart-2', '--chart-3'].map(token);
+  }
+
+  function stroke(x1, y1, x2, y2) {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  }
+
+  function showChan(x, y) {
+    const overlapping = (start, end) => end >= view.start && start < view.end;
+    ctx.save();
+    ctx.fillStyle = colors.fill;
+    ctx.strokeStyle = accent[1];
+    ctx.setLineDash([4, 4]);
+    for (const band of chan.zones) {
+      if (!overlapping(band.start, band.end)) continue;
+      const left = x(band.start - view.start), width = x(band.end - view.start) - left;
+      const top = y(band.high), height = y(band.low) - top;
+      ctx.fillRect(left, top, width, height);
+      ctx.strokeRect(left, top, width, height);
+    }
+    for (const [marks, color, width, dashed] of [[chan.strokes, accent[1], 1.4, []], [chan.segments, accent[2], 2.1, [7, 4]]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.setLineDash(dashed);
+      for (const {from, to} of marks) {
+        if (overlapping(from.index, to.index)) stroke(x(from.index - view.start), y(from.price), x(to.index - view.start), y(to.price));
+      }
+    }
+    ctx.fillStyle = accent[2];
+    for (const point of chan.fractals) {
+      if (!overlapping(point.index, point.index)) continue;
+      const px = x(point.index - view.start), py = y(point.price);
+      const side = point.kind === 'top' ? -1 : 1;
+      ctx.beginPath(); ctx.moveTo(px, py + side * 3);
+      ctx.lineTo(px - 4, py + side * 9); ctx.lineTo(px + 4, py + side * 9); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function drawStudyPane(left, right, top, bottom, x, candle, trace) {
+    const series = [...lower.lines, ...(lower.bars ? [lower.bars] : [])];
+    const actual = series.flatMap(({values}) => values.slice(view.start, view.end).filter(Number.isFinite));
+    ctx.strokeStyle = colors.grid;
+    stroke(left, bottom, right, bottom);
+    if (!actual.length) {
+      ctx.fillStyle = colors.text;
+      ctx.fillText('当前窗口样本不足', left + 9, top + 19);
+      return;
+    }
+    const values = [...actual, ...(lower.bounds ?? []), ...(lower.levels ?? [])];
+    const low = Math.min(...values), high = Math.max(...values);
+    const padding = (high - low || Math.max(Math.abs(low) * .08, .01)) * .07;
+    const min = low - padding, max = high + padding;
+    const y = (value) => bottom - (value - min) / (max - min) * (bottom - top);
+    ctx.setLineDash([3, 3]);
+    for (const level of lower.levels ?? []) stroke(left, y(level), right, y(level));
+    ctx.setLineDash([]);
+    if (lower.bars) {
+      lower.bars.values.slice(view.start, view.end).forEach((value, index) => {
+        if (!Number.isFinite(value)) return;
+        ctx.fillStyle = value >= 0 ? colors.up : colors.down;
+        ctx.globalAlpha = .65;
+        ctx.fillRect(x(index) - candle / 2, Math.min(y(value), y(0)), candle, Math.max(1, Math.abs(y(value) - y(0))));
+      });
+      ctx.globalAlpha = 1;
+    }
+    lower.lines.forEach(({values}, i) => trace(values, accent[i], y, view.start));
+    ctx.fillStyle = colors.text;
+    const format = lower.volumeUnits ? quantity : price;
+    ctx.fillText(format(high), right + 7, top + 6);
+    ctx.fillText(format(low), right + 7, bottom - 3);
   }
 
   function draw() {
     const size = prepare(canvas, ctx);
     if (!size || !rows.length) return;
     const {width, height} = size;
-    const left = 12, right = width - 66, top = 13, bottom = height - 113;
-    const volumeTop = bottom + 25, volumeBottom = height - 29;
+    const volume = line || lowerSelect.value === 'vol';
+    const left = 12, right = width - 73, top = 13, bottom = height - (volume ? 113 : 158);
+    const paneTop = bottom + 25, paneBottom = height - 29;
     if (right <= left || bottom <= top) return;
     const step = (right - left) / rows.length;
-    dimensions = {left, right, step};
     const x = (index) => left + step * (index + .5);
     const values = rows.flatMap((row) => [row.low ?? row.close, row.high ?? row.close]);
-    for (const mean of means) values.push(...mean.filter(Number.isFinite));
+    for (const study of overlays) values.push(...study.values.slice(view.start, view.end).filter(Number.isFinite));
     if (line && Number.isFinite(reference)) values.push(reference);
     const low = Math.min(...values), high = Math.max(...values);
     const padding = Math.max(high - low, high * .02, .001) * .09;
     const min = low - padding, max = high + padding;
+    dimensions = {left, right, top, bottom, min, max, step, rows};
     const y = (value) => top + (max - value) / (max - min) * (bottom - top);
     const peak = Math.max(1, ...rows.map((row) => row.volume ?? 0));
     const candle = Math.min(12, Math.max(1, step * .63));
@@ -75,21 +153,22 @@ export function createMarketChart(canvas, range, readout, onWindow) {
       ctx.beginPath(); ctx.moveTo(left, y(reference)); ctx.lineTo(right, y(reference)); ctx.stroke();
       ctx.setLineDash([]);
     }
-    function trace(values, color) {
+    function trace(values, color, yAt, offset = 0) {
       ctx.beginPath();
       let connected = false;
-      for (const [index, value] of values.entries()) {
+      for (let index = 0; index < rows.length; index += 1) {
+        const value = values[offset + index];
         if (!Number.isFinite(value)) { connected = false; continue; }
         if (line && index && new Date(rows[index].time) - new Date(rows[index - 1].time) > 20 * 60000) connected = false;
-        if (connected) ctx.lineTo(x(index), y(value));
-        else ctx.moveTo(x(index), y(value));
+        if (connected) ctx.lineTo(x(index), yAt(value));
+        else ctx.moveTo(x(index), yAt(value));
         connected = true;
       }
       ctx.strokeStyle = color;
       ctx.stroke();
     }
     ctx.lineWidth = 1.3;
-    if (line) trace(rows.map((row) => row.close), accent[0]);
+    if (line) trace(rows.map((row) => row.close), accent[0], y);
     ctx.lineWidth = 1;
     rows.forEach((row, index) => {
       const prior = full[view.start + index - 1]?.close ?? reference ?? row.close;
@@ -98,28 +177,35 @@ export function createMarketChart(canvas, range, readout, onWindow) {
         ctx.beginPath(); ctx.moveTo(x(index), y(row.high)); ctx.lineTo(x(index), y(row.low)); ctx.stroke();
         ctx.fillRect(x(index) - candle / 2, Math.min(y(row.open), y(row.close)), candle, Math.max(1, Math.abs(y(row.open) - y(row.close))));
       }
-      if (row.volume > 0) {
-        const barHeight = (volumeBottom - volumeTop) * row.volume / peak;
+      if (volume && row.volume > 0) {
+        const barHeight = (paneBottom - paneTop) * row.volume / peak;
         ctx.globalAlpha = .62;
-        ctx.fillRect(x(index) - candle / 2, volumeBottom - barHeight, candle, barHeight);
+        ctx.fillRect(x(index) - candle / 2, paneBottom - barHeight, candle, barHeight);
         ctx.globalAlpha = 1;
       }
     });
-    means.forEach((mean, index) => trace(mean, accent[index]));
-    ctx.strokeStyle = colors.grid;
-    ctx.beginPath(); ctx.moveTo(left, volumeBottom); ctx.lineTo(right, volumeBottom); ctx.stroke();
+    overlays.forEach(({values}, index) => trace(values, accent[index], y, view.start));
+    if (volume) {
+      ctx.strokeStyle = colors.grid;
+      stroke(left, paneBottom, right, paneBottom);
+      ctx.fillStyle = colors.text;
+      ctx.fillText(quantity(peak), right + 7, paneTop + 4);
+    } else drawStudyPane(left, right, paneTop, paneBottom, x, candle, trace);
+    ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
+    if (chan) showChan(x, y);
+    annotations.draw(ctx, (time) => x(barIndexes.get(time) - view.start), y, dimensions, colors.annotation, colors.fill);
+    ctx.restore();
     ctx.fillStyle = colors.text;
-    ctx.fillText(quantity(peak), right + 7, volumeTop + 4);
     for (const [index, alignment] of [[0, 'left'], [rows.length - 1, 'right']]) {
       ctx.textAlign = alignment;
       ctx.fillText(label(rows[index].time), alignment === 'left' ? left : right, height - 9);
     }
     ctx.textAlign = 'left';
     const chosen = rows[selected];
-    if (chosen) {
+    if (chosen && !annotations.active()) {
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = colors.text;
-      ctx.beginPath(); ctx.moveTo(x(selected), top); ctx.lineTo(x(selected), volumeBottom); ctx.stroke();
+      stroke(x(selected), top, x(selected), paneBottom);
       ctx.setLineDash([]);
       ctx.fillStyle = accent[0];
       ctx.beginPath(); ctx.arc(x(selected), y(chosen.close), 3, 0, Math.PI * 2); ctx.fill();
@@ -137,9 +223,39 @@ export function createMarketChart(canvas, range, readout, onWindow) {
       `开 ${price(row.open)} · 高 ${price(row.high)} · 低 ${price(row.low)} · 收 ${price(row.close)}`];
     if (delta !== null) summary.push(percent(delta));
     summary.push('量 ' + quantity(row.volume));
-    if (!line) for (const [index, mean] of means.entries()) if (mean[selected] != null) summary.push(`MA${spans[index]} ${price(mean[selected])}`);
     readout.textContent = summary.join('　');
+    for (const {item, study, format} of legendNodes) item.textContent = study.label + ' ' + format(study.values[view.start + selected]);
     draw();
+  }
+
+  function summarizeChan() {
+    if (!chan) return;
+    const visible = (start, end) => end >= view.start && start < view.end;
+    const count = (paths) => paths.filter(({from, to}) => visible(from.index, to.index)).length;
+    $('detail-chan-summary').textContent = `${chan.fractals.filter(({index}) => visible(index, index)).length} 个分型 · `
+      + `${count(chan.strokes)} 笔 · ${count(chan.segments)} 段候选 · `
+      + `${chan.zones.filter(({start, end}) => visible(start, end)).length} 个笔级重叠区`;
+  }
+
+  function refreshStudies() {
+    const enabled = full.length > 0 && !line;
+    overlays = enabled ? priceStudies(full, mainStudy.value) : [];
+    lower = enabled ? lowerStudy(full, lowerSelect.value) : {lines: []};
+    chan = enabled && chanToggle.checked ? chan ?? chanStructure(full) : null;
+    chanNotes.hidden = !chan;
+    canvas.dataset.technical = String(enabled && lowerSelect.value !== 'vol');
+    legendNodes = [];
+    const add = (study, index, format, prefix = '') => {
+      const item = document.createElement('li');
+      if (index != null) item.dataset.series = String(index + 1);
+      legendNodes.push({item, study: {...study, label: prefix + study.label}, format});
+    };
+    overlays.forEach((study, index) => add(study, index, price));
+    lower.lines.forEach((study, index) => add(study, index, lower.volumeUnits ? quantity : price, '副图 '));
+    if (lower.bars) add(lower.bars, null, price, '副图 ');
+    legend.replaceChildren(...legendNodes.map(({item}) => item));
+    summarizeChan();
+    if (rows.length) inspect(selected);
   }
 
   function drawOverview() {
@@ -166,7 +282,6 @@ export function createMarketChart(canvas, range, readout, onWindow) {
     const previous = view.start + selected;
     view = next;
     rows = full.slice(view.start, view.end);
-    means = fullMeans.map((mean) => mean.slice(view.start, view.end));
     range.disabled = rows.length < 2;
     range.max = rows.length - 1;
     if (custom && !line) preset.value = 'custom';
@@ -185,6 +300,7 @@ export function createMarketChart(canvas, range, readout, onWindow) {
     zoomOut.disabled = rows.length === full.length;
     $('detail-window-summary').textContent = label(rows[0].time) + ' — ' + label(rows.at(-1).time)
       + ' · ' + rows.length + (line ? ' 个分时点' : ' 根 K 线');
+    summarizeChan();
     inspect(selectLast ? rows.length - 1 : previous - view.start);
     onWindow(rows);
   }
@@ -212,11 +328,13 @@ export function createMarketChart(canvas, range, readout, onWindow) {
 
   canvas.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || !event.isPrimary || !dimensions || !rows.length) return;
-    capture(event, dimensions.step, 'chart');
+    if (annotations.active()) annotations.pointerDown(event, dimensions);
+    else capture(event, dimensions.step, 'chart');
   });
   canvas.addEventListener('pointermove', (event) => {
     if (!dimensions || !rows.length) return;
-    if (drag?.surface === 'chart' && drag.id === event.pointerId) {
+    if (annotations.active()) annotations.pointerMove(event, dimensions);
+    else if (drag?.surface === 'chart' && drag.id === event.pointerId) {
       const diff = event.clientX - drag.x;
       if (Math.abs(diff) > 3) drag.moved = true;
       if (drag.moved) refreshWindow(panWindow(full.length, drag.view, -diff / drag.origin));
@@ -244,6 +362,9 @@ export function createMarketChart(canvas, range, readout, onWindow) {
   });
   for (const target of [canvas, navigator]) {
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) target.addEventListener(name, release);
+  }
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(name, (event) => annotations.pointerEnd(event, dimensions));
   }
 
   canvas.addEventListener('wheel', (event) => {
@@ -278,6 +399,10 @@ export function createMarketChart(canvas, range, readout, onWindow) {
 
   canvas.addEventListener('keydown', (event) => {
     if (!rows.length || event.altKey || event.metaKey || event.ctrlKey) return;
+    if (annotations.keyDown(event, dimensions, selected)) {
+      event.preventDefault();
+      return;
+    }
     const step = event.shiftKey ? Math.max(1, Math.floor(rows.length / 5)) : 1;
     const left = event.key === 'ArrowLeft', right = event.key === 'ArrowRight';
     if (left || right) refreshWindow(panWindow(full.length, view, left ? -step : step));
@@ -311,6 +436,7 @@ export function createMarketChart(canvas, range, readout, onWindow) {
   zoomIn.addEventListener('click', () => refreshWindow(zoomWindow(full.length, view, .8)));
   zoomOut.addEventListener('click', () => refreshWindow(zoomWindow(full.length, view, 1.25)));
   range.addEventListener('input', () => inspect(Number(range.value)));
+  for (const control of [mainStudy, lowerSelect, chanToggle]) control.addEventListener('change', refreshStudies);
   new ResizeObserver(draw).observe(canvas);
   new ResizeObserver(drawOverview).observe(overview);
   readPalette();
@@ -320,12 +446,16 @@ export function createMarketChart(canvas, range, readout, onWindow) {
   return {update(data) {
     full = data?.rows ?? [];
     line = data?.period === 'line';
-    fullMeans = line ? [] : spans.map((span) => averages(full, span));
     reference = data?.previous_close;
     dimensions = undefined;
     rows = [];
+    chan = null;
+    barIndexes = new Map(full.map(({time}, i) => [time, i]));
     selected = wheelDistance = zoomDistance = 0;
     controls.hidden = inspectControls.hidden = !full.length;
+    studyControls.hidden = !full.length || line;
+    annotations.reset(full.length ? data : undefined);
+    refreshStudies();
     canvas.tabIndex = full.length ? 0 : -1;
     if (full.length) {
       $('detail-window-wrap').hidden = line;

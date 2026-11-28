@@ -182,12 +182,35 @@
           <section class="panel market-block stock-chart-block" aria-labelledby="detail-chart-title">
             <div class="market-section-head"><h2 id="detail-chart-title">行情走势</h2><label class="chart-adjust" for="detail-adjust">复权<select id="detail-adjust"><option value="qfq">前复权</option><option value="raw">不复权</option></select></label></div>
             <div id="detail-periods" class="detail-periods" aria-label="行情周期"></div>
+            <div id="detail-chart-tools" class="detail-chart-tools" hidden>
+              <div class="detail-drawing-tools" role="group" aria-label="K 线绘图工具">
+                <button type="button" class="button" data-chart-tool="pan" aria-pressed="true" aria-controls="detail-canvas">平移</button>
+                <button type="button" class="button" data-chart-tool="line" aria-pressed="false" aria-controls="detail-canvas">画线</button>
+                <button type="button" class="button" data-chart-tool="rectangle" aria-pressed="false" aria-controls="detail-canvas">画方块</button>
+                <button type="button" class="button" id="detail-chart-undo" disabled>撤销标注</button>
+              </div>
+              <div class="detail-study-tools" role="group" aria-label="K 线指标">
+                <label for="detail-main-study">主图<select id="detail-main-study"><option value="ma">MA</option><option value="ema">EMA</option><option value="boll">BOLL</option><option value="none">关闭叠加</option></select></label>
+                <label for="detail-lower-study">副图<select id="detail-lower-study"><option value="vol">成交量</option><option value="macd">MACD</option><option value="rsi">RSI</option><option value="kdj">KDJ</option><option value="atr">ATR</option><option value="obv">OBV</option><option value="wr">W%R</option><option value="cci">CCI</option><option value="dmi">DMI / ADX</option></select></label>
+                <label class="detail-chan-control" for="detail-chan"><input type="checkbox" id="detail-chan" aria-controls="detail-canvas detail-chan-notes"> 缠论识别</label>
+              </div>
+            </div>
+            <p id="detail-drawing-status" class="market-caption detail-drawing-status" role="status"></p>
             <p id="detail-chart-readout" class="detail-chart-readout" role="status" aria-live="off"></p>
+            <ul id="detail-study-legend" class="detail-study-legend" aria-label="当前 K 线指标值"></ul>
             <canvas id="detail-canvas" class="detail-canvas" tabindex="0" aria-label="交互式行情图" aria-describedby="detail-chart-help"></canvas>
             <div id="detail-chart-inspect" class="detail-chart-inspect" hidden>
-              <p id="detail-chart-help" class="market-caption">拖动图表平移。Ctrl / ⌘ + 滚轮缩放。键盘可用方向键和加减号。</p>
+              <p id="detail-chart-help" class="market-caption">平移模式可拖动行情。Ctrl / ⌘ + 滚轮缩放，键盘支持方向键和加减号。</p>
               <label class="detail-point" for="detail-point">查看单点数据<input id="detail-point" type="range" min="0" max="0" value="0"></label>
             </div>
+            <details id="detail-chan-notes" class="detail-history" hidden>
+              <summary>缠论识别口径<span id="detail-chan-summary"></span></summary>
+              <p class="market-caption">先按走势方向处理 K 线包含关系，确认顶底分型，再连接间隔合格的相反分型。线段为结构候选，阴影框标记笔级重叠区供复核。末笔与重叠区可能随后续 K 线更新。</p>
+            </details>
+            <details id="detail-drawing-log" class="detail-history" hidden>
+              <summary>当前周期标注<span id="detail-drawing-count"></span></summary>
+              <ol id="detail-drawing-records" class="detail-drawing-records"></ol>
+            </details>
             <p id="detail-chart-status" class="market-caption" role="status"></p>
             <a id="detail-chart-source" class="market-source" hidden target="_blank" rel="noopener noreferrer">行情原始数据</a>
             <details id="detail-history" class="detail-history" hidden><summary>查看行情数据<span id="detail-history-caption"></span></summary><div id="detail-history-table"></div></details>

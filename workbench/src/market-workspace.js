@@ -338,7 +338,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     status.textContent = '正在读取行情…';
     fetchMarket('series', {symbol, period, adjustment: regional(symbol) ? 'raw' : $('detail-adjust').value}, controller.signal).then((result) => {
       if (chartLoad !== controller) return;
-      chart.update(result);
+      chart.update({...result, account: account().id});
       if (!result.rows.length) {
         company.setMarketWindow();
         status.textContent = '行情源未提供此周期的数据。';
