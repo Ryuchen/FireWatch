@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
+  Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock, ChevronLeft, ChevronRight,
   Database, Download, Ellipsis, FileText, FileUp, GitFork, HardDrive, Layers3, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
   RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X, createIcons,
 } from 'lucide';
@@ -18,6 +18,7 @@ import {runNode, stockNode} from './mind-state.js';
 import {createPaper, removeAccountData} from './paper.js';
 import {reportSource} from './report-format.js';
 import {createModelSettings} from './model-settings.js';
+import {createAgentWorkbench} from './agent-workbench.js';
 import './settings.css';
 import './market-layout.css';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
@@ -34,7 +35,7 @@ import {enhanceSelectTriggers, replaceSelectOptions} from './select-control.js';
 
 enhanceSelectTriggers();
 
-const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
+const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock, ChevronLeft, ChevronRight,
   Database, Download, Ellipsis, FileText, FileUp, GitFork, HardDrive, Layers3, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
   RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X};
 const $ = (id) => document.getElementById(id);
@@ -206,6 +207,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
   $('mind-view').hidden = view !== 'mind';
   $('paper-view').hidden = view !== 'paper';
   $('settings-view').hidden = view !== 'settings';
+  $('skill-library-view').hidden = view !== 'skills';
   if (view !== 'stocks') marketCatalog.enter(null);
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
   for (const item of document.querySelectorAll('[data-view]')) item.setAttribute('aria-pressed', String(item.dataset.view === view));
@@ -240,7 +242,11 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
     }
   } else if (view === 'settings') {
     modelSettings.refresh();
+    agentWorkbench.loadEditor();
     if (focus) $('settings-page-title').focus();
+  } else if (view === 'skills') {
+    agentWorkbench.refreshSkills();
+    if (focus) $('skill-library-title').focus();
   }
   scene?.pause(view !== 'overview' || workspace.paused || motionPreference.matches);
   subscribe();
@@ -437,23 +443,28 @@ function openScreeningTemplates(selection = $('scope').value) {
   dialog.showModal();
 }
 
+function useSkill(skill) {
+  selectSkill(skill.id);
+  if (!$('prompt').value.trim()) $('prompt').value = skill.prompt;
+  focusResearch();
+}
+
 function openSkills() {
   const list = $('skill-list');
   list.replaceChildren();
   for (const skill of skills.values()) {
     const card = button('', 'skill-option', null, () => {
-      selectSkill(skill.id);
-      if (!$('prompt').value.trim()) $('prompt').value = skill.prompt;
       $('skills-dialog').close();
-      focusResearch();
+      useSkill(skill);
     }, skill.name);
     card.removeAttribute('aria-label');
     card.dataset.skill = skill.id;
     card.setAttribute('aria-pressed', String(selectedSkill === skill.id));
     const title = el('span', 'skill-option-title');
     title.append(el('strong', '', skill.name), el('code', '', skill.command));
-    card.append(title, el('span', 'skill-option-summary', skill.summary),
-      el('small', 'skill-option-source', skill.accepts_dataset ? '腾讯财经 · 支持导入研究 JSON' : '需要 ' + skill.required));
+    const source = skill.requires_model ? '开源技能 · 需要大模型'
+      : skill.accepts_dataset ? '腾讯财经 · 支持导入研究 JSON' : '需要 ' + skill.required;
+    card.append(title, el('span', 'skill-option-summary', skill.summary), el('small', 'skill-option-source', source));
     list.append(card);
   }
   $('skill-clear').disabled = selectedSkill === null;
@@ -1417,6 +1428,22 @@ const modelSettings = createModelSettings(option, (model) => {
   updateRunChrome();
 });
 
+const agentWorkbench = createAgentWorkbench({el, button, useSkill,
+  openSkills: () => chooseView('skills', {focus: true}),
+  openImport() {
+    chooseView('settings');
+    $('skill-import-title').focus();
+  },
+  onCatalog(items) {
+    skills.clear();
+    for (const item of items) if (item.enabled) skills.set(item.id, item);
+    $('skills-open').disabled = skills.size === 0;
+    if (selectedSkill && !skills.has(selectedSkill)) selectSkill(null);
+    else refreshScreeningTools();
+    renderPool();
+  },
+});
+
 const stationBrief = createStationBrief({workspace, account, el, button, option, preferredName,
   openStock: openStockDetail, openMind: openMindStock, openFill: (fillId) => chooseView('paper', {fillId}),
 });
@@ -1508,6 +1535,9 @@ $('overview-search').addEventListener('submit', (event) => {
   if (symbol) openStockDetail(symbol);
 });
 $('settings-open').addEventListener('click', () => chooseView('settings', {focus: true}));
+for (const jump of document.querySelectorAll('[data-settings-jump]')) {
+  jump.addEventListener('click', () => $(jump.dataset.settingsJump).focus());
+}
 $('market-settings-open').addEventListener('click', openSettings);
 $('settings-form').addEventListener('submit', overrideSettings);
 $('account').addEventListener('change', (event) => selectAccount(event.target.value));
@@ -1528,6 +1558,10 @@ $('dataset-clear').addEventListener('click', () => {
   updateScope();
 });
 $('skills-open').addEventListener('click', openSkills);
+$('skill-library-open').addEventListener('click', () => {
+  $('skills-dialog').close();
+  chooseView('skills', {focus: true});
+});
 $('screening-templates').addEventListener('click', () => openScreeningTemplates());
 $('pool-screening').addEventListener('click', () => {
   const selection = poolView !== 'watch' ? 'sector:' + poolSector
@@ -1570,7 +1604,6 @@ $('motion-toggle').addEventListener('click', () => { setPaused(!workspace.paused
 motionPreference.addEventListener('change', () => setPaused(workspace.paused));
 
 fetch('/api/catalog').then((response) => response.ok ? response.json() : null).then((data) => {
-  for (const skill of data?.skills ?? []) skills.set(skill.id, skill);
   const profiles = $('source-profiles');
   for (const profile of data?.source_profiles ?? []) {
     const item = el('li');
@@ -1580,8 +1613,6 @@ fetch('/api/catalog').then((response) => response.ok ? response.json() : null).t
     profiles.append(item);
   }
   profiles.hidden = !profiles.childElementCount;
-  $('skills-open').disabled = skills.size === 0;
-  refreshScreeningTools();
   if (data?.sectors) {
     Object.assign(catalog, data.sectors);
     renderScope();
@@ -1593,6 +1624,7 @@ setupStationPrompts();
 renderWorkspace();
 paper.refresh({quiet: true});
 modelSettings.refresh({automatic: false});
+agentWorkbench.refreshSkills();
 loadScene();
 connectFeeds();
 setPaused(workspace.paused);

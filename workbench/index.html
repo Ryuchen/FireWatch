@@ -22,6 +22,7 @@
       <button type="button" data-view="research" aria-pressed="false"><i data-lucide="book-open"></i> 研究空间</button>
       <button type="button" data-view="mind" aria-pressed="false"><i data-lucide="git-fork"></i> 选股脑图</button>
       <button type="button" data-view="paper" aria-pressed="false"><i data-lucide="wallet"></i> 模拟盘</button>
+      <button type="button" data-view="skills" aria-pressed="false"><i data-lucide="workflow"></i> 技能库</button>
     </nav>
     <div class="top-tools">
       <span class="connection"><span class="state-dot" id="connection-dot"></span><span id="connection">正在连接</span></span>
@@ -42,8 +43,17 @@
         </header>
         <p id="overview-feedback" class="market-feedback" role="status"></p>
         <section class="panel market-block" aria-labelledby="overview-indices-title">
-          <div class="market-section-head"><h2 id="overview-indices-title">主要指数</h2><span>行情快照 · 单位：点</span></div>
-          <div id="overview-indices" class="market-indices"></div>
+          <div class="market-section-head">
+            <h2 id="overview-indices-title">主要指数</h2>
+            <div class="market-indices-tools">
+              <span>行情快照 · 单位：点</span>
+              <div class="market-indices-arrows" role="group" aria-label="滚动主要指数">
+                <button id="indices-prev" type="button" class="icon-button" aria-label="向左滚动指数" aria-controls="overview-indices" aria-disabled="true"><i data-lucide="chevron-left"></i></button>
+                <button id="indices-next" type="button" class="icon-button" aria-label="向右滚动指数" aria-controls="overview-indices"><i data-lucide="chevron-right"></i></button>
+              </div>
+            </div>
+          </div>
+          <ul id="overview-indices" class="market-indices" tabindex="0" aria-label="指数行情，使用左右方向键滚动"></ul>
         </section>
         <div class="observation-grid">
           <div class="observation-main">
@@ -546,8 +556,38 @@
         </section>
         <div id="paper-content"></div>
       </section>
+      <section class="panel skill-library" id="skill-library-view" aria-labelledby="skill-library-title" hidden>
+        <header class="workspace-heading">
+          <div><h1 id="skill-library-title" tabindex="-1">研究技能库</h1><p>查看内置工作流和已导入的开源研究方法。</p></div>
+          <button type="button" id="library-import-open" class="button button-accent"><i data-lucide="plus"></i> 添加开源技能</button>
+        </header>
+        <div class="library-content">
+          <div class="library-toolbar">
+            <div class="library-filters" role="group" aria-label="技能类型">
+              <button type="button" class="button" data-skill-filter="all" aria-pressed="true">全部</button>
+              <button type="button" class="button" data-skill-filter="builtin" aria-pressed="false">内置</button>
+              <button type="button" class="button" data-skill-filter="community" aria-pressed="false">开源</button>
+            </div>
+            <search>
+              <form id="library-search" action="/" method="get">
+                <label class="sr-only" for="library-query">搜索技能</label>
+                <input id="library-query" type="search" name="skill" placeholder="搜索技能名称或用途" maxlength="80">
+              </form>
+            </search>
+          </div>
+          <p id="library-feedback" class="settings-feedback" role="status"></p>
+          <p id="library-count" class="library-count"></p>
+          <ul id="library-skills" class="library-skills"></ul>
+        </div>
+      </section>
       <section class="settings-page panel" id="settings-view" aria-labelledby="settings-page-title" hidden>
-        <header class="workspace-heading"><div><h1 id="settings-page-title" tabindex="-1">设置</h1></div></header>
+        <header class="workspace-heading">
+          <div><h1 id="settings-page-title" tabindex="-1">设置</h1></div>
+          <nav class="settings-jumps" aria-label="设置区块">
+            <button type="button" class="button" data-settings-jump="agent-settings-title">Agent Prompt</button>
+            <button type="button" class="button" data-settings-jump="skill-import-title">开源技能</button>
+          </nav>
+        </header>
         <section class="settings-section" aria-labelledby="model-settings-title">
           <header><div><h2 id="model-settings-title">大模型 API</h2><p id="model-active"></p></div></header>
           <form id="model-form" method="post" action="/api/model-settings" aria-labelledby="model-settings-title">
@@ -569,6 +609,50 @@
             <p class="settings-feedback" id="model-feedback" role="status"></p>
             <div class="workspace-actions"><button class="button button-accent" type="submit" id="model-save" disabled>保存模型设置</button></div>
           </form>
+        </section>
+        <section class="settings-section agent-settings" aria-labelledby="agent-settings-title">
+          <header class="agent-settings-header">
+            <div><h2 id="agent-settings-title" tabindex="-1">Agent Prompt</h2><p>按 BROKE 的五个区块编辑研究指令。保存后用于新的模型研究与观测台模型摘要。</p></div>
+            <a class="button" id="agent-export" href="/api/agent/Agent.md" download="Agent.md"><i data-lucide="download"></i> 导出 Agent.md</a>
+          </header>
+          <form id="agent-editor" method="post" action="/api/agent/prompt" aria-labelledby="agent-settings-title" aria-describedby="agent-field-help">
+            <p id="agent-field-help" class="agent-field-help">每个字段必填，请填写纯文本段落。</p>
+            <div id="agent-blocks" class="agent-blocks"></div>
+            <div class="agent-form-footer">
+              <p id="agent-feedback" class="settings-feedback" role="status"></p>
+              <div class="workspace-actions">
+                <button type="button" class="button" id="agent-reset" disabled>填入默认指令</button>
+                <button type="button" class="button" id="agent-reload" hidden>重新加载</button>
+                <button type="submit" class="button button-accent" id="agent-save" disabled>保存 Agent Prompt</button>
+              </div>
+            </div>
+          </form>
+        </section>
+        <section class="settings-section" aria-labelledby="skill-import-title">
+          <header class="agent-settings-header">
+            <div><h2 id="skill-import-title" tabindex="-1">添加开源技能</h2><p>导入标准 SKILL.md，可在技能库查看说明并启用。开源技能需要已配置的大模型，使用范围为文本研究指令。</p></div>
+            <button type="button" id="settings-library-open" class="button"><i data-lucide="workflow"></i> 打开技能库</button>
+          </header>
+          <div class="skill-import-forms">
+            <form id="skill-import-url" method="post" action="/api/agent/skills" aria-labelledby="skill-url-title">
+              <h3 id="skill-url-title">从 GitHub 导入</h3>
+              <label class="field" for="skill-github-url">公开的 SKILL.md 文件链接</label>
+              <input id="skill-github-url" name="url" type="url" required maxlength="500" autocapitalize="none" spellcheck="false" autocomplete="off" aria-describedby="skill-url-help">
+              <p id="skill-url-help">支持 GitHub 文件页和 Raw 链接。</p>
+              <button class="button" type="submit">导入 GitHub 技能</button>
+            </form>
+            <form id="skill-import-file" method="post" action="/api/agent/skills" aria-labelledby="skill-file-title">
+              <h3 id="skill-file-title">从本地导入</h3>
+              <label class="field" for="skill-file-input">SKILL.md 文件</label>
+              <input id="skill-file-input" name="file" type="file" accept=".md,text/markdown" required aria-describedby="skill-file-help">
+              <p id="skill-file-help">UTF-8，最大 64 KiB。</p>
+              <button class="button" type="submit">导入本地文件</button>
+            </form>
+          </div>
+          <div class="skill-import-result">
+            <p id="skill-import-feedback" class="settings-feedback" role="status"></p>
+            <button class="button" type="button" id="skill-import-review" hidden>查看导入的技能</button>
+          </div>
         </section>
         <section class="settings-section settings-market" aria-labelledby="market-settings-title">
           <div><h2 id="market-settings-title">行情数据</h2><p>配置报价、K 线通道和看板推送间隔。</p></div>
@@ -814,6 +898,18 @@
     </form>
   </dialog>
 
+  <dialog id="library-remove-dialog" aria-labelledby="library-remove-title" aria-describedby="library-remove-copy">
+    <form id="library-remove-form">
+      <div class="dialog-head"><h1 id="library-remove-title">移除开源技能</h1></div>
+      <p class="dialog-context" id="library-remove-copy"></p>
+      <p class="settings-feedback" id="library-remove-feedback" role="status"></p>
+      <div class="dialog-actions">
+        <button class="button" type="button" data-close="library-remove-dialog" autofocus>取消</button>
+        <button class="button danger" type="submit">移除技能</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="skills-dialog" class="skills-dialog research-tool" aria-labelledby="skills-title">
     <div class="dialog-head">
       <div><h1 id="skills-title">研究技能</h1><p class="dialog-context">选择固定复核口径，再填写标的或板块。</p></div>
@@ -822,7 +918,10 @@
       </form>
     </div>
     <div class="skill-grid" id="skill-list"></div>
-    <div class="dialog-actions"><button type="button" class="button" id="skill-clear">恢复常规研究</button></div>
+    <div class="dialog-actions">
+      <button type="button" class="button" id="skill-library-open">打开技能库</button>
+      <button type="button" class="button" id="skill-clear">恢复常规研究</button>
+    </div>
   </dialog>
 
   <dialog id="screening-dialog" class="skills-dialog research-tool" aria-labelledby="screening-title" aria-describedby="screening-context">

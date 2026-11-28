@@ -39,3 +39,117 @@
   .report-archive { margin-inline: 12px; }
   .archive-stock-actions .button, .archive-tag, .archive-ticker, .report-archive-heading .button { min-height: 44px; }
 }
+
+.settings-jumps, .agent-settings-header, .agent-form-footer, .skill-import-result,
+.library-toolbar, .library-filters, .library-skill-head, .library-actions, .library-metadata {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.agent-settings-header, .agent-form-footer, .library-toolbar, .library-skill-head {
+  justify-content: space-between;
+}
+.agent-settings-header > div, .library-skill-name { flex: 1 1 15rem; min-width: 0; }
+.agent-settings-header .button, .settings-jumps .button { white-space: nowrap; }
+#agent-settings-title, #skill-import-title { scroll-margin-block-start: 78px; }
+.agent-field-help { margin-block: 15px 6px; }
+.agent-blocks { display: grid; gap: 13px; }
+.agent-block {
+  margin: 0;
+  min-inline-size: 0;
+  padding: 10px 14px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 12px);
+  background: var(--panel);
+}
+.agent-block legend { max-inline-size: 100%; padding-inline: 7px; }
+.agent-block legend > * { vertical-align: middle; margin-inline-end: 7px; }
+.agent-letter {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 27px;
+  block-size: 27px;
+  border-radius: var(--control-radius);
+  background: var(--accent-dim);
+  color: var(--accent);
+  font-weight: 700;
+}
+.agent-block-title { color: var(--muted); font-size: 12px; }
+.agent-fields, .skill-import-forms {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 12px;
+}
+.agent-fields .field { min-width: 0; margin: 0; font-weight: 600; }
+.agent-field textarea {
+  inline-size: 100%;
+  min-block-size: 105px;
+  resize: vertical;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+}
+.agent-field textarea[aria-invalid='true'] { border-color: var(--up); }
+.agent-form-footer { justify-content: flex-end; gap: 8px 14px; margin-block-start: 14px; }
+.agent-form-footer .settings-feedback { margin: 0 auto 0 0; }
+.skill-import-forms { margin-block-start: 16px; }
+.skill-import-forms form {
+  display: grid;
+  align-content: start;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 12px);
+  background: var(--panel);
+}
+.skill-import-forms h3 { margin-block-end: 4px; font-size: 15px; }
+.skill-import-forms .field { margin: 0; }
+.skill-import-forms input { inline-size: 100%; min-width: 0; }
+.skill-import-forms input[type='file'] { font-size: 13px; }
+.skill-import-forms button { justify-self: start; margin-block-start: 4px; }
+.skill-import-result:has(button:not([hidden])) { margin-block-start: 12px; }
+.skill-import-result .settings-feedback { margin: 0; }
+.library-content { padding: 0 20px 20px; }
+.library-toolbar { border-block-end: 1px solid var(--border); padding-block-end: 12px; }
+.library-toolbar search { flex: 0 1 250px; }
+.library-toolbar input { inline-size: 100%; }
+.library-filters .button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
+.library-count { margin-block: 12px 8px; color: var(--muted); font-size: 13px; }
+.library-skills { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
+.library-skill {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius, 12px);
+  background: var(--inset);
+}
+.library-skill-head { align-items: start; }
+.library-skill h2 { font-size: 17px; }
+.library-skill code, .library-description, .library-compatibility, .skill-instructions { overflow-wrap: anywhere; }
+.library-skill code { color: var(--muted); font: 12px var(--typeface); }
+.skill-state[data-active='true'] { background: var(--accent-dim); color: var(--accent); }
+.library-description { font-size: 14px; line-height: 1.6; }
+.library-metadata, .library-compatibility, .library-preview-content { color: var(--muted); font-size: 13px; line-height: 1.55; }
+.library-metadata { gap: 6px 12px; }
+.library-metadata a { color: var(--accent); }
+.library-preview summary { width: fit-content; padding-block: 3px; color: var(--accent); cursor: pointer; }
+.library-preview-content { margin-block-start: 6px; }
+.skill-instructions {
+  margin: 0;
+  padding: 10px;
+  max-block-size: 280px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  white-space: pre-wrap;
+  font: inherit;
+}
+.library-actions { justify-content: flex-end; }
+.library-actions .button-quiet { color: var(--muted); }

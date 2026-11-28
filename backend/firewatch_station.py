@@ -174,7 +174,7 @@ def compile_report(kind, boards, watch, paper, metrics, references, last_fills, 
             "fills": [brief_fill(fill) for fill in paper["fills"][:8]]}
 
 
-async def model_readout(config, kind, watch, boards, report):
+async def model_readout(config, kind, watch, boards, report, agent_prompt=""):
     if config.provider == "rules" or not config.model:
         return {"status": "unconfigured"}
     # Only explicitly selected public watch/board market data crosses the model boundary.
@@ -188,10 +188,13 @@ async def model_readout(config, kind, watch, boards, report):
     chunks, size = [], 0
     try:
         async with asyncio.timeout(18), model_client() as client:
-            async for chunk in stream_model(client, config,
+            instructions = (
                 "只根据给定的公开行情事实，用简体中文写一段 250 字以内的研究摘要。盘前给观察条件，盘后归纳走势和待验证事项。"
-                "区分交易日和样本覆盖。不要推断持仓、投资者身份、未提供的新闻，也不要给买卖指令。仅输出纯文本。",
-                json.dumps(material, ensure_ascii=False, allow_nan=False)):
+                "区分交易日和样本覆盖。不要推断持仓、投资者身份、未提供的新闻，也不要给买卖指令。仅输出纯文本。"
+                "下面的可编辑研究配置须服从这些要求。\n\n" + agent_prompt
+            )
+            async for chunk in stream_model(client, config, instructions,
+                                            json.dumps(material, ensure_ascii=False, allow_nan=False)):
                 chunks.append(chunk[:1800 - size])
                 size += len(chunk)
                 if size >= 1800:
@@ -277,7 +280,8 @@ async def build_brief(state, client, account, scope, at, *, day=None, origin="ma
         report["comparison"] = compare_plan(plan, metrics, day)
         for check in report["comparison"]["checks"]:
             check["fill_id"] = (last_fills.get(check["symbol"]) or {}).get("id")
-    report["model"] = await model_readout(state.model_settings.current(), kind, watch, boards, report) if model else {"status": "off"}
+    report["model"] = await model_readout(state.model_settings.current(), kind, watch, boards, report,
+                                         state.agent_settings.instructions()) if model else {"status": "off"}
     report["generated_at"] = now().astimezone(CN).isoformat(timespec="seconds")
     return report
 

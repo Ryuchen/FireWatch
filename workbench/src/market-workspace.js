@@ -63,7 +63,9 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
   openReport, openPool}) {
   const watchNodes = new Map(), indexNodes = new Map(), sectorNodes = new Map(), positionNodes = new Map();
   let portfolio, portfolioOwner, watchKey, portfolioNodes = new Map();
+  const indexTrack = $('overview-indices');
   for (const [symbol, name] of indices) {
+    const item = el('li');
     const card = button('', 'market-index', null, () => openStock(symbol), '查看 ' + name);
     const heading = el('span', 'market-index-head');
     heading.append(el('span', 'market-index-name', name), el('span', 'card-chip', regionName(symbol)));
@@ -71,9 +73,27 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
     const change = el('span', 'market-number stock-change-badge', '—');
     const stamp = el('time', 'card-meta');
     card.append(heading, value, change, stamp);
-    $('overview-indices').append(card);
+    item.append(card);
+    indexTrack.append(item);
     indexNodes.set(symbol, {value, change, stamp});
   }
+  const previousIndex = $('indices-prev'), nextIndex = $('indices-next');
+  function syncIndexControls() {
+    const {scrollLeft, scrollWidth, clientWidth} = indexTrack;
+    previousIndex.setAttribute('aria-disabled', String(scrollLeft <= 1));
+    nextIndex.setAttribute('aria-disabled', String(scrollLeft + clientWidth >= scrollWidth - 1));
+  }
+  for (const [control, direction] of [[previousIndex, -1], [nextIndex, 1]]) {
+    control.addEventListener('click', () => {
+      if (control.getAttribute('aria-disabled') === 'true') return;
+      const [first, second] = indexTrack.children;
+      const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
+      indexTrack.scrollBy({left: direction * step});
+    });
+  }
+  indexTrack.addEventListener('scroll', syncIndexControls, {passive: true});
+  new ResizeObserver(syncIndexControls).observe(indexTrack);
+  syncIndexControls();
   for (const [sector, name] of Object.entries(sectorNames)) {
     const card = button('', 'overview-sector', null, () => openPool(sector), '查看 ' + name + ' 样本');
     const average = el('strong', 'market-number', '—'), coverage = el('small'), distribution = el('small', 'sector-distribution');
