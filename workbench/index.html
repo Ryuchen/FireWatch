@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#191b16">
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="https://font.sec.miui.com/font/css?family=MiSans:400,600,700:Chinese_Simplify,Latin&amp;display=swap" referrerpolicy="no-referrer">
   <title>吹哨人 · Firewatcher</title>
 </head>
 <body>
@@ -28,22 +29,6 @@
   </header>
 
   <div class="shell" id="workspace-shell" data-workspace-view="overview">
-    <aside class="sidebar panel" aria-label="账户和研究会话">
-      <div class="side-top">
-        <label for="account">研究账户</label>
-        <div class="account-control">
-          <select id="account"></select>
-          <button type="button" class="icon-button" id="accounts-open" title="管理账户" aria-label="管理账户"><i data-lucide="ellipsis"></i></button>
-        </div>
-        <button type="button" class="button button-accent new-thread" id="new-thread"><i data-lucide="square-pen"></i> 新建研究</button>
-      </div>
-      <div class="thread-group">
-        <h2>研究会话</h2>
-        <ul id="threads" class="threads"></ul>
-      </div>
-      <div class="side-foot"><i data-lucide="hard-drive"></i><span>账户与会话保存在本机</span></div>
-    </aside>
-
     <main id="main" class="main" tabindex="-1">
       <section id="overview-view" class="market-overview" aria-labelledby="overview-title">
         <header class="market-workspace-heading">
@@ -92,46 +77,6 @@
               </details>
               <div id="station-brief-output" class="brief-output"></div>
             </section>
-            <section class="research panel" aria-label="与吹哨人交谈">
-              <header class="research-header">
-                <div><i data-lucide="messages-square"></i><h2 id="thread-title">研究对话</h2></div>
-                <span id="run-mode" class="mode">正在读取研究模式</span>
-              </header>
-              <div id="conversation" class="conversation" tabindex="0" aria-label="研究对话记录"></div>
-              <div class="composer-area">
-                <form id="composer" class="composer" method="post" aria-label="发起研究">
-                  <label class="sr-only" for="prompt">输入调研问题</label>
-                  <textarea id="prompt" name="prompt" rows="2" maxlength="3000" placeholder="问吹哨人，例如：比较自选股的量价变化"></textarea>
-                  <div class="dataset-control" id="screening-dataset-control" hidden>
-                    <div class="dataset-label">
-                      <label for="screening-dataset">导入研究 JSON</label>
-                      <small id="dataset-help">可选 · 本地计算 · 最大 32 MiB</small>
-                    </div>
-                    <input type="file" id="screening-dataset" name="dataset" accept=".json,application/json" aria-describedby="dataset-help">
-                    <button type="button" class="button" id="dataset-clear" hidden>移除</button>
-                    <button type="button" class="button" id="screening-templates" aria-haspopup="dialog" hidden><i data-lucide="workflow"></i> 选股模板</button>
-                  </div>
-                  <div class="composer-controls">
-                    <label class="scope-control"><i data-lucide="scan-line"></i><span class="sr-only">研究范围</span>
-                      <select id="scope" name="scope"><option value="auto">当前会话 / 自选池</option></select>
-                    </label>
-                    <div class="composer-actions">
-                      <button type="button" class="button skill-toggle" id="plan-open" aria-haspopup="dialog" hidden>
-                        <i data-lucide="sliders-horizontal"></i><span id="plan-label">研究方案</span>
-                      </button>
-                      <button type="button" class="button skill-toggle" id="skills-open" aria-haspopup="dialog" disabled>
-                        <i data-lucide="workflow"></i><span id="skill-label">研究技能</span>
-                      </button>
-                      <button type="button" class="icon-button stop-button" id="stop" title="停止研究" aria-label="停止研究" hidden><i data-lucide="square"></i></button>
-                      <button type="submit" class="icon-button submit-button" id="send" title="发送问题" aria-label="发送问题"><i data-lucide="arrow-up"></i></button>
-                    </div>
-                  </div>
-                </form>
-                <div id="station-prompts" class="suggestions" aria-label="研究快捷入口"></div>
-                <div class="composer-foot"><span id="composer-note">Enter 发送 · Shift + Enter 换行</span><span id="scope-summary"></span></div>
-              </div>
-            </section>
-            <details id="overview-evidence" class="overview-evidence panel"><summary>研究证据与数据来源</summary><div id="overview-ledger-slot"></div></details>
           </div>
           <aside class="observation-context" aria-label="行情与持仓">
             <figure class="scene panel" id="scene">
@@ -276,7 +221,7 @@
 
       <section id="stocks-view" class="stock-pool panel" hidden aria-labelledby="pool-title">
         <header class="pool-heading">
-          <div><p class="eyebrow"><i data-lucide="layers-3"></i> 股票池</p><h1 id="pool-title"></h1><p id="pool-count"></p></div>
+          <div><p class="eyebrow"><i data-lucide="layers-3"></i> 股票池</p><h1 id="pool-title" tabindex="-1"></h1><p id="pool-count"></p></div>
           <button type="button" class="button button-accent" id="stock-open"><i data-lucide="plus"></i> 添加自选</button>
         </header>
         <div class="pool-controls">
@@ -535,29 +480,90 @@
           <div><h2 id="market-settings-title">行情数据</h2><p>配置腾讯财经通道和看板推送间隔。</p></div>
           <button id="market-settings-open" class="button" type="button" aria-haspopup="dialog">行情数据设置</button>
         </section>
+        <p class="font-credit">界面字体采用 <a href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noopener noreferrer">小米 MiSans</a></p>
       </section>
     </main>
 
-    <aside class="inspector" aria-label="行情和数据证据">
-      <section class="market panel">
-        <header class="panel-header">
-          <div class="panel-title"><i data-lucide="activity"></i><h2>行情看板</h2></div>
-          <span id="market-tag" class="market-tag">等待行情</span>
-        </header>
-        <div id="market-list" class="market-list"></div>
-        <button type="button" class="market-link" id="market-open">管理自选 <i data-lucide="arrow-up-right"></i></button>
-      </section>
-      <section class="ledger panel" id="ledger-panel">
-        <header class="panel-header">
-          <div class="panel-title"><i data-lucide="database"></i><h2 id="ledger-title" tabindex="-1">数据来源</h2></div>
-          <span id="ledger-count" class="ledger-count"></span>
-        </header>
-        <div id="ledger"></div>
-      </section>
+    <aside class="research-dock panel" aria-labelledby="research-dock-title">
+      <header class="dock-header">
+        <div class="research-header">
+          <div><i data-lucide="messages-square"></i><h2 id="research-dock-title">吹哨人研究</h2></div>
+          <button type="button" class="button new-thread" id="new-thread"><i data-lucide="square-pen"></i> 新建研究</button>
+        </div>
+        <div class="dock-account">
+          <label for="account">研究账户</label>
+          <div class="account-control">
+            <select id="account"></select>
+            <button type="button" class="icon-button" id="accounts-open" title="管理账户" aria-label="管理账户"><i data-lucide="ellipsis"></i></button>
+          </div>
+        </div>
+        <details class="thread-group" id="thread-list">
+          <summary>研究会话</summary>
+          <ul id="threads" class="threads"></ul>
+        </details>
+        <div class="dock-view" role="group" aria-label="研究面板内容">
+          <button type="button" data-dock-pane="chat" aria-controls="chat-pane" aria-pressed="true">对话</button>
+          <button type="button" data-dock-pane="evidence" aria-controls="evidence-pane" aria-pressed="false">数据与证据</button>
+        </div>
+      </header>
+      <div id="chat-pane" class="chat-pane">
+        <div class="chat-caption"><h3 id="thread-title">新研究</h3><span id="run-mode" class="mode">正在读取研究模式</span></div>
+        <div id="conversation" class="conversation" tabindex="0" aria-label="研究对话记录"></div>
+      </div>
+      <div id="evidence-pane" class="evidence-pane" hidden>
+        <section class="ledger" id="ledger-panel">
+          <header class="panel-header">
+            <div class="panel-title"><i data-lucide="database"></i><h3 id="ledger-title" tabindex="-1">数据来源</h3></div>
+            <span id="ledger-count" class="ledger-count"></span>
+          </header>
+          <div id="ledger"></div>
+        </section>
+        <details class="dock-market">
+          <summary>行情看板</summary>
+          <header class="panel-header">
+            <div class="panel-title"><i data-lucide="activity"></i><h3>自选行情</h3></div>
+            <span id="market-tag" class="market-tag">等待行情</span>
+          </header>
+          <div id="market-list" class="market-list"></div>
+          <button type="button" class="market-link" id="market-open">管理自选 <i data-lucide="arrow-up-right"></i></button>
+        </details>
+      </div>
+      <div class="composer-area">
+        <form id="composer" class="composer" method="post" aria-label="发起研究">
+          <label class="sr-only" for="prompt">输入调研问题</label>
+          <textarea id="prompt" name="prompt" rows="2" maxlength="3000" placeholder="问吹哨人，例如：比较自选股的量价变化"></textarea>
+          <div class="dataset-control" id="screening-dataset-control" hidden>
+            <div class="dataset-label">
+              <label for="screening-dataset">导入研究 JSON</label>
+              <small id="dataset-help">可选 · 本地计算 · 最大 32 MiB</small>
+            </div>
+            <input type="file" id="screening-dataset" name="dataset" accept=".json,application/json" aria-describedby="dataset-help">
+            <button type="button" class="button" id="dataset-clear" hidden>移除</button>
+            <button type="button" class="button" id="screening-templates" aria-haspopup="dialog" hidden><i data-lucide="workflow"></i> 选股模板</button>
+          </div>
+          <div class="composer-controls">
+            <label class="scope-control"><i data-lucide="scan-line"></i><span class="sr-only">研究范围</span>
+              <select id="scope" name="scope"><option value="auto">当前会话 / 自选池</option></select>
+            </label>
+            <div class="composer-actions">
+              <button type="button" class="button skill-toggle" id="plan-open" aria-haspopup="dialog" hidden>
+                <i data-lucide="sliders-horizontal"></i><span id="plan-label">研究方案</span>
+              </button>
+              <button type="button" class="button skill-toggle" id="skills-open" aria-haspopup="dialog" disabled>
+                <i data-lucide="workflow"></i><span id="skill-label">研究技能</span>
+              </button>
+              <button type="button" class="icon-button stop-button" id="stop" title="停止研究" aria-label="停止研究" hidden><i data-lucide="square"></i></button>
+              <button type="submit" class="icon-button submit-button" id="send" title="发送问题" aria-label="发送问题"><i data-lucide="arrow-up"></i></button>
+            </div>
+          </div>
+        </form>
+        <div id="station-prompts" class="suggestions" aria-label="研究快捷入口"></div>
+        <div class="composer-foot"><span id="composer-note">Enter 发送 · Shift + Enter 换行</span><span id="scope-summary"></span></div>
+      </div>
     </aside>
   </div>
 
-  <dialog id="plan-dialog" class="plan-dialog" aria-labelledby="plan-title">
+  <dialog id="plan-dialog" class="plan-dialog research-tool" aria-labelledby="plan-title">
     <div class="dialog-head">
       <div><h1 id="plan-title">A 股研究方案</h1><p class="dialog-context" id="plan-scope"></p></div>
       <form method="dialog"><button type="submit" class="icon-button" aria-label="关闭研究方案"><i data-lucide="x"></i></button></form>
@@ -714,7 +720,7 @@
     </form>
   </dialog>
 
-  <dialog id="skills-dialog" class="skills-dialog" aria-labelledby="skills-title">
+  <dialog id="skills-dialog" class="skills-dialog research-tool" aria-labelledby="skills-title">
     <div class="dialog-head">
       <div><h1 id="skills-title">研究技能</h1><p class="dialog-context">选择固定复核口径，再填写标的或板块。</p></div>
       <form method="dialog">
@@ -725,7 +731,7 @@
     <div class="dialog-actions"><button type="button" class="button" id="skill-clear">恢复常规研究</button></div>
   </dialog>
 
-  <dialog id="screening-dialog" class="skills-dialog" aria-labelledby="screening-title" aria-describedby="screening-context">
+  <dialog id="screening-dialog" class="skills-dialog research-tool" aria-labelledby="screening-title" aria-describedby="screening-context">
     <div class="dialog-head">
       <div><h1 id="screening-title">吹哨人 A 股选股</h1><p id="screening-context" class="dialog-context"></p></div>
       <form method="dialog">

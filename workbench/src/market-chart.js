@@ -10,6 +10,7 @@ function label(time) {
 
 export function createMarketChart(canvas, range, readout) {
   const ctx = canvas.getContext('2d');
+  const font = '10px ' + getComputedStyle(canvas).fontFamily;
   let rows = [], means = [], line = false, reference, selected = 0;
   let dimensions;
 
@@ -38,7 +39,7 @@ export function createMarketChart(canvas, range, readout) {
     const peak = Math.max(1, ...rows.map((row) => row.volume ?? 0));
     const candle = Math.min(12, Math.max(1, step * .63));
 
-    ctx.font = '10px ui-monospace, monospace';
+    ctx.font = font;
     for (let i = 0; i < 5; i++) {
       const value = max - (max - min) * i / 4;
       const position = y(value);
@@ -125,6 +126,7 @@ export function createMarketChart(canvas, range, readout) {
   });
   range.addEventListener('input', () => inspect(Number(range.value)));
   new ResizeObserver(draw).observe(canvas);
+  document.fonts.load(font, '0123456789.,-%:').then(draw, () => {});
 
   return {update(data, size) {
     const full = data?.rows ?? [];

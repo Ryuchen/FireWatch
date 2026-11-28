@@ -24,6 +24,7 @@ import './pixel-theme.css';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
 import {createStationBrief} from './station-brief.js';
 import './station-brief.css';
+import './research-dock.css';
 import {indexNames} from './market-state.js';
 
 const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
@@ -49,6 +50,7 @@ let selectedSkill = null;
 let researchDetailSymbol;
 let mindDraft;
 let activeResearch;
+let ledgerRun;
 let tickSocket;
 let tickRetry;
 let retries = 0;
@@ -159,10 +161,28 @@ function wsUrl(path) {
   return url;
 }
 
-function placeLedger() {
-  const ledger = $('ledger-panel');
-  const target = activeView === 'overview' ? $('overview-ledger-slot') : document.querySelector('.inspector');
-  if (ledger.parentNode !== target) target.append(ledger);
+function showResearchPane(name) {
+  const chat = $('chat-pane'), showChat = name === 'chat';
+  const revealChat = showChat && chat.hidden;
+  chat.hidden = !showChat;
+  $('evidence-pane').hidden = showChat;
+  for (const control of document.querySelectorAll('[data-dock-pane]')) {
+    control.setAttribute('aria-pressed', String(control.dataset.dockPane === name));
+  }
+  if (revealChat && activeResearch?.thread === thread()) {
+    $('conversation').scrollTop = $('conversation').scrollHeight;
+  }
+}
+
+function focusResearch(target = 'prompt') {
+  $('thread-list').open = false;
+  showResearchPane('chat');
+  $(target).focus();
+}
+
+function revealEvidence() {
+  showResearchPane('evidence');
+  $('ledger-title').focus();
 }
 
 function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = false} = {}) {
@@ -179,15 +199,12 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
   $('paper-view').hidden = view !== 'paper';
   $('settings-view').hidden = view !== 'settings';
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
-  placeLedger();
   for (const item of document.querySelectorAll('[data-view]')) item.setAttribute('aria-pressed', String(item.dataset.view === view));
   if (view === 'overview') {
     marketOverview.refresh();
     stationBrief.enter();
     if (prior !== view) paper.refresh({quiet: true});
     loadScene();
-    renderConversation({resultId: runId});
-    renderLedger(runId ? thread()?.turns.find((turn) => turn.id === runId) : undefined);
     if (focus) $('overview-title').focus();
   } else if (view === 'detail') {
     stockDetail.show(symbol ?? stockDetail.current());
@@ -196,7 +213,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
   } else if (view === 'stocks') {
     renderPool();
     requestRecommendations();
-    renderLedger();
+    if (focus) $('pool-title').focus();
   } else if (view === 'research') {
     researchSpace.refresh(runId);
     tracking.refresh();
@@ -206,7 +223,6 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
     if (focus && !nodeId) $('mind-title').focus();
   } else if (view === 'paper') {
     paper.refresh();
-    renderLedger(null);
     if (fillId) paper.showLinkedFill(fillId);
     else {
       paper.clearLinkedFill();
@@ -235,8 +251,7 @@ function researchStock(symbol) {
   $('prompt').value = `分析 ${displayTicker(symbol)} 的行情、量价与需要复核的条件`;
   updateScope();
   refreshScreeningTools();
-  chooseView('overview');
-  $('prompt').focus();
+  focusResearch();
 }
 
 function renderAccount() {
@@ -274,6 +289,8 @@ function newThread() {
   persist();
   $('scope').value = 'auto';
   renderThreads();
+  renderConversation({follow: true});
+  renderLedger(null);
   return next;
 }
 
@@ -296,7 +313,9 @@ function renderThreads() {
       $('scope').value = 'auto';
       selectSkill(null);
       renderWorkspace();
-      chooseView('overview');
+      const conversation = $('conversation');
+      focusResearch(item.turns.length ? 'conversation' : 'prompt');
+      conversation.scrollTop = conversation.scrollHeight;
     }, item.title);
     entry.append(icon('file-text'), el('span', '', item.title));
     if (item === thread()) entry.setAttribute('aria-current', 'true');
@@ -373,7 +392,7 @@ function selectSkill(id) {
   else planEditor.refresh();
 }
 
-function openScreeningTemplates(selection = $('scope').value, fromPool = false) {
+function openScreeningTemplates(selection = $('scope').value) {
   const workflows = skills.get(screeningId)?.workflows;
   if (!workflows?.length) return;
   const dialog = $('screening-dialog');
@@ -393,8 +412,7 @@ function openScreeningTemplates(selection = $('scope').value, fromPool = false) 
       updateScope();
       planEditor.reset({...planEditor.value(), depth: workflow.depth});
       dialog.close();
-      if (fromPool) chooseView('overview');
-      $('prompt').focus();
+      focusResearch();
     }, workflow.name);
     control.removeAttribute('aria-label');
     const title = el('span', 'skill-option-title');
@@ -415,7 +433,7 @@ function openSkills() {
       selectSkill(skill.id);
       if (!$('prompt').value.trim()) $('prompt').value = skill.prompt;
       $('skills-dialog').close();
-      $('prompt').focus();
+      focusResearch();
     }, skill.name);
     card.removeAttribute('aria-label');
     card.dataset.skill = skill.id;
@@ -443,7 +461,7 @@ function setupStationPrompts() {
       $('prompt').value = question;
       updateScope();
       refreshScreeningTools();
-      $('prompt').focus();
+      focusResearch();
     });
     control.dataset.stationScope = scope;
     control.hidden = scope === 'paper';
@@ -505,8 +523,7 @@ function renderTurn(turn, index) {
   if (turn.records?.length) {
     controls.append(button('查看证据', 'button', 'database', () => {
       renderLedger(turn);
-      $('overview-evidence').open = true;
-      $('ledger-title').focus();
+      revealEvidence();
     }));
   }
   const pool = turn.resolvedSymbols ?? [...new Set(turn.records?.map((record) => record.symbol))];
@@ -525,7 +542,7 @@ function renderTurn(turn, index) {
           mindParent: turn.mindParent,
           preserveDraft: true,
         });
-        $('conversation').focus({preventScroll: true});
+        focusResearch('conversation');
       }
     }, savedScope ? '沿用原股票池和技能版本，按当前设置更新证据' : label);
     retry.dataset.replay = '';
@@ -539,10 +556,10 @@ function renderConversation({follow = false, resultId} = {}) {
   const current = thread();
   const container = $('conversation');
   const priorScroll = container.scrollTop;
-  $('thread-title').textContent = current?.turns.length ? current.title : '吹哨人研究';
+  $('thread-title').textContent = current?.turns.length ? current.title : '新研究';
   container.replaceChildren();
-  container.hidden = !current?.turns.length;
-  current?.turns.forEach((turn, index) => container.append(renderTurn(turn, index)));
+  if (current?.turns.length) current.turns.forEach((turn, index) => container.append(renderTurn(turn, index)));
+  else container.append(empty('输入问题，或从下方选择一个研究主题。'));
   container.scrollTop = follow ? container.scrollHeight : priorScroll;
   if (resultId) {
     const result = container.querySelector(`[data-turn="${resultId}"]`);
@@ -660,6 +677,7 @@ function updateMarket() {
 }
 
 function renderLedger(run = lastRun()) {
+  ledgerRun = run;
   const container = $('ledger');
   container.replaceChildren();
   $('ledger-count').hidden = !run?.records?.length;
@@ -712,19 +730,15 @@ function renderWorkspace() {
   renderThreads();
   renderScope();
   renderConversation();
+  renderLedger();
   stationBrief.refresh();
   if (activeView === 'overview') marketOverview.refresh();
   else if (activeView === 'detail') stockDetail.show(stockDetail.current());
   else if (activeView === 'research') {
     researchSpace.refresh();
     tracking.refresh();
-  } else {
-    if (activeView === 'mind') mindMap.refresh();
-    else if (activeView === 'paper') {
-      paper.refresh();
-      renderLedger(null);
-    } else renderLedger();
-  }
+  } else if (activeView === 'mind') mindMap.refresh();
+  else if (activeView === 'paper') paper.refresh();
   renderPool();
 }
 
@@ -835,6 +849,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
   activeResearch = run;
   persist();
   renderThreads();
+  showResearchPane('chat');
   renderConversation({follow: true});
   renderLedger(response);
 
@@ -909,7 +924,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
         break;
       case 'evidence':
         response.records = Array.isArray(frame.records) ? frame.records : [];
-        if (thread() === current && activeView === 'overview') renderLedger(response);
+        if (thread() === current && ledgerRun === response) renderLedger(response);
         persist();
         break;
       case 'artifact':
@@ -951,7 +966,7 @@ function finishResearch(run, status, error) {
     const conversation = $('conversation');
     const atBottom = conversation.scrollHeight - conversation.scrollTop - conversation.clientHeight < 70;
     renderConversation({follow: !screening, resultId: screening && atBottom ? run.response.id : undefined});
-    if (activeView === 'overview') renderLedger(run.response);
+    if (ledgerRun === run.response) renderLedger(run.response);
   }
   updateRunChrome();
 }
@@ -975,7 +990,7 @@ function overrideSettings(event) {
   $('settings-dialog').close();
   subscribe();
   if (activeView === 'mind') mindMap.refresh();
-  else renderLedger(activeView === 'paper' ? null : lastRun());
+  else renderLedger(ledgerRun);
   renderPool();
   requestRecommendations();
   notify('腾讯财经数据源设置已保存。');
@@ -1339,8 +1354,7 @@ const mindMap = createMindMap({account, threads: () => workspace.threads, report
     renderScope();
     $('scope').value = 'mind';
     updateScope();
-    chooseView('overview');
-    $('prompt').focus();
+    focusResearch();
   },
   openPaper(symbol, node) {
     chooseView('paper');
@@ -1377,7 +1391,7 @@ const stockDetail = createStockDetail({workspace, account, quotes, catalog, pref
   },
 });
 
-const researchSpace = createResearchSpace({workspace, catalog, el, option, persist, showEvidence: renderLedger,
+const researchSpace = createResearchSpace({workspace, catalog, el, option, persist, showEvidence: renderLedger, revealEvidence,
   setTrackingSource: tracking.setSource,
   openMind: (run) => chooseView('mind', {nodeId: runNode(run.turn.id)}),
   openStock: openMindStock,
@@ -1399,13 +1413,17 @@ const researchSpace = createResearchSpace({workspace, catalog, el, option, persi
       renderThreads();
       renderScope();
     }
-    chooseView('overview', {runId: run?.turn.id});
-    (run ? $('conversation') : $('prompt')).focus({preventScroll: true});
+    if (run) renderLedger(run.turn);
+    focusResearch(run ? 'conversation' : 'prompt');
+    renderConversation({resultId: run?.turn.id});
   },
 });
 
 for (const item of document.querySelectorAll('[data-view]')) {
   item.addEventListener('click', () => chooseView(item.dataset.view, {focus: true}));
+}
+for (const item of document.querySelectorAll('[data-dock-pane]')) {
+  item.addEventListener('click', () => showResearchPane(item.dataset.dockPane));
 }
 for (const item of document.querySelectorAll('[data-pool]')) item.addEventListener('click', () => setPool(item.dataset.pool));
 for (const item of document.querySelectorAll('[data-close]')) {
@@ -1448,7 +1466,7 @@ $('screening-templates').addEventListener('click', () => openScreeningTemplates(
 $('pool-screening').addEventListener('click', () => {
   const selection = poolView !== 'watch' ? 'sector:' + poolSector
     : poolSector === 'all' ? 'account' : 'watch-sector:' + poolSector;
-  openScreeningTemplates(selection, true);
+  openScreeningTemplates(selection);
 });
 $('skill-clear').addEventListener('click', () => {
   selectSkill(null);
@@ -1461,9 +1479,8 @@ $('new-thread').addEventListener('click', () => {
     $('scope').value = 'auto';
   }
   selectSkill(null);
-  chooseView('overview');
   renderWorkspace();
-  $('prompt').focus();
+  focusResearch();
 });
 $('composer').addEventListener('submit', (event) => { event.preventDefault(); startResearch($('prompt').value); });
 $('prompt').addEventListener('keydown', (event) => {
@@ -1473,7 +1490,7 @@ $('prompt').addEventListener('keydown', (event) => {
 });
 $('stop').addEventListener('click', () => {
   if (activeResearch) finishResearch(activeResearch, 'stopped');
-  $('prompt').focus();
+  focusResearch();
 });
 $('pool-sector').addEventListener('change', (event) => {
   poolSector = event.target.value;
@@ -1507,9 +1524,7 @@ fetch('/api/catalog').then((response) => response.ok ? response.json() : null).t
   renderPool();
 }).catch(() => { /* The quote stream will also deliver the board catalog. */ });
 setupStationPrompts();
-placeLedger();
 renderWorkspace();
-renderLedger();
 paper.refresh({quiet: true});
 modelSettings.refresh({automatic: false});
 loadScene();

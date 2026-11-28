@@ -25,7 +25,7 @@ function fileDownload(run) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function createResearchSpace({workspace, catalog, el, option, persist, openConversation, showEvidence,
+export function createResearchSpace({workspace, catalog, el, option, persist, openConversation, showEvidence, revealEvidence,
   setTrackingSource, openMind, openStock, openSector, addWatch, stockName}) {
   const table = $('candidate-table');
   const tbody = $('research-rows');
@@ -456,10 +456,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     refresh(editingArchive.id);
     $('archive-status').textContent = '归档已保存并同步到选股脑图。';
   });
-  $('report-evidence').addEventListener('click', () => {
-    $('ledger-title').focus({preventScroll: true});
-    $('ledger-title').scrollIntoView({block: 'nearest'});
-  });
+  $('report-evidence').addEventListener('click', revealEvidence);
   outline.addEventListener('click', followHeading);
   report.addEventListener('click', followHeading);
   for (const tab of tabs) tab.addEventListener('click', () => showTab(tab));

@@ -13,7 +13,7 @@
 .brief-controls button[aria-disabled='true'] { cursor: wait; opacity: .65; }
 .brief-output:not(:empty) { border-top: 1px solid var(--lighter-border); margin-top: 13px; padding-top: 13px; }
 .brief-report-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
-.brief-report-head h3 { font: 400 25px/1.25 var(--display); color: var(--accent); }
+.brief-report-head h3 { font: 400 25px/1.25 var(--typeface); color: var(--accent); }
 .brief-output small { color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .brief-section { border-top: 1px solid var(--border); padding-top: 13px; margin-top: 15px; }
 .brief-section h4 { margin: 0 0 9px; font-size: 15px; }
