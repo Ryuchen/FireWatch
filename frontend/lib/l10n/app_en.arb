@@ -1,0 +1,122 @@
+{
+  "@@locale": "en",
+  "productName": "Firewatcher",
+  "workspace": "AI Stock Research",
+  "watchlist": "Watchlist",
+  "addSymbol": "Add symbol",
+  "cancel": "Cancel",
+  "add": "Add",
+  "remove": "Remove",
+  "send": "Send",
+  "waitingQuote": "Waiting for new market data",
+  "noQuote": "No market data yet",
+  "unknownSource": "Unknown source",
+  "unknownTime": "Unknown time",
+  "cached": "Cached or delayed",
+  "researchTitle": "Research stocks in plain language",
+  "researchDescription": "Quotes and research evidence are shown separately. No broker connection or trading.",
+  "askTrend": "Analyze the selected stock's 15/30/60-minute trend",
+  "askCompare": "Compare price and volume breakouts across my watchlist",
+  "askFlows": "Analyze consecutive limit-ups and order flow risk",
+  "you": "You",
+  "reading": "Reading market data…",
+  "noAnalysis": "No analysis received.",
+  "prompt": "Ask a stock research question…",
+  "connected": "Market data connected",
+  "disconnected": "Connecting or offline",
+  "requestFailed": "Request failed.",
+  "connectionClosed": "The connection closed early. The analysis may be incomplete.",
+  "connectionFailed": "The research connection dropped or timed out. Check the backend and try again.",
+  "language": "Language",
+  "english": "English",
+  "chinese": "简体中文",
+  "accounts": "Accounts",
+  "accountDesk": "Stock workspace",
+  "defaultAccount": "My research",
+  "newAccount": "New account",
+  "renameAccount": "Rename account",
+  "deleteAccount": "Delete account",
+  "accountName": "Account name",
+  "accountNameHint": "For example, Long-term tracking",
+  "accountNameRequired": "Enter an account name.",
+  "accountNameExists": "An account already uses this name.",
+  "accountNameTooLong": "Use 32 characters or fewer.",
+  "accountDeleteBody": "This deletes the account and its watchlist from this device.",
+  "lastAccount": "Keep at least one account.",
+  "accountMenu": "Account options",
+  "accountLoadFailed": "Could not load your accounts.",
+  "accountSaveFailed": "Could not save changes. Please try again.",
+  "accountScope": "Saved on this device",
+  "save": "Save",
+  "delete": "Delete",
+  "refresh": "Refresh signals",
+  "retry": "Try again",
+  "researchTab": "Research",
+  "recommendations": "Recommended",
+  "trending": "Trending",
+  "sector": "Sector",
+  "allSectors": "All sectors",
+  "unclassified": "Unclassified",
+  "pcbSector": "PCB",
+  "packagingSector": "Chip packaging",
+  "ascendSector": "Ascend",
+  "homeSector": "Home improvement",
+  "symbolField": "Ticker or sector stock name",
+  "symbolHint": "002815.SZ / 0700.HK / AAPL",
+  "badTicker": "Enter a valid ticker or a name from the sector list.",
+  "symbolAlreadyAdded": "This stock is already in this account.",
+  "watchlistFull": "This account can follow up to 20 stocks.",
+  "stockMenu": "Stock options",
+  "moveStock": "Change sector",
+  "stockColumn": "Stock",
+  "priceColumn": "Last price",
+  "changeColumn": "Change",
+  "signalColumn": "Technical signal",
+  "watchEmpty": "No stocks in this account",
+  "sectorEmpty": "No watchlist stocks in this sector",
+  "sampleWaiting": "Connect to the market service to load sector stocks.",
+  "waitingRanking": "Calculating sector signals…",
+  "rankUnavailable": "No comparable daily evidence for this sector yet.",
+  "trendingUnavailable": "Waiting for comparable quotes in this sector.",
+  "screenFailed": "Could not load sector signals.",
+  "recommendationMethod": "The ranking uses completed daily bars and prioritizes volume-confirmed breakouts, closing breakouts, trend and relative strength.",
+  "trendingMethod": "Ranked by absolute price change within the sector sample on the latest available trading day.",
+  "confirmedBreakout": "Volume-confirmed breakout",
+  "closingBreakout": "Closing breakout",
+  "multiTrend": "Multi-timeframe uptrend",
+  "onWatch": "Added to watchlist",
+  "addToWatch": "Add to watchlist",
+  "noSelectedStock": "Select or add a stock to view its quote.",
+  "stockCount": "{count} stocks",
+  "@stockCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sampleCount": "{count} in sample",
+  "@sampleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "marketDate": "Trading date {date}",
+  "@marketDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "volumeRatio": "{ratio}× relative volume",
+  "@volumeRatio": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      }
+    }
+  }
+}

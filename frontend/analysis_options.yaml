@@ -1,0 +1,6 @@
+analyzer:
+  exclude:
+    - lib/l10n/app_localizations*.dart
+    - build/**
+    - web/**
+    - macos/**

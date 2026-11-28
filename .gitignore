@@ -6,3 +6,12 @@ data/
 result/
 
 venv/
+# Local development and cache
+.firewatch-tools/
+.venv/
+.env
+__pycache__/
+*.py[cod]
+.DS_Store
+/workbench/node_modules/
+/workbench/dist/
