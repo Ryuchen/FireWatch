@@ -256,18 +256,85 @@ input:not([type='checkbox'],[type='radio'],[type='range']), textarea,
 .brush-handle:hover { background: var(--accent-dim); }
 .detail-point input { flex: 1; margin: 0; min-width: 95px; min-height: 24px; padding: 0; accent-color: var(--accent); }
 #detail-chart-help { margin: 0; }
-.brief-observation, .brief-board-list > *, .brief-risk-list li, .brief-trade-list li, .station-schedule, .catalog-coverage,
+.brief-observation, .brief-wallet-list > *, .brief-risk-list li, .brief-trade-list li, .station-schedule, .catalog-coverage,
 .overview-wallets > *, .paper-wallet, .catalog-tags li, .market-tag, .ledger-count, .mode { border-radius: var(--control-radius); }
 .turn[data-role='user'] { border-radius: 13px; border-color: var(--border); }
 dialog { border-radius: var(--card-radius); box-shadow: var(--shadow-floating); }
 dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
 .notice { border-radius: 12px; box-shadow: var(--shadow-floating); }
 
+/* Desktop workspace: section, card and control spacing. */
 @media (min-width: 681px) {
   .shell {
+    --section-space: clamp(16px, 1.5vw, 24px);
     --card-space: 16px;
     --control-gap: 8px;
+    column-gap: var(--section-space);
+    grid-template-columns: minmax(0, 1fr) clamp(332px, 28vw, 420px);
   }
+  .main { container: desk / inline-size; }
+  .market-overview, .stock-detail, .detail-columns,
+  .observation-grid, .observation-main, .observation-context { gap: var(--section-space); }
+  .workspace-heading, .research-space-heading, .stock-pool, .stock-detail-head,
+  .market-block, .observation-context .market-block { padding: var(--section-space); }
+  .workspace-heading h1, .pool-heading h1, .market-workspace-heading h1, .research-space-heading h1 {
+    font-size: clamp(26px, 3.4cqi, 34px);
+    line-height: 1.2;
+  }
+  .workspace-heading h1, .pool-heading h1 { margin: 0; }
+  .workspace-actions, .market-search, .research-record-actions { gap: var(--control-gap); }
+  :is(.workspace-actions, .market-search, .mind-tools, .research-record-actions, .library-toolbar) :is(.button, .icon-button),
+  .market-search input { min-height: 44px; }
+  .overview-actions { display: grid; grid-template-columns: auto minmax(0, 16rem); max-inline-size: 100%; }
+  .overview-actions a { text-decoration: none; }
+  .overview-actions .market-search { width: 100%; }
+  .market-section-head { margin-block-end: var(--card-space); }
+  .overview-stock-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+  .overview-stock-card { height: 100%; padding: 12px; }
+  .overview-sectors { grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); }
+  .market-section-head .workspace-actions .button { min-height: 36px; }
+  .brief-report-switch select { inline-size: min(28rem, 100%); }
+  .brief-feedback:has(p:empty):has(progress[hidden]) { display: none; }
+  .brief-observation-list, .stock-list:not([hidden]), .paper-wallets, .library-skills { gap: var(--card-space); }
+
+  .pool-controls { padding-block: 12px; border-block: 1px solid var(--border); }
+  .pool-context { margin-block: var(--card-space); }
+  .catalog-pane { padding: var(--card-space) 0 0; }
+  .catalog-controls label { flex: 1 1 10rem; }
+  .catalog-controls input, .catalog-controls select { width: 100%; }
+  .catalog-controls .button { flex: 0 0 auto; }
+  .pool-tabs { flex-wrap: wrap; }
+  .detail-chart-tools { padding: 12px; border-radius: var(--control-radius); background: var(--inset); }
+  .detail-drawing-tools, .detail-study-tools, .detail-chan-tools { gap: var(--control-gap); }
+  .detail-drawing-tools .button { min-height: 40px; }
+  .detail-metrics > div { padding: 12px; }
+
+  .research-record-bar, .archive-filters, .report-tabs, .mind-tools, .mind-canvas-help,
+  .library-content { padding-inline: var(--section-space); }
+  .archive-filters, .research-record-bar { padding-block: var(--card-space); }
+  .report-archive, #paper-content, .paper-status, .paper-linked-fill { margin-inline: var(--section-space); }
+  .paper-wallets { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
+  .paper-wallet, .stock-row { padding: var(--card-space); }
+  .paper-section-title { margin-block: var(--section-space) 12px; }
+  .mind-reader { padding: var(--card-space); }
+  .mind-tools .workspace-actions { gap: var(--control-gap); }
+  .library-skills { grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr)); }
+  .library-skill { display: flex; flex-direction: column; padding: var(--card-space); }
+  .library-skill-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .library-actions { margin-block-start: auto; padding-block-start: 12px; border-block-start: 1px solid var(--border); }
+  .settings-section { margin: 0 var(--section-space) var(--section-space); padding: var(--card-space); }
+  .agent-fields, .skill-import-forms, .agent-blocks { gap: var(--card-space); }
+
+  @container desk (min-width: 800px) {
+    .settings-section[aria-labelledby='model-settings-title'] {
+      display: grid;
+      grid-template-columns: minmax(12rem, 1fr) minmax(0, 2fr);
+      align-items: start;
+      gap: var(--section-space);
+    }
+    #model-form { margin: 0; max-width: none; }
+  }
+
   .dock-header {
     display: grid;
     gap: var(--control-gap);

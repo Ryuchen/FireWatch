@@ -16,15 +16,17 @@
 .brief-headline, .brief-stock-head, .brief-stock-tags { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .brief-headline h3 { font-size: 22px; line-height: 1.25; }
 .brief-report-head .brief-metrics { margin-block-start: 5px; }
-.brief-output small { color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.brief-output small, #station-risk-output small { color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .brief-section { border-top: 1px solid var(--border); padding-top: 15px; margin-top: 18px; }
 .brief-section h4 { margin: 0 0 10px; font-size: 16px; }
-.brief-section h5 { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.portfolio-risk { margin-block-start: 14px; padding-block-start: 14px; border-block-start: 1px solid var(--border); }
+.portfolio-risk > h3 { margin: 0 0 8px; font-size: 15px; }
+#station-risk-stamp:not(:empty) { margin-block: 0 10px; }
+.brief-section h5, #station-risk-output h4 { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .brief-note { color: var(--muted); font-size: 13px; margin-block: 7px; line-height: 1.55; }
-.brief-board-list, .brief-observation-list, .brief-risk-list, .brief-trade-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.brief-board-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-bottom: 8px; }
-.brief-board-list > * { display: grid; align-content: start; gap: 6px; background: var(--inset); border: 1px solid var(--border); padding: 12px; min-width: 0; }
-.brief-board-list > li > .market-number { font-size: 24px; font-weight: 650; line-height: 1.15; }
+.brief-wallet-list, .brief-observation-list, .brief-risk-list, .brief-trade-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.brief-wallet-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-bottom: 8px; }
+.brief-wallet-list > * { display: grid; align-content: start; gap: 6px; background: var(--inset); border: 1px solid var(--border); padding: 12px; min-width: 0; }
 .brief-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr)); gap: 6px 9px; margin: 0; }
 .brief-metrics dt { color: var(--muted); line-height: 1.35; font-size: 11px; }
 .brief-metrics dd { margin: 3px 0 0; font-weight: 650; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }

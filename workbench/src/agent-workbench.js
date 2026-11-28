@@ -24,12 +24,46 @@ function feedback(id, message, error = false) {
 
 function createAgentEditor(el, onAgent) {
   const form = $('agent-editor');
+  const reader = $('agent-reader'), edit = $('agent-edit'), cancel = $('agent-cancel');
   const save = $('agent-save');
   const reset = $('agent-reset');
   const reload = $('agent-reload');
   const name = $('agent-name'), importer = $('agent-import-file');
   const fields = new Map();
-  let configuration, loading;
+  let configuration, busy = false;
+
+  function lock(value) {
+    busy = value;
+    reload.disabled = cancel.disabled = name.disabled = value;
+    edit.disabled = save.disabled = reset.disabled = importer.disabled = value || !configuration;
+    for (const block of form.querySelectorAll('fieldset')) block.disabled = value;
+  }
+
+  function blockTitle(node, block) {
+    node.append(el('span', 'agent-letter', block.letter), el('strong', '', block.label),
+      el('span', 'agent-block-title', block.title));
+    return node;
+  }
+
+  function showSaved() {
+    const blocks = el('div', 'agent-blocks');
+    for (const block of configuration.blocks) {
+      const section = el('section', 'agent-block agent-read-block');
+      const list = el('dl', 'agent-fields');
+      for (const field of block.fields) {
+        const pair = el('div');
+        pair.append(el('dt', '', field.label), el('dd', '', configuration.prompt[block.id][field.id]));
+        list.append(pair);
+      }
+      section.append(blockTitle(el('h3'), block), list);
+      blocks.append(section);
+    }
+    reader.replaceChildren(el('p', 'agent-read-name', 'Agent 名称 · ' + configuration.name), blocks);
+    reader.hidden = edit.hidden = false;
+    form.hidden = true;
+    fields.clear();
+    $('agent-blocks').replaceChildren();
+  }
 
   function apply(data) {
     name.value = data.name;
@@ -48,9 +82,7 @@ function createAgentEditor(el, onAgent) {
     fields.clear();
     $('agent-blocks').replaceChildren(...data.blocks.map((block) => {
       const group = el('fieldset', 'agent-block');
-      const legend = el('legend');
-      legend.append(el('span', 'agent-letter', block.letter), el('strong', '', block.label),
-        el('span', 'agent-block-title', block.title));
+      const legend = blockTitle(el('legend'), block);
       const controls = el('div', 'agent-fields');
       for (const field of block.fields) {
         const name = block.id + '.' + field.id;
@@ -72,14 +104,12 @@ function createAgentEditor(el, onAgent) {
   }
 
   async function load(force = false) {
-    if (loading || configuration && !force) return;
-    loading = true;
-    reload.disabled = save.disabled = reset.disabled = importer.disabled = true;
+    if (busy || configuration && !force) return;
+    lock(true);
     feedback('agent-feedback', '正在读取 Agent Prompt…');
     try {
       configuration = await request('prompt');
-      build(configuration);
-      apply(configuration);
+      showSaved();
       onAgent(configuration);
       reload.hidden = true;
       feedback('agent-feedback', '');
@@ -87,10 +117,26 @@ function createAgentEditor(el, onAgent) {
       feedback('agent-feedback', error.message, true);
       reload.hidden = false;
     } finally {
-      reload.disabled = loading = false;
-      save.disabled = reset.disabled = importer.disabled = !configuration;
+      lock(false);
+      if (force && reload.hidden) edit.focus();
     }
   }
+
+  edit.addEventListener('click', () => {
+    build(configuration);
+    apply(configuration);
+    form.hidden = false;
+    reader.hidden = edit.hidden = true;
+    feedback('agent-feedback', '');
+    name.focus();
+  });
+  cancel.addEventListener('click', () => {
+    showSaved();
+    name.removeAttribute('aria-invalid');
+    name.removeAttribute('aria-describedby');
+    if (reload.hidden) feedback('agent-feedback', '');
+    edit.focus();
+  });
 
   form.addEventListener('input', (event) => {
     if (event.target.tagName !== 'TEXTAREA' && event.target !== name) return;
@@ -100,16 +146,14 @@ function createAgentEditor(el, onAgent) {
   });
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (save.disabled) return;
+    if (busy || form.hidden) return;
     const prompt = {};
     for (const [group, key, input] of fields.values()) (prompt[group] ??= {})[key] = input.value;
-    const blocks = form.querySelectorAll('fieldset');
-    for (const block of blocks) block.disabled = true;
-    save.disabled = reset.disabled = importer.disabled = true;
+    lock(true);
     feedback('agent-feedback', '正在保存…');
     try {
       configuration = await request('prompt', 'PUT', {revision: configuration.revision, name: name.value, prompt});
-      apply(configuration);
+      showSaved();
       onAgent(configuration);
       reload.hidden = true;
       feedback('agent-feedback', 'Agent Prompt 已保存。');
@@ -118,15 +162,14 @@ function createAgentEditor(el, onAgent) {
       if (error.status === 409) reload.hidden = false;
       const field = error.field === 'name' ? name : fields.get(error.field)?.[2];
       if (field) {
-        const group = field.closest('fieldset');
-        if (group) group.disabled = false;
+        lock(false);
         field.setAttribute('aria-invalid', 'true');
         field.setAttribute('aria-describedby', 'agent-feedback');
         field.focus();
       }
     } finally {
-      for (const block of blocks) block.disabled = false;
-      save.disabled = reset.disabled = importer.disabled = false;
+      lock(false);
+      if (form.hidden) edit.focus();
     }
   });
   reset.addEventListener('click', () => {
@@ -136,7 +179,7 @@ function createAgentEditor(el, onAgent) {
   importer.addEventListener('change', async () => {
     const file = importer.files[0];
     if (!file) return;
-    importer.disabled = save.disabled = reset.disabled = true;
+    lock(true);
     try {
       if (file.size > 24000) throw new Error('Agent 文件不能超过 24 KB。');
       const draft = await request('prompt/import', 'POST', {document: await file.text()});
@@ -145,7 +188,7 @@ function createAgentEditor(el, onAgent) {
     } catch (error) { feedback('agent-feedback', error.message, true); }
     finally {
       importer.value = '';
-      importer.disabled = save.disabled = reset.disabled = false;
+      lock(false);
     }
   });
   reload.addEventListener('click', () => load(true));
