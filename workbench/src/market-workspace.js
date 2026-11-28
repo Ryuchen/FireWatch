@@ -240,7 +240,7 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
 }
 
 export function createStockDetail({workspace, account, quotes, catalog, preferredName, el, button, renderIcons,
-  openReport, addWatch, openMind, openResearch, openTrade, paperPosition}) {
+  openReport, addWatch, openMind, openResearch, openChanResearch, openTrade, paperPosition}) {
   const history = $('detail-history');
   let windowRows = [];
   const company = createCompanyTabs({el, button, table, load: fetchMarket, onDisclosures: showDisclosures});
@@ -249,7 +249,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     company.setMarketWindow(rows[0].time.slice(0, 10), rows.at(-1).time.slice(0, 10));
     $('detail-history-caption').textContent = `当前窗口 · 最近 ${Math.min(rows.length, 30)} 条`;
     if (history.open) renderHistory();
-  });
+  }, openChanResearch);
   let symbol, period = 'day', chartLoad, disclosureLoad, books, metricNodes = new Map();
   const metricSets = [
     ['detail-snapshot', [['开盘','open',price], ['最高','high',price], ['最低','low',price], ['昨收','previous_close',price],

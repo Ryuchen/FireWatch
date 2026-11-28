@@ -14,7 +14,11 @@ export async function stationRequest(owner, path, {method = 'GET', body, signal,
     signal: signal ?? AbortSignal.timeout(12000), ...(body ? {body: JSON.stringify(body)} : {}),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '观测台请求未完成。');
+  if (!response.ok) {
+    const error = new Error(typeof data.detail === 'string' ? data.detail : '观测台请求未完成。');
+    error.status = response.status;
+    throw error;
+  }
   return data;
 }
 

@@ -87,6 +87,8 @@ export function loadWorkspace(storage) {
       .map((stock) => ({...stock, sector: stock.sector ?? ''})),
     mapStocks: Array.isArray(account.mapStocks) ? account.mapStocks.filter((item) => typeof item === 'string') : [],
     mapBranches: Array.isArray(account.mapBranches) ? account.mapBranches : [],
+    mapPositions: Object.fromEntries(Object.entries(account.mapPositions ?? {}).filter(([, point]) =>
+      Number.isFinite(point?.x) && Number.isFinite(point?.y))),
     portfolios: loadPortfolios(account.portfolios),
   })) : initial;
   const active = accounts.find((account) => account.id === book?.active)?.id ?? accounts[0].id;

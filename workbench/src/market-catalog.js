@@ -16,12 +16,14 @@ async function request(path, {params, body, signal} = {}) {
   return result;
 }
 
-export function createMarketCatalog({account, el, option, button, persist, openStock, openPool, research, changed, quotes, priceText, changeText, changeSign}) {
+export function createMarketCatalog({account, el, option, button, persist, openStock, openPool, research, researchCatalog, changed, quotes, priceText, changeText, changeSign}) {
   const filters = $('universe-filters').elements;
   const catalog = $('universe-view'), portfolio = $('portfolio-view');
   const selected = new Map(), quoteCells = new Map();
   let active, owner, mode = 'securities', board, offset = 0, search, requestId = 0, refreshId = 0, statusRequest, detailId = 0, pending = false;
-  let lastCoverage;
+  let lastCoverage, displayed;
+  const researchButton = $('universe-research');
+  researchButton.addEventListener('click', () => { if (displayed) researchCatalog(displayed); });
   const groups = () => account().portfolios ?? [];
   const current = () => groups().find((item) => item.id === selected.get(account().id)) ?? groups()[0];
 
@@ -170,6 +172,8 @@ export function createMarketCatalog({account, el, option, button, persist, openS
   }
 
   async function loadRows() {
+    displayed = null;
+    researchButton.disabled = true;
     search?.abort();
     search = new AbortController();
     const id = ++requestId, listingBoards = mode === 'boards', market = filters.market.value, q = filters.q.value.trim();
@@ -191,6 +195,10 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     try {
       const data = await request(mode, {params, signal: AbortSignal.any([search.signal, AbortSignal.timeout(10000)])});
       if (id !== requestId) return;
+      if (!listingBoards && data.rows.length) {
+        displayed = {title: board?.name ?? '市场目录 · 当前页证券', symbols: data.rows.map(({symbol}) => symbol), total: data.total};
+        researchButton.disabled = false;
+      }
       const rows = data.rows.map((item) => {
         const row = el('tr');
         if (listingBoards) {

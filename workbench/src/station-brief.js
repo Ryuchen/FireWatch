@@ -11,7 +11,8 @@ const historyClock = new Intl.DateTimeFormat('zh-CN', {timeStyle: 'medium', time
 const money = (cents) => cents == null ? '—' : number(cents / 100);
 const signedMoney = (cents) => cents == null ? '—' : (cents > 0 ? '+' : '') + money(cents);
 
-export function createStationBrief({workspace, account, el, button, option, preferredName, openStock, openMind, openFill}) {
+export function createStationBrief({workspace, account, el, button, option, preferredName, openStock, openMind, openFill, openResearch,
+  runtime, refreshRuntime}) {
   const form = $('station-brief-form');
   const output = $('station-brief-output');
   const status = $('station-brief-status');
@@ -64,6 +65,8 @@ export function createStationBrief({workspace, account, el, button, option, pref
     title.tabIndex = -1;
     const headline = el('div', 'brief-headline');
     headline.append(title, el('span', 'card-chip', report.origin === 'scheduled' ? '定时生成' : '手动生成'));
+    const symbols = [...new Set(report.observations.filter((row) => row.watch || row.boards?.length).map((row) => row.symbol))].slice(0, 6);
+    if (symbols.length) headline.append(button('复核本次观测', 'button', 'messages-square', () => openResearch(report, symbols)));
     const stamp = el('time', 'card-meta', `${runTime(report.generated_at)} 上海时间`);
     if (runTime(report.generated_at)) stamp.dateTime = new Date(report.generated_at).toISOString();
     const dates = Object.entries(report.market_dates).map(([key, value]) => [(marketNames[key] ?? key) + '收盘', value.date || '暂无数据']);
@@ -296,7 +299,8 @@ export function createStationBrief({workspace, account, el, button, option, pref
     const title = reportHead(report, fragment);
     if (report.model?.status === 'done') {
       const section = block('模型行情解读', fragment);
-      section.append(el('small', 'market-caption', report.model.name), el('p', 'brief-narrative', report.model.text));
+      section.append(el('small', 'market-caption', [report.model.agent?.name, report.model.name].filter(Boolean).join(' · ')),
+        el('p', 'brief-narrative', report.model.text));
     } else if (report.model?.status && report.model.status !== 'off') {
       fragment.append(el('p', 'brief-note', {
         no_data: '本次没有可供模型补充的公开行情。',
@@ -422,6 +426,14 @@ export function createStationBrief({workspace, account, el, button, option, pref
     refresh();
     const kind = event.submitter?.value;
     if (!Object.hasOwn(titles, kind)) return;
+    const useModel = modelAvailable && form.elements.model.checked;
+    const route = useModel ? runtime() : null;
+    if (useModel && !route) {
+      status.dataset.error = 'true';
+      status.textContent = '研究运行环境尚未读取，请稍后重试。';
+      void refreshRuntime();
+      return;
+    }
     const current = account();
     const task = new AbortController();
     active = task;
@@ -434,7 +446,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
         method: 'POST',
         signal: AbortSignal.any([task.signal, AbortSignal.timeout(60000)]),
         body: {kind, watch: current.stocks.map(({symbol}) => symbol), boards: boardScope(board),
-          daily: workspace.sources.daily, model: modelAvailable && form.elements.model.checked},
+          daily: workspace.sources.daily, model: useModel, ...(route ? {expected_runtime: route} : {})},
       });
       if (active !== task || account().id !== current.id) return;
       detailTask = null;
@@ -446,6 +458,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       if (document.activeElement === event.submitter) heading?.focus();
     } catch (error) {
       if (active !== task || task.signal.aborted) return;
+      if (error.status === 409) void refreshRuntime();
       status.dataset.error = 'true';
       status.textContent = error.name === 'TimeoutError' ? '取数超时，请重试。'
         : error instanceof TypeError ? '无法连接观测台服务，请检查本地后端。' : error.message;
@@ -469,6 +482,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       modelAvailable = Boolean(config?.model && config.id !== 'rules');
       $('station-model-control').hidden = $('station-model-note').hidden = !modelAvailable;
       if (!modelAvailable) form.elements.model.checked = false;
+      else $('station-model-note').textContent = `发送所选标的和公开行情至 ${config.name}。模拟持仓、盈亏与成交留在本机。`;
     },
   };
 }

@@ -7,12 +7,14 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
-from firewatch_models import LOCAL_HOST
+from firewatch_models import LOCAL_HOST, PRESETS
 from firewatch_tracking import body_for
 
 router = APIRouter(prefix="/api/agent")
 TEMPLATE = Path(__file__).resolve().parents[1] / "Agent.md"
 LIMIT = 520
+DEFAULT_NAME = "FireWatch Agent"
+PORTABLE_FORMAT = "firewatch-agent"
 BLOCKS = (
     ("background", "B", "Background", "背景", (("context", "研究场景"), ("evidence", "可用证据"))),
     ("role", "R", "Role", "角色", (("identity", "研究职责"), ("boundaries", "行为边界"))),
@@ -52,20 +54,54 @@ def section_heading(letter, title):
     return f"## {letter} — {title}"
 
 
-def read_template():
-    document = TEMPLATE.read_text(encoding="utf-8")
+def agent_name(value):
+    name = value.strip() if isinstance(value, str) else ""
+    if not 1 <= len(name) <= 60 or CONTROLS.search(name) or any(ch in name for ch in "\n\t"):
+        raise AgentValidation("Agent 名称须填写 1 至 60 字。", "name")
+    return name
+
+
+def read_agent_document(document):
     parts = re.split(r"(?m)^(## [^\n]+)$", document)
-    sections = dict(zip(parts[1::2], parts[2::2], strict=True))
+    heading = re.fullmatch(r"# ([^\n]+)\s*", parts[0].strip())
+    expected = [section_heading(letter, title) for _, letter, title, _, _ in BLOCKS]
+    if not heading or parts[1::2] != expected:
+        raise AgentValidation("请导入 FireWatch 导出的 BROKE Agent.md，或使用 Agent.json。")
+    sections = dict(zip(expected, parts[2::2], strict=True))
     result = {}
     for group, letter, title, _, fields in BLOCKS:
         chunks = re.split(r"(?m)^### ([^\n]+)$", sections[section_heading(letter, title)])
+        if chunks[0].strip() or chunks[1::2] != [label for _, label in fields]:
+            raise AgentValidation("Agent.md 区块标题或字段不完整。")
         paragraphs = dict(zip(chunks[1::2], chunks[2::2], strict=True))
         result[group] = {key: paragraphs[label] for key, label in fields}
-    return validate_prompt(result)
+    return agent_name(heading[1]), validate_prompt(result)
 
 
-def format_prompt(prompt):
-    parts = ["# FireWatch Agent"]
+def read_template():
+    return read_agent_document(TEMPLATE.read_text(encoding="utf-8"))[1]
+
+
+def import_agent(document):
+    if not isinstance(document, str) or not document.strip() or len(document) > 24000:
+        raise AgentValidation("请选择有效的 Agent.md 或 Agent.json 文件。")
+    document = document.removeprefix("\ufeff").replace("\r\n", "\n").strip()
+    if document.startswith("# "):
+        name, prompt = read_agent_document(document)
+    else:
+        try:
+            data = json.loads(document)
+        except (ValueError, RecursionError) as exc:
+            raise AgentValidation("无法读取 Agent 文件。") from exc
+        if (not isinstance(data, dict) or data.keys() != {"format", "version", "name", "prompt"}
+                or data["format"] != PORTABLE_FORMAT or type(data["version"]) is not int or data["version"] != 1):
+            raise AgentValidation("Agent.json 的格式或版本不受支持。")
+        name, prompt = agent_name(data["name"]), validate_prompt(data["prompt"])
+    return {"name": name, "prompt": prompt}
+
+
+def format_prompt(prompt, name=DEFAULT_NAME):
+    parts = ["# " + name]
     for group, letter, title, _, fields in BLOCKS:
         parts.append(section_heading(letter, title))
         for key, label in fields:
@@ -80,36 +116,47 @@ class AgentSettings:
         with db:
             db.execute("""CREATE TABLE IF NOT EXISTS agent_settings (
                 singleton INTEGER PRIMARY KEY CHECK(singleton=1),
-                revision INTEGER NOT NULL, prompt TEXT NOT NULL)""")
+                revision INTEGER NOT NULL, prompt TEXT NOT NULL, name TEXT NOT NULL DEFAULT 'FireWatch Agent')""")
+            if "name" not in {row[1] for row in db.execute("PRAGMA table_info(agent_settings)")}:
+                db.execute("ALTER TABLE agent_settings ADD COLUMN name TEXT NOT NULL DEFAULT 'FireWatch Agent'")
 
     def saved(self):
-        row = self.db.execute("SELECT revision,prompt FROM agent_settings WHERE singleton=1").fetchone()
-        return (row[0], json.loads(row[1])) if row else (0, self.default)
+        row = self.db.execute("SELECT revision,prompt,name FROM agent_settings WHERE singleton=1").fetchone()
+        return (row[0], json.loads(row[1]), row[2]) if row else (0, self.default, DEFAULT_NAME)
 
     def public(self):
-        revision, prompt = self.saved()
-        return {"revision": revision, "prompt": prompt, "default": self.default, "limit": LIMIT,
+        revision, prompt, name = self.saved()
+        return {"revision": revision, "name": name, "default_name": DEFAULT_NAME, "prompt": prompt, "default": self.default, "limit": LIMIT,
                 "blocks": [{"id": group, "letter": letter, "title": title, "label": label,
                             "fields": [{"id": key, "label": name} for key, name in fields]}
                            for group, letter, title, label, fields in BLOCKS]}
 
     def save(self, payload):
         revision = payload.get("revision")
-        if payload.keys() != {"revision", "prompt"} or type(revision) is not int or not 0 <= revision < 2 ** 63 - 1:
+        if payload.keys() not in ({"revision", "prompt"}, {"revision", "prompt", "name"}) or type(revision) is not int or not 0 <= revision < 2 ** 63 - 1:
             raise AgentValidation("配置版本无效，请重新加载编辑器。")
         prompt = validate_prompt(payload["prompt"])
+        name = agent_name(payload["name"]) if "name" in payload else self.saved()[2]
         value = json.dumps(prompt, ensure_ascii=False)
         with self.db:
-            self.db.execute("INSERT OR IGNORE INTO agent_settings VALUES(1,0,?)",
+            self.db.execute("INSERT OR IGNORE INTO agent_settings(singleton,revision,prompt) VALUES(1,0,?)",
                             (json.dumps(self.default, ensure_ascii=False),))
-            updated = self.db.execute("UPDATE agent_settings SET revision=revision+1,prompt=? WHERE singleton=1 AND revision=?",
-                                      (value, revision)).rowcount
+            updated = self.db.execute("UPDATE agent_settings SET revision=revision+1,prompt=?,name=? WHERE singleton=1 AND revision=?",
+                                      (value, name, revision)).rowcount
             if not updated:
                 raise HTTPException(409, "配置已在其他窗口更新。请重新打开设置以读取最新版本。")
         return self.public()
 
     def instructions(self):
-        return format_prompt(self.saved()[1])
+        return self.snapshot()[1]
+
+    def snapshot(self):
+        revision, prompt, name = self.saved()
+        return {"name": name, "revision": revision}, format_prompt(prompt, name)
+
+    def portable(self):
+        _, prompt, name = self.saved()
+        return {"format": PORTABLE_FORMAT, "version": 1, "name": name, "prompt": prompt}
 
 
 def local_workbench(request):
@@ -123,6 +170,14 @@ def local_workbench(request):
 @router.get("/prompt")
 async def get_prompt(request: Request):
     return local_workbench(request).agent_settings.public()
+
+
+@router.get("/runtime")
+async def get_runtime(request: Request):
+    state = local_workbench(request)
+    agent, _ = state.agent_settings.snapshot()
+    config = state.model_settings.current()
+    return {"agent": agent, "route": config.route(agent), "provider_name": PRESETS[config.provider]["name"]}
 
 
 @router.put("/prompt")
@@ -139,3 +194,20 @@ async def download_prompt(request: Request):
     prompt = local_workbench(request).agent_settings.instructions()
     return PlainTextResponse(prompt, media_type="text/markdown",
                              headers={"Content-Disposition": 'attachment; filename="Agent.md"', "Cache-Control": "no-store"})
+
+
+@router.get("/Agent.json")
+async def download_agent_json(request: Request):
+    content = local_workbench(request).agent_settings.portable()
+    return PlainTextResponse(json.dumps(content, ensure_ascii=False, indent=2) + "\n", media_type="application/json",
+                             headers={"Content-Disposition": 'attachment; filename="Agent.json"', "Cache-Control": "no-store"})
+
+
+@router.post("/prompt/import")
+async def preview_agent_import(request: Request):
+    local_workbench(request)
+    payload = await body_for(request, "Agent 文件", max_bytes=64000)
+    try:
+        return import_agent(payload.get("document") if payload.keys() == {"document"} else None)
+    except AgentValidation as exc:
+        raise HTTPException(422, {"message": str(exc), "field": exc.field}) from exc

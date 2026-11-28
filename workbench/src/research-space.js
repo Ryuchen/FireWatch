@@ -27,7 +27,7 @@ function fileDownload(run) {
 }
 
 export function createResearchSpace({workspace, catalog, el, option, persist, openConversation, showEvidence, revealEvidence,
-  setTrackingSource, openMind, openStock, openSector, addWatch, stockName}) {
+  setTrackingSource, openMind, openStock, openSector, addWatch, stockName, reviewReport}) {
   const table = $('candidate-table');
   const tbody = $('research-rows');
   let current;
@@ -361,7 +361,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     $('research-run').value = turn.id;
     $('research-question').textContent = question;
     $('research-run-meta').textContent = [turn.reportFile ? '导入 Markdown' : turn.skill?.name ?? '对话研究',
-      turn.skill?.version ? 'v' + turn.skill.version : '', turn.model?.id, currentDate]
+      turn.skill?.version ? 'v' + turn.skill.version : '', turn.agent?.name, turn.model?.id, currentDate]
       .filter(Boolean).join(' · ');
     $('research-run-scope').textContent = [turn.scope, turn.reportFile, turn.datasetName ? '导入 · ' + turn.datasetName : '',
       turn.trackingState ? '跟踪状态 ' + turn.trackingState : ''].filter(Boolean).join(' · ');
@@ -426,6 +426,12 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
   $('research-mind').addEventListener('click', () => { if (current) openMind(current); });
   $('research-start').addEventListener('click', () => openConversation());
   $('research-export').addEventListener('click', () => { if (current) fileDownload(current); });
+  $('research-agent-review').addEventListener('click', () => {
+    if (!current) return;
+    const {turn, question} = current;
+    reviewReport({title: question, text: turn.content ?? '',
+      symbols: currentArchive?.symbols ?? turn.resolvedSymbols ?? turn.records?.map(({symbol}) => symbol) ?? []});
+  });
   $('research-import').addEventListener('click', () => $('research-file').click());
   $('research-file').addEventListener('change', importFile);
   for (const control of [sectorFilter, stockFilter]) control.addEventListener('change', () => refresh());

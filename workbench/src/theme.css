@@ -262,3 +262,21 @@ input:not([type='checkbox'],[type='radio'],[type='range']), textarea,
 dialog { border-radius: var(--card-radius); box-shadow: var(--shadow-floating); }
 dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
 .notice { border-radius: 12px; box-shadow: var(--shadow-floating); }
+
+@media (min-width: 681px) {
+  .shell {
+    --card-space: 16px;
+    --control-gap: 8px;
+  }
+  .dock-header {
+    display: grid;
+    gap: var(--control-gap);
+    padding: 12px var(--card-space) 0;
+    max-height: 42dvh;
+    overflow-y: auto;
+  }
+  .research-header, .dock-account, .dock-view { padding: 0; }
+  .dock-runtime { gap: var(--control-gap); }
+  .thread-group { margin: 0; }
+  .chat-caption, .conversation, .evidence-pane, .research-dock .composer-area { padding-inline: var(--card-space); }
+}

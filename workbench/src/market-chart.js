@@ -1,7 +1,7 @@
 import {percent, price, quantity} from './market-state.js';
 import {latestWindow, panWindow, resizeWindow, zoomWindow} from './chart-window.js';
 import {priceStudies, lowerStudy} from './chart-indicators.js';
-import {chanStructure} from './chart-chan.js';
+import {chanLayerNames, chanStructure, chanWindow} from './chart-chan.js';
 import {createChartAnnotations} from './chart-annotations.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,18 +22,19 @@ function prepare(canvas, ctx) {
   return {width, height};
 }
 
-export function createMarketChart(canvas, range, readout, onWindow) {
+export function createMarketChart(canvas, range, readout, onWindow, onChanResearch) {
   const ctx = canvas.getContext('2d');
   const overview = $('detail-overview-canvas'), overviewCtx = overview.getContext('2d');
   const controls = $('detail-window-controls'), inspectControls = $('detail-chart-inspect');
   const navigator = $('detail-navigator'), brush = $('detail-brush');
   const preset = $('detail-window'), zoomIn = $('detail-zoom-in'), zoomOut = $('detail-zoom-out');
   const studyControls = $('detail-chart-tools'), mainStudy = $('detail-main-study'), lowerSelect = $('detail-lower-study');
-  const chanToggle = $('detail-chan'), chanNotes = $('detail-chan-notes'), legend = $('detail-study-legend');
+  const chanControls = [...document.querySelectorAll('[data-chan-layer]')], chanResearch = $('detail-chan-research');
+  const chanNotes = $('detail-chan-notes'), legend = $('detail-study-legend');
   const handles = [...brush.querySelectorAll('[data-edge]')];
   const font = '11px ' + getComputedStyle(canvas).fontFamily;
   let full = [], rows = [], line = false, reference, selected = 0;
-  let overlays = [], lower = {lines: []}, chan, barIndexes = new Map(), legendNodes = [];
+  let overlays = [], lower = {lines: []}, chan, chartData, chanContext, layers = new Set(), barIndexes = new Map(), legendNodes = [];
   let view = latestWindow(0, 0), presetSize = Number(preset.value), dimensions, drag;
   let wheelDistance = 0, zoomDistance = 0;
   let colors, accent;
@@ -57,23 +58,24 @@ export function createMarketChart(canvas, range, readout, onWindow) {
     ctx.fillStyle = colors.fill;
     ctx.strokeStyle = accent[1];
     ctx.setLineDash([4, 4]);
-    for (const band of chan.zones) {
+    for (const band of layers.has('zones') ? chan.zones : []) {
       if (!overlapping(band.start, band.end)) continue;
       const left = x(band.start - view.start), width = x(band.end - view.start) - left;
       const top = y(band.high), height = y(band.low) - top;
       ctx.fillRect(left, top, width, height);
       ctx.strokeRect(left, top, width, height);
     }
-    for (const [marks, color, width, dashed] of [[chan.strokes, accent[1], 1.4, []], [chan.segments, accent[2], 2.1, [7, 4]]]) {
+    for (const [key, color, width, dashed] of [['strokes', accent[1], 1.4, []], ['segments', accent[2], 2.1, [7, 4]]]) {
+      if (!layers.has(key)) continue;
       ctx.strokeStyle = color;
       ctx.lineWidth = width;
       ctx.setLineDash(dashed);
-      for (const {from, to} of marks) {
+      for (const {from, to} of chan[key]) {
         if (overlapping(from.index, to.index)) stroke(x(from.index - view.start), y(from.price), x(to.index - view.start), y(to.price));
       }
     }
     ctx.fillStyle = accent[2];
-    for (const point of chan.fractals) {
+    for (const point of layers.has('fractals') ? chan.fractals : []) {
       if (!overlapping(point.index, point.index)) continue;
       const px = x(point.index - view.start), py = y(point.price);
       const side = point.kind === 'top' ? -1 : 1;
@@ -133,8 +135,10 @@ export function createMarketChart(canvas, range, readout, onWindow) {
     const low = Math.min(...values), high = Math.max(...values);
     const padding = Math.max(high - low, high * .02, .001) * .09;
     const min = low - padding, max = high + padding;
-    dimensions = {left, right, top, bottom, min, max, step, rows};
     const y = (value) => top + (max - value) / (max - min) * (bottom - top);
+    const xAt = (time) => x(barIndexes.get(time) - view.start);
+    dimensions = {left, right, top, bottom, min, max, step, rows,
+      project: (time, price) => ({x: xAt(time), y: y(price)})};
     const peak = Math.max(1, ...rows.map((row) => row.volume ?? 0));
     const candle = Math.min(12, Math.max(1, step * .63));
 
@@ -192,8 +196,8 @@ export function createMarketChart(canvas, range, readout, onWindow) {
       ctx.fillText(quantity(peak), right + 7, paneTop + 4);
     } else drawStudyPane(left, right, paneTop, paneBottom, x, candle, trace);
     ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
-    if (chan) showChan(x, y);
-    annotations.draw(ctx, (time) => x(barIndexes.get(time) - view.start), y, dimensions, colors.annotation, colors.fill);
+    if (chan && layers.size) showChan(x, y);
+    annotations.draw(ctx, xAt, y, dimensions, colors.annotation, colors.fill);
     ctx.restore();
     ctx.fillStyle = colors.text;
     for (const [index, alignment] of [[0, 'left'], [rows.length - 1, 'right']]) {
@@ -229,20 +233,19 @@ export function createMarketChart(canvas, range, readout, onWindow) {
   }
 
   function summarizeChan() {
-    if (!chan) return;
-    const visible = (start, end) => end >= view.start && start < view.end;
-    const count = (paths) => paths.filter(({from, to}) => visible(from.index, to.index)).length;
-    $('detail-chan-summary').textContent = `${chan.fractals.filter(({index}) => visible(index, index)).length} 个分型 · `
-      + `${count(chan.strokes)} 笔 · ${count(chan.segments)} 段候选 · `
-      + `${chan.zones.filter(({start, end}) => visible(start, end)).length} 个笔级重叠区`;
+    chanContext = chan && layers.size && rows.length ? chanWindow(chan, layers, chartData, view) : null;
+    chanResearch.disabled = !chanContext;
+    $('detail-chan-summary').textContent = !chanContext ? '' : Object.entries(chanContext.layers)
+      .map(([key, {count}]) => chanLayerNames[key] + ' ' + count).join(' · ');
   }
 
   function refreshStudies() {
     const enabled = full.length > 0 && !line;
     overlays = enabled ? priceStudies(full, mainStudy.value) : [];
     lower = enabled ? lowerStudy(full, lowerSelect.value) : {lines: []};
-    chan = enabled && chanToggle.checked ? chan ?? chanStructure(full) : null;
-    chanNotes.hidden = !chan;
+    layers = new Set(chanControls.filter((control) => control.checked).map((control) => control.dataset.chanLayer));
+    if (enabled && layers.size && !chan) chan = chanStructure(full);
+    chanNotes.hidden = !enabled || !layers.size;
     canvas.dataset.technical = String(enabled && lowerSelect.value !== 'vol');
     legendNodes = [];
     const add = (study, index, format, prefix = '') => {
@@ -436,7 +439,8 @@ export function createMarketChart(canvas, range, readout, onWindow) {
   zoomIn.addEventListener('click', () => refreshWindow(zoomWindow(full.length, view, .8)));
   zoomOut.addEventListener('click', () => refreshWindow(zoomWindow(full.length, view, 1.25)));
   range.addEventListener('input', () => inspect(Number(range.value)));
-  for (const control of [mainStudy, lowerSelect, chanToggle]) control.addEventListener('change', refreshStudies);
+  for (const control of [mainStudy, lowerSelect, ...chanControls]) control.addEventListener('change', refreshStudies);
+  chanResearch.addEventListener('click', () => { if (chanContext) onChanResearch(chanContext); });
   new ResizeObserver(draw).observe(canvas);
   new ResizeObserver(drawOverview).observe(overview);
   readPalette();
@@ -444,6 +448,7 @@ export function createMarketChart(canvas, range, readout, onWindow) {
   document.fonts.load(font, '0123456789.,-%:').then(draw, () => {});
 
   return {update(data) {
+    chartData = data;
     full = data?.rows ?? [];
     line = data?.period === 'line';
     reference = data?.previous_close;
@@ -454,7 +459,7 @@ export function createMarketChart(canvas, range, readout, onWindow) {
     selected = wheelDistance = zoomDistance = 0;
     controls.hidden = inspectControls.hidden = !full.length;
     studyControls.hidden = !full.length || line;
-    annotations.reset(full.length ? data : undefined);
+    annotations.reset(full.length ? data : undefined, barIndexes);
     refreshStudies();
     canvas.tabIndex = full.length ? 0 : -1;
     if (full.length) {
