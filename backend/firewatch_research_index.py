@@ -93,6 +93,12 @@ class ReportIndex:
         return [self.items[key] for key in ids]
 
 
+def without_references(message, refs):
+    for ref in refs:
+        message = message.replace(f"《{ref['title']}》[[report:{ref['id']}]]", "")
+    return TOKEN.sub("", message).strip()
+
+
 def bibliography(rows, zh=True):
     if not rows:
         return ""

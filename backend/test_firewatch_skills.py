@@ -244,9 +244,12 @@ class ResearchSkillTests(unittest.TestCase):
         payload = {"dataset": data, "question": "/选股 比较 002815、002463，复盘资金与连板",
                    "plan": {"criteria": {"min_rvol": 1.5}}}
         with TestClient(app) as client, patch("firewatch_chat.Research.evidence", side_effect=AssertionError):
+            ref = next(iter(app.state.report_index.items.values()))
+            payload["question"] += f" 《{ref['title']}》[[report:{ref['id']}]]"
             response = client.post("/api/research/screening", json=payload)
             self.assertEqual(response.status_code, 200, response.text)
             result = response.json()
+            self.assertIn(ref["url"], result["report"])
             self.assertEqual(result["scope"], "指定标的 · 导入文件")
             self.assertIn(f"最近可核验日线 {days[-2]}", result["report"])
             self.assertIn("确认放量收盘突破", result["report"])

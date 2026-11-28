@@ -8,7 +8,7 @@ from datetime import datetime, time
 from time import monotonic
 
 import httpx
-from firewatch_research_index import TOKEN, bibliography
+from firewatch_research_index import bibliography, without_references
 from firewatch_models import model_client, stream_model
 from fastapi import WebSocket, WebSocketDisconnect
 from firewatch_plan import apply_depth, parse_plan
@@ -459,9 +459,7 @@ def register_chat(app, quote_lookup=None):
                         skill, msg = resolve_skill(msg, requested)
                     index = ws.app.state.report_index
                     refs = await index.references(msg)
-                    for ref in refs:
-                        msg = msg.replace(f"《{ref['title']}》[[report:{ref['id']}]]", f"[[report:{ref['id']}]]")
-                    msg = TOKEN.sub("", msg).strip() or tr("Review the selected report references.", "复核选中的研报索引。")
+                    msg = without_references(msg, refs) or tr("Review the selected report references.", "复核选中的研报索引。")
                     if skill and skill.id == "reports":
                         query = "" if msg == skill.prompt else msg
                         rows = refs or (await index.search(query[:200], limit=12))["items"]
