@@ -18,9 +18,9 @@
     </a>
     <nav class="top-nav" aria-label="工作台">
       <button type="button" data-view="overview" aria-pressed="true"><i data-lucide="radio-tower"></i> 市场观测台</button>
+      <button type="button" data-view="mind" aria-pressed="false"><i data-lucide="git-fork"></i> 选股脑图</button>
       <button type="button" data-view="stocks" aria-pressed="false"><i data-lucide="layers-3"></i> 股票池</button>
       <button type="button" data-view="research" aria-pressed="false"><i data-lucide="book-open"></i> 研究空间</button>
-      <button type="button" data-view="mind" aria-pressed="false"><i data-lucide="git-fork"></i> 选股脑图</button>
       <button type="button" data-view="paper" aria-pressed="false"><i data-lucide="wallet"></i> 模拟盘</button>
       <button type="button" data-view="skills" aria-pressed="false"><i data-lucide="workflow"></i> 技能库</button>
     </nav>
@@ -576,7 +576,7 @@
             <button type="button" class="icon-button" id="mind-zoom-in" aria-label="放大脑图"><i data-lucide="plus"></i></button>
           </div>
         </div>
-        <p class="mind-canvas-help" id="mind-canvas-help">拖动空白处平移。Ctrl / ⌘ + 滚轮缩放。聚焦画布后可用方向键平移、+ / − 缩放、0 适应全图。</p>
+        <p class="mind-canvas-help" id="mind-canvas-help">拖动空白处平移，拖动卡片保存位置。点击卡片查看来源。Ctrl / ⌘ + 滚轮缩放。聚焦画布后可用方向键平移、+ / − 缩放、0 适应全图。</p>
         <div class="mind-workspace">
           <div class="mind-viewport" id="mind-viewport" role="region" aria-label="选股脑图画布" aria-describedby="mind-canvas-help" tabindex="0">
             <div class="mind-surface" id="mind-surface"></div>
@@ -792,7 +792,7 @@
             <button type="button" class="button" id="screening-templates" aria-haspopup="dialog" hidden><i data-lucide="workflow"></i> 选股模板</button>
           </div>
           <div class="composer-controls">
-            <label class="scope-control"><i data-lucide="scan-line"></i><span class="sr-only">研究范围</span>
+            <label class="scope-control"><span class="sr-only">研究范围</span>
               <select id="scope" name="scope"><option value="auto">当前会话 / 自选池</option></select>
             </label>
             <div class="composer-actions">

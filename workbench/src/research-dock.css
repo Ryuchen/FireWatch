@@ -79,10 +79,42 @@
   padding: 10px 13px 12px;
   border-top: 1px solid var(--border);
 }
-.research-dock .composer-controls { flex-wrap: wrap; }
-.research-dock .scope-control { flex: 1 1 124px; }
-.research-dock .composer-actions { margin-inline-start: auto; }
-.research-dock .suggestion { min-height: 32px; padding-block: 4px; }
+/* The range and skill share the available width. Icon actions occupy one square. */
+.composer-area {
+  --composer-control-size: 44px;
+  --composer-gap: 8px;
+}
+.research-dock .composer-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) var(--composer-control-size);
+  align-items: stretch;
+  gap: var(--composer-gap);
+  padding: var(--composer-gap);
+}
+.research-dock .composer-actions { display: contents; }
+.composer-area .scope-control select { width: 100%; }
+.composer-controls .skill-toggle { min-inline-size: 0; }
+.composer-controls .skill-toggle span {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.composer-area :is(.composer-controls .button, .composer-controls .icon-button, .scope-control select, .suggestion, .dataset-control .button) {
+  min-block-size: var(--composer-control-size);
+  line-height: 1.4;
+}
+.composer-controls .icon-button { inline-size: var(--composer-control-size); padding: 0; }
+.composer-controls:has(#plan-open:not([hidden])) .scope-control { grid-column: 1 / -1; }
+.composer-controls:has(#stop:not([hidden])) #send { display: none; }
+.composer-area .suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--composer-gap);
+  margin-block-start: var(--composer-gap);
+}
+.composer-area .suggestion { justify-content: center; text-align: center; }
+.composer-area .suggestion svg { flex-shrink: 0; }
+
 .font-credit { padding: 12px clamp(14px, 3vw, 26px); border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
 .font-credit a { text-underline-offset: 3px; }
 
@@ -116,3 +148,9 @@
 .page-context-draft strong, .page-context-draft details { font-size: 12px; }
 .page-context-draft summary { cursor: pointer; color: var(--accent); }
 #page-context-text { max-block-size: 10rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin-block-start: 5px; color: var(--muted); }
+
+.conversation .turn { box-sizing: border-box; min-width: 0; margin-block: 0 18px; padding: 12px; border-radius: 12px; }
+.conversation .turn[data-role="user"] { width: fit-content; max-width: 85%; margin-inline-start: auto; border-end-end-radius: 4px; }
+.conversation .turn[data-role="assistant"] { width: 94%; margin-inline-end: auto; border: 1px solid var(--border); border-end-start-radius: 4px; background: var(--inset); }
+.conversation .turn[data-located="true"] { border-inline-start: 3px solid var(--accent); }
+.conversation .turn header { margin-block-end: 8px; }

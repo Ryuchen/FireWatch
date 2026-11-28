@@ -625,13 +625,13 @@ function renderTurn(turn, index) {
     badge.dataset.error = String(turn.status === 'failed');
     node.append(badge);
   }
-  if (turn.role !== 'assistant' || turn.status === 'running') return node;
+  if (turn.role !== 'assistant') return node;
   const controls = el('div', 'turn-tools');
   if (turn.status === 'done' && turn.content) {
     controls.append(button('查看研究成果', 'button', 'book-open', () =>
-      chooseView('research', {runId: turn.id, focus: true})),
-    button('在脑图定位', 'button', 'git-fork', () => chooseView('mind', {nodeId: runNode(turn.id)})));
+      chooseView('research', {runId: turn.id, focus: true})));
   }
+  controls.append(button('在脑图定位', 'button', 'git-fork', () => chooseView('mind', {nodeId: runNode(turn.id)})));
   if (turn.records?.length) {
     controls.append(button('查看证据', 'button', 'database', () => {
       renderLedger(turn);
@@ -677,7 +677,12 @@ function renderConversation({follow = false, resultId} = {}) {
   container.scrollTop = follow ? container.scrollHeight : priorScroll;
   if (resultId) {
     const result = container.querySelector(`[data-turn="${resultId}"]`);
-    if (result) container.scrollTop += result.getBoundingClientRect().top - container.getBoundingClientRect().top - 12;
+    if (result) {
+      result.dataset.located = 'true';
+      const question = result.previousElementSibling;
+      const start = question?.dataset.role === 'user' ? question : result;
+      container.scrollTop += start.getBoundingClientRect().top - container.getBoundingClientRect().top - 8;
+    }
   }
   renderIcons();
   updateRunChrome();
@@ -992,6 +997,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
     response, thread: current, timer: null, animation: 0};
   activeResearch = run;
   persist();
+  if (activeView === 'mind') mindMap.refresh();
   renderThreads();
   showResearchPane('chat');
   renderConversation({follow: true});
@@ -1519,8 +1525,26 @@ const paper = createPaper({account, quotes, quotesEnabled: () => workspace.sourc
   },
 });
 
+function openConversation(run) {
+  if (run) {
+    setChartDraft(null);
+    setPageDraft(null);
+    workspace.activeThreads[workspace.active] = run.thread.id;
+    mindDraft = undefined;
+    $('scope').value = 'auto';
+    selectSkill(null);
+    persist();
+    renderThreads();
+    renderScope();
+  }
+  if (run) renderLedger(run.turn);
+  focusResearch(run ? 'conversation' : 'prompt');
+  renderConversation({resultId: run?.turn.id});
+}
+
 const mindMap = createMindMap({account, threads: () => workspace.threads, reportFiles: () => workspace.reportFiles,
   catalog, persist, el, option, button, renderIcons, showEvidence: renderLedger,
+  openConversation,
   openRun: ({turn}) => chooseView('research', {runId: turn.id, focus: true}),
   openFollowup(node, scope) {
     const summary = node.kind === 'run' ? '继续复核：' + node.title : node.kind === 'stock'
@@ -1656,22 +1680,7 @@ const researchSpace = createResearchSpace({workspace, catalog, el, option, persi
       ?? (boards.length === 1 && Object.hasOwn(sectorNames, boards[0]) ? boards[0] : '');
     return addStock({symbol, sector, name: preferredName(symbol)});
   },
-  openConversation(run) {
-    if (run) {
-      setChartDraft(null);
-      setPageDraft(null);
-      workspace.activeThreads[workspace.active] = run.thread.id;
-      mindDraft = undefined;
-      $('scope').value = 'auto';
-      selectSkill(null);
-      persist();
-      renderThreads();
-      renderScope();
-    }
-    if (run) renderLedger(run.turn);
-    focusResearch(run ? 'conversation' : 'prompt');
-    renderConversation({resultId: run?.turn.id});
-  },
+  openConversation,
 });
 
 for (const item of document.querySelectorAll('[data-view]')) {

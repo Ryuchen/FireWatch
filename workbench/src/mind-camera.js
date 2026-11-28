@@ -1,5 +1,5 @@
 const MIN_SCALE = .12;
-const MAX_SCALE = 2.5;
+const MAX_SCALE = 4;
 const clamp = (value) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, value));
 
 export function createMindCamera(viewport, surface, onScale) {
@@ -45,11 +45,17 @@ export function createMindCamera(viewport, surface, onScale) {
   }
 
   function fit() {
-    if (!view || !viewport.clientWidth || !surface.offsetWidth) return;
-    view.scale = clamp(Math.min(1, (viewport.clientWidth - 40) / surface.offsetWidth,
-      (viewport.clientHeight - 40) / surface.offsetHeight));
-    view.x = (viewport.clientWidth - surface.offsetWidth * view.scale) / 2;
-    view.y = (viewport.clientHeight - surface.offsetHeight * view.scale) / 2;
+    if (!view || !viewport.clientWidth) return;
+    const rects = [...surface.querySelectorAll('.mind-pin')].map(pin => pin.getBoundingClientRect());
+    if (!rects.length) return;
+    const box = surface.getBoundingClientRect();
+    const left = (Math.min(...rects.map(r => r.left)) - box.left) / view.scale;
+    const top = (Math.min(...rects.map(r => r.top)) - box.top) / view.scale;
+    const w = (Math.max(...rects.map(r => r.right)) - box.left) / view.scale - left;
+    const h = (Math.max(...rects.map(r => r.bottom)) - box.top) / view.scale - top;
+    view.scale = clamp(Math.min(1, (viewport.clientWidth - 40) / w, (viewport.clientHeight - 40) / h));
+    view.x = (viewport.clientWidth - w * view.scale) / 2 - left * view.scale;
+    view.y = (viewport.clientHeight - h * view.scale) / 2 - top * view.scale;
     draw();
   }
 

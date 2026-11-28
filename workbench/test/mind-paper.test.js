@@ -49,3 +49,19 @@ test('autofills only a usable quote for the active security and preserves its pr
   assert.equal(paperQuoteInput(symbol, {...quote, price: 16.78901}), null);
   assert.equal(paperQuoteInput(symbol, {...quote, as_of: ''}), null);
 });
+
+test('threads link successive answers, including interrupted turns, and keep original sources', () => {
+  const account = {id: 'desk', name: 'Desk', stocks: []};
+  const turns = [
+    {id: 'q1', role: 'user', content: '初次核验'},
+    {id: 'a1', role: 'assistant', content: '原始证据', status: 'done', resolvedSymbols: ['AAPL']},
+    {id: 'q2', role: 'user', content: '继续核验'},
+    {id: 'a2', role: 'assistant', content: '', status: 'interrupted'},
+  ];
+  const thread = {id: 'thread', account: account.id, turns};
+  const tree = buildMindMap(account, [thread], {});
+  assert.equal(tree.nodes.get('run:a2').parent, 'run:a1');
+  assert.equal(tree.nodes.get('run:a2').run.thread, thread);
+  assert.equal(tree.nodes.get('run:a2').run.question, '继续核验');
+  assert.deepEqual([...tree.sources.get('stock:AAPL')].map(run => run.turn.id).sort(), ['a1', 'a2']);
+});

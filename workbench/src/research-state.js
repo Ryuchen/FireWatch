@@ -16,13 +16,13 @@ export function runTime(value) {
   return Number.isFinite(at.valueOf()) ? runClock.format(at) : '';
 }
 
-export function researchRuns(threads, accountId, reportFiles = []) {
+export function researchRuns(threads, accountId, reportFiles = [], {includeUnfinished = false} = {}) {
   const runs = [];
   for (const thread of threads) {
     if (thread.account !== accountId) continue;
     for (let index = thread.turns.length - 1; index >= 0; index--) {
       const turn = thread.turns[index];
-      if (turn.role !== 'assistant' || turn.status !== 'done' || !turn.content) continue;
+      if (turn.role !== 'assistant' || (!includeUnfinished && (turn.status !== 'done' || !turn.content))) continue;
       const previous = thread.turns[index - 1];
       runs.push({thread, turn, question: previous?.role === 'user' ? previous.content : thread.title});
     }

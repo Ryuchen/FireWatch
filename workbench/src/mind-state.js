@@ -39,9 +39,18 @@ export function buildMindMap(account, threads, catalog, reportFiles) {
   for (const symbol of account.mapStocks ?? []) addStock(symbol);
   root.symbols = [...pool.keys()];
 
+  const preceding = new Map();
+  for (const thread of threads.filter(item => item.account === account.id)) {
+    let previous;
+    for (const turn of thread.turns) {
+      if (turn.role !== 'assistant') continue;
+      if (previous) preceding.set(turn.id, runNode(previous));
+      previous = turn.id;
+    }
+  }
   const related = new Map();
   const sectorReports = new Map();
-  for (const run of researchRuns(threads, account.id, reportFiles)) {
+  for (const run of researchRuns(threads, account.id, reportFiles, {includeUnfinished: true})) {
     const {turn, question} = run;
     const archive = turn.reportFile ? archiveForReport(turn, account.stocks, catalog) : null;
     const artifact = screeningResult(turn);
@@ -54,7 +63,7 @@ export function buildMindMap(account, threads, catalog, reportFiles) {
     const sector = archive?.sectors[0] || Object.keys(sectorNames).find((id) => tag.startsWith(id + '样本') || tag.startsWith('自选池 · ' + id));
     const fallback = symbols.length === 1 ? stockNode(symbols[0]) : sector ? sectorNode(sector).id : root.id;
     const id = runNode(turn.id);
-    nodes.set(id, {id, kind: 'run', parent: turn.mindParent ?? fallback, fallback, title: question,
+    nodes.set(id, {id, kind: 'run', parent: turn.mindParent ?? preceding.get(turn.id) ?? fallback, fallback, title: question,
       symbols, sectors: archive?.sectors ?? [], run, children: []});
     for (const entry of archive?.sectors ?? []) {
       const node = sectorNode(entry);
@@ -89,7 +98,22 @@ export function buildMindMap(account, threads, catalog, reportFiles) {
     if (!nodes.has(node.parent)) node.parent = node.fallback ?? root.id;
     nodes.get(node.parent).children.push(node);
   }
-  return {root, nodes, related, sectorReports};
+  const sources = new Map();
+  function associate(id, run) {
+    if (!sources.has(id)) sources.set(id, new Set());
+    sources.get(id).add(run);
+  }
+  for (const node of nodes.values()) {
+    if (!node.run) continue;
+    for (let parent = node; parent; parent = nodes.get(parent.parent)) associate(parent.id, node.run);
+    for (const symbol of node.symbols) {
+      const stock = nodes.get(stockNode(symbol));
+      associate(stock.id, node.run);
+      associate(stock.parent, node.run);
+    }
+    for (const sector of node.sectors) associate('sector:' + sector, node.run);
+  }
+  return {root, nodes, related, sectorReports, sources};
 }
 
 export function mindScope(node, nodes) {
