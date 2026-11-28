@@ -2,6 +2,7 @@ import {displayTicker, sectorNames} from './state.js';
 import {runTime} from './research-state.js';
 import {number, percent, price, quantity, sign} from './market-state.js';
 import {boardScope, createStationSchedule, stationRequest} from './station-schedule.js';
+import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
 const titles = {pre: '盘前观察计划', post: '盘后复盘'};
@@ -301,7 +302,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
     const key = JSON.stringify(options.map(({value, textContent}) => [value, textContent]));
     if (key !== optionKey) {
       optionKey = key;
-      selector.replaceChildren(...options);
+      replaceSelectOptions(selector, ...options);
     }
     if (selected && selector.value !== selected) selector.value = selected;
     $('station-brief-switch').hidden = !options.length;

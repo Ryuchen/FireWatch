@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#191b16">
+  <meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11141a" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="https://font.sec.miui.com/font/css?family=MiSans:400,600,700:Chinese_Simplify,Latin&amp;display=swap" referrerpolicy="no-referrer">
   <title>吹哨人 · Firewatcher</title>
@@ -12,7 +13,7 @@
   <a class="skip-link" href="#main">跳到工作台</a>
   <header class="topbar">
     <a class="brand" href="./" aria-label="吹哨人首页">
-      <span class="brand-mark" aria-hidden="true"><span class="pixel-signal"></span></span>
+      <span class="brand-mark" aria-hidden="true"><i data-lucide="activity"></i></span>
       <span class="brand-word">吹哨人 <small>FIREWATCHER</small></span>
     </a>
     <nav class="top-nav" aria-label="工作台">
@@ -80,10 +81,10 @@
           </div>
           <aside class="observation-context" aria-label="行情与持仓">
             <figure class="scene panel" id="scene">
-              <canvas id="tower-canvas" aria-hidden="true"></canvas>
+              <canvas id="watch-signal" aria-hidden="true"></canvas>
               <div class="scene-overlay">
                 <div class="scene-title">
-                  <h2>烽火台</h2>
+                  <h2>行情状态</h2>
                   <p id="scene-note">吹哨人正在等待行情</p>
                 </div>
                 <div class="scene-toolbar">
@@ -106,7 +107,8 @@
               <div id="overview-watch"></div>
             </section>
             <section class="panel market-block" aria-labelledby="overview-sectors-title">
-              <div class="market-section-head"><h2 id="overview-sectors-title">板块观察</h2><span>预置股票样本</span></div>
+              <div class="market-section-head"><h2 id="overview-sectors-title">板块观察</h2><button type="button" class="button" id="overview-catalog">市场目录</button></div>
+              <p class="market-caption">预置研究样本</p>
               <div id="overview-sectors" class="overview-sectors"></div>
             </section>
             <section class="panel market-block" aria-labelledby="overview-research-title">
@@ -144,28 +146,54 @@
           <button id="detail-tab-profile" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="profile">公司概况</button>
           <button id="detail-tab-news" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="news">新闻公告</button>
           <button id="detail-tab-financials" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="financials">财务指标</button>
-          <button id="detail-tab-flow" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="flow">资金流向</button>
           <button id="detail-tab-holders" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="holders">股东变化</button>
         </div>
         <div id="detail-panel-market" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-market">
+        <section id="detail-window-controls" class="panel market-block detail-window-controls" aria-labelledby="detail-window-title" hidden>
+          <div class="detail-window-toolbar">
+            <h2 id="detail-window-title">行情时间窗口</h2>
+            <div class="detail-zoom" role="group" aria-label="调整行情时间窗口">
+              <button class="icon-button" type="button" id="detail-zoom-out" aria-label="缩小行情图" title="缩小"><i data-lucide="minus"></i></button>
+              <button class="icon-button" type="button" id="detail-zoom-in" aria-label="放大行情图" title="放大"><i data-lucide="plus"></i></button>
+              <button class="button" type="button" id="detail-latest" aria-label="回到最新行情">最新</button>
+            </div>
+            <label id="detail-window-wrap" for="detail-window">区间<select id="detail-window"><option value="45">45 根</option><option value="75" selected>75 根</option><option value="150">150 根</option><option value="0">全部</option><option value="custom" disabled>自定义</option></select></label>
+          </div>
+          <div id="detail-navigator" class="detail-navigator" role="group" aria-label="拖动选择行情时段">
+            <canvas id="detail-overview-canvas" aria-hidden="true"></canvas>
+            <div id="detail-brush" class="detail-brush">
+              <button type="button" class="brush-handle" data-edge="start" role="slider" aria-label="窗口起点" aria-controls="detail-canvas detail-content-flow"></button>
+              <button type="button" class="brush-handle" data-edge="end" role="slider" aria-label="窗口终点" aria-controls="detail-canvas detail-content-flow"></button>
+            </div>
+          </div>
+          <output id="detail-window-summary" aria-live="off"></output>
+        </section>
+        <section id="security-catalog-detail" class="panel market-block security-catalog-detail" aria-labelledby="security-tags-title" hidden>
+          <h2 id="security-tags-title">证券标签</h2>
+          <ul id="security-tags" class="catalog-tags"></ul>
+        </section>
         <div class="detail-columns">
           <section class="panel market-block stock-chart-block" aria-labelledby="detail-chart-title">
             <div class="market-section-head"><h2 id="detail-chart-title">行情走势</h2><label class="chart-adjust" for="detail-adjust">复权<select id="detail-adjust"><option value="qfq">前复权</option><option value="raw">不复权</option></select></label></div>
             <div id="detail-periods" class="detail-periods" aria-label="行情周期"></div>
             <p id="detail-chart-readout" class="detail-chart-readout" role="status" aria-live="off"></p>
-            <canvas id="detail-canvas" class="detail-canvas" aria-hidden="true"></canvas>
-            <div class="detail-chart-controls">
-              <label id="detail-range-wrap" for="detail-point">定位数据<input id="detail-point" type="range" min="0" max="0" value="0"></label>
-              <label id="detail-window-wrap" for="detail-window">区间<select id="detail-window"><option value="45">45 根</option><option value="75" selected>75 根</option><option value="150">150 根</option><option value="0">全部</option></select></label>
+            <canvas id="detail-canvas" class="detail-canvas" tabindex="0" aria-label="交互式行情图" aria-describedby="detail-chart-help"></canvas>
+            <div id="detail-chart-inspect" class="detail-chart-inspect" hidden>
+              <p id="detail-chart-help" class="market-caption">拖动图表平移。Ctrl / ⌘ + 滚轮缩放。键盘可用方向键和加减号。</p>
+              <label class="detail-point" for="detail-point">查看单点数据<input id="detail-point" type="range" min="0" max="0" value="0"></label>
             </div>
             <p id="detail-chart-status" class="market-caption" role="status"></p>
             <a id="detail-chart-source" class="market-source" hidden target="_blank" rel="noopener noreferrer">行情原始数据</a>
             <details id="detail-history" class="detail-history" hidden><summary>查看行情数据<span id="detail-history-caption"></span></summary><div id="detail-history-table"></div></details>
           </section>
+          <section id="detail-capital" class="panel market-block" aria-labelledby="detail-capital-title" hidden>
+            <div class="market-section-head"><h2 id="detail-capital-title">资金流向</h2><a id="detail-source-flow" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富 · 日度数据</a></div>
+            <div id="detail-content-flow" class="detail-tab-content"></div>
+          </section>
           <section class="panel market-block" aria-labelledby="detail-book-title">
-            <div class="market-section-head"><h2 id="detail-book-title">盘口与成交</h2><span>报价快照</span></div>
+            <div class="market-section-head"><h2 id="detail-book-title">盘口与成交</h2><span>最新报价快照</span></div>
             <div id="detail-book"></div>
-            <dl id="detail-flow" class="detail-metrics detail-side-metrics"></dl>
+            <dl id="detail-quote-stats" class="detail-metrics detail-side-metrics"></dl>
           </section>
         </div>
           <section id="detail-reports-section" class="panel market-block" aria-labelledby="detail-reports-title">
@@ -205,12 +233,6 @@
             <div id="detail-financials"></div>
           </section>
         </div>
-        <div id="detail-panel-flow" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-flow" hidden>
-          <section class="panel market-block" aria-labelledby="detail-capital-title">
-            <div class="market-section-head"><h2 id="detail-capital-title">日度资金流向</h2><a id="detail-source-flow" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富资料</a></div>
-            <div id="detail-content-flow" class="detail-tab-content"></div>
-          </section>
-        </div>
         <div id="detail-panel-holders" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-holders" hidden>
           <section class="panel market-block" aria-labelledby="detail-holders-title">
             <div class="market-section-head"><h2 id="detail-holders-title">股东变化</h2><a id="detail-source-holders" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富资料</a></div>
@@ -229,14 +251,84 @@
             <button type="button" data-pool="watch" aria-pressed="true">自选</button>
             <button type="button" data-pool="recommended" aria-pressed="false">推荐</button>
             <button type="button" data-pool="trending" aria-pressed="false">热门</button>
+            <button type="button" data-pool="catalog" aria-pressed="false">市场目录</button>
+            <button type="button" data-pool="portfolio" aria-pressed="false">股票组合</button>
           </div>
-          <label class="pool-sector">板块 <select id="pool-sector"></select></label>
+          <label class="pool-sector" id="pool-sector-control">板块 <select id="pool-sector"></select></label>
         </div>
-        <div class="pool-context">
+        <div class="pool-context" id="pool-context">
           <p id="pool-details" class="pool-details"></p>
           <button type="button" class="button" id="pool-screening" aria-haspopup="dialog" aria-describedby="pool-details" hidden><i data-lucide="scan-line"></i> 用吹哨人筛选</button>
         </div>
         <div id="stock-list" class="stock-list"></div>
+        <section id="universe-view" class="catalog-pane" aria-label="腾讯财经市场目录" hidden>
+          <header class="catalog-head">
+            <div><h2>腾讯财经市场目录</h2><p id="universe-status" class="market-caption">正在读取本地目录…</p></div>
+            <button type="button" id="universe-sync" class="button">同步目录</button>
+          </header>
+          <details class="catalog-coverage">
+            <summary>数据覆盖与同步状态</summary>
+            <ul id="universe-coverage"></ul>
+            <p><a href="https://stockapp.finance.qq.com/mstats/" target="_blank" rel="noopener noreferrer">腾讯财经行情中心</a></p>
+          </details>
+          <div class="catalog-actions">
+            <div class="pool-tabs" aria-label="目录类型">
+              <button type="button" data-catalog-mode="securities" aria-pressed="true">证券</button>
+              <button type="button" data-catalog-mode="boards" aria-pressed="false">板块</button>
+            </div>
+            <label id="universe-target-field">加入到 <select id="universe-target"></select></label>
+          </div>
+          <form id="universe-filters" class="catalog-controls" role="search" aria-label="筛选市场目录">
+            <label><span id="universe-search-label">证券名称或代码</span><input type="search" name="q" maxlength="80" placeholder="例如 600519.SH"></label>
+            <label>市场<select name="market"><option value="">全部市场</option><option value="CN">A 股</option><option value="HK">港股</option><option value="US">美股</option></select></label>
+            <label id="universe-kind-field" hidden>分类<select name="kind"><option value="">全部分类</option><option value="hy">一级行业</option><option value="hy2">二级行业</option><option value="gn">概念</option><option value="dy">地域</option><option value="market">市场分组</option></select></label>
+            <label id="universe-tag-field">标签<select name="tag"><option value="">全部标签</option><option value="sh">上交所</option><option value="sz">深交所</option><option value="bj">北交所</option><option value="GP-A-KCB">科创板</option><option value="GP-A-CYB">创业板</option><option value="HK">港交所</option><option value="OQ">纳斯达克</option><option value="N">纽交所</option><option value="CNY">CNY</option><option value="HKD">HKD</option><option value="USD">USD</option></select></label>
+            <button type="submit" class="button">筛选</button>
+          </form>
+          <button id="universe-board-clear" class="button" type="button" hidden></button>
+          <p id="universe-feedback" class="catalog-feedback" role="status"></p>
+          <div class="catalog-table-scroll" role="region" aria-label="市场目录结果" tabindex="0">
+            <table class="catalog-table">
+              <caption class="sr-only" id="universe-caption">证券目录</caption>
+              <thead><tr id="universe-columns"></tr></thead>
+              <tbody id="universe-rows"></tbody>
+            </table>
+          </div>
+          <div class="catalog-actions catalog-page">
+            <button type="button" class="button" id="universe-prev" disabled>上一页</button>
+            <span id="universe-page"></span>
+            <button type="button" class="button" id="universe-next" disabled>下一页</button>
+            <button type="button" class="button" id="universe-lookup" hidden>按代码从腾讯查找</button>
+          </div>
+        </section>
+        <section id="portfolio-view" class="catalog-pane" aria-label="跨市场股票组合" hidden>
+          <header class="catalog-head"><div><h2>跨市场股票组合</h2><p class="market-caption">同一组合可包含 A 股、港股和美股。报价按各自币种展示。</p></div></header>
+          <form id="portfolio-create" class="catalog-controls" aria-label="新建股票组合">
+            <label>组合名称<input type="text" name="name" maxlength="48" required></label>
+            <button type="submit" class="button button-accent">新建组合</button>
+          </form>
+          <div id="portfolio-controls" hidden>
+            <div class="catalog-actions">
+              <label>当前组合 <select id="portfolio-select"></select></label>
+              <button type="button" class="button" id="portfolio-research">研究组合</button>
+              <button type="button" class="button" id="portfolio-delete" hidden>删除空组合</button>
+            </div>
+            <form id="portfolio-add" class="catalog-controls" aria-label="按代码加入组合">
+              <label>腾讯证券代码<input type="text" name="symbol" maxlength="32" placeholder="600519.SH / 0700.HK / AAPL" required></label>
+              <button type="submit" class="button">加入组合</button>
+              <button type="button" class="button" id="portfolio-browse">从市场目录挑选</button>
+            </form>
+            <p id="portfolio-markets" class="market-caption"></p>
+            <div class="catalog-table-scroll" role="region" aria-label="组合证券表格" tabindex="0">
+              <table class="catalog-table">
+                <caption class="sr-only">组合证券与报价</caption>
+                <thead><tr><th scope="col">证券</th><th scope="col">市场 / 币种</th><th scope="col">最新报价</th><th scope="col">操作</th></tr></thead>
+                <tbody id="portfolio-rows"></tbody>
+              </table>
+            </div>
+          </div>
+          <p id="portfolio-feedback" class="catalog-feedback" role="status"></p>
+        </section>
       </section>
 
       <section class="research-space panel" id="research-view" aria-labelledby="research-space-title" hidden>

@@ -1,4 +1,4 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import unittest
 
@@ -38,6 +38,18 @@ class CompanyDataTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(rows[1]["medium"])
         with self.assertRaises(ValueError):
             parse_flow(payload, "1", "002815", CUTOFF)
+
+    async def test_flow_retains_history_for_the_market_window(self):
+        def upstream(request):
+            self.assertEqual(request.url.params["secid"], "0.002815")
+            self.assertEqual(request.url.params["lmt"], "120")
+            rows = [f"{CUTOFF - timedelta(days=age)},6,-4,-2,-4,10,0.6,-0.4,-0.2,-0.4,1" for age in range(125)]
+            return httpx.Response(200, json={"data": {"code": "002815", "market": 0, "klines": rows}})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            result = await MarketResearch(client).company.section("sz002815", "flow", datetime(2026, 11, 28, 9, tzinfo=timezone.utc))
+        self.assertEqual(len(result["items"]), 120)
+        self.assertEqual(result["items"][-1]["date"], (CUTOFF - timedelta(days=119)).isoformat())
 
     def test_holder_ranks_keep_same_period_and_reported_changes(self):
         holder = {"SECUCODE": "002815.SZ", "END_DATE": "2026-09-30", "HOLDER_RANK": 1,

@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconn
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
 from firewatch_chat import Research, register_chat
 from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
@@ -97,12 +98,14 @@ async def lifespan(app):
         store = TrackingStore(path)
         model_path = os.getenv("FIREWATCH_MODEL_CONFIG") or (root / "data" / "model-settings.json" if path != ":memory:" else None)
         app.state.model_settings = ModelSettings(model_path)
+        app.state.catalog_sync = CatalogSync(CatalogStore(store.db), research_client, client,
+                                             auto=path != ":memory:" and os.getenv("FIREWATCH_CATALOG_AUTO") != "0")
         app.state.paper = PaperStore(store.db)
         app.state.station_history = StationHistory(store.db, TradingCalendar(research_client))
         worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_client)
         app.state.tracking = worker
         tasks = [asyncio.create_task(app.state.market.run()), asyncio.create_task(worker.run()),
-                 asyncio.create_task(run_station(app.state))]
+                 asyncio.create_task(run_station(app.state)), asyncio.create_task(app.state.catalog_sync.run())]
         try:
             yield
         finally:
@@ -118,6 +121,7 @@ app.include_router(paper_router)
 app.include_router(models_router)
 app.include_router(market_router)
 app.include_router(station_router)
+app.include_router(universe_router)
 
 
 @app.get("/health")

@@ -24,8 +24,7 @@
   padding: 0 13px 8px;
 }
 .dock-account > label, .thread-group > summary, .dock-market > summary { color: var(--muted); font-size: 12px; }
-.dock-account :is(select, .icon-button) { min-height: 34px; }
-.dock-account .icon-button { min-width: 34px; }
+.dock-account .icon-button { min-width: 44px; min-height: 44px; }
 .thread-group { margin: 0 13px; border: 1px solid var(--border); background: var(--inset); }
 .thread-group > summary, .dock-market > summary { cursor: pointer; padding: 8px 10px; }
 .thread-group .empty { padding: 5px; }

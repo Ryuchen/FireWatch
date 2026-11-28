@@ -57,3 +57,18 @@ test('normalizes cross-market symbols and limits links to known online and impor
   assert.equal(evidenceUrl('javascript:alert(1)', disclosure), null);
   assert.equal(evidenceUrl('https://issuer.example/filing', {provider: 'dataset', channel: 'daily'}), null);
 });
+
+test('restores account-owned mixed portfolios and prioritizes a representative of each market', () => {
+  const accounts = [
+    {id: 'first', name: '一', stocks: [], portfolios: [{id: 'mixed', name: '组合', stocks: [
+      {symbol: '600519.SH', name: '贵州茅台'}, {symbol: '000858.SZ', name: '五粮液'},
+      {symbol: '700.HK', name: '腾讯控股'}, {symbol: 'AAPL', name: '苹果'}, {symbol: '0700.HK'}, {symbol: 'invalid ticker'},
+    ]}]},
+    {id: 'second', name: '二', stocks: []},
+  ];
+  const restored = loadWorkspace({getItem: () => JSON.stringify({accounts, active: 'first'})});
+  assert.equal(restored.accounts[0].portfolios[0].stocks.length, 4);
+  assert.deepEqual(resolveScope('portfolio:mixed', restored.accounts[0], null, {}),
+    {symbols: ['sh600519', '0700.HK', 'AAPL', 'sz000858']});
+  assert.deepEqual(resolveScope('portfolio:mixed', restored.accounts[1], null, {}), {symbols: []});
+});

@@ -41,6 +41,21 @@ export function parseSources(value) {
   return {provider: 'tencent', ...channels, interval: [1, 3, 5, 10].includes(value?.interval) ? value.interval : 1};
 }
 
+function loadPortfolios(value) {
+  if (!Array.isArray(value)) return [];
+  return value.filter((group) => typeof group?.id === 'string' && typeof group.name === 'string' && Array.isArray(group.stocks))
+    .slice(0, 30).map((group) => {
+      const stocks = new Map();
+      for (const stock of group.stocks) {
+        const symbol = typeof stock?.symbol === 'string' && normalizeTicker(stock.symbol);
+        if (symbol && !stocks.has(symbol) && stocks.size < 30) {
+          stocks.set(symbol, {symbol, name: typeof stock.name === 'string' ? stock.name.slice(0, 120) : displayTicker(symbol)});
+        }
+      }
+      return {id: group.id, name: group.name.slice(0, 48), stocks: [...stocks.values()]};
+    });
+}
+
 export function loadWorkspace(storage) {
   const initial = [{id: 'default', name: '我的研究', stocks: defaultStocks.map((stock) => ({...stock}))}];
   let data, previous;
@@ -61,6 +76,7 @@ export function loadWorkspace(storage) {
       .map((stock) => ({...stock, sector: stock.sector ?? ''})),
     mapStocks: Array.isArray(account.mapStocks) ? account.mapStocks.filter((item) => typeof item === 'string') : [],
     mapBranches: Array.isArray(account.mapBranches) ? account.mapBranches : [],
+    portfolios: loadPortfolios(account.portfolios),
   })) : initial;
   const active = accounts.find((account) => account.id === book?.active)?.id ?? accounts[0].id;
   const threads = Array.isArray(data?.threads) ? data.threads.filter((thread) => Array.isArray(thread?.turns)) : [];
@@ -81,6 +97,16 @@ export function loadWorkspace(storage) {
 
 export function resolveScope(value, account, thread, catalog) {
   if (value.startsWith('stock:')) return {symbols: [value.slice(6)]};
+  if (value.startsWith('portfolio:')) {
+    const group = account.portfolios?.find(({id}) => id === value.slice(10));
+    const symbols = group?.stocks.map(({symbol}) => symbol) ?? [];
+    const representatives = new Map();
+    for (const symbol of symbols) {
+      const market = /^(sh|sz|bj)/.test(symbol) ? 'CN' : symbol.endsWith('.HK') ? 'HK' : 'US';
+      if (!representatives.has(market)) representatives.set(market, symbol);
+    }
+    return {symbols: [...new Set([...representatives.values(), ...symbols])]};
+  }
   if (value.startsWith('watch-sector:')) {
     const sector = value.slice('watch-sector:'.length);
     if (sector === '' || Object.hasOwn(sectorNames, sector)) {

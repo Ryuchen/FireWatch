@@ -140,11 +140,14 @@ def parse_tencent(raw, wanted):
             size = int(float(fields[6])) * (100 if cnkey(symbol) else 1)
             if not all(map(math.isfinite, (price, previous))) or min(price, previous) <= 0 or size < 0:
                 continue
+            market_currency = "CNY" if cnkey(symbol) else "HKD" if code.startswith("hk") else "USD"
+            quoted_currency = fields[75] if code.startswith("hk") and len(fields) > 75 else market_currency
             out[symbol] = {
                 "symbol": symbol, "name": fields[1] or symbol,
                 "price": price, "previous_close": previous,
                 "change_pct": (price / previous - 1) * 100, "volume": size,
-                "currency": "CNY" if cnkey(symbol) else "HKD" if code.startswith("hk") else "USD",
+                "currency": market_currency,
+                "quote_currency": quoted_currency if quoted_currency in ("CNY", "HKD", "USD") else market_currency,
                 "source": "tencent", "source_url": QUOTE_URL + code,
                 "as_of": stamp.astimezone(UTC).isoformat(), "received_at": now().isoformat(),
                 **quote_details(fields, symbol),

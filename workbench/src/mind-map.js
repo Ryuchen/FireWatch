@@ -2,6 +2,7 @@ import {branchTypes, buildMindMap, mindScope, stockNode} from './mind-state.js';
 import {displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
 import {createMindCamera} from './mind-camera.js';
+import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
 const statuses = {open: '待复核', verified: '已验证', invalid: '已失效'};
@@ -183,7 +184,7 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     if (!tree.nodes.has(view.selected)) view.selected = tree.root.id;
     if (!tree.nodes.has(view.focused)) view.focused = null;
     $('mind-account').textContent = `${current.name} · ${[...tree.nodes.values()].filter((node) => node.kind === 'stock').length} 只股票`;
-    $('mind-locate').replaceChildren(...[...tree.nodes.values()].map((node) => option(node.id, `${labels[node.kind]} · ${node.title}`)));
+    replaceSelectOptions($('mind-locate'), ...[...tree.nodes.values()].map((node) => option(node.id, `${labels[node.kind]} · ${node.title}`)));
     camera.attach(view);
     if (tree.nodes.has(id)) reveal(id);
     else if (tree.nodes.has(fallback)) reveal(fallback);

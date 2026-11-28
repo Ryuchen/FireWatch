@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-A local stock research workbench with an 8-bit interface. The Python backend collects Tencent Finance evidence and calculates technical indicators.
+A local stock research workbench. The Python backend collects Tencent Finance evidence and calculates technical indicators.
 
 ## Start
 
@@ -21,10 +21,13 @@ GitHub Actions checks every pull request and push to `master`. The workflow runs
 
 ## Workbench
 
-- The market watchtower brings research chat, evidence, indexes, watchlist and paper holdings together. Research shortcuts use the active watchlist, a sector sample, or held symbols. The pixel scene reflects the current research stage and can be paused.
+- The Market Catalog stores Tencent Finance listings and board memberships in local SQLite. Filter by market, board, ticker or tag, and check feed coverage and timestamps. Hong Kong lists cover the Main Board and GEM. The public US lists cover technology stocks and Chinese listings, with a Tencent quote lookup for additional tickers.
+- Account-scoped portfolios can mix mainland Chinese, Hong Kong and US stocks. Quotes retain the original currency, and a portfolio can be opened as a research scope.
+- The market watchtower brings research chat, evidence, indexes, watchlist and paper holdings together. Research shortcuts use the active watchlist, a sector sample, or held symbols. The market status animation reflects the current research stage and can be paused.
 - Buy or sell in the paper ledger from an equity's quote page. The ticket prefills an available, timestamped quote and the overview shares the paper ledger's updated positions.
 - Research threads have a configurable scope, evidence links, streamed replies, cancellation and follow-ups. Accounts, threads and settings are stored in the browser for the site.
 - Tencent Finance provides quote snapshots, daily bars and mainland Chinese intraday bars. Configure each channel and the market-board push interval in Settings. Quote timestamps come from the provider.
+- The date window at the top of an equity's Market tab filters the price chart, price history and daily capital flows. Drag the chart or the date selection to pan, and drag either edge of the selection to change its dates. Use the zoom buttons or Ctrl / Command + scroll to zoom. When the chart has focus, use arrow keys to pan, + / − to zoom and End to return to the latest window.
 - The accounts and stock pool support per-account watchlists, sector recommendations based on same-session technical evidence, and trending stocks ranked by absolute percentage move. The four sector samples are PCB, chip packaging, Ascend and home improvement.
 - Quotes support mainland Chinese, Hong Kong and U.S. symbols. The intraday technical rules apply to completed mainland Chinese bars. Verified historical limit-up pools and order-size flows are unavailable from the active channels.
 

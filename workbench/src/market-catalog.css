@@ -1,0 +1,46 @@
+.catalog-pane {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px clamp(14px, 2vw, 24px) 20px;
+  min-width: 0;
+}
+.catalog-head, .catalog-actions, .catalog-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+}
+.catalog-head h2 { font-size: 17px; }
+.catalog-head p { margin-bottom: 0; }
+.catalog-controls { justify-content: start; align-items: end; }
+.catalog-controls label, .catalog-actions label { color: var(--muted); font-size: 13px; }
+.catalog-controls label { display: grid; min-width: 0; gap: 4px; }
+.catalog-controls input { width: min(100%, 245px); }
+.catalog-controls :is(input, .button) { min-height: 44px; }
+.catalog-coverage { border: 1px solid var(--border); background: var(--inset); color: var(--muted); font-size: 13px; }
+.catalog-coverage summary { padding: 9px; cursor: pointer; }
+.catalog-coverage ul { display: grid; gap: 6px; padding: 0 28px; }
+.catalog-coverage p { padding: 0 9px 9px; }
+.catalog-feedback { color: var(--muted); font-size: 13px; }
+.catalog-feedback:empty { display: none; }
+.catalog-table-scroll { max-width: 100%; max-block-size: min(65vh, 650px); overflow: auto; }
+.catalog-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: start; font-size: 13px; }
+.catalog-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--border); text-align: start; }
+.catalog-table thead { position: sticky; inset-block-start: 0; z-index: 1; background: var(--inset); color: var(--muted); }
+.catalog-table th { font-weight: 650; }
+.catalog-table .stock-graph-link { min-inline-size: 115px; }
+.catalog-table .button { min-height: 38px; white-space: nowrap; }
+.catalog-tags { display: flex; flex-wrap: wrap; gap: 4px; padding: 0; margin: 0; list-style: none; }
+.catalog-tags li { border: 1px solid var(--lighter-border); padding: 2px 6px; color: var(--muted); font-size: 12px; }
+.catalog-tag { border: 0; padding: 0; color: var(--accent); background: transparent; }
+.catalog-tag:hover { text-decoration: underline; }
+.catalog-page { justify-content: start; color: var(--muted); font-size: 13px; }
+#universe-board-clear { justify-self: start; }
+#portfolio-controls { display: grid; gap: 12px; }
+.catalog-quote { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.catalog-quote[data-sign='up'] { color: var(--up); }
+.catalog-quote[data-sign='down'] { color: var(--down); }
+.security-catalog-detail h2 { font-size: 15px; margin-bottom: 8px; }

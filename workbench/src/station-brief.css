@@ -33,7 +33,7 @@
 .brief-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .brief-links .button { min-height: 34px; padding-inline: 8px; font-size: 12px; }
 .brief-risk-list li, .brief-trade-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; border: 1px solid var(--border); padding: 8px 10px; }
-.brief-risk-list li { border-inline-start: 3px solid #e9ba77; }
+.brief-risk-list li { border-inline-start: 3px solid var(--warning); }
 .brief-trade-list li > div:first-child { display: grid; gap: 3px; min-width: 0; }
 .brief-trade-list strong { font-size: 13px; }
 .brief-more { margin-top: 8px; }
@@ -54,5 +54,5 @@
 .station-schedule-enable input { accent-color: var(--accent); }
 .station-schedule .market-caption:last-child { margin-bottom: 0; }
 .brief-condition-list [data-condition='triggered'] { color: var(--accent); }
-.brief-condition-list [data-condition='follow'] { color: #e9ba77; }
+.brief-condition-list [data-condition='follow'] { color: var(--warning); }
 .brief-condition-list [data-condition='unverified'] { color: var(--muted); }

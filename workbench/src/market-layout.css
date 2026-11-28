@@ -71,7 +71,6 @@
 .detail-periods .button { padding-inline: 9px; min-height: 35px; font-size: 12px; }
 .detail-periods .button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
 .chart-adjust, .detail-chart-controls label { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
-.chart-adjust select, .detail-chart-controls select { color: var(--ink); }
 .detail-chart-readout { min-height: 18px; margin: 8px 0 5px; color: var(--muted); font: 11px/1.5 var(--typeface); overflow-wrap: anywhere; }
 .detail-canvas { width: 100%; height: clamp(280px, 45vh, 450px); display: block; background: var(--inset); border: 1px solid var(--border); border-radius: 0; }
 .detail-chart-controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 7px; }

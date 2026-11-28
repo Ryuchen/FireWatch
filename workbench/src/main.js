@@ -20,12 +20,18 @@ import {reportSource} from './report-format.js';
 import {createModelSettings} from './model-settings.js';
 import './settings.css';
 import './market-layout.css';
-import './pixel-theme.css';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
 import {createStationBrief} from './station-brief.js';
 import './station-brief.css';
 import './research-dock.css';
+import './market-catalog.css';
+import './theme.css';
+import './select.css';
+import {createMarketCatalog} from './market-catalog.js';
 import {indexNames} from './market-state.js';
+import {enhanceSelectTriggers, replaceSelectOptions} from './select-control.js';
+
+enhanceSelectTriggers();
 
 const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
   Database, Download, Ellipsis, FileText, FileUp, GitFork, HardDrive, Layers3, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
@@ -45,6 +51,7 @@ const lastRun = () => thread()?.turns.findLast((turn) => turn.role === 'assistan
 let activeView = 'overview';
 let detailReturn = 'overview';
 let poolView = 'watch';
+const catalogPool = () => poolView === 'catalog' || poolView === 'portfolio';
 let poolSector = 'all';
 let selectedSkill = null;
 let researchDetailSymbol;
@@ -198,6 +205,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
   $('mind-view').hidden = view !== 'mind';
   $('paper-view').hidden = view !== 'paper';
   $('settings-view').hidden = view !== 'settings';
+  if (view !== 'stocks') marketCatalog.enter(null);
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
   for (const item of document.querySelectorAll('[data-view]')) item.setAttribute('aria-pressed', String(item.dataset.view === view));
   if (view === 'overview') {
@@ -208,6 +216,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
     if (focus) $('overview-title').focus();
   } else if (view === 'detail') {
     stockDetail.show(symbol ?? stockDetail.current());
+    marketCatalog.detail(symbol ?? stockDetail.current());
     if (prior !== view) paper.refresh({quiet: true});
     if (focus) $('detail-title').focus();
   } else if (view === 'stocks') {
@@ -256,7 +265,7 @@ function researchStock(symbol) {
 
 function renderAccount() {
   const select = $('account');
-  select.replaceChildren(...workspace.accounts.map((item) => option(item.id, item.name)));
+  replaceSelectOptions(select, ...workspace.accounts.map((item) => option(item.id, item.name)));
   select.value = workspace.active;
 }
 
@@ -332,11 +341,13 @@ function renderScope() {
   watchScopes.label = '自选股板块';
   watchScopes.append(option('watch-sector:', '自选 · 未分类'),
     ...Object.entries(sectorNames).map(([id, label]) => option('watch-sector:' + id, '自选 · ' + label)));
-  select.replaceChildren(
+  replaceSelectOptions(select,
     option('auto', thread()?.symbols?.length ? '沿用会话范围' : '当前账户自选池'),
     ...(mindDraft ? [option('mind', '脑图 · ' + mindDraft.title)] : []),
     option('account', '所有自选股'),
     ...(paper.symbols().length ? [option('paper', '模拟持仓标的')] : []),
+    ...(account().portfolios ?? []).filter((group) => group.stocks.length)
+      .map((group) => option('portfolio:' + group.id, '组合 · ' + group.name)),
     watchScopes,
     ...(researchDetailSymbol && !account().stocks.some(({symbol}) => symbol === researchDetailSymbol)
       ? [option('stock:' + researchDetailSymbol, preferredName(researchDetailSymbol) + ' · ' + displayTicker(researchDetailSymbol))] : []),
@@ -748,7 +759,8 @@ function subscribedSymbols() {
   if (activeView === 'overview') return new Set([...new Set([...symbols, ...paper.symbols(), ...marketOverview.symbols()])].slice(0, 64));
   if (activeView === 'detail') symbols.unshift(stockDetail.current());
   if (activeView === 'paper') return new Set([...new Set([...paper.symbols(), ...symbols])].slice(0, 30));
-  if (activeView === 'stocks' && poolView !== 'watch') {
+  if (activeView === 'stocks' && poolView === 'portfolio') symbols.push(...marketCatalog.symbols());
+  if (activeView === 'stocks' && !catalogPool() && poolView !== 'watch') {
     symbols.push(...(catalog[poolSector] ?? []).map((stock) => stock.symbol));
   }
   return new Set(symbols);
@@ -766,6 +778,7 @@ function subscribe() {
   if (activeView === 'paper' || paper.tradeSymbol()) paper.updateQuotes();
   if (activeView === 'overview') marketOverview.update();
   if (activeView === 'detail') stockDetail.update();
+  if (activeView === 'stocks' && poolView === 'portfolio') marketCatalog.updateQuotes();
 }
 
 function connectFeeds() {
@@ -1045,7 +1058,7 @@ function saveAccount(event) {
 function confirmAccountDelete() {
   if (workspace.accounts.length < 2) return;
   selectedForRemoval = account().id;
-  $('remove-copy').textContent = '将从本机删除“' + account().name + '”及其中的自选股、脑图分支、研究会话、报告、跟踪任务与模拟盘记录。';
+  $('remove-copy').textContent = '将从本机删除“' + account().name + '”及其中的自选股、股票组合、脑图分支、研究会话、报告、跟踪任务与模拟盘记录。';
   $('account-dialog').close();
   $('remove-dialog').showModal();
 }
@@ -1074,7 +1087,7 @@ async function removeAccount() {
 
 function setPool(view) {
   poolView = view;
-  if (view !== 'watch' && !Object.hasOwn(sectorNames, poolSector)) poolSector = 'PCB';
+  if (!catalogPool() && view !== 'watch' && !Object.hasOwn(sectorNames, poolSector)) poolSector = 'PCB';
   for (const item of document.querySelectorAll('[data-pool]')) item.setAttribute('aria-pressed', String(item.dataset.pool === view));
   renderPool();
   subscribe();
@@ -1099,7 +1112,7 @@ function recommendationLabel(stock) {
 }
 
 function createStockRow(stock, index) {
-  const row = el('div', 'stock-row');
+  const row = el('article', 'stock-row');
   const ident = button('', 'stock-graph-link', null, () => openStockDetail(stock.symbol), '查看行情 ' + displayTicker(stock.symbol));
   const name = el('strong');
   const meta = el('small', '', displayTicker(stock.symbol));
@@ -1108,7 +1121,7 @@ function createStockRow(stock, index) {
   info.append(el('small', '', poolView === 'recommended' ? recommendationLabel(stock) : sectorNames[stock.sector] || '未分类'));
   const quote = el('div', 'stock-price');
   const price = el('span');
-  const change = el('span', 'change');
+  const change = el('span', 'change stock-change-badge');
   quote.append(price, change);
   const actions = el('div', 'stock-actions');
   const follow = account().stocks.some((item) => item.symbol === stock.symbol);
@@ -1132,6 +1145,13 @@ function createStockRow(stock, index) {
 function renderPool() {
   $('pool-title').textContent = account().name;
   $('pool-count').textContent = account().stocks.length + ' 只自选股';
+  const alternate = catalogPool();
+  for (const id of ['pool-sector-control', 'pool-context', 'stock-list']) $(id).hidden = alternate;
+  marketCatalog.enter(activeView === 'stocks' && alternate ? poolView : null);
+  if (alternate) {
+    if (poolView === 'portfolio') marketCatalog.updateQuotes();
+    return;
+  }
   const selector = $('pool-sector');
   const sectorOptions = [
     ...(poolView === 'watch' ? [option('all', '全部板块'), option('', '未分类')] : []),
@@ -1139,7 +1159,7 @@ function renderPool() {
   ];
   const optionsKey = JSON.stringify(sectorOptions.map((item) => item.value));
   if (selector.dataset.options !== optionsKey) {
-    selector.replaceChildren(...sectorOptions);
+    replaceSelectOptions(selector, ...sectorOptions);
     selector.dataset.options = optionsKey;
   }
   selector.value = poolSector;
@@ -1177,7 +1197,8 @@ function renderPool() {
     refs.price.textContent = priceText(quote);
     refs.change.textContent = changeText(quote);
     refs.change.dataset.sign = changeSign(quote);
-    refs.meta.textContent = displayTicker(stock.symbol) + (quote?.stale ? ' · 缓存' : '');
+    const region = /^(sh|sz|bj)/.test(stock.symbol) ? 'A 股' : stock.symbol.endsWith('.HK') ? '港股' : '美股';
+    refs.meta.textContent = [displayTicker(stock.symbol), region, quote?.quote_currency ?? quote?.currency, quote?.stale && '快照'].filter(Boolean).join(' · ');
   }
 }
 
@@ -1233,7 +1254,7 @@ function openStockForm(stock = null) {
   ticker.required = !stock;
   ticker.disabled = Boolean(stock);
   const selector = $('stock-sector');
-  selector.replaceChildren(option('', '未分类'), ...Object.entries(sectorNames).map(([key, label]) => option(key, label)));
+  replaceSelectOptions(selector, option('', '未分类'), ...Object.entries(sectorNames).map(([key, label]) => option(key, label)));
   selector.value = stock?.sector ?? (Object.hasOwn(sectorNames, poolSector) ? poolSector : '');
   $('stock-dialog').showModal();
   if (stock) selector.focus();
@@ -1391,6 +1412,22 @@ const stockDetail = createStockDetail({workspace, account, quotes, catalog, pref
   },
 });
 
+const marketCatalog = createMarketCatalog({account, el, option, button, persist, openStock: openStockDetail,
+  quotes, priceText, changeText, changeSign,
+  openPool: setPool,
+  changed() { renderScope(); subscribe(); },
+  research(group) {
+    if (!group?.stocks.length) return;
+    if (!thread() || thread().turns.length) newThread();
+    selectSkill(null);
+    renderScope();
+    $('scope').value = 'portfolio:' + group.id;
+    $('prompt').value = `研究「${group.name}」中的标的，各市场按自身交易日和币种呈现，列出需要复核的条件。`;
+    updateScope();
+    focusResearch();
+  },
+});
+
 const researchSpace = createResearchSpace({workspace, catalog, el, option, persist, showEvidence: renderLedger, revealEvidence,
   setTrackingSource: tracking.setSource,
   openMind: (run) => chooseView('mind', {nodeId: runNode(run.turn.id)}),
@@ -1431,6 +1468,7 @@ for (const item of document.querySelectorAll('[data-close]')) {
 }
 $('market-open').addEventListener('click', () => { chooseView('stocks'); setPool('watch'); });
 $('overview-open-pool').addEventListener('click', () => { setPool('watch'); chooseView('stocks'); });
+$('overview-catalog').addEventListener('click', () => { setPool('catalog'); chooseView('stocks', {focus: true}); });
 $('overview-open-paper').addEventListener('click', () => chooseView('paper', {focus: true}));
 $('overview-open-research').addEventListener('click', () => chooseView('research', {focus: true}));
 $('detail-back').addEventListener('click', () => chooseView(detailReturn, {focus: true}));
@@ -1536,8 +1574,8 @@ function showSceneFailure(failed) {
   $('motion-toggle').hidden = failed;
 }
 function loadScene() {
-  sceneLoad ??= import('./scene.js').then(({mountTower}) => {
-    scene = mountTower($('tower-canvas'), showSceneFailure);
+  sceneLoad ??= import('./scene.js').then(({mountWatchSignal}) => {
+    scene = mountWatchSignal($('watch-signal'), showSceneFailure);
     setPaused(workspace.paused);
     updateScene();
   }).catch(() => showSceneFailure(true));
