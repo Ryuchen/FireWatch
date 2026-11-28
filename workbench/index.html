@@ -388,6 +388,7 @@
         <header class="research-space-heading">
           <div><h1 id="research-space-title" tabindex="-1">研究空间</h1><p id="research-account-summary"></p></div>
           <div class="workspace-actions">
+            <button type="button" class="button" id="reports-open" aria-haspopup="dialog"><i data-lucide="book-open"></i> 机构研报</button>
             <button type="button" class="button button-accent" id="research-import"><i data-lucide="file-up"></i> 导入 Markdown</button>
             <input type="file" id="research-file" accept=".md,.markdown,.mdown,text/markdown" aria-label="选择 Markdown 报告" hidden>
           </div>
@@ -807,11 +808,25 @@
           </div>
         </form>
         <div id="station-prompts" class="suggestions" aria-label="研究快捷入口"></div>
-        <div class="composer-foot"><span id="composer-note">Enter 发送 · Shift + Enter 换行</span><span id="scope-summary"></span></div>
+        <div class="composer-foot"><span id="composer-note">Enter 发送 · Shift + Enter 换行</span><button id="reports-cite" type="button" aria-haspopup="dialog">引用研报</button><span id="scope-summary"></span></div>
       </div>
     </aside>
   </div>
 
+  <dialog id="reports-dialog" aria-labelledby="reports-title">
+    <header class="dialog-head"><h2 id="reports-title">机构研报索引</h2><button type="button" class="icon-button" id="reports-close" aria-label="关闭研报索引"><i data-lucide="x"></i></button></header>
+    <form id="reports-search" role="search">
+      <label>标题或机构<input type="search" id="reports-query" maxlength="200" placeholder="例如 AQR 或 inflation"></label>
+      <label>机构<select id="reports-institution"><option value="">全部机构</option></select></label>
+      <button class="button" type="submit">搜索</button>
+    </form>
+    <p id="reports-status" role="status"></p>
+    <ul id="reports-results"></ul>
+    <div class="dialog-actions">
+      <button class="button" type="button" id="reports-prev" disabled>上一页</button>
+      <button class="button" type="button" id="reports-next" disabled>下一页</button>
+    </div>
+  </dialog>
   <dialog id="plan-dialog" class="plan-dialog research-tool" aria-labelledby="plan-title">
     <div class="dialog-head">
       <div><h1 id="plan-title">A 股研究方案</h1><p class="dialog-context" id="plan-scope"></p></div>

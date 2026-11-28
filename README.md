@@ -40,3 +40,5 @@ GitHub Actions checks every pull request and push to `master`. The workflow runs
 - Import Markdown reports in Research Space. Edit the detected sector and stock assignments, filter the library, open the corresponding mind-map nodes and add individual stocks to the current watchlist.
 
 Rules-based research runs locally without a key. In **Settings → Model API**, choose OpenAI, DeepSeek, Ollama or an OpenAI-compatible custom endpoint. Fetch the model list or enter a model ID, then save. Settings and credentials are stored on the local backend in `data/model-settings.json`, with access restricted to its owner. `OPENAI_API_KEY` and `OPENAI_MODEL` still provide the initial OpenAI defaults. Model-assisted chat sends the question, recent conversation and public market evidence to the selected endpoint.
+
+[Institutional research index and skill API](research-index/README.md)

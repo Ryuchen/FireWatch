@@ -10,6 +10,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from firewatch_research_index import ReportIndex, bibliography, without_references, router as reports_router
 
 from firewatch_agent import AgentSettings, router as agent_router
 from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
@@ -115,6 +116,7 @@ async def lifespan(app):
                                  headers={"User-Agent": "Mozilla/5.0 FireWatch/1.0"}) as client, httpx.AsyncClient(
             timeout=5, follow_redirects=False, trust_env=False, proxy=os.getenv("FIREWATCH_RESEARCH_PROXY") or None
     ) as research_client:
+        app.state.report_index = ReportIndex(None if path == ":memory:" else Path(path).parent / "research-index-cache.json")
         app.state.market = Market(client)
         app.state.market_research = MarketResearch(research_client)
         store = TrackingStore(path)
@@ -149,6 +151,7 @@ app.include_router(market_router)
 app.include_router(station_router)
 app.include_router(universe_router)
 app.include_router(agent_router)
+app.include_router(reports_router)
 
 
 @app.get("/health")
@@ -185,11 +188,7 @@ async def imported_screening(request: Request):
             raise HTTPException(413, "研究 JSON 文件最大为 32 MiB")
         content.extend(chunk)
 
-    def evaluate():
-        body = json.loads(content)
-        question = body.get("question")
-        if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
-            raise ValueError("请输入本次研究问题")
+    def evaluate(body, question):
         skill, question = resolve_skill(question, SCREENING_ID)
         if skill.id != SCREENING_ID:
             raise ValueError("导入数据仅适用于「吹哨人 A 股选股」技能")
@@ -203,7 +202,14 @@ async def imported_screening(request: Request):
                 "records": dataset_records(rows, result)}
 
     try:
-        return await asyncio.to_thread(evaluate)
+        body = await asyncio.to_thread(json.loads, content)
+        question = body.get("question")
+        if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
+            raise ValueError("请输入本次研究问题")
+        refs = await request.app.state.report_index.references(question)
+        report = await asyncio.to_thread(evaluate, body, without_references(question, refs))
+        report["report"] += bibliography(refs)
+        return report
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise HTTPException(422, "无法读取 JSON，请检查文件格式") from exc
     except KeyError as exc:

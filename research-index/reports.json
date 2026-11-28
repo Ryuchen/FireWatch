@@ -1,0 +1,925 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "f6603089d8e82261413c6f3c",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "The Pendulum in International Affairs",
+      "url": "https://www.oaktreecapital.com/insights/memo/the-pendulum-in-international-affairs",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "ee7ecf4dfed99463007c0d29",
+      "institution": "GIC",
+      "region": "新加坡",
+      "title": "The Price of Patience",
+      "url": "https://www.gic.com.sg/thinkspace/macro-outlook/the-price-of-patience/",
+      "published": null,
+      "listing": "https://www.gic.com.sg/thinkspace/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "e89045378172fdad14cdcb7a",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "The Best of . . .",
+      "url": "https://www.oaktreecapital.com/insights/memo/the-best-of",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "e64412b4b4d6fcc99b01a949",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2025/13 The Stabilising Effect of Domestic Investor Participation in Equity Fund Markets",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2025/RM13-2025.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "e48663b9781ebb2d655bfa4b",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "More on Repealing the Laws of Economics",
+      "url": "https://www.oaktreecapital.com/insights/memo/more-on-repealing-the-laws-of-economics",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "e309b62218ae42a45ac23c8a",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Nobody Knows (Yet Again)",
+      "url": "https://www.oaktreecapital.com/insights/memo/nobody-knows-yet-again",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "df292d0ee6152ab3d23fe746",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Something of Value",
+      "url": "https://www.oaktreecapital.com/insights/memo/something-of-value",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "d8214f3616753d30898ba5d9",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Ruminating on Asset Allocation",
+      "url": "https://www.oaktreecapital.com/insights/memo/ruminating-on-asset-allocation",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "d68a0eadd4f67d675577611c",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "The Folly of Certainty",
+      "url": "https://www.oaktreecapital.com/insights/memo/the-folly-of-certainty",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "d3d1658ce28bfd9d589c8500",
+      "institution": "GIC",
+      "region": "新加坡",
+      "title": "Macro and Markets in a Changing World",
+      "url": "https://www.gic.com.sg/thinkspace/macro-outlook/macro-and-markets-in-a-changing-world/",
+      "published": null,
+      "listing": "https://www.gic.com.sg/thinkspace/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "d1649611fc3e704bfacdd393",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Conversation at Panmure House",
+      "url": "https://www.oaktreecapital.com/insights/memo/conversation-at-panmure-house",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "cdc2d372e000e76eb089dd78",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "The Illusion of Knowledge",
+      "url": "https://www.oaktreecapital.com/insights/memo/the-illusion-of-knowledge",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "cd6f08ca7484b65fe41eb076",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2026/02 Assessing the Impact of Stablecoins on Exchange Rate Volatility: Evidence from Emerging Market Economies",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2026/RM02.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "c90620b0e270e259e02ca031",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2026/05 Corporate sentiment and behaviour in times of geoeconomic uncertainty – Insights from a textual analysis of corporate disclosure",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2026/RM05.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "c3932ae10dc53f54d9338882",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Further Thoughts on Sea Change",
+      "url": "https://www.oaktreecapital.com/insights/memo/further-thoughts-on-sea-change",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "baff00237e6eb29d7e20323c",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Coming into Focus",
+      "url": "https://www.oaktreecapital.com/insights/memo/coming-into-focus",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "b5dad41826ba18f59115c78f",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "What’s Going on in Private Credit?",
+      "url": "https://www.oaktreecapital.com/insights/memo/whats-going-on-in-private-credit",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "b4bc5e18a0fd4eb5d9718dc2",
+      "institution": "Amundi Investment Institute",
+      "region": "法国",
+      "title": "Global Investment Views - October 2026",
+      "url": "https://research-center.amundi.com/article/global-investment-views-october-2026",
+      "published": null,
+      "listing": "https://research-center.amundi.com/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "b3e00ad40195058f57bb7453",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2025/11 Assessing the information communications and technology third-party dependencies of financial institutions in the Asia Pacific region: An analysis of business relationship data",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2025/RM11-2025.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "adbf2e916c24b55c35a3629c",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2025/12 Assessing cyber risks for financial stability: Evidence from investment funds",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2025/RM12-2025.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "acf8ac1341acf413ac9bc9a5",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Sea Change",
+      "url": "https://www.oaktreecapital.com/insights/memo/sea-change",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "aad2a96d0e74e4b8745545a3",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2026/01 Assessing the effects of CDI on SME loans in Hong Kong",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2026/RM01.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "aa40fdcc0448320caa291ec5",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "In the Age of AI, A Quant’s Edge is Human",
+      "url": "https://www.aqr.com/Insights/Research/Trade-Publication/In-the-Age-of-AI-A-Quants-Edge-is-Human",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "aa35d856f2aa4c35a7184a53",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "I Beg to Differ",
+      "url": "https://www.oaktreecapital.com/insights/memo/i-beg-to-differ",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "aa1fcc4013f662888e27e870",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Shall We Repeal the Laws of Economics?",
+      "url": "https://www.oaktreecapital.com/insights/memo/shall-we-repeal-the-laws-of-economics",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "a6f56f1b6eefa6437768baad",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Cockroaches in the Coal Mine",
+      "url": "https://www.oaktreecapital.com/insights/memo/cockroaches-in-the-coal-mine",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "a2f2a913f5c3de8d1cab3410",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Lessons from Silicon Valley Bank",
+      "url": "https://www.oaktreecapital.com/insights/memo/lessons-from-silicon-valley-bank",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "990cb589482198952bab4cb0",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "The Winds of Change",
+      "url": "https://www.oaktreecapital.com/insights/memo/the-winds-of-change",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "969b2e114d8e4fd223ace027",
+      "institution": "GIC",
+      "region": "新加坡",
+      "title": "Beyond Finger Painting – Building Active Multi-Alternatives Portfolios",
+      "url": "https://www.gic.com.sg/thinkspace/portfolio-construction/building-active-multi-alternatives-portfolios/",
+      "published": null,
+      "listing": "https://www.gic.com.sg/thinkspace/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "951f9755927bb9de7cbb110b",
+      "institution": "GIC",
+      "region": "新加坡",
+      "title": "The Role of REITs in Real Estate Allocations",
+      "url": "https://www.gic.com.sg/thinkspace/portfolio-construction/the-role-of-reits-in-real-estate-allocations/",
+      "published": null,
+      "listing": "https://www.gic.com.sg/thinkspace/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "92cc93914dddbaeb4509805d",
+      "institution": "GIC",
+      "region": "新加坡",
+      "title": "Pricing the What Ifs",
+      "url": "https://www.gic.com.sg/thinkspace/macro-outlook/pricing-the-what-ifs/",
+      "published": null,
+      "listing": "https://www.gic.com.sg/thinkspace/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "8db904c7475e20d037b0f247",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "Not Locked Up: Accessing Liquidity in Tax-Aware Portfolios",
+      "url": "https://www.aqr.com/Insights/Research/Tax-Aware-Investing/Not-Locked-Up-Accessing-Liquidity-in-Tax-Aware-Portfolios",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "8d1a528a6dfc14a709b4baec",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "Liquidity without Liquidation",
+      "url": "https://www.aqr.com/Insights/Research/Working-Paper/Liquidity-without-Liquidation",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "8bc20a1448efc2f71b289e77",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "2020 in Review",
+      "url": "https://www.oaktreecapital.com/insights/memo/2020-in-review",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "868463caafe52be3b98a6b93",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2026/06 Interconnections and risk transmission among private credit, private equity and insurers: An Asian perspective",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2026/RM06.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "865b212419efa8a70d6b9373",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "Misconceptions about Tax-Aware Long-Short: Misleading Parallels with Direct Indexing, Part I",
+      "url": "https://www.aqr.com/Insights/Research/Tax-Aware-Investing/Misconceptions-about-Tax-Aware-Long-Short-Misleading-Parallels-with-Direct-Indexing-Part-I",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "85afada611317ec08ffe6c95",
+      "institution": "Amundi Investment Institute",
+      "region": "法国",
+      "title": "2027 Investment Outlook",
+      "url": "https://research-center.amundi.com/article/2027-investment-outlook",
+      "published": null,
+      "listing": "https://research-center.amundi.com/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "84ee6236bc6dcbb8c6eafb38",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Taking the Temperature",
+      "url": "https://www.oaktreecapital.com/insights/memo/taking-the-temperature",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "818762dc423479ec141b4dda",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "The Impact of Debt",
+      "url": "https://www.oaktreecapital.com/insights/memo/the-impact-of-debt",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "7f5e0920110428b116ce607a",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "On Bubble Watch",
+      "url": "https://www.oaktreecapital.com/insights/memo/on-bubble-watch",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "7eb989e34ca60257731a9cfd",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "The Calculus of Value",
+      "url": "https://www.oaktreecapital.com/insights/memo/the-calculus-of-value",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "7bc883cdd3d4040aa5ac934d",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2025/14 The implications of digitalisation adoption for Hong Kong non-financial corporates – An assessment based on textual analysis",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2025/RM14-2025.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "758192d0549834c4be97e29c",
+      "institution": "Amundi Investment Institute",
+      "region": "法国",
+      "title": "A reality check on artificial intelligence",
+      "url": "https://research-center.amundi.com/article/reality-check-artificial-intelligence",
+      "published": null,
+      "listing": "https://research-center.amundi.com/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "6ffdcd227d42b364721cdb55",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Thinking About Macro",
+      "url": "https://www.oaktreecapital.com/insights/memo/thinking-about-macro",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "6dae2ab0e3512963edb3992b",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "What Really Matters?",
+      "url": "https://www.oaktreecapital.com/insights/memo/what-really-matters",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "6bc5ccdf9860154ad233355b",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "Deep Learning from Implied Volatility Surfaces",
+      "url": "https://www.aqr.com/Insights/Research/Journal-Article/Deep-Learning-from-Implied-Volatility-Surfaces",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "5a9b27083937120c43ab9a8b",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Shall We Repeal the Laws of Economics – Part III",
+      "url": "https://www.oaktreecapital.com/insights/memo/shall-we-repeal-the-laws-of-economics---part-iii",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "591c17b4e6ac89e753507491",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2026/04 Fast Interface for New Issuance (FINI) and the Hong Kong Dollar Interbank Market During IPOs",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2026/RM04.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "58994df31febd1cce1904b4d",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Is It a Bubble?",
+      "url": "https://www.oaktreecapital.com/insights/memo/is-it-a-bubble",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "5705a417d0c6483b2686cbad",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "Misconceptions about Tax-Aware Long-Short: Misleading Parallels with Direct Indexing, Part II",
+      "url": "https://www.aqr.com/Insights/Research/Tax-Aware-Investing/Misconceptions-about-Tax-Aware-Long-Short-Misleading-Parallels-with-Direct-Indexing-Part-II",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "4ce3926f0889db646f82980a",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "AI Hurtles Ahead",
+      "url": "https://www.oaktreecapital.com/insights/memo/ai-hurtles-ahead",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "49cf4ce423c4f4682beef1b0",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "A Layman Thinks About AI",
+      "url": "https://www.oaktreecapital.com/insights/memo/a-layman-thinks-about-ai",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "487b005aa0e7ff7adbcc23e5",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "Inflation Redux?",
+      "url": "https://www.aqr.com/Insights/Research/Alternative-Thinking/Inflation-Redux",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "4030e0e69dfdb943dbb38ecd",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "The Indispensability of Risk",
+      "url": "https://www.oaktreecapital.com/insights/memo/the-indispensability-of-risk",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "3496016f35f35c241fb297fa",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "The Tax Benefits of Pre-Tax Alpha",
+      "url": "https://www.aqr.com/Insights/Research/Working-Paper/The-Tax-Benefits-of-Pre-Tax-Alpha",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "345d7f335c061bab051e8823",
+      "institution": "GIC",
+      "region": "新加坡",
+      "title": "Tightening Constraints, Widening Outcomes, Enduring Purpose",
+      "url": "https://www.gic.com.sg/thinkspace/macro-outlook/tightening-constraints-widening-outcomes/",
+      "published": null,
+      "listing": "https://www.gic.com.sg/thinkspace/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "30989b9fcb852fa44bac22f8",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "A Look Under the Hood",
+      "url": "https://www.oaktreecapital.com/insights/memo/a-look-under-the-hood",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "30709bb9ac21fade5c668f5f",
+      "institution": "Amundi Investment Institute",
+      "region": "法国",
+      "title": "What the Democratic sweep means for markets",
+      "url": "https://research-center.amundi.com/article/what-democratic-sweep-means-markets",
+      "published": null,
+      "listing": "https://research-center.amundi.com/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "2da1d48e8bba40d69a3d99a8",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "Investing in a Warming World",
+      "url": "https://www.aqr.com/Insights/Research/White-Papers/Investing-in-a-Warming-World",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "2722b5f5204c7878503fd802",
+      "institution": "Amundi Investment Institute",
+      "region": "法国",
+      "title": "US midterm elections: fiscal gridlock on the horizon?",
+      "url": "https://research-center.amundi.com/article/us-midterm-elections-fiscal-gridlock-horizon",
+      "published": null,
+      "listing": "https://research-center.amundi.com/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "21f76806dc22811b5d42d283",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Selling Out",
+      "url": "https://www.oaktreecapital.com/insights/memo/selling-out",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "20139f2973d8641f3d4febf7",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Gimme Credit",
+      "url": "https://www.oaktreecapital.com/insights/memo/gimme-credit",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "1bad4471924b3e4275d2cc61",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Mr. Market Miscalculates",
+      "url": "https://www.oaktreecapital.com/insights/memo/mr-market-miscalculates",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "12e3895058a4a3453d339de1",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Bull Market Rhymes",
+      "url": "https://www.oaktreecapital.com/insights/memo/bull-market-rhymes",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "1139251b3f6d324c13da67e3",
+      "institution": "香港金融管理局",
+      "region": "中国香港",
+      "title": "Research Memorandum - 2026/03 Corporate operational flexibility as a buffer against economic policy uncertainty",
+      "url": "https://www.hkma.gov.hk/media/eng/publication-and-research/research/research-memorandums/2026/RM03.pdf",
+      "published": null,
+      "listing": "https://www.hkma.gov.hk/eng/data-publications-and-research/research/research-memorandums/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "10d8a43fcbb74f962d6e92fa",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "The Case for Taking a Total Portfolio Approach",
+      "url": "https://www.aqr.com/Insights/Research/Trade-Publication/The-Case-for-Taking-a-Total-Portfolio-Approach",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "0fe868dabe4cab3b2e4d5b0a",
+      "institution": "Amundi Investment Institute",
+      "region": "法国",
+      "title": "Global Investment Views - November 2026",
+      "url": "https://research-center.amundi.com/article/global-investment-views-november-2026",
+      "published": null,
+      "listing": "https://research-center.amundi.com/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "098efd474b38f3249f7de15c",
+      "institution": "AQR Capital Management",
+      "region": "美国",
+      "title": "Misconceptions about Tax-Aware Long-Short: Misleading Parallels with Direct Indexing, Part III",
+      "url": "https://www.aqr.com/Insights/Research/Tax-Aware-Investing/Misconceptions-about-Tax-Aware-Long-Short-Misleading-Parallels-with-Direct-Indexing-Part-III",
+      "published": null,
+      "listing": "https://www.aqr.com/Insights",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "075e831fc4c950fcae2b9b5f",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Fewer Losers, or More Winners?",
+      "url": "https://www.oaktreecapital.com/insights/memo/fewer-losers-or-more-winners",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "0526f6701e04db6095275001",
+      "institution": "Oaktree Capital Management",
+      "region": "美国",
+      "title": "Easy Money",
+      "url": "https://www.oaktreecapital.com/insights/memo/easy-money",
+      "published": null,
+      "listing": "https://www.oaktreecapital.com/insights/memos",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "003e241f61a559437a20c900",
+      "institution": "GIC",
+      "region": "新加坡",
+      "title": "The Three Macro Forces Redefining Investing",
+      "url": "https://www.gic.com.sg/thinkspace/macro-outlook/the-three-macro-forces-redefining-investing/",
+      "published": null,
+      "listing": "https://www.gic.com.sg/thinkspace/",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "5705fd70a92029a9cf465071",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Banking across borders:  where to lend from differs by sector",
+      "url": "https://www.bis.org/publications/working-paper-1400-banking-across-borders-where-lend-differs-sector",
+      "published": "2026-11-27",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "946547c5ae8e67bba9c2ba84",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Inflation expectations in the context of climate change and the green transition",
+      "url": "https://www.bis.org/publications/working-paper-1399-inflation-expectations-context-climate-change-and-green-transition",
+      "published": "2026-11-26",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "4b47f61af9005b95dcb2a7b6",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "The carrot, the stick and the yardstick: big techs’ implications for open finance",
+      "url": "https://www.bis.org/publications/fsi-insight-79-carrot-stick-and-yardstick-big-techs-implications-open-finance",
+      "published": "2026-11-26",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "0c0a6349628b261a1658c050",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Guidelines on counterparty credit risk management – Executive Summary",
+      "url": "https://www.bis.org/publications/fsi-insight-guidelines-counterparty-credit-risk-management-executive-summary",
+      "published": "2026-11-26",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "d5cab69fa32b5d5e3c5f83a0",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "When the unthinkable happens: perceptions of monetary policy in tail events",
+      "url": "https://www.bis.org/publications/working-paper-1398-when-unthinkable-happens-perceptions-monetary-policy-tail-events",
+      "published": "2026-11-24",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "bc2082f2ddcbb7f27900106c",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Immigrants' skills and capital deepening: evidence from Chile",
+      "url": "https://www.bis.org/publications/working-paper-1397-immigrants-skills-and-capital-deepening-evidence-chile",
+      "published": "2026-11-17",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "565ccfcd6b8be2abc828d9df",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "\"Eppur si muove\": convergence within and between countries",
+      "url": "https://www.bis.org/publications/working-paper-1396-eppur-si-muove-convergence-within-and-between-countries",
+      "published": "2026-11-13",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "9f94e0a1d487b9cdd960da5a",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "MaRCo@BIS: AI-agentic econometric analysis for central bankers",
+      "url": "https://www.bis.org/publications/working-paper-1395-marcobis-ai-agentic-econometric-analysis-central-bankers",
+      "published": "2026-11-12",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "8b12dac0875db3bd2c45a604",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "The gig economy and digital payments",
+      "url": "https://www.bis.org/publications/paper-177-gig-economy-and-digital-payments",
+      "published": "2026-11-12",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "bd2f79b024a4505b9be879da",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Ready-to-run  global  liquidity  stress tests for banks and banking  systems",
+      "url": "https://www.bis.org/publications/working-paper-1394-ready-to-run-global-liquidity-stress-tests-banks-and-banking-systems",
+      "published": "2026-11-11",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "923f8bdb22419c7934927fae",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "US monetary policy, macroeconomic news and the global secular decline of interest rates",
+      "url": "https://www.bis.org/publications/working-paper-1393-us-monetary-policy-macroeconomic-news-and-global-secular-decline-interest-rates",
+      "published": "2026-11-10",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "334502e10ab4c99af69566c6",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Gaining (and losing) currency: a global database of currencies, 1850-2026",
+      "url": "https://www.bis.org/publications/working-paper-1392-gaining-and-losing-currency-global-database-currencies-1850-2026",
+      "published": "2026-11-06",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "7bd8c9d4fa76b843a914ee4c",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Scenarios for future banking: implications for profitability, liquidity and solvency",
+      "url": "https://www.bis.org/publications/scenarios-future-banking-implications-profitability-liquidity-and-solvency",
+      "published": "2026-11-04",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "8f40c155fa2aca907ef93f0e",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Prewar US business cycles under uncertainty: reconstructing quarterly GDP before 1947",
+      "url": "https://www.bis.org/publications/working-paper-1390-prewar-us-business-cycles-under-uncertainty-reconstructing-quarterly-gdp-1947",
+      "published": "2026-11-03",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "8573ed1219afc4134dad27ff",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Building AI on credit: structures and spillovers",
+      "url": "https://www.bis.org/publications/bulletin-140-building-ai-credit--structures-and-spillovers",
+      "published": "2026-10-27",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "59d0e301bdc0a0928127d954",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Chokepoints in global supply chains: lessons from rare earths and hard disk drives",
+      "url": "https://www.bis.org/publications/bulletin-139-chokepoints-global-supply-chains-lessons-rare-earths-and-hard-disk-drives",
+      "published": "2026-10-26",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "5e3dbf50dd28740b8332db0b",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "News shocks and inflation:  theory and evidence from  large oil discoveries",
+      "url": "https://www.bis.org/publications/working-paper-1389-news-shocks-and-inflation-theory-and-evidence-from-large-oil-discoveries",
+      "published": "2026-10-23",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "668a2505f181b96a1cd3ace9",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Bank liquidity regulation and the growth of private credit",
+      "url": "https://www.bis.org/publications/bank-liquidity-regulation-and-growth-private-credit",
+      "published": "2026-10-20",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "cbe406fe5acd1468a4f950c3",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Competing rails for crossborder payments: banks, fintechs, and stablecoins",
+      "url": "https://www.bis.org/publications/working-paper-1385-competing-rails-crossborder-payments-banks-fintechs-and-stablecoins",
+      "published": "2026-10-19",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "7232a33e66632354e29be689",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Geoeconomic pressure",
+      "url": "https://www.bis.org/publications/working-paper-1386-geoeconomic-pressure",
+      "published": "2026-10-19",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-29"
+    },
+    {
+      "id": "692a6b8745560d7fc74406cb",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Inflation after the Iran war",
+      "url": "https://www.bis.org/publications/working-paper-1384-inflation-after-iran-war",
+      "published": "2026-10-19",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-11-28"
+    }
+  ]
+}
