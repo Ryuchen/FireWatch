@@ -35,11 +35,14 @@
       <section id="overview-view" class="market-overview" aria-labelledby="overview-title">
         <header class="market-workspace-heading">
           <div><h1 id="overview-title" tabindex="-1">市场观测台</h1><p id="overview-account"></p></div>
-          <form id="overview-search" class="market-search" role="search" aria-label="查找证券">
-            <label class="sr-only" for="overview-symbol">股票代码或名称</label>
-            <input id="overview-symbol" name="symbol" type="search" placeholder="搜索股票代码或名称" maxlength="32" required>
-            <button type="submit" class="button" aria-label="查看证券"><i data-lucide="search"></i></button>
-          </form>
+          <div class="workspace-actions overview-actions">
+            <a class="button" href="#station-briefs">计划与复盘</a>
+            <form id="overview-search" class="market-search" role="search" aria-label="查找证券">
+              <label class="sr-only" for="overview-symbol">股票代码或名称</label>
+              <input id="overview-symbol" name="symbol" type="search" placeholder="搜索股票代码或名称" maxlength="32" required>
+              <button type="submit" class="button" aria-label="查看证券"><i data-lucide="search"></i></button>
+            </form>
+          </div>
         </header>
         <p id="overview-feedback" class="market-feedback" role="status"></p>
         <section class="panel market-block" aria-labelledby="overview-indices-title">
@@ -57,39 +60,18 @@
         </section>
         <div class="observation-grid">
           <div class="observation-main">
-            <section id="station-briefs" class="panel market-block station-briefs" aria-labelledby="station-brief-title">
-              <div class="market-section-head"><h2 id="station-brief-title">盘前计划与盘后复盘</h2></div>
-              <form id="station-brief-form" class="brief-controls">
-                <label><span>板块样本</span><select name="board" id="station-board"><option value="all">全部预置板块</option></select></label>
-                <div class="workspace-actions">
-                  <button class="button button-accent" type="submit" name="brief" value="pre">生成盘前计划</button>
-                  <button class="button" type="submit" name="brief" value="post">生成盘后复盘</button>
-                </div>
-                <label id="station-model-control" class="brief-model-control" hidden><input name="model" type="checkbox" aria-describedby="station-model-note"> 用已配置模型补充行情解读</label>
-                <p id="station-model-note" class="market-caption" hidden>发送所选自选及板块标的和公开行情。模拟持仓、盈亏与成交留在本机。</p>
-              </form>
-              <div class="brief-feedback"><p id="station-brief-status" role="status"></p><progress id="station-brief-progress" aria-label="报告生成进度" hidden></progress></div>
-              <div id="station-brief-switch" class="brief-history-controls" hidden>
-                <label class="brief-report-switch"><span>报告历史</span><select id="station-brief-select" name="report"></select></label>
-                <button type="button" class="button" id="station-history-more" hidden>加载更早报告</button>
-              </div>
-              <details class="station-schedule" id="station-schedule">
-                <summary>交易日定时</summary>
-                <form id="station-schedule-form" class="station-schedule-form">
-                  <label class="station-schedule-enable"><input type="checkbox" name="enabled"> 启用自动报告</label>
-                  <label>盘前 <input type="time" name="pre" value="08:45" max="09:14" required></label>
-                  <label>盘后 <input type="time" name="post" value="16:30" min="15:01" required></label>
-                  <label>板块样本 <select name="board"><option value="all">全部预置板块</option></select></label>
-                  <button type="submit" class="button button-accent">保存定时</button>
-                </form>
-                <p class="market-caption">按 A 股交易日和上海时间运行。网页关闭后，本地后端仍需运行。 <a class="market-source" href="https://www.sse.com.cn/disclosure/dealinstruc/closed/" target="_blank" rel="noopener noreferrer">上交所交易日历</a></p>
-                <p id="station-schedule-next" class="market-caption"></p>
-                <p id="station-schedule-status" class="market-caption" role="status"></p>
-              </details>
-              <div id="station-brief-output" class="brief-output"></div>
+            <section class="panel market-block" aria-labelledby="overview-watch-title">
+              <div class="market-section-head"><h2 id="overview-watch-title">我的自选</h2><div class="workspace-actions"><button type="button" class="button" id="overview-agent-research">研究自选</button><button type="button" class="button" id="overview-open-pool">管理自选</button></div></div>
+              <p id="overview-breadth" class="market-caption"></p>
+              <div id="overview-watch"></div>
+            </section>
+            <section class="panel market-block" aria-labelledby="overview-sectors-title">
+              <div class="market-section-head"><h2 id="overview-sectors-title">板块观察</h2><button type="button" class="button" id="overview-catalog">市场目录</button></div>
+              <p class="market-caption">预置研究样本</p>
+              <div id="overview-sectors" class="overview-sectors"></div>
             </section>
           </div>
-          <aside class="observation-context" aria-label="行情与持仓">
+          <aside class="observation-context" aria-label="行情、持仓与研究">
             <figure class="scene panel" id="scene">
               <canvas id="watch-signal" aria-hidden="true"></canvas>
               <div class="scene-overlay">
@@ -110,16 +92,11 @@
             <section class="panel market-block" aria-labelledby="overview-paper-title">
               <div class="market-section-head"><h2 id="overview-paper-title">模拟持仓</h2><button type="button" class="button" id="overview-open-paper">打开模拟盘</button></div>
               <div id="overview-paper"></div>
-            </section>
-            <section class="panel market-block" aria-labelledby="overview-watch-title">
-              <div class="market-section-head"><h2 id="overview-watch-title">我的自选</h2><div class="workspace-actions"><button type="button" class="button" id="overview-agent-research">研究自选</button><button type="button" class="button" id="overview-open-pool">管理自选</button></div></div>
-              <p id="overview-breadth" class="market-caption"></p>
-              <div id="overview-watch"></div>
-            </section>
-            <section class="panel market-block" aria-labelledby="overview-sectors-title">
-              <div class="market-section-head"><h2 id="overview-sectors-title">板块观察</h2><button type="button" class="button" id="overview-catalog">市场目录</button></div>
-              <p class="market-caption">预置研究样本</p>
-              <div id="overview-sectors" class="overview-sectors"></div>
+              <section class="portfolio-risk" aria-labelledby="station-risk-title">
+                <h3 id="station-risk-title">盈亏与风险</h3>
+                <p class="card-meta" id="station-risk-stamp"></p>
+                <div id="station-risk-output"></div>
+              </section>
             </section>
             <section class="panel market-block" aria-labelledby="overview-research-title">
               <div class="market-section-head"><h2 id="overview-research-title">最近研究</h2><button type="button" class="button" id="overview-open-research">打开研究空间</button></div>
@@ -127,6 +104,37 @@
             </section>
           </aside>
         </div>
+        <section id="station-briefs" class="panel market-block station-briefs" aria-labelledby="station-brief-title">
+          <div class="market-section-head"><h2 id="station-brief-title">盘前计划与盘后复盘</h2></div>
+          <form id="station-brief-form" class="brief-controls">
+            <label><span>板块样本</span><select name="board" id="station-board"><option value="all">全部预置板块</option></select></label>
+            <div class="workspace-actions">
+              <button class="button button-accent" type="submit" name="brief" value="pre">生成盘前计划</button>
+              <button class="button" type="submit" name="brief" value="post">生成盘后复盘</button>
+            </div>
+            <label id="station-model-control" class="brief-model-control" hidden><input name="model" type="checkbox" aria-describedby="station-model-note"> 用已配置模型补充行情解读</label>
+            <p id="station-model-note" class="market-caption" hidden>发送所选自选及板块标的和公开行情。模拟持仓、盈亏与成交留在本机。</p>
+          </form>
+          <div class="brief-feedback"><p id="station-brief-status" role="status"></p><progress id="station-brief-progress" aria-label="报告生成进度" hidden></progress></div>
+          <div id="station-brief-switch" class="brief-history-controls" hidden>
+            <label class="brief-report-switch"><span>报告历史</span><select id="station-brief-select" name="report"></select></label>
+            <button type="button" class="button" id="station-history-more" hidden>加载更早报告</button>
+          </div>
+          <details class="station-schedule" id="station-schedule">
+            <summary>交易日定时</summary>
+            <form id="station-schedule-form" class="station-schedule-form">
+              <label class="station-schedule-enable"><input type="checkbox" name="enabled"> 启用自动报告</label>
+              <label>盘前 <input type="time" name="pre" value="08:45" max="09:14" required></label>
+              <label>盘后 <input type="time" name="post" value="16:30" min="15:01" required></label>
+              <label>板块样本 <select name="board"><option value="all">全部预置板块</option></select></label>
+              <button type="submit" class="button button-accent">保存定时</button>
+            </form>
+            <p class="market-caption">按 A 股交易日和上海时间运行。网页关闭后，本地后端仍需运行。 <a class="market-source" href="https://www.sse.com.cn/disclosure/dealinstruc/closed/" target="_blank" rel="noopener noreferrer">上交所交易日历</a></p>
+            <p id="station-schedule-next" class="market-caption"></p>
+            <p id="station-schedule-status" class="market-caption" role="status"></p>
+          </details>
+          <div id="station-brief-output" class="brief-output"></div>
+        </section>
       </section>
 
       <section id="detail-view" class="stock-detail" aria-labelledby="detail-title" hidden>
@@ -660,13 +668,15 @@
         </section>
         <section class="settings-section agent-settings" aria-labelledby="agent-settings-title">
           <header class="agent-settings-header">
-            <div><h2 id="agent-settings-title" tabindex="-1">Agent Prompt</h2><p>按 BROKE 的五个区块编辑研究指令。保存后用于新的模型研究与观测台模型摘要。</p></div>
+            <div><h2 id="agent-settings-title" tabindex="-1">Agent Prompt</h2><p>已保存的研究指令用于新的模型研究与观测台模型摘要。</p></div>
             <div class="workspace-actions">
+              <button class="button button-accent" id="agent-edit" type="button" aria-controls="agent-editor" disabled>编辑</button>
               <a class="button" id="agent-export" href="/api/agent/Agent.md" download="Agent.md">导出 Agent.md</a>
               <a class="button" href="/api/agent/Agent.json" download="Agent.json">导出 Agent.json</a>
             </div>
           </header>
-          <form id="agent-editor" method="post" action="/api/agent/prompt" aria-labelledby="agent-settings-title" aria-describedby="agent-field-help">
+          <div id="agent-reader"></div>
+          <form id="agent-editor" hidden method="post" action="/api/agent/prompt" aria-labelledby="agent-settings-title" aria-describedby="agent-field-help">
             <div class="agent-file-controls">
               <label class="field" for="agent-name">Agent 名称<input id="agent-name" name="name" maxlength="60" required></label>
               <label class="field" for="agent-import-file">导入 Agent 文件<input type="file" id="agent-import-file" name="agent_file" accept=".md,.json" disabled></label>
@@ -675,14 +685,15 @@
             <p id="agent-field-help" class="agent-field-help">每个字段必填，请填写纯文本段落。</p>
             <div id="agent-blocks" class="agent-blocks"></div>
             <div class="agent-form-footer">
-              <p id="agent-feedback" class="settings-feedback" role="status"></p>
               <div class="workspace-actions">
                 <button type="button" class="button" id="agent-reset" disabled>填入默认指令</button>
-                <button type="button" class="button" id="agent-reload" hidden>重新加载</button>
+                <button type="button" class="button" id="agent-cancel">取消编辑</button>
                 <button type="submit" class="button button-accent" id="agent-save" disabled>保存 Agent Prompt</button>
               </div>
             </div>
           </form>
+          <p id="agent-feedback" class="settings-feedback" role="status"></p>
+          <button type="button" class="button" id="agent-reload" hidden>重新加载</button>
         </section>
         <section class="settings-section" aria-labelledby="skill-import-title">
           <header class="agent-settings-header">
