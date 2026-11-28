@@ -1,0 +1,122 @@
+{
+  "@@locale": "zh",
+  "productName": "吹哨人",
+  "workspace": "AI 选股工作台",
+  "watchlist": "自选列表",
+  "addSymbol": "添加自选",
+  "cancel": "取消",
+  "add": "添加",
+  "remove": "移除",
+  "send": "发送",
+  "waitingQuote": "等待新的行情采样",
+  "noQuote": "暂无行情",
+  "unknownSource": "来源未知",
+  "unknownTime": "时间未知",
+  "cached": "缓存或延迟",
+  "researchTitle": "用自然语言研究股票",
+  "researchDescription": "行情与计算证据分开展示。不连接券商，不执行交易。",
+  "askTrend": "分析当前股 15／30／60 分钟趋势",
+  "askCompare": "比较自选股的量价突破",
+  "askFlows": "分析连板与资金风险",
+  "you": "你",
+  "reading": "正在读取数据…",
+  "noAnalysis": "未收到分析内容。",
+  "prompt": "输入选股与研究问题…",
+  "connected": "行情连接正常",
+  "disconnected": "行情连接中／离线",
+  "requestFailed": "请求失败。",
+  "connectionClosed": "连接提前关闭，分析可能不完整。",
+  "connectionFailed": "分析连接中断或超时，请检查服务后重试。",
+  "language": "语言",
+  "english": "English",
+  "chinese": "简体中文",
+  "accounts": "账户",
+  "accountDesk": "选股工作台",
+  "defaultAccount": "我的研究",
+  "newAccount": "新建账户",
+  "renameAccount": "重命名账户",
+  "deleteAccount": "删除账户",
+  "accountName": "账户名称",
+  "accountNameHint": "例如长期跟踪",
+  "accountNameRequired": "请输入账户名称。",
+  "accountNameExists": "该账户名称已存在。",
+  "accountNameTooLong": "请输入不超过 32 个字符的名称。",
+  "accountDeleteBody": "这将从当前设备删除此账户及其自选列表。",
+  "lastAccount": "至少保留一个账户。",
+  "accountMenu": "账户选项",
+  "accountLoadFailed": "无法读取账户。",
+  "accountSaveFailed": "保存失败，请重试。",
+  "accountScope": "保存在当前设备",
+  "save": "保存",
+  "delete": "删除",
+  "refresh": "刷新信号",
+  "retry": "重试",
+  "researchTab": "研究",
+  "recommendations": "推荐",
+  "trending": "热门",
+  "sector": "板块",
+  "allSectors": "全部板块",
+  "unclassified": "未分类",
+  "pcbSector": "PCB",
+  "packagingSector": "半导体封测",
+  "ascendSector": "昇腾生态",
+  "homeSector": "家装建材",
+  "symbolField": "股票代码或板块股票名称",
+  "symbolHint": "002815.SZ / 0700.HK / AAPL",
+  "badTicker": "请输入有效的股票代码或板块列表中的股票名称。",
+  "symbolAlreadyAdded": "该股票已在当前账户的自选列表中。",
+  "watchlistFull": "每个账户最多添加 20 只自选股。",
+  "stockMenu": "股票选项",
+  "moveStock": "调整板块",
+  "stockColumn": "股票",
+  "priceColumn": "最新价",
+  "changeColumn": "涨跌幅",
+  "signalColumn": "技术信号",
+  "watchEmpty": "当前账户暂无自选股",
+  "sectorEmpty": "该板块暂无自选股",
+  "sampleWaiting": "连接行情服务后可查看板块股票。",
+  "waitingRanking": "正在计算板块信号…",
+  "rankUnavailable": "该板块暂无日期一致的日 K 线证据。",
+  "trendingUnavailable": "正在等待该板块日期一致的行情。",
+  "screenFailed": "无法加载板块信号。",
+  "recommendationMethod": "按已完成日 K 线及技术证据排序，优先看放量突破和收盘突破，再看多周期趋势与相对强弱。",
+  "trendingMethod": "按板块样本最近可用交易日的涨跌幅绝对值排序。",
+  "confirmedBreakout": "放量突破",
+  "closingBreakout": "收盘突破",
+  "multiTrend": "多周期多头",
+  "onWatch": "已加入自选",
+  "addToWatch": "加入自选",
+  "noSelectedStock": "选择或添加自选股以查看行情。",
+  "stockCount": "{count} 只自选",
+  "@stockCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sampleCount": "{count} 只样本",
+  "@sampleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "marketDate": "交易日 {date}",
+  "@marketDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "volumeRatio": "量比 {ratio} 倍",
+  "@volumeRatio": {
+    "placeholders": {
+      "ratio": {
+        "type": "String"
+      }
+    }
+  }
+}

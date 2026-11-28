@@ -1,0 +1,261 @@
+import asyncio
+import json
+import os
+from contextlib import asynccontextmanager
+from dataclasses import asdict
+from pathlib import Path
+import re
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from firewatch_chat import Research, register_chat
+from firewatch_market import MarketResearch, router as market_router
+from firewatch_models import ModelSettings, router as models_router
+from firewatch_plan import parse_plan
+from firewatch_paper import PaperStore, router as paper_router
+from firewatch_screening import (
+    DATASET_MAX_BYTES, SCREENING_ID, dataset_records, screening_report, screening_snapshot, stock_dataset,
+)
+from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
+from firewatch_sources import DataSources, fetch_quotes, normalize, present
+from firewatch_station import router as station_router, run_station
+from firewatch_station_history import StationHistory, TradingCalendar
+from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router
+from firewatch_universe import sector_catalog
+
+WORKBENCH = Path(__file__).resolve().parents[1] / "workbench" / "dist"
+
+
+class Market:
+    def __init__(self, client):
+        self.client = client
+        self.quotes = {}
+        self.quote_history = {}
+        self.subscriptions = {}
+        self.cooldown = 0
+        self.errors = {}
+
+    def symbols(self):
+        return set().union(*self.subscriptions.values())
+
+    async def run(self):
+        loop = asyncio.get_running_loop()
+        while True:
+            started = loop.time()
+            symbols = self.symbols()
+            if symbols and started >= self.cooldown:
+                try:
+                    data = await fetch_quotes(self.client, symbols)
+                    if not data:
+                        raise ValueError("Empty Tencent quote response")
+                    for symbol, quote in data.items():
+                        if symbol not in self.quotes or quote["as_of"] >= self.quotes[symbol]["as_of"]:
+                            self.quotes[symbol] = quote
+                            recent = self.quote_history.setdefault(symbol, {})
+                            recent[quote["as_of"]] = quote
+                            if len(recent) > 32:
+                                recent.pop(next(iter(recent)))
+                    self.errors.clear()
+                except (httpx.HTTPError, ValueError) as exc:
+                    self.errors["tencent"] = type(exc).__name__
+                    self.cooldown = loop.time() + 5
+            current = self.symbols()
+            self.quotes = {symbol: quote for symbol, quote in self.quotes.items() if symbol in current}
+            self.quote_history = {symbol: recent for symbol, recent in self.quote_history.items() if symbol in current}
+            await asyncio.sleep(max(.02, 1 - (loop.time() - started)))
+
+    def quote_lookup(self, symbol):
+        q = self.quotes.get(normalize(symbol))
+        return present(q) if q else None
+
+    def quote_at(self, symbol, stamp):
+        return self.quote_history.get(symbol, {}).get(stamp) if isinstance(stamp, str) else None
+
+    def snapshot(self, symbols):
+        return [present(self.quotes[symbol]) for symbol in sorted(symbols) if symbol in self.quotes]
+
+    def status(self, symbols, settings):
+        return {"provider": settings.provider, "provider_errors": dict(self.errors) if settings.quotes else {},
+                "missing": sorted(symbols - self.quotes.keys()), "interval_seconds": settings.interval}
+
+
+@asynccontextmanager
+async def lifespan(app):
+    root = Path(__file__).resolve().parents[1]
+    path = os.getenv("FIREWATCH_TRACKING_DB") or str(root / "data" / "tracking.sqlite3")
+    if path != ":memory:":
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+    async with httpx.AsyncClient(timeout=httpx.Timeout(2), trust_env=os.getenv("FIREWATCH_TRUST_PROXY") == "1",
+                                 headers={"User-Agent": "Mozilla/5.0 FireWatch/1.0"}) as client, httpx.AsyncClient(
+            timeout=5, follow_redirects=False, trust_env=False, proxy=os.getenv("FIREWATCH_RESEARCH_PROXY") or None
+    ) as research_client:
+        app.state.market = Market(client)
+        app.state.market_research = MarketResearch(research_client)
+        store = TrackingStore(path)
+        model_path = os.getenv("FIREWATCH_MODEL_CONFIG") or (root / "data" / "model-settings.json" if path != ":memory:" else None)
+        app.state.model_settings = ModelSettings(model_path)
+        app.state.paper = PaperStore(store.db)
+        app.state.station_history = StationHistory(store.db, TradingCalendar(research_client))
+        worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_client)
+        app.state.tracking = worker
+        tasks = [asyncio.create_task(app.state.market.run()), asyncio.create_task(worker.run()),
+                 asyncio.create_task(run_station(app.state))]
+        try:
+            yield
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            store.close()
+
+
+app = FastAPI(title="Firewatcher", lifespan=lifespan)
+app.include_router(tracking_router)
+app.include_router(paper_router)
+app.include_router(models_router)
+app.include_router(market_router)
+app.include_router(station_router)
+
+
+@app.get("/health")
+async def health():
+    market = app.state.market
+    return {"ok": True, "subscribers": len(market.subscriptions),
+            "provider_errors": dict(market.errors), "interval_seconds": 1}
+
+
+@app.get("/api/catalog")
+async def catalog():
+    return {"sectors": sector_catalog(), "sources": asdict(DataSources()), "skills": skill_catalog(),
+            "source_profiles": [
+                {"id": "tencent", "name": "腾讯财经", "mode": "在线行情",
+                 "coverage": "A 股、港股和美股的报价与日线 · A 股分钟线 · 深证 A 指基准"},
+                {"id": "dataset", "name": "研究 JSON", "mode": "本地导入",
+                 "coverage": "行情与基准 · 官方涨停价 · 分单资金流 · 带来源的财报、市值和合同公告"},
+            ]}
+
+
+@app.post("/api/research/screening")
+async def imported_screening(request: Request):
+    origin = request.headers.get("origin")
+    if origin and not re.fullmatch(r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?", origin):
+        raise HTTPException(403, "仅接受本地工作台的研究请求")
+    if request.headers.get("content-type", "").split(";")[0].lower().strip() != "application/json":
+        raise HTTPException(415, "请提交 JSON 研究数据")
+    content = bytearray()
+    async for chunk in request.stream():
+        if len(content) + len(chunk) > DATASET_MAX_BYTES + 32768:
+            raise HTTPException(413, "研究 JSON 文件最大为 32 MiB")
+        content.extend(chunk)
+
+    def evaluate():
+        body = json.loads(content)
+        question = body.get("question")
+        if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
+            raise ValueError("请输入本次研究问题")
+        skill, question = resolve_skill(question, SCREENING_ID)
+        if skill.id != SCREENING_ID:
+            raise ValueError("导入数据仅适用于「吹哨人 A 股选股」技能")
+        plan = parse_plan(body.get("plan"))
+        rows, cutoff, source, universe_size, tag = stock_dataset(body["dataset"], question, plan=plan)
+        result = screening_snapshot(rows, tag, cutoff, provider="dataset", plan=plan)
+        return {"skill": BY_ID[SCREENING_ID].title(), "scope": tag,
+                "report": screening_report(rows, tag, question, cutoff, file_source=source,
+                                           universe_size=universe_size, snapshot=result),
+                "artifact": result,
+                "records": dataset_records(rows, result)}
+
+    try:
+        return await asyncio.to_thread(evaluate)
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise HTTPException(422, "无法读取 JSON，请检查文件格式") from exc
+    except KeyError as exc:
+        raise HTTPException(422, f"研究数据缺少字段 {exc.args[0]}") from exc
+    except ValueError as exc:
+        raise HTTPException(422, f"研究数据无效 · {str(exc)[:220]}") from exc
+    except (TypeError, AttributeError, OverflowError, RecursionError) as exc:
+        raise HTTPException(422, "研究数据类型不符合文件格式") from exc
+
+
+@app.websocket("/ws/ticks")
+async def ticks(ws: WebSocket):
+    origin = ws.headers.get("origin")
+    if origin and not re.fullmatch(r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?", origin):
+        await ws.close(code=1008)
+        return
+    await ws.accept()
+    market = ws.app.state.market
+    ident = id(ws)
+    market.subscriptions[ident] = set()
+    settings = DataSources()
+    changed = asyncio.Event()
+
+    async def receive():
+        nonlocal settings
+        while True:
+            msg = await ws.receive_json()
+            if not isinstance(msg, dict) or msg.get("type") != "subscribe":
+                continue
+            symbols = msg.get("symbols")
+            if not isinstance(symbols, list) or len(symbols) > 64:
+                continue
+            try:
+                requested = DataSources.parse(msg.get("sources"))
+            except ValueError:
+                continue
+            valid = set()
+            if requested.quotes:
+                for symbol in symbols:
+                    try:
+                        valid.add(normalize(symbol))
+                    except ValueError:
+                        continue
+            other = set().union(*(value for key, value in market.subscriptions.items() if key != ident))
+            if len(other | valid) <= 120:
+                market.subscriptions[ident] = valid
+                settings = requested
+                changed.set()
+
+    async def send():
+        sectors = sector_catalog()
+        while True:
+            changed.clear()
+            symbols = market.subscriptions[ident]
+            frame = {"type": "ticks", "quotes": market.snapshot(symbols), "status": market.status(symbols, settings)}
+            if sectors is not None:
+                frame["sectors"] = sectors
+                sectors = None
+            await ws.send_json(frame)
+            try:
+                await asyncio.wait_for(changed.wait(), timeout=settings.interval)
+            except TimeoutError:
+                pass
+
+    jobs = [asyncio.create_task(receive()), asyncio.create_task(send())]
+    try:
+        done, _ = await asyncio.wait(jobs, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
+    except (WebSocketDisconnect, ValueError, RuntimeError):
+        pass
+    finally:
+        market.subscriptions.pop(ident, None)
+        for task in jobs:
+            task.cancel()
+        await asyncio.gather(*jobs, return_exceptions=True)
+
+
+register_chat(app, quote_lookup=lambda symbol: app.state.market.quote_lookup(symbol))
+
+app.mount("/assets", StaticFiles(directory=WORKBENCH / "assets", check_dir=False), name="workbench_assets")
+
+
+@app.get("/", include_in_schema=False)
+async def workbench():
+    entry = WORKBENCH / "index.html"
+    if not entry.is_file():
+        raise HTTPException(503, "Build the workbench with ./dev.sh build.")
+    return FileResponse(entry, headers={"Cache-Control": "no-cache"})

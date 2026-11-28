@@ -1,0 +1,58 @@
+.station-briefs, .brief-output { min-width: 0; }
+.brief-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.brief-controls > label, .brief-report-switch { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; color: var(--muted); font-size: 13px; }
+.brief-controls label > span, .brief-report-switch > span { flex: none; }
+.brief-controls select, .station-schedule-form select { inline-size: 10rem; }
+.brief-report-switch select { inline-size: min(17.5rem, 100%); }
+.brief-controls .workspace-actions { justify-content: start; }
+.brief-model-control input { accent-color: var(--accent); }
+#station-model-note { flex-basis: 100%; margin-bottom: 0; }
+.brief-feedback { display: grid; gap: 4px; margin-top: 9px; color: var(--muted); font-size: 13px; }
+.brief-feedback p[data-error='true'] { color: var(--up); }
+.brief-feedback progress { inline-size: min(100%, 210px); accent-color: var(--accent); }
+.brief-controls button[aria-disabled='true'] { cursor: wait; opacity: .65; }
+.brief-output:not(:empty) { border-top: 1px solid var(--lighter-border); margin-top: 13px; padding-top: 13px; }
+.brief-report-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; }
+.brief-report-head h3 { font: 400 25px/1.25 var(--typeface); color: var(--accent); }
+.brief-output small { color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.brief-section { border-top: 1px solid var(--border); padding-top: 13px; margin-top: 15px; }
+.brief-section h4 { margin: 0 0 9px; font-size: 15px; }
+.brief-section h5 { margin: 0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.brief-note { color: var(--muted); font-size: 13px; margin-block: 7px; line-height: 1.55; }
+.brief-board-list, .brief-observation-list, .brief-risk-list, .brief-trade-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.brief-board-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-bottom: 8px; }
+.brief-board-list > * { display: grid; align-content: start; gap: 5px; background: var(--inset); border: 1px solid var(--border); padding: 10px; min-width: 0; }
+.brief-board-list > li > .market-number { font-size: 17px; }
+.brief-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr)); gap: 6px 9px; margin: 0; }
+.brief-metrics dt { color: var(--muted); line-height: 1.35; font-size: 11px; }
+.brief-metrics dd { margin: 3px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.brief-observation-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); }
+.brief-observation { display: grid; align-content: start; gap: 5px; min-width: 0; background: var(--inset); border: 1px solid var(--border); padding: 10px; }
+.brief-observation p, .brief-risk-list p { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.brief-price-line { color: var(--muted); }
+.brief-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.brief-links .button { min-height: 34px; padding-inline: 8px; font-size: 12px; }
+.brief-risk-list li, .brief-trade-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; border: 1px solid var(--border); padding: 8px 10px; }
+.brief-risk-list li { border-inline-start: 3px solid #e9ba77; }
+.brief-trade-list li > div:first-child { display: grid; gap: 3px; min-width: 0; }
+.brief-trade-list strong { font-size: 13px; }
+.brief-more { margin-top: 8px; }
+.brief-more summary { color: var(--accent); padding-block: 7px; cursor: pointer; font-size: 13px; }
+.brief-narrative { white-space: pre-wrap; line-height: 1.6; max-width: 76ch; overflow-wrap: anywhere; font-size: 14px; }
+.paper-linked-fill { border: 1px solid var(--lighter-border); padding: 10px; margin-block: 10px; background: var(--inset); }
+@media (max-width: 730px) {
+  .brief-links .button { min-height: 44px; }
+}
+.brief-history-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.brief-history-controls .brief-report-switch { flex: 0 1 auto; }
+.station-schedule { margin: 10px 0 0; border: 1px solid var(--border); background: var(--inset); padding: 0 9px 8px; }
+.station-schedule:not([open]) { padding-bottom: 0; }
+.station-schedule summary { cursor: pointer; min-height: 42px; padding: 11px 0 8px; color: var(--accent); font-size: 13px; }
+.station-schedule-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 8px; }
+.station-schedule-form label { display: grid; min-width: 0; gap: 4px; color: var(--muted); font-size: 12px; }
+.station-schedule-form .station-schedule-enable { display: flex; flex-basis: 100%; align-items: center; min-height: 32px; }
+.station-schedule-enable input { accent-color: var(--accent); }
+.station-schedule .market-caption:last-child { margin-bottom: 0; }
+.brief-condition-list [data-condition='triggered'] { color: var(--accent); }
+.brief-condition-list [data-condition='follow'] { color: #e9ba77; }
+.brief-condition-list [data-condition='unverified'] { color: var(--muted); }

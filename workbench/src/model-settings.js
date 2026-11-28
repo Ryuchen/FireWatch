@@ -1,0 +1,148 @@
+const $ = (id) => document.getElementById(id);
+
+async function request(path = '', method = 'GET', body, signal) {
+  let response;
+  try {
+    response = await fetch('/api/model-settings' + path, {
+      method, cache: 'no-store', signal: signal ?? AbortSignal.timeout(12000),
+      ...(body ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {}),
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new Error('无法连接本地模型配置服务。');
+  }
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || !Object.keys(payload).length) throw new Error(payload.detail || '本地模型配置服务暂不可用。');
+  return payload;
+}
+
+export function createModelSettings(option, onActive) {
+  const form = $('model-form');
+  const fields = form.elements;
+  const selector = fields.provider;
+  const list = $('model-catalog');
+  const discoverButton = $('model-discover');
+  const saveButton = $('model-save');
+  let configuration, loading, discovery, discoverOnLoad, discoveryPending = true;
+
+  function announce(message, error = false) {
+    $('model-feedback').textContent = message;
+    $('model-feedback').dataset.error = String(error);
+  }
+
+  function resetModels(label = '请先拉取模型') {
+    discovery?.abort();
+    discovery = undefined;
+    list.replaceChildren(option('', label));
+    list.disabled = true;
+    discoverButton.disabled = false;
+  }
+
+  function draft() {
+    return {provider: selector.value, base_url: fields.base_url.value.trim(), model: fields.model.value.trim(),
+      api_key: fields.api_key.value.trim(), clear_key: fields.clear_key.checked};
+  }
+
+  function activeLabel() {
+    const current = configuration.providers.find(({id}) => id === configuration.active);
+    $('model-active').textContent = current.model ? `当前使用 ${current.name} · ${current.model}` : `当前使用 ${current.name}`;
+    onActive(current);
+  }
+
+  function selectProvider(id, automatic = true) {
+    const preset = configuration.providers.find((item) => item.id === id);
+    selector.value = id;
+    $('model-fields').hidden = $('model-fields').disabled = id === 'rules';
+    fields.base_url.value = preset.saved_url || preset.base_url;
+    fields.model.value = preset.model;
+    fields.api_key.value = '';
+    fields.api_key.placeholder = preset.has_key ? '已保存，留空继续使用' : '';
+    fields.clear_key.checked = false;
+    $('model-clear-field').hidden = preset.requires_key || !preset.has_key;
+    $('model-key-help').textContent = preset.requires_key ? '拉取模型和生成研究需要该地址的 API 密钥。'
+      : '本地 Ollama 通常直接连接。自定义接口可按需填写密钥。';
+    $('model-url-help').textContent = id === 'ollama' ? '填写 Ollama 服务根地址，例如 http://127.0.0.1:11434。'
+      : id === 'custom' ? '填写 OpenAI 兼容接口的根地址，例如 https://gateway.example/v1。'
+        : '接口地址可编辑，保存后会跟随此服务商。';
+    resetModels();
+    announce('');
+    if (automatic && id !== 'rules' && fields.base_url.value && (!preset.requires_key || preset.has_key)) void discover();
+  }
+
+  async function discover() {
+    const body = draft();
+    if (!fields.base_url.reportValidity()) return;
+    resetModels('正在拉取…');
+    const controller = new AbortController();
+    discovery = controller;
+    discoverButton.disabled = true;
+    announce('正在拉取可用模型…');
+    try {
+      const {models} = await request('/models', 'POST', body, controller.signal);
+      if (discovery !== controller) return;
+      list.replaceChildren(option('', models.length ? '选择可用模型' : '未返回模型'), ...models.map((model) => option(model, model)));
+      list.disabled = !models.length;
+      if (models.includes(fields.model.value)) list.value = fields.model.value;
+      announce(models.length ? `已取得 ${models.length} 个模型。` : '服务商未返回模型，可手动填写模型 ID。');
+    } catch (error) {
+      if (discovery !== controller) return;
+      list.replaceChildren(option('', '拉取失败'));
+      announce(error.message, true);
+    } finally {
+      if (discovery === controller) discoverButton.disabled = false;
+    }
+  }
+
+  async function refresh({automatic = true} = {}) {
+    if (configuration) {
+      if (automatic && discoveryPending) {
+        discoveryPending = false;
+        selectProvider(configuration.active);
+      }
+      return;
+    }
+    if (loading) {
+      discoverOnLoad ||= automatic;
+      return;
+    }
+    discoverOnLoad = automatic;
+    loading = true;
+    announce('正在读取模型配置…');
+    try {
+      configuration = await request();
+      selector.replaceChildren(...configuration.providers.map((item) => option(item.id, item.name)));
+      activeLabel();
+      selectProvider(configuration.active, discoverOnLoad);
+      discoveryPending = !discoverOnLoad;
+      selector.disabled = saveButton.disabled = false;
+    } catch (error) { announce(error.message, true); onActive(null); }
+    finally { loading = false; }
+  }
+
+  selector.addEventListener('change', () => selectProvider(selector.value));
+  discoverButton.addEventListener('click', discover);
+  for (const control of [fields.base_url, fields.api_key, fields.clear_key]) control.addEventListener('input', () => {
+    resetModels();
+    announce('');
+  });
+  list.addEventListener('change', () => { if (list.value) fields.model.value = list.value; });
+  fields.model.addEventListener('input', () => { if (list.value !== fields.model.value) list.value = ''; });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (saveButton.disabled) return;
+    const body = draft();
+    resetModels();
+    fields.provider.disabled = $('model-fields').disabled = saveButton.disabled = true;
+    try {
+      configuration = await request('', 'PUT', body);
+      activeLabel();
+      selectProvider(configuration.active, false);
+      announce('模型设置已保存。');
+    } catch (error) { announce(error.message, true); }
+    finally {
+      fields.provider.disabled = saveButton.disabled = false;
+      $('model-fields').disabled = selector.value === 'rules';
+    }
+  });
+  return {refresh};
+}
