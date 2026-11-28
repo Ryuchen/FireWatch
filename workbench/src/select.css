@@ -98,7 +98,8 @@ select:not([multiple], [size]):disabled {
     align-items: center;
     gap: 10px;
     min-block-size: 44px;
-    padding: 8px 10px;
+    padding: 10px;
+    line-height: 1.5;
     border: 1px solid transparent;
     border-radius: 7px;
     color: var(--ink);
