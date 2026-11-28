@@ -1,13 +1,10 @@
-import {displayTicker, normalizeTicker} from './state.js';
+import {displayTicker, marketFor, markets, normalizeTicker} from './state.js';
 import {runTime} from './research-state.js';
 import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
-const marketNames = {CN: 'A 股', HK: '港股', US: '美股'};
-const currencies = {CN: 'CNY', HK: 'HKD', US: 'USD'};
-const kinds = {hy: '一级行业', hy2: '二级行业', gn: '概念', dy: '地域', market: '市场分组'};
+const profileKinds = {market: '市场分组', dy: '地域分组', hy: '一级行业', hy2: '二级行业'};
 const pageSize = 30;
-const marketFor = (symbol) => /^(sh|sz|bj)/.test(symbol) ? 'CN' : symbol.endsWith('.HK') ? 'HK' : 'US';
 
 async function request(path, {params, body, signal} = {}) {
   const response = await fetch('/api/universe/' + path + (params ? '?' + new URLSearchParams(params) : ''), {
@@ -27,18 +24,6 @@ export function createMarketCatalog({account, el, option, button, persist, openS
   let lastCoverage;
   const groups = () => account().portfolios ?? [];
   const current = () => groups().find((item) => item.id === selected.get(account().id)) ?? groups()[0];
-
-  function tags(record, action) {
-    const list = el('ul', 'catalog-tags');
-    for (const label of record.tags) list.append(el('li', '', label));
-    for (const item of record.boards.slice(0, action ? 4 : undefined)) {
-      const chip = el('li');
-      if (action) chip.append(button(item.name, 'catalog-tag', null, () => showBoard(item)));
-      else chip.textContent = item.name;
-      list.append(chip);
-    }
-    return list;
-  }
 
   function stockLink(stock) {
     return button(`${stock.name} · ${displayTicker(stock.symbol)}`, 'stock-graph-link', null, () => openStock(stock.symbol));
@@ -108,7 +93,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
         renderGroup();
         changed();
       }, `将 ${stock.name} 移出组合`);
-      const marketCell = cell(el('span', 'card-chip', marketNames[market]));
+      const marketCell = cell(el('span', 'card-chip', markets[market][0]));
       const currency = el('small', 'card-meta');
       marketCell.append(currency);
       row.append(cell(stockLink(stock), 'th'), marketCell, cell(quote), cell(remove));
@@ -116,7 +101,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
       rows.push(row);
     }
     $('portfolio-rows').replaceChildren(...rows);
-    $('portfolio-markets').textContent = Array.from(counts, ([market, count]) => marketNames[market] + ' ' + count + ' 只').join(' · ')
+    $('portfolio-markets').textContent = Array.from(counts, ([market, count]) => markets[market][0] + ' ' + count + ' 只').join(' · ')
       || '组合暂无证券。可以输入代码或从市场目录挑选。';
     updateQuotes();
   }
@@ -129,7 +114,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
       change.textContent = changeText(data);
       change.dataset.sign = changeSign(data);
       freshness.textContent = data?.stale ? '快照' : data ? '' : '暂无报价';
-      currency.textContent = data ? data.quote_currency ?? data.currency ?? currencies[market] : '';
+      currency.textContent = data ? data.quote_currency ?? data.currency ?? markets[market][1] : '';
     }
   }
 
@@ -138,13 +123,20 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     statusRequest = true;
     try {
       const data = await request('status');
-      const counts = Object.entries(marketNames).map(([key, name]) => name + ' ' + (data.markets[key] ?? 0));
+      const counts = Object.entries(markets).map(([key, [name]]) => name + ' ' + (data.markets[key] ?? 0));
       const progress = data.running || data.requested ? ` · 同步中 ${data.processed}/${data.queued || '准备目录'}` : '';
       const errors = data.boards.errors ? ` · ${data.boards.errors} 个板块待重试` : '';
-      $('universe-status').textContent = [`成分股已收录 ${data.boards.synced}/${data.boards.total} 个板块`, ...counts].join(' · ') + progress + errors;
+      $('universe-status').textContent = [`成分股已收录 ${data.boards.synced}/${data.boards.total} 个概念`, ...counts].join(' · ') + progress + errors;
       $('universe-sync').disabled = data.running || data.requested;
-      $('universe-coverage').replaceChildren(...data.feeds.map((feed) => el('li', '',
-        `${feed.label} · ${feed.updated ? `${feed.count}/${feed.total} · ${runTime(feed.updated)}` : '尚未同步'}${feed.error ? ' · ' + feed.error : ''}`)));
+      $('universe-coverage').replaceChildren(...data.feeds.map((feed) => {
+        const row = el('li');
+        const link = el('a', 'market-source', feed.label);
+        link.href = feed.source;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        row.append(link, ` · ${feed.updated ? `${feed.count}/${feed.total} · ${runTime(feed.updated)}` : '尚未同步'}${feed.error ? ' · ' + feed.error : ''}`);
+        return row;
+      }));
       const coverage = JSON.stringify([data.boards.total, data.boards.synced, data.markets]);
       if (active === 'catalog' && ((!$('universe-rows').childElementCount && lastCoverage && coverage !== lastCoverage)
         || (!data.running && pending))) loadRows();
@@ -160,7 +152,6 @@ export function createMarketCatalog({account, el, option, button, persist, openS
   function showBoard(item) {
     board = item;
     filters.market.value = item.market ?? '';
-    filters.tag.value = '';
     filters.q.value = '';
     showMode('securities', {keepBoard: true});
   }
@@ -172,9 +163,8 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     for (const tab of document.querySelectorAll('[data-catalog-mode]')) {
       tab.setAttribute('aria-pressed', String(tab.dataset.catalogMode === mode));
     }
-    $('universe-kind-field').hidden = mode !== 'boards';
-    $('universe-tag-field').hidden = mode === 'boards';
-    $('universe-search-label').textContent = mode === 'boards' ? '板块名称或代码' : '证券名称或代码';
+    $('universe-market-field').hidden = mode === 'boards';
+    $('universe-search-label').textContent = mode === 'boards' ? '概念名称或代码' : '证券名称或代码';
     filters.q.placeholder = mode === 'boards' ? '例如 半导体' : '例如 600519.SH';
     loadRows();
   }
@@ -183,13 +173,13 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     search?.abort();
     search = new AbortController();
     const id = ++requestId, listingBoards = mode === 'boards', market = filters.market.value, q = filters.q.value.trim();
-    const params = {market, q, offset, limit: pageSize};
-    Object.assign(params, listingBoards ? {kind: filters.kind.value} : {board: board?.id ?? '', tag: filters.tag.value});
+    const params = {market: listingBoards ? '' : market, q, offset, limit: pageSize};
+    if (!listingBoards && board) params.board = board.id;
     const badge = $('universe-board-clear');
     badge.hidden = !board;
-    badge.textContent = board ? '清除板块筛选 · ' + board.name : '';
-    const labels = listingBoards ? ['板块', '分类', '已同步成分股', '操作'] : ['证券', '市场 / 币种', '标签与板块', '操作'];
-    $('universe-caption').textContent = listingBoards ? '板块目录' : '证券目录';
+    badge.textContent = board ? '清除概念筛选 · ' + board.name : '';
+    const labels = listingBoards ? ['概念', '市场', '已同步成分股', '操作'] : ['证券', '市场 / 币种', '画像与概念', '操作'];
+    $('universe-caption').textContent = listingBoards ? '概念目录' : '证券目录';
     $('universe-columns').replaceChildren(...labels.map((label) => {
       const header = el('th', '', label);
       header.scope = 'col';
@@ -204,14 +194,26 @@ export function createMarketCatalog({account, el, option, button, persist, openS
       const rows = data.rows.map((item) => {
         const row = el('tr');
         if (listingBoards) {
-          row.append(cell(item.name, 'th'), cell(marketNames[item.market] + ' · ' + kinds[item.kind]),
+          row.append(cell(item.name, 'th'), cell(markets[item.market][0]),
             cell(item.updated ? String(item.count) : '待同步'),
             cell(button('成分股', 'button', null, () => showBoard(item), '查看 ' + item.name + ' 成分股')));
         } else {
           const add = button('加入组合', 'button', null, () => addToGroup(item, current(), $('universe-feedback')), '将 ' + item.name + ' 加入组合');
           add.disabled = !current();
-          row.append(cell(stockLink(item), 'th'), cell(marketNames[item.market] + ' · ' + item.currency),
-            cell(tags(item, true)), cell(add));
+          const summary = ['market', 'hy', 'hy2'].flatMap((kind) => (item.profile?.[kind] ?? []).slice(0, 1));
+          const features = el('div', 'catalog-features');
+          if (summary.length) features.append(el('p', 'card-meta', summary.join(' · ')));
+          if (item.boards.length) {
+            const concepts = el('ul', 'catalog-tags');
+            for (const concept of item.boards.slice(0, 4)) {
+              const chip = el('li');
+              chip.append(button(concept.name, 'catalog-tag', null, () => showBoard(concept)));
+              concepts.append(chip);
+            }
+            features.append(concepts);
+          }
+          row.append(cell(stockLink(item), 'th'), cell(markets[item.market][0] + ' · ' + item.currency),
+            cell(features), cell(add));
         }
         return row;
       });
@@ -231,14 +233,29 @@ export function createMarketCatalog({account, el, option, button, persist, openS
   }
 
   async function detail(symbol) {
-    const id = ++detailId, panel = $('security-catalog-detail');
-    panel.hidden = true;
+    const id = ++detailId, status = $('security-profile-status');
+    status.textContent = '正在读取证券画像…';
+    $('security-tags').replaceChildren();
+    $('security-profile').replaceChildren();
+    $('security-concepts').replaceChildren();
+    $('security-concepts-title').hidden = true;
     try {
       const result = await request('securities/' + encodeURIComponent(symbol));
       if (id !== detailId) return;
-      $('security-tags').replaceChildren(...tags(result, false).childNodes);
-      panel.hidden = false;
-    } catch { /* A security can be opened before it has been indexed. */ }
+      $('security-tags').replaceChildren(...result.tags.map((tag) => el('li', '', tag)));
+      const fields = Object.entries(profileKinds).map(([kind, label]) => {
+        const value = result.profile?.[kind]?.join('、') || '暂无资料';
+        const field = el('div');
+        field.append(el('dt', '', label), el('dd', '', value));
+        return field;
+      });
+      $('security-profile').replaceChildren(...fields);
+      $('security-concepts').replaceChildren(...result.boards.map((item) => el('li', '', item.name)));
+      $('security-concepts-title').hidden = !result.boards.length;
+      status.textContent = '';
+    } catch {
+      if (id === detailId) status.textContent = '本地目录暂未收录该证券的画像。';
+    }
   }
 
   function enter(view) {
@@ -338,7 +355,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     const submit = form.querySelector('button[type="submit"]');
     if (submit.disabled) return;
     submit.disabled = true;
-    feedback.textContent = '正在向腾讯财经核对代码…';
+    feedback.textContent = '正在核对证券代码…';
     try {
       const stock = await request('lookup', {body: {symbol: form.elements.symbol.value.trim()}});
       if (ownerId !== account().id) return;

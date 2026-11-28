@@ -7,11 +7,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 
-from firewatch_sources import INDEX_SYMBOLS, cnkey, normalize
+from firewatch_sources import INDEX_SYMBOLS, MARKETS, market_currency, normalize
 from firewatch_tracking import body_for, local_client
 
 router = APIRouter(prefix="/api/paper")
-CURRENCIES = ("CNY", "HKD", "USD")
+CURRENCIES = tuple(currency for _, currency in MARKETS.values())
 PAGE = 30
 FILL_COLUMNS = "id, currency, symbol, side, quantity, price, fee, amount, realized, filled_at, note, anchor, quote_as_of"
 
@@ -39,7 +39,7 @@ def trade_fields(body, market):
         raise ValueError("请输入有效的股票代码") from exc
     if symbol in INDEX_SYMBOLS:
         raise ValueError("指数仅供观察，请填写可交易标的代码")
-    currency = "CNY" if cnkey(symbol) else "HKD" if symbol.endswith(".HK") else "USD"
+    currency = market_currency(symbol)
     side, qty = body.get("side"), body.get("quantity")
     if side not in ("buy", "sell") or type(qty) is not int or not 1 <= qty <= 10_000_000:
         raise ValueError("请选择买卖方向，数量须为 1 至 1000 万的整数")
@@ -52,7 +52,7 @@ def trade_fields(body, market):
     source = body.get("quote_as_of")
     if source is not None:
         quote = market.quote_at(symbol, source)
-        if not quote or Decimal(str(quote["price"])) != price:
+        if not quote or quote.get("quote_currency", quote.get("currency", currency)) != currency or Decimal(str(quote["price"])) != price:
             raise HTTPException(409, "参考快照已更新或已离线，请重新带入快照或录入模拟价格")
     amount = cents(price * qty)
     if not 0 < amount <= 10 ** 13 or fee > amount:

@@ -1,4 +1,4 @@
-import {displayTicker, sectorNames} from './state.js';
+import {displayTicker, evidenceUrl, markets, sectorNames} from './state.js';
 import {runTime} from './research-state.js';
 import {number, percent, price, quantity, sign} from './market-state.js';
 import {boardScope, createStationSchedule, stationRequest} from './station-schedule.js';
@@ -6,7 +6,7 @@ import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
 const titles = {pre: '盘前观察计划', post: '盘后复盘'};
-const markets = {CNY: 'A 股', HKD: '港股', USD: '美股'};
+const marketNames = Object.fromEntries(Object.values(markets).map(([name, currency]) => [currency, name]));
 const historyClock = new Intl.DateTimeFormat('zh-CN', {timeStyle: 'medium', timeZone: 'Asia/Shanghai'});
 const money = (cents) => cents == null ? '—' : number(cents / 100);
 const signedMoney = (cents) => cents == null ? '—' : (cents > 0 ? '+' : '') + money(cents);
@@ -66,7 +66,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
     headline.append(title, el('span', 'card-chip', report.origin === 'scheduled' ? '定时生成' : '手动生成'));
     const stamp = el('time', 'card-meta', `${runTime(report.generated_at)} 上海时间`);
     if (runTime(report.generated_at)) stamp.dateTime = new Date(report.generated_at).toISOString();
-    const dates = Object.entries(report.market_dates).map(([key, value]) => [markets[key] + '收盘', value.date || '暂无数据']);
+    const dates = Object.entries(report.market_dates).map(([key, value]) => [(marketNames[key] ?? key) + '收盘', value.date || '暂无数据']);
     const coverage = report.observations.filter((row) => row.watch && row.aligned).length;
     header.append(headline, stamp, metrics([
       ...(report.session_day ? [['交易日', report.session_day]] : []),
@@ -127,7 +127,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
         : (crossed ? `收盘已越过区间${direction}。` : range ? '收盘位于此前区间内。' : '') + ` ${limits}。`));
       if (row.source && URL.canParse(row.source)) {
         const url = new URL(row.source);
-        if (url.protocol === 'https:' && ['ifzq.gtimg.cn', 'web.ifzq.gtimg.cn'].includes(url.hostname) && !url.port && !url.username && !url.password) {
+        if (evidenceUrl(row.source, {provider: 'yahoo', channel: 'daily'})) {
           const source = el('a', 'market-source', '日线来源');
           source.href = url.href;
           source.target = '_blank';

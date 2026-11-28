@@ -7,7 +7,7 @@ import './layout.css';
 import './workspace.css';
 import './report-layout.css';
 import {
-  channelNames, displayTicker, evidenceChannels, evidenceUrl, loadWorkspace, normalizeTicker, resolveScope,
+  channelNames, displayTicker, evidenceChannels, evidenceUrl, loadWorkspace, marketFor, markets, normalizeTicker, resolveScope,
   sectorNames, storageKey, trendRows,
 } from './state.js';
 import {createResearchSpace} from './research-space.js';
@@ -713,7 +713,7 @@ function renderLedger(run = lastRun()) {
         anchor.append(title);
         label.append(anchor);
       } else label.append(title);
-      const provider = imported ? '导入文件' : '腾讯财经';
+      const provider = imported ? '导入文件' : record.provider === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
       const host = imported && link ? new URL(link).hostname : '';
       const status = el('span', 'card-chip', record.status === 'available' ? imported ? '文件提供' : record.stale ? '缓存' : '已取得' : '未取得');
       status.dataset.tone = record.status !== 'available' || record.stale ? 'warning' : 'done';
@@ -735,7 +735,7 @@ function renderLedger(run = lastRun()) {
   }
   const data = el('div', 'ledger-data');
   const row = el('div');
-  row.append(el('span', '', '行情供应商'), el('strong', '', '腾讯财经'));
+  row.append(el('span', '', '行情供应商'), el('strong', '', '腾讯财经 · Yahoo Finance'));
   data.append(row);
   for (const [key, caption] of Object.entries(channelNames)) {
     const item = el('div');
@@ -1018,7 +1018,7 @@ function overrideSettings(event) {
   else renderLedger(ledgerRun);
   renderPool();
   requestRecommendations();
-  notify('腾讯财经数据源设置已保存。');
+  notify('行情数据源设置已保存。');
 }
 
 function setPaused(paused) {
@@ -1130,7 +1130,7 @@ function createStockRow(stock, index) {
   const ident = button('', 'stock-graph-link', null, () => openStockDetail(stock.symbol), '查看行情 ' + displayTicker(stock.symbol));
   title.append(ident);
   identity.append(title, el('small', 'market-number', displayTicker(stock.symbol)));
-  const region = /^(sh|sz|bj)/.test(stock.symbol) ? 'A 股' : stock.symbol.endsWith('.HK') ? '港股' : '美股';
+  const region = markets[marketFor(stock.symbol)][0];
   headline.append(identity, el('span', 'card-chip', region));
   const summary = el('div', 'stock-row-quote');
   const numbers = el('div', 'stock-price');

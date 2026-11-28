@@ -13,21 +13,17 @@ from fastapi import APIRouter, HTTPException, Request
 
 from firewatch_models import model_client, stream_model
 from firewatch_paper import cents
-from firewatch_sources import CN, cnkey, normalize, now
+from firewatch_sources import CN, cnkey, market_currency, normalize, now
 from firewatch_station_history import OPEN, read_times
 from firewatch_tracking import body_for, local_client
 from firewatch_universe import BASKETS
 
 router = APIRouter(prefix="/api/station")
 logger = logging.getLogger(__name__)
-BENCHMARKS = {"CNY": "sh000300", "HKD": "HSI.HK", "USD": "IXIC"}
+BENCHMARKS = {"CNY": "sh000300", "HKD": "HSI.HK", "USD": "IXIC", "JPY": "N225.JP", "KRW": "KOSPI.KR", "SGD": "STI.SG"}
 MAX_HOLDINGS_FETCH = 36
 MAX_DETAIL_ROWS = 60
-MARKET_ERRORS = (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, RuntimeError, OverflowError)
-
-
-def market_currency(symbol):
-    return "CNY" if cnkey(symbol) else "HKD" if symbol.endswith(".HK") else "USD"
+MARKET_ERRORS = (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError, RuntimeError, OverflowError)
 
 
 def read_scope(body):

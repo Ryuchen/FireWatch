@@ -1,4 +1,4 @@
-import {displayTicker, sectorNames} from './state.js';
+import {displayTicker, marketFor, markets, sectorNames} from './state.js';
 import {createMarketChart} from './market-chart.js';
 import {indices, indexNames, marketBreadth, marketStamp, number, percent, price, quantity, relatedStockReports, sign} from './market-state.js';
 import {markedPortfolio} from './paper-state.js';
@@ -8,7 +8,8 @@ import {createCompanyTabs} from './company-tabs.js';
 const $ = (id) => document.getElementById(id);
 const mainland = (symbol) => /^(sh|sz|bj)\d{6}$/.test(symbol);
 const periods = {line: '分时', day: '日 K', week: '周 K', month: '月 K', m15: '15 分钟', m30: '30 分钟', m60: '60 分钟'};
-const regionName = (symbol) => mainland(symbol) ? 'A 股' : symbol.endsWith('.HK') ? '港股' : '美股';
+const regional = (symbol) => ['JP', 'KR', 'SG'].includes(marketFor(symbol));
+const regionName = (symbol) => markets[marketFor(symbol)][0];
 
 async function fetchMarket(path, params, signal) {
   const response = await fetch(`/api/market/${path}?${new URLSearchParams(params)}`, {signal});
@@ -265,8 +266,8 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     const delta = quote ? quote.price - quote.previous_close : null;
     $('detail-change').textContent = quote ? `${delta > 0 ? '+' : ''}${price(delta)}　${percent(quote.change_pct)}` : '—';
     $('detail-change').dataset.sign = sign(delta);
-    $('detail-as-of').textContent = quote ? `${marketStamp(quote)} 当地时间 · 腾讯财经${quote.stale ? ' · 最新可用快照' : ''}`
-      : workspace.sources.quotes ? '等待腾讯财经报价' : '报价通道已关闭';
+    $('detail-as-of').textContent = quote ? `${marketStamp(quote)} 当地时间 · ${quote.source === 'yahoo' ? 'Yahoo Finance' : '腾讯财经'}${quote.stale ? ' · 最新可用快照' : ''}`
+      : workspace.sources.quotes ? '等待报价' : '报价通道已关闭';
     for (const [key, {value, format}] of metricNodes) {
       const item = quote?.[key];
       value.textContent = format(item) + (item != null && quote.currency && ['turnover_amount','market_cap','float_cap'].includes(key) ? ' ' + quote.currency : '');
@@ -303,7 +304,8 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     const controller = new AbortController(); chartLoad = controller;
     const intraday = period === 'line' || /^m\d/.test(period);
     const channel = intraday ? 'intraday' : 'daily';
-    $('detail-adjust').disabled = intraday;
+    $('detail-adjust').disabled = intraday || regional(symbol);
+    $('detail-adjust').closest('label').hidden = regional(symbol);
     $('detail-history').hidden = $('detail-chart-source').hidden = true;
     chart.update(null);
     windowRows = [];
@@ -314,7 +316,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
       return;
     }
     status.textContent = '正在读取行情…';
-    fetchMarket('series', {symbol, period, adjustment: $('detail-adjust').value}, controller.signal).then((result) => {
+    fetchMarket('series', {symbol, period, adjustment: regional(symbol) ? 'raw' : $('detail-adjust').value}, controller.signal).then((result) => {
       if (chartLoad !== controller) return;
       chart.update(result);
       if (!result.rows.length) {
@@ -372,9 +374,12 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     disclosureLoad?.abort();
     disclosureLoad = null;
     const cn = mainland(symbol), hk = symbol.endsWith('.HK');
+    const reference = {JP: ['东京证券交易所', 'https://www.jpx.co.jp/english/listing/co-search/'],
+      KR: ['韩国交易所 KIND', 'https://kind.krx.co.kr/corpgeneral/corpList.do?method=loadInitPage'],
+      SG: ['新加坡交易所公告', 'https://www.sgx.com/securities/company-announcements']}[marketFor(symbol)];
     const [name, url] = cn ? ['巨潮资讯', `https://www.cninfo.com.cn/new/fulltextSearch?keyWord=${symbol.slice(2)}`]
       : hk ? ['港交所披露', 'https://www.hkexnews.hk/homelcititlesearch.html']
-        : ['SEC EDGAR', `https://www.sec.gov/cgi-bin/browse-edgar?CIK=${encodeURIComponent(symbol)}&owner=exclude&action=getcompany`];
+        : reference ?? ['SEC EDGAR', `https://www.sec.gov/cgi-bin/browse-edgar?CIK=${encodeURIComponent(symbol)}&owner=exclude&action=getcompany`];
     for (const id of ['detail-issuer', 'detail-financial-issuer']) {
       const issuer = $(id);
       issuer.href = url;
@@ -394,7 +399,8 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     company.show(symbol, isIndex);
     book();
     update();
-    const buttons = Object.entries(periods).filter(([name]) => !/^m\d/.test(name) || mainland(symbol)).map(([key, title]) => {
+    const buttons = Object.entries(periods).filter(([name]) => regional(symbol) ? ['day', 'week', 'month'].includes(name)
+      : !/^m\d/.test(name) || mainland(symbol)).map(([key, title]) => {
       const control = button(title, 'button', null, () => {
         period = key;
         for (const item of $('detail-periods').children) item.setAttribute('aria-pressed', String(item === control));

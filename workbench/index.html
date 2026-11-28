@@ -42,7 +42,7 @@
         </header>
         <p id="overview-feedback" class="market-feedback" role="status"></p>
         <section class="panel market-block" aria-labelledby="overview-indices-title">
-          <div class="market-section-head"><h2 id="overview-indices-title">主要指数</h2><span>腾讯财经快照 · 单位：点</span></div>
+          <div class="market-section-head"><h2 id="overview-indices-title">主要指数</h2><span>行情快照 · 单位：点</span></div>
           <div id="overview-indices" class="market-indices"></div>
         </section>
         <div class="observation-grid">
@@ -168,10 +168,6 @@
           </div>
           <output id="detail-window-summary" aria-live="off"></output>
         </section>
-        <section id="security-catalog-detail" class="panel market-block security-catalog-detail" aria-labelledby="security-tags-title" hidden>
-          <h2 id="security-tags-title">证券标签</h2>
-          <ul id="security-tags" class="catalog-tags"></ul>
-        </section>
         <div class="detail-columns">
           <section class="panel market-block stock-chart-block" aria-labelledby="detail-chart-title">
             <div class="market-section-head"><h2 id="detail-chart-title">行情走势</h2><label class="chart-adjust" for="detail-adjust">复权<select id="detail-adjust"><option value="qfq">前复权</option><option value="raw">不复权</option></select></label></div>
@@ -202,6 +198,14 @@
           </section>
         </div>
         <div id="detail-panel-profile" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-profile" hidden>
+          <section id="security-catalog-detail" class="panel market-block security-catalog-detail" aria-labelledby="security-tags-title">
+            <div class="market-section-head"><h2 id="security-tags-title">股票画像</h2><span>证券名录</span></div>
+            <p id="security-profile-status" class="market-caption" role="status"></p>
+            <ul id="security-tags" class="catalog-tags" aria-label="基础信息"></ul>
+            <dl id="security-profile" class="security-profile"></dl>
+            <h3 id="security-concepts-title" hidden>概念分类</h3>
+            <ul id="security-concepts" class="catalog-tags" aria-labelledby="security-concepts-title"></ul>
+          </section>
           <section class="panel market-block" aria-labelledby="detail-profile-title">
             <div class="market-section-head"><h2 id="detail-profile-title">公司概况</h2><a id="detail-source-profile" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富资料</a></div>
             <div id="detail-content-profile" class="detail-tab-content"></div>
@@ -261,9 +265,9 @@
           <button type="button" class="button" id="pool-screening" aria-haspopup="dialog" aria-describedby="pool-details" hidden><i data-lucide="scan-line"></i> 用吹哨人筛选</button>
         </div>
         <div id="stock-list" class="stock-list"></div>
-        <section id="universe-view" class="catalog-pane" aria-label="腾讯财经市场目录" hidden>
+        <section id="universe-view" class="catalog-pane" aria-label="证券市场目录" hidden>
           <header class="catalog-head">
-            <div><h2>腾讯财经市场目录</h2><p id="universe-status" class="market-caption">正在读取本地目录…</p></div>
+            <div><h2>证券市场目录</h2><p id="universe-status" class="market-caption">正在读取本地目录…</p></div>
             <button type="button" id="universe-sync" class="button">同步目录</button>
           </header>
           <details class="catalog-coverage">
@@ -274,15 +278,13 @@
           <div class="catalog-actions">
             <div class="pool-tabs" aria-label="目录类型">
               <button type="button" data-catalog-mode="securities" aria-pressed="true">证券</button>
-              <button type="button" data-catalog-mode="boards" aria-pressed="false">板块</button>
+              <button type="button" data-catalog-mode="boards" aria-pressed="false">概念板块</button>
             </div>
             <label id="universe-target-field">加入到 <select id="universe-target"></select></label>
           </div>
           <form id="universe-filters" class="catalog-controls" role="search" aria-label="筛选市场目录">
             <label><span id="universe-search-label">证券名称或代码</span><input type="search" name="q" maxlength="80" placeholder="例如 600519.SH"></label>
-            <label>市场<select name="market"><option value="">全部市场</option><option value="CN">A 股</option><option value="HK">港股</option><option value="US">美股</option></select></label>
-            <label id="universe-kind-field" hidden>分类<select name="kind"><option value="">全部分类</option><option value="hy">一级行业</option><option value="hy2">二级行业</option><option value="gn">概念</option><option value="dy">地域</option><option value="market">市场分组</option></select></label>
-            <label id="universe-tag-field">标签<select name="tag"><option value="">全部标签</option><option value="sh">上交所</option><option value="sz">深交所</option><option value="bj">北交所</option><option value="GP-A-KCB">科创板</option><option value="GP-A-CYB">创业板</option><option value="HK">港交所</option><option value="OQ">纳斯达克</option><option value="N">纽交所</option><option value="CNY">CNY</option><option value="HKD">HKD</option><option value="USD">USD</option></select></label>
+            <label id="universe-market-field">市场<select name="market"><option value="">全部市场</option><option value="CN">A 股</option><option value="US">美股</option><option value="HK">港股</option><option value="JP">日本 / 日经</option><option value="KR">韩国</option><option value="SG">新加坡</option></select></label>
             <button type="submit" class="button">筛选</button>
           </form>
           <button id="universe-board-clear" class="button" type="button" hidden></button>
@@ -298,11 +300,11 @@
             <button type="button" class="button" id="universe-prev" disabled>上一页</button>
             <span id="universe-page"></span>
             <button type="button" class="button" id="universe-next" disabled>下一页</button>
-            <button type="button" class="button" id="universe-lookup" hidden>按代码从腾讯查找</button>
+            <button type="button" class="button" id="universe-lookup" hidden>按代码查找证券</button>
           </div>
         </section>
         <section id="portfolio-view" class="catalog-pane" aria-label="跨市场股票组合" hidden>
-          <header class="catalog-head"><div><h2>跨市场股票组合</h2><p class="market-caption">同一组合可包含 A 股、港股和美股。报价按各自币种展示。</p></div></header>
+          <header class="catalog-head"><div><h2>跨市场股票组合</h2><p class="market-caption">同一组合可包含 A 股、美股、港股、日本、韩国和新加坡证券。报价按原币种展示。</p></div></header>
           <form id="portfolio-create" class="catalog-controls" aria-label="新建股票组合">
             <label>组合名称<input type="text" name="name" maxlength="48" required></label>
             <button type="submit" class="button button-accent">新建组合</button>
@@ -314,7 +316,7 @@
               <button type="button" class="button" id="portfolio-delete" hidden>删除空组合</button>
             </div>
             <form id="portfolio-add" class="catalog-controls" aria-label="按代码加入组合">
-              <label>腾讯证券代码<input type="text" name="symbol" maxlength="32" placeholder="600519.SH / 0700.HK / AAPL" required></label>
+              <label>证券代码<input type="text" name="symbol" maxlength="32" placeholder="例如 7203.T、005930.KS 或 D05.SI" required></label>
               <button type="submit" class="button">加入组合</button>
               <button type="button" class="button" id="portfolio-browse">从市场目录挑选</button>
             </form>
@@ -569,7 +571,7 @@
           </form>
         </section>
         <section class="settings-section settings-market" aria-labelledby="market-settings-title">
-          <div><h2 id="market-settings-title">行情数据</h2><p>配置腾讯财经通道和看板推送间隔。</p></div>
+          <div><h2 id="market-settings-title">行情数据</h2><p>配置报价、K 线通道和看板推送间隔。</p></div>
           <button id="market-settings-open" class="button" type="button" aria-haspopup="dialog">行情数据设置</button>
         </section>
         <p class="font-credit">界面文字 <a href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noopener noreferrer">小米 MiSans</a> · 数字 <a href="/assets/source-serif-4-ofl.txt" target="_blank" rel="noopener noreferrer">Source Serif 4</a></p>
@@ -856,7 +858,7 @@
       </fieldset>
       <label class="field">看板推送间隔
         <select name="interval"><option value="1">1 秒</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="10">10 秒</option></select>
-        <small>推送间隔与腾讯财经的原始报价时间分别显示。</small>
+        <small>推送间隔与数据源的原始报价时间分别显示。</small>
       </label>
       <div class="dialog-actions"><button type="button" class="button" data-close="settings-dialog">取消</button><button class="button button-accent" type="submit">保存设置</button></div>
     </form>

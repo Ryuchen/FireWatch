@@ -12,7 +12,8 @@ import httpx
 
 from firewatch_chat import Research, parse_daily
 from firewatch_company import CompanyResearch, SECTIONS
-from firewatch_sources import DAILY_URL, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone, normalize, now, tencent_code
+from firewatch_regional import REGIONAL_MARKETS, regional_quote, regional_source
+from firewatch_sources import DAILY_URL, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone, market_for, normalize, now, tencent_code
 
 router = APIRouter(prefix="/api/market")
 LINE_URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query"
@@ -115,6 +116,13 @@ class MarketResearch(Research):
         self.ann_slots = asyncio.Semaphore(4)
 
     async def series(self, symbol, period, adjustment, cutoff):
+        if market_for(symbol) in REGIONAL_MARKETS:
+            if period not in ("day", "week", "month"):
+                return [], "raw", None, None
+            rows, actual = await self.daily(self.client, symbol, cutoff)
+            for row in rows:
+                row["time"] = row.pop("date")
+            return rows if period == "day" else rollup(rows, period), actual, regional_source(symbol), None
         code = tencent_code(symbol)
         if period == "line":
             payload = await self._get(self.client, (period, symbol), LINE_URL, {"code": code})
@@ -151,6 +159,13 @@ class MarketResearch(Research):
         if period != "day":
             bars = rollup(bars, period)
         return bars, actual, f"{url}?param={param}", None
+
+    async def regional_snapshot(self, symbol):
+        try:
+            payload = await self.regional_data(self.client, symbol, "5d")
+            return regional_quote(payload, symbol)
+        except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, OverflowError, RuntimeError):
+            return None
 
     async def announcements(self, symbol):
         if not cnkey(symbol) or symbol in INDEX_SYMBOLS:
@@ -204,7 +219,7 @@ async def series(request: Request, symbol: str, period: str = "day", adjustment:
         raise HTTPException(422, "不支持的行情周期或复权方式")
     try:
         rows, actual, source, previous = await request.app.state.market_research.series(key, period, adjustment, now())
-    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, RuntimeError, OverflowError):
+    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError, RuntimeError, OverflowError):
         raise HTTPException(502, "行情源暂未返回可用数据") from None
     return {"symbol": key, "period": period, "adjustment": actual, "source": source, "previous_close": previous, "rows": rows}
 
@@ -224,6 +239,8 @@ async def company_section(request: Request, section: str, symbol: str):
     key = ticker(symbol)
     if section not in SECTIONS or key in INDEX_SYMBOLS:
         raise HTTPException(422, "请输入支持公司资料的证券与标签")
+    if market_for(key) in REGIONAL_MARKETS:
+        return {"symbol": key, "items": [], "source": None}
     try:
         result = await request.app.state.market_research.company.section(key, section, now())
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, RuntimeError, OverflowError):

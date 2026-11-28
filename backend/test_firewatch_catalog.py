@@ -3,6 +3,7 @@ import unittest
 import httpx
 
 from firewatch_catalog import CatalogStore, hk_ranked, ranked, security
+from firewatch_regional import record
 from firewatch_tracking import TrackingStore
 
 
@@ -13,17 +14,34 @@ class CatalogStorageTests(unittest.TestCase):
         self.store = CatalogStore(state.db)
 
     def test_memberships_and_polymarket_tags_share_canonical_securities(self):
-        self.store.replace_directory("hy", [{"code": "pt01801080", "name": "电子", "zgb": "1/1"}])
-        self.store.replace_members("pt01801080", [{"code": "sh688371", "name": "菲沃泰", "stock_type": "GP"}], "CN")
+        stock = {"code": "sh688371", "name": "菲沃泰", "stock_type": "GP"}
+        for kind, code, title in [("hy", "pt01801080", "电子"), ("hy2", "pt01801081", "电子材料"),
+                                  ("dy", "pt01801082", "江苏"), ("gn", "pt02GN2091", "先进封装")]:
+            self.store.replace_directory(kind, [{"code": code, "name": title, "zgb": "1/1"}])
+            self.store.replace_members(code, [stock], "CN")
         self.store.replace_members("hk-main", [{"code": "hk00700", "name": "腾讯控股"}], "HK", "港股主板")
         self.store.replace_members("us-tech", [{"code": "usAAPL.OQ", "name": "苹果"}], "US", "美股科技股")
-        self.assertEqual(self.store.status()["markets"], {"CN": 1, "HK": 1, "US": 1})
-        cn = self.store.securities("CN", "pt01801080", "688371.SH", 0, 30, "GP-A-KCB")["rows"][0]
-        self.assertEqual(cn["boards"][0]["name"], "电子")
+        self.assertEqual(self.store.status()["markets"], {"CN": 1, "HK": 1, "US": 1, "JP": 0, "KR": 0, "SG": 0})
+        cn = self.store.securities("CN", "pt02GN2091", "688371.SH", 0, 30, "GP-A-KCB")["rows"][0]
+        self.assertEqual(cn["boards"][0]["name"], "先进封装")
+        self.assertEqual(cn["profile"], {"market": [], "hy": ["电子"], "hy2": ["电子材料"], "dy": ["江苏"]})
+        self.assertEqual(self.store.boards("", "", "", 0, 30)["total"], 1)
+        self.assertEqual(self.store.securities("CN", "pt01801080", "", 0, 30)["total"], 0)
         self.assertIn("科创板", cn["tags"])
         self.assertEqual(self.store.get_security("0700.HK")["currency"], "HKD")
         self.assertIn("纳斯达克", self.store.get_security("AAPL")["tags"])
-        self.assertIn("美股科技股", self.store.get_security("AAPL")["tags"])
+        self.assertIn("美股科技股", self.store.get_security("AAPL")["profile"]["market"])
+
+    def test_regional_directory_replaces_profile_memberships(self):
+        def reference(name):
+            return record("7203.T", "Toyota", "JP", "TSE", "GP", (name,), industry=("Transportation",))
+        self.store.replace_reference("jp-reference", "JP", [reference("Growth")])
+        self.store.replace_reference("jp-reference", "JP", [reference("Prime")])
+        row = self.store.securities("JP", "", "Toyota", 0, 30)["rows"][0]
+        self.assertEqual(row["currency"], "JPY")
+        self.assertEqual(row["profile"]["market"], ["Prime"])
+        self.assertEqual(row["profile"]["hy"], ["Transportation"])
+        self.assertEqual(row["boards"], [])
 
     def test_failed_refresh_preserves_last_complete_membership(self):
         self.store.replace_directory("gn", [{"code": "pt02GN2091", "name": "纳入富时罗素"}])

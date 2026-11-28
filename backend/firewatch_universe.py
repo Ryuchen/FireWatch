@@ -43,7 +43,7 @@ def scope(message, selected, symbol_cn, locale="en", preferred_sector=None, foll
           *, watch_sector=None, mind_pool=False):
     # Names are explicit just like codes; a curated sector basket is an opt-in approximate universe.
     hits = [(m.start(), m.group(0)) for m in re.finditer(
-        r"(?i)(?<![a-z0-9])(?:(?:sz|sh|bj)?\d{6}(?:\.(?:sz|ss|sh|bj))?|\d{1,5}\.hk)(?![a-z0-9])",
+        r"(?i)(?<![a-z0-9.])(?:[a-z0-9-]{2,10}\.(?:hk|t|ks|kq|kn|si|jp|kr|sg)|(?:sz|sh|bj)?\d{6}(?:\.(?:sz|ss|sh|bj))?)(?![a-z0-9.])",
         message)]
     hits += [(message.find(k),v) for k,v in NAMES.items() if k in message]
     named_ranges = []
@@ -58,7 +58,7 @@ def scope(message, selected, symbol_cn, locale="en", preferred_sector=None, foll
     sector = next((name for name, aliases in sectors.items() if any(x in upper for x in aliases)), None)
     us_exclusions = {"AI", "PCB", "ETF", "MA", "K", "PE", "PB", "RSI", "MACD", "OHLC",
                      "TTM", "CFO", "CAPEX", "FCF", "GAAP", "ROE", "ROIC",
-                     "USD", "CNY", "HKD", "NASDAQ", "NYSE", "A", "B", "T"}
+                     "USD", "CNY", "HKD", "JPY", "KRW", "SGD", "NASDAQ", "NYSE", "A", "B", "T"}
     for match in re.finditer(r"(?<![A-Za-z0-9.])(\$)?([A-Z][A-Z0-9-]{0,9})(?![A-Za-z0-9.-])", message):
         inside_name = any(start <= match.start() < end for start, end in named_ranges)
         is_indicator = re.fullmatch(r"(?:MA|EMA|SMA)\d+", match[2]) is not None

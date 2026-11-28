@@ -210,8 +210,8 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
     out.replaceChildren(status);
     load('company/' + key, {symbol}, controller.signal).then((result) => {
       if (request !== controller || controller.signal.aborted) return;
-      source.href = result.source;
-      source.hidden = false;
+      if (result.source) source.href = result.source;
+      source.hidden = !result.source;
       const fragment = document.createDocumentFragment();
       render[key](result, fragment);
       if (!fragment.hasChildNodes()) status.textContent = '资料源暂无这个标的的记录。';

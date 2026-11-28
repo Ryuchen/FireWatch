@@ -19,7 +19,7 @@
 .market-number { font-family: var(--typeface); font-variant-numeric: tabular-nums; }
 .market-overview [data-sign='up'], .stock-detail [data-sign='up'] { color: var(--up); }
 .market-overview [data-sign='down'], .stock-detail [data-sign='down'] { color: var(--down); }
-.market-indices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.market-indices { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 8px; }
 .market-index, .overview-sector { display: grid; min-width: 0; gap: 6px; text-align: start; border: 1px solid var(--border); border-radius: 0; background: var(--inset); padding: 11px; }
 .market-index:hover, .overview-sector:hover { border-color: var(--lighter-border); background: var(--hover); }
 .market-index-name, .overview-sector > span { font-size: 13px; font-weight: 600; }
@@ -107,8 +107,10 @@
 .detail-flow-bars [data-sign='up'] { inset-block-end: 50%; background: var(--up); }
 .detail-flow-bars [data-sign='down'] { inset-block-start: 50%; background: var(--down); }
 .detail-flow-axis { display: flex; justify-content: space-between; gap: 7px; font: 11px var(--typeface); color: var(--muted); }
-@container (max-width: 790px) {
+@container (max-width: 1260px) {
   .market-indices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container (max-width: 790px) {
   .overview-sectors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container (max-width: 640px) {

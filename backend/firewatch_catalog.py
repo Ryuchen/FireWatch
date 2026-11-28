@@ -2,6 +2,7 @@
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import json
 import logging
 import re
@@ -10,7 +11,8 @@ import sqlite3
 import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 
-from firewatch_sources import INDEX_SYMBOLS, fetch_quotes, normalize
+from firewatch_regional import REGIONAL_FEEDS, REGIONAL_MARKETS, regional_directory
+from firewatch_sources import INDEX_SYMBOLS, MARKETS, fetch_quotes, market_for, normalize
 from firewatch_tracking import ORIGIN, body_for
 
 router = APIRouter(prefix="/api/universe")
@@ -28,20 +30,17 @@ STOCK_GROUPS = {
     "us-tech": ("US", "美股科技股", "us/getList", "tec"),
     "us-cdr": ("US", "美股中概股", "us/getList", "cdr"),
 }
-MARKETS = {"CN": ("A 股", "CNY"), "HK": ("港股", "HKD"), "US": ("美股", "USD")}
+PROFILE_KINDS = {"market": "市场分组", "dy": "地域分组", "hy": "一级行业", "hy2": "二级行业"}
 TYPE_NAMES = {"GP": "股票", "GP-A-KCB": "科创板", "GP-A-CYB": "创业板", "GP-A-BJ": "北交所",
               "GP-A-MAIN": "主板", "ETF": "ETF", "FUND": "基金", "DR": "存托凭证"}
 EXCHANGES = {"sh": "上交所", "sz": "深交所", "bj": "北交所", "HK": "港交所", "OQ": "纳斯达克",
-             "N": "纽交所", "A": "NYSE American", "P": "NYSE Arca", "PK": "OTC"}
+             "N": "纽交所", "A": "NYSE American", "P": "NYSE Arca", "PK": "OTC", "TSE": "东京证券交易所",
+             "KRX": "韩国交易所", "SGX": "新加坡交易所"}
 MAX_ROWS = 30000
 
 
 def timestamp():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def market_for(symbol):
-    return "CN" if symbol.startswith(("sh", "sz", "bj")) else "HK" if symbol.endswith(".HK") else "US"
 
 
 def catalog_symbol(value):
@@ -171,6 +170,7 @@ class CatalogStore:
             INSERT INTO catalog_securities VALUES (?,?,?,?,?,?,?,?)
             ON CONFLICT(symbol) DO UPDATE SET
                 name=CASE WHEN excluded.name=excluded.symbol THEN catalog_securities.name ELSE excluded.name END,
+                currency=excluded.currency,
                 exchange=COALESCE(NULLIF(excluded.exchange,''),catalog_securities.exchange),
                 instrument=CASE WHEN excluded.instrument IN ('','GP') AND catalog_securities.instrument!=''
                     THEN catalog_securities.instrument ELSE excluded.instrument END,
@@ -239,6 +239,25 @@ class CatalogStore:
         with self.db:
             self._securities([row], timestamp())
 
+    def replace_reference(self, feed, market, securities):
+        stamp = timestamp()
+        boards, members = {}, []
+        for row, profile in securities:
+            for kind, names in profile.items():
+                for name in names:
+                    key = f"{feed}:{kind}:{sha256(name.encode()).hexdigest()[:24]}"
+                    boards[key] = (name, kind)
+                    members.append((key, row[0]))
+        with self.db:
+            self._securities((row for row, _ in securities), stamp)
+            self.db.execute("UPDATE catalog_boards SET active=0 WHERE id LIKE ?", (feed + ":%",))
+            self.db.execute("DELETE FROM catalog_members WHERE board LIKE ?", (feed + ":%",))
+            self.db.executemany("""INSERT INTO catalog_boards(id,name,market,kind,listed,updated) VALUES (?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET active=1, listed=excluded.listed, updated=excluded.updated""",
+                [(key, name, market, kind, stamp, stamp) for key, (name, kind) in boards.items()])
+            self.db.executemany("INSERT INTO catalog_members VALUES (?,?)", members)
+            self._record(feed, len(securities), len(securities), stamp)
+
     def pending_boards(self, stamp):
         return self.db.execute("""
             SELECT id,expected,updated FROM catalog_boards
@@ -255,27 +274,29 @@ class CatalogStore:
 
     def status(self):
         feeds = {row["id"]: dict(row) for row in self.db.execute("SELECT * FROM catalog_coverage")}
-        coverage = [{"id": key, "label": title, **{field: feeds.get(key, {}).get(field)
+        titles = {**BOARD_GROUPS, **{k: v[1] for k, v in STOCK_GROUPS.items()}, **{k: v[1] for k, v in REGIONAL_FEEDS.items()}}
+        coverage = [{"id": key, "label": title, "source": REGIONAL_FEEDS[key][2] if key in REGIONAL_FEEDS else CENTER,
+                     **{field: feeds.get(key, {}).get(field)
                      for field in ("total", "count", "updated", "attempted", "error")}}
-                    for key, title in {**BOARD_GROUPS, **{k: v[1] for k, v in STOCK_GROUPS.items()}}.items()]
+                    for key, title in titles.items()]
         boards = self.db.execute("""
             SELECT COUNT(*) AS total, COUNT(b.updated) AS synced, COUNT(c.error) AS errors FROM catalog_boards b
-            LEFT JOIN catalog_coverage c ON b.id=c.id WHERE b.active=1 AND b.kind!='market'
+            LEFT JOIN catalog_coverage c ON b.id=c.id WHERE b.active=1 AND b.kind='gn'
         """).fetchone()
-        markets = {row["market"]: row["count"] for row in self.db.execute(
-            "SELECT market, COUNT(*) AS count FROM catalog_securities GROUP BY market")}
+        markets = {**dict.fromkeys(MARKETS, 0), **{row["market"]: row["count"] for row in self.db.execute(
+            "SELECT market, COUNT(*) AS count FROM catalog_securities GROUP BY market")}}
         return {"feeds": coverage, "boards": dict(boards), "markets": markets}
 
     def boards(self, market, kind, query, offset, limit):
         args = {"market": market, "kind": kind, "q": query, "offset": offset, "limit": limit}
-        predicate = """b.active=1 AND (:market='' OR b.market=:market) AND (:kind='' OR b.kind=:kind)
+        predicate = """b.active=1 AND b.kind='gn' AND (:market='' OR b.market=:market) AND (:kind='' OR b.kind=:kind)
             AND (:q='' OR instr(lower(b.name), lower(:q))>0 OR instr(lower(b.id), lower(:q))>0)"""
         total = self.db.execute("SELECT COUNT(*) FROM catalog_boards b WHERE " + predicate, args).fetchone()[0]
         rows = self.db.execute(f"""
             SELECT id,name,market,kind,expected,updated,
                 (SELECT COUNT(*) FROM catalog_members m WHERE m.board=b.id) AS count
             FROM catalog_boards b WHERE {predicate}
-            ORDER BY b.kind='market', b.name,b.id LIMIT :limit OFFSET :offset
+            ORDER BY b.name,b.id LIMIT :limit OFFSET :offset
         """, args)
         return {"total": total, "rows": [dict(row) for row in rows]}
 
@@ -287,7 +308,7 @@ class CatalogStore:
         args = {"market": market, "board": board, "q": query, "exact": exact, "tag": tag, "limit": limit, "offset": offset}
         predicate = """(:market='' OR s.market=:market)
             AND (:board='' OR EXISTS(SELECT 1 FROM catalog_members m JOIN catalog_boards b ON m.board=b.id
-                WHERE m.symbol=s.symbol AND m.board=:board AND b.active=1))
+                WHERE m.symbol=s.symbol AND m.board=:board AND b.active=1 AND b.kind='gn'))
             AND (:tag='' OR s.currency=:tag OR s.exchange=:tag OR s.instrument=:tag)
             AND (:q='' OR s.symbol=:exact OR instr(lower(s.symbol),lower(:q))>0 OR instr(lower(s.name),lower(:q))>0
                 OR instr(lower(s.source_code),lower(:q))>0)"""
@@ -312,10 +333,12 @@ class CatalogStore:
             return
         symbols = {row["symbol"]: row for row in rows}
         for row in rows:
-            region, currency = MARKETS[row["market"]]
+            region, _ = MARKETS[row["market"]]
+            currency = row["currency"]
             row["tags"] = list(dict.fromkeys(filter(None, (region, currency, EXCHANGES.get(row["exchange"], row["exchange"]),
                                                              TYPE_NAMES.get(row["instrument"], row["instrument"])))))
             row["boards"] = []
+            row["profile"] = {kind: [] for kind in PROFILE_KINDS}
         placeholders = ",".join("?" for _ in symbols)
         for row in self.db.execute(f"""
             SELECT m.symbol,b.id,b.name,b.kind,b.market FROM catalog_members m JOIN catalog_boards b ON b.id=m.board
@@ -325,18 +348,18 @@ class CatalogStore:
             item = dict(row)
             symbol = item.pop("symbol")
             record = symbols[symbol]
-            if item["kind"] == "market":
-                if item["id"] != "cn-all" and item["name"] not in record["tags"]:
-                    record["tags"].append(item["name"])
-            else:
+            if item["kind"] == "gn":
                 record["boards"].append(item)
+            elif item["kind"] in PROFILE_KINDS and item["name"] not in record["profile"][item["kind"]]:
+                record["profile"][item["kind"]].append(item["name"])
 
 
 class CatalogSync:
-    def __init__(self, store, client, quote_client, auto):
+    def __init__(self, store, client, quote_client, auto, market_research=None):
         self.store = store
         self.client = client
         self.quote_client = quote_client
+        self.market_research = market_research
         self.auto = auto
         self.event = asyncio.Event()
         self.running = False
@@ -359,6 +382,11 @@ class CatalogSync:
                         raise
                     await asyncio.sleep(0.5 * (attempt + 1))
 
+        for feed, (market, _, _) in REGIONAL_FEEDS.items():
+            try:
+                self.store.replace_reference(feed, market, await retry(regional_directory, feed))
+            except (httpx.HTTPError, ValueError):
+                self.store.fail(feed, "名录获取失败，保留上次同步结果")
         for kind in BOARD_GROUPS:
             try:
                 self.store.replace_directory(kind, await retry(ranked, "pt/getRank", kind))
@@ -426,6 +454,8 @@ class CatalogSync:
         if not self.attempted:
             return 2
         status = self.store.status()
+        if initial and any(item["id"] in REGIONAL_FEEDS and not item["attempted"] for item in status["feeds"]):
+            return 2
         incomplete = any(not item["updated"] or item["error"] for item in status["feeds"])
         boards = status["boards"]
         period = 3600 if incomplete or boards["synced"] < boards["total"] or boards["errors"] else 86400
@@ -436,13 +466,19 @@ class CatalogSync:
         saved = self.store.get_security(symbol)
         if saved:
             return saved
+        market = market_for(symbol)
         try:
             info = (await fetch_quotes(self.quote_client, [symbol])).get(symbol)
+            if not info and market in REGIONAL_MARKETS and self.market_research is not None:
+                info = await self.market_research.regional_snapshot(symbol)
         except (ValueError, httpx.HTTPError) as exc:
-            raise HTTPException(502, "腾讯财经查询暂不可用") from exc
+            raise HTTPException(502, "行情查询暂不可用") from exc
         if not info:
-            raise HTTPException(404, "腾讯财经未返回该证券")
-        market = market_for(symbol)
+            raise HTTPException(404, "数据源未返回该证券")
+        if market in REGIONAL_MARKETS:
+            self.store.save_lookup((symbol, info["name"][:120], market, info["quote_currency"],
+                                    {"JP": "TSE", "KR": "KRX", "SG": "SGX"}[market], "GP", symbol))
+            return self.store.get_security(symbol)
         if market == "US":
             code = "us" + symbol
         elif market == "HK":
@@ -506,7 +542,7 @@ async def universe_lookup(request: Request):
     try:
         symbol = catalog_symbol(payload.get("symbol"))
     except ValueError as exc:
-        raise HTTPException(422, "请输入股票代码，港股代码需加 .HK") from exc
+        raise HTTPException(422, "请输入有效证券代码，例如 0700.HK、7203.T、005930.KS 或 D05.SI") from exc
     if symbol in INDEX_SYMBOLS:
         raise HTTPException(422, "该代码是指数")
     return await request.app.state.catalog_sync.lookup(symbol)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  loadWorkspace, normalizeTicker, resolveScope, storageKey, trendRows, evidenceUrl,
+  loadWorkspace, marketFor, normalizeTicker, resolveScope, storageKey, trendRows, evidenceUrl,
 } from '../src/state.js';
 
 test('keeps prior research accounts and restores a selected thread and its feed settings', () => {
@@ -34,6 +34,15 @@ test('keeps sector rankings within the latest trading date', () => {
   const ranked = trendRows(sample, quotes);
   assert.equal(ranked.date, '2026-11-27');
   assert.deepEqual(ranked.rows.map((item) => item.symbol), ['B', 'C']);
+});
+
+test('preserves the six market identities and prioritizes each market in portfolio research', () => {
+  const symbols = ['600519.SH', 'T', '0700.HK', '285a.t', '005930.ks', 'd05.si'].map(normalizeTicker);
+  assert.deepEqual(symbols, ['sh600519', 'T', '0700.HK', '285A.T', '005930.KS', 'D05.SI']);
+  assert.deepEqual(symbols.map(marketFor), ['CN', 'US', 'HK', 'JP', 'KR', 'SG']);
+  const account = {portfolios: [{id: 'mixed', stocks: ['AAPL', ...symbols].map((symbol) => ({symbol}))}]};
+  assert.deepEqual(resolveScope('portfolio:mixed', account, null, {}).symbols,
+    ['AAPL', 'sh600519', '0700.HK', '285A.T', '005930.KS', 'D05.SI', 'T']);
 });
 
 test('distinguishes a filtered watchlist from the full built-in sector sample', () => {

@@ -49,3 +49,11 @@
 .catalog-table td > .card-meta { display: block; margin-top: 3px; }
 .catalog-table td > .card-meta:empty { display: none; }
 .security-catalog-detail h2 { font-size: 15px; margin-bottom: 8px; }
+.security-catalog-detail .market-section-head h2 { margin: 0; }
+.security-profile { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 8px; margin: 12px 0 0; }
+.security-profile:empty, #security-profile-status:empty { display: none; }
+.security-profile > div { padding: 9px 10px; min-width: 0; border-radius: var(--control-radius); background: var(--inset); }
+.security-profile dt { font-size: 12px; color: var(--muted); }
+.security-profile dd { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
+.security-catalog-detail h3 { font-size: 13px; margin: 12px 0 6px; }
+.catalog-features { display: grid; gap: 4px; }
