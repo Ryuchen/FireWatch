@@ -1,22 +1,26 @@
-import {clientId} from './tracking.js';
 import {displayTicker, sectorNames} from './state.js';
 import {runTime} from './research-state.js';
 import {number, percent, price, quantity, sign} from './market-state.js';
+import {boardScope, createStationSchedule, stationRequest} from './station-schedule.js';
 
 const $ = (id) => document.getElementById(id);
 const titles = {pre: '盘前观察计划', post: '盘后复盘'};
 const markets = {CNY: 'A 股', HKD: '港股', USD: '美股'};
+const historyClock = new Intl.DateTimeFormat('zh-CN', {timeStyle: 'medium', timeZone: 'Asia/Shanghai'});
 const money = (cents) => cents == null ? '—' : number(cents / 100);
 const signedMoney = (cents) => cents == null ? '—' : (cents > 0 ? '+' : '') + money(cents);
 
-export function createStationBrief({workspace, account, el, button, option, persist, preferredName, openStock, openMind, openFill}) {
+export function createStationBrief({workspace, account, el, button, option, preferredName, openStock, openMind, openFill}) {
   const form = $('station-brief-form');
   const output = $('station-brief-output');
   const status = $('station-brief-status');
   const progress = $('station-brief-progress');
   const selector = $('station-brief-select');
   const submits = [...form.querySelectorAll('button[type="submit"]')];
-  let owner, selected, active, modelAvailable = false;
+  const more = $('station-history-more');
+  const schedule = createStationSchedule({account, workspace, option});
+  const cached = new Map();
+  let owner, selected, active, listTask, detailTask, before, optionKey, history = [], modelAvailable = false;
   form.elements.board.append(...Object.entries(sectorNames).map(([key, name]) => option(key, name)));
 
   function signed(text, value) {
@@ -57,7 +61,8 @@ export function createStationBrief({workspace, account, el, button, option, pers
     const header = el('header', 'brief-report-head');
     const title = el('h3', '', titles[report.kind]);
     title.tabIndex = -1;
-    header.append(title, el('small', '', '生成于 ' + runTime(report.generated_at) + ' 上海时间'));
+    header.append(title, el('small', '', [report.session_day && '交易日 ' + report.session_day,
+      report.origin === 'scheduled' ? '定时生成' : '手动生成', runTime(report.generated_at) + ' 上海时间'].filter(Boolean).join(' · ')));
     const dates = Object.entries(report.market_dates).map(([key, value]) => `${markets[key]} ${value.date || '暂无收盘数据'}`);
     const coverage = report.observations.filter((row) => row.watch && row.aligned).length;
     fragment.append(header, el('p', 'market-caption', [
@@ -207,6 +212,51 @@ export function createStationBrief({workspace, account, el, button, option, pers
     section.append(list);
   }
 
+  function conditionsReadout(report, parent) {
+    const comparison = report.comparison;
+    if (!comparison && !report.conditions?.length) return;
+    const section = block(comparison ? '对照盘前计划' : '待核对条件', parent);
+    if (comparison?.status === 'missing_plan') {
+      section.append(el('p', 'market-caption', report.session_day ? '该交易日没有可对照的开市前计划。' : '缺少可对照的 A 股收盘交易日。'));
+      return;
+    }
+    const checks = comparison?.checks ?? report.conditions;
+    if (comparison) {
+      section.append(button('查看当天盘前计划', 'button', null, () => openSaved(String(comparison.plan_id))),
+        el('p', 'market-caption', '盘前计划生成于 ' + runTime(comparison.plan_time)));
+      const count = (status) => checks.filter((item) => item.status === status).length;
+      section.append(metrics([['已触发', String(count('triggered'))], ['待跟踪', String(count('follow'))], ['未核实', String(count('unverified'))]]));
+    }
+    if (!checks.length) {
+      section.append(el('p', 'market-caption', '盘前没有足够日线生成可核对条件。'));
+      return;
+    }
+    const groups = Map.groupBy(checks, (condition) => condition.symbol);
+    const list = el('ul', 'brief-observation-list brief-condition-list');
+    const labels = {upper: '收盘高于', lower: '收盘低于', volume: '成交量至少'};
+    const statuses = {triggered: '已触发', follow: '待跟踪', unverified: '未核实'};
+    for (const [symbol, rows] of groups) {
+      const item = el('li', 'brief-observation');
+      item.append(el('h5', '', preferredName(symbol)), el('small', '', '阈值基准日 ' + rows[0].basis_day));
+      for (const row of rows) {
+        const format = row.code === 'volume' ? (value) => quantity(value) + ' 股' : price;
+        const line = el('p', '', labels[row.code] + ' ' + format(row.threshold));
+        if (row.status) {
+          const state = el('strong', '', statuses[row.status]);
+          state.dataset.condition = row.status;
+          line.append(document.createTextNode(row.actual == null ? ' · ' : ' · 实际 ' + format(row.actual) + ' · '), state);
+        }
+        item.append(line);
+      }
+      item.append(links(symbol, rows[0].fill_id ?? report.observations.find((row) => row.symbol === symbol)?.fill_id));
+      list.append(item);
+    }
+    const details = el('details', 'brief-more');
+    details.open = groups.size <= 8;
+    details.append(el('summary', '', `逐股核对（${groups.size} 只）`), list);
+    section.append(details);
+  }
+
   function render(report) {
     output.replaceChildren();
     if (!report) return null;
@@ -222,6 +272,7 @@ export function createStationBrief({workspace, account, el, button, option, pers
         unavailable: '模型解读暂不可用。本次报告使用本地计算。',
       }[report.model.status]));
     }
+    conditionsReadout(report, fragment);
     portfolioReadout(report, fragment);
     boardReadout(report, fragment);
     stockReadout(report, fragment);
@@ -230,18 +281,80 @@ export function createStationBrief({workspace, account, el, button, option, pers
     return title;
   }
 
-  function listReports() {
-    return workspace.stationBriefs.filter((entry) => entry.owner === owner).map((entry) => entry.report);
+  function remember(report) {
+    const id = String(report.id);
+    cached.set(id, report);
+    if (!history.some((item) => item.id === report.id)) {
+      history = [{id: report.id, kind: report.kind, session_day: report.session_day, origin: report.origin,
+        created_at: report.generated_at}, ...history].sort((a, b) => b.id - a.id);
+    }
   }
 
-  function updateReports() {
-    const reports = listReports();
-    const report = reports.find((item) => item.kind === selected) ?? reports[0];
-    selected = report?.kind;
-    selector.replaceChildren(...reports.map((item) => option(item.kind, titles[item.kind])));
-    if (selected) selector.value = selected;
-    $('station-brief-switch').hidden = !reports.length;
-    return render(report);
+  function updateOptions() {
+    const legacy = workspace.stationBriefs.filter((entry) => entry.owner === owner).map(({report}) => report);
+    for (const report of legacy) cached.set('legacy-' + report.kind, report);
+    const options = [
+      ...history.map((item) => option(String(item.id), [item.session_day || '未定交易日', titles[item.kind],
+        item.origin === 'scheduled' ? '定时' : '手动', historyClock.format(new Date(item.created_at))].join(' · '))),
+      ...legacy.map((item) => option('legacy-' + item.kind, titles[item.kind] + ' · 旧版浏览器记录')),
+    ];
+    const key = JSON.stringify(options.map(({value, textContent}) => [value, textContent]));
+    if (key !== optionKey) {
+      optionKey = key;
+      selector.replaceChildren(...options);
+    }
+    if (selected && selector.value !== selected) selector.value = selected;
+    $('station-brief-switch').hidden = !options.length;
+    more.hidden = before == null;
+    return options[0]?.value;
+  }
+
+  async function openSaved(id) {
+    const current = owner, task = Symbol();
+    detailTask = task;
+    selected = id;
+    if (cached.has(id)) {
+      updateOptions();
+      render(cached.get(id));
+      return;
+    }
+    output.replaceChildren(el('p', 'market-caption', '正在读取历史报告…'));
+    try {
+      const report = await stationRequest(current, '/briefs/' + id);
+      if (detailTask !== task || owner !== current) return;
+      if (!report) throw new Error('无法读取历史报告。');
+      remember(report);
+      updateOptions();
+      render(report);
+    } catch (error) {
+      if (detailTask === task && owner === current) output.replaceChildren(el('p', 'brief-note', error.message));
+    }
+  }
+
+  async function loadHistory(older = false) {
+    if (listTask) return;
+    const current = owner, task = Symbol();
+    listTask = task;
+    more.disabled = true;
+    try {
+      const cursor = older ? before : undefined;
+      const result = await stationRequest(current, '/briefs', {before: cursor});
+      if (listTask !== task || owner !== current) return;
+      if (result) {
+        const found = new Map([...history, ...result.reports].map((row) => [row.id, row]));
+        history = [...found.values()].sort((a, b) => b.id - a.id);
+        if (older || before === undefined) before = result.before;
+      }
+      const first = updateOptions();
+      if (!selected && first) void openSaved(first);
+    } catch (error) {
+      if (owner === current && !active) status.textContent = '暂时无法读取报告历史。';
+    } finally {
+      if (listTask === task) {
+        listTask = null;
+        more.disabled = false;
+      }
+    }
   }
 
   function busy(value) {
@@ -257,11 +370,18 @@ export function createStationBrief({workspace, account, el, button, option, pers
     active?.abort();
     active = null;
     selected = null;
+    detailTask = listTask = null;
+    before = undefined;
+    history = [];
+    cached.clear();
     form.elements.model.checked = false;
     status.textContent = '';
     status.removeAttribute('data-error');
     busy(false);
-    updateReports();
+    render(null);
+    updateOptions();
+    void schedule.refresh({populate: true});
+    void loadHistory();
   }
 
   form.addEventListener('submit', async (event) => {
@@ -278,22 +398,19 @@ export function createStationBrief({workspace, account, el, button, option, pers
     status.textContent = `正在读取收盘行情和模拟台账，生成${titles[kind]}…`;
     const board = form.elements.board.value;
     try {
-      const response = await fetch('/api/station/briefs?' + new URLSearchParams({account: current.id}), {
-        method: 'POST', headers: {'Content-Type': 'application/json', 'X-FireWatch-Client': clientId(true)},
+      const data = await stationRequest(current.id, '/briefs', {
+        method: 'POST',
         signal: AbortSignal.any([task.signal, AbortSignal.timeout(60000)]),
-        body: JSON.stringify({kind, watch: current.stocks.map(({symbol}) => symbol),
-          boards: board === 'all' ? Object.keys(sectorNames) : [board],
-          daily: workspace.sources.daily, model: modelAvailable && form.elements.model.checked}),
+        body: {kind, watch: current.stocks.map(({symbol}) => symbol), boards: boardScope(board),
+          daily: workspace.sources.daily, model: modelAvailable && form.elements.model.checked},
       });
-      const data = await response.json();
-      if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '报告生成失败，请重试。');
       if (active !== task || account().id !== current.id) return;
-      workspace.stationBriefs = [{owner, report: data}, ...workspace.stationBriefs.filter(
-        (entry) => entry.owner !== owner || entry.report.kind !== kind)];
-      selected = kind;
-      const saved = persist();
-      const heading = updateReports();
-      status.textContent = saved ? `${titles[kind]}已生成。` : '报告已生成，浏览器存储不可用。';
+      detailTask = null;
+      remember(data);
+      selected = String(data.id);
+      updateOptions();
+      const heading = render(data);
+      status.textContent = `${titles[kind]}已保存到报告历史。`;
       if (document.activeElement === event.submitter) heading?.focus();
     } catch (error) {
       if (active !== task || task.signal.aborted) return;
@@ -305,12 +422,17 @@ export function createStationBrief({workspace, account, el, button, option, pers
     }
   });
 
-  selector.addEventListener('change', () => {
-    selected = selector.value;
-    updateReports();
-  });
+  selector.addEventListener('change', () => openSaved(selector.value));
+  more.addEventListener('click', () => loadHistory(true));
+  setInterval(() => {
+    if (document.hidden || $('overview-view').hidden) return;
+    void loadHistory();
+    void schedule.refresh();
+  }, 15000);
   return {
     refresh,
+    enter() { refresh(); void loadHistory(); },
+    syncScope: schedule.syncScope,
     setModel(config) {
       modelAvailable = Boolean(config?.model && config.id !== 'rules');
       $('station-model-control').hidden = $('station-model-note').hidden = !modelAvailable;

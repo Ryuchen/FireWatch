@@ -1,6 +1,7 @@
 import {branchTypes, buildMindMap, mindScope, stockNode} from './mind-state.js';
 import {displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
+import {createMindCamera} from './mind-camera.js';
 
 const $ = (id) => document.getElementById(id);
 const statuses = {open: '待复核', verified: '已验证', invalid: '已失效'};
@@ -9,6 +10,11 @@ const labels = {account: '账户', sector: '板块', stock: '股票', run: '研�
 export function createMindMap({account, threads, reportFiles, catalog, persist, el, option, button, renderIcons, showEvidence, openRun, openFollowup, openPaper}) {
   const viewport = $('mind-viewport');
   const surface = $('mind-surface');
+  const camera = createMindCamera(viewport, surface, (scale, min, max) => {
+    $('mind-zoom-reset').textContent = Math.round(scale * 100) + '%';
+    $('mind-zoom-out').disabled = min;
+    $('mind-zoom-in').disabled = max;
+  });
   const reader = $('mind-reader');
   const dialog = $('mind-dialog');
   const form = $('mind-form');
@@ -163,36 +169,28 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     view.selected = id;
     renderTree();
     const target = controls.get(id)?.card;
+    if (view.scale < .6) camera.zoom(.82);
+    camera.center(target);
     if (moveFocus) target?.focus({preventScroll: true});
-    target?.scrollIntoView({block: 'nearest', inline: 'nearest'});
-  }
-
-  function zoom(value) {
-    const old = view.scale;
-    const next = Math.min(1.5, Math.max(.7, value));
-    const x = viewport.scrollLeft;
-    const y = viewport.scrollTop;
-    view.scale = next;
-    surface.style.setProperty('--mind-scale', next);
-    viewport.scrollTo(x * next / old, y * next / old);
-    $('mind-zoom-reset').textContent = Math.round(next * 100) + '%';
-    $('mind-zoom-out').disabled = next <= .7;
-    $('mind-zoom-in').disabled = next >= 1.5;
   }
 
   function refresh(id, fallback) {
     const current = account();
     tree = buildMindMap(current, threads(), catalog, reportFiles());
-    if (!views.has(current.id)) views.set(current.id, {selected: tree.root.id, focused: null, collapsed: new Set(), scale: 1});
+    const fresh = !views.has(current.id);
+    if (fresh) views.set(current.id, {selected: tree.root.id, focused: null, collapsed: new Set(), scale: 1, x: 0, y: 0});
     view = views.get(current.id);
     if (!tree.nodes.has(view.selected)) view.selected = tree.root.id;
     if (!tree.nodes.has(view.focused)) view.focused = null;
     $('mind-account').textContent = `${current.name} · ${[...tree.nodes.values()].filter((node) => node.kind === 'stock').length} 只股票`;
     $('mind-locate').replaceChildren(...[...tree.nodes.values()].map((node) => option(node.id, `${labels[node.kind]} · ${node.title}`)));
-    zoom(view.scale);
+    camera.attach(view);
     if (tree.nodes.has(id)) reveal(id);
     else if (tree.nodes.has(fallback)) reveal(fallback);
-    else renderTree();
+    else {
+      renderTree();
+      if (fresh) camera.fit();
+    }
   }
 
   function editBranch(node) {
@@ -235,9 +233,10 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     view.focused = view.focused ? null : view.selected;
     reveal(view.selected, false);
   });
-  $('mind-zoom-out').addEventListener('click', () => zoom(view.scale - .1));
-  $('mind-zoom-reset').addEventListener('click', () => zoom(1));
-  $('mind-zoom-in').addEventListener('click', () => zoom(view.scale + .1));
+  $('mind-zoom-out').addEventListener('click', () => camera.zoom(view.scale / 1.2));
+  $('mind-zoom-reset').addEventListener('click', () => camera.zoom(1));
+  $('mind-zoom-in').addEventListener('click', () => camera.zoom(view.scale * 1.2));
+  $('mind-fit').addEventListener('click', () => camera.fit());
 
   return {refresh};
 }

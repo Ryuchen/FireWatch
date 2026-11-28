@@ -183,6 +183,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
   for (const item of document.querySelectorAll('[data-view]')) item.setAttribute('aria-pressed', String(item.dataset.view === view));
   if (view === 'overview') {
     marketOverview.refresh();
+    stationBrief.enter();
     if (prior !== view) paper.refresh({quiet: true});
     loadScene();
     renderConversation({resultId: runId});
@@ -968,6 +969,7 @@ function overrideSettings(event) {
   const next = {provider: workspace.sources.provider, interval: Number(fields.interval.value)};
   for (const name of Object.keys(channelNames)) next[name] = fields[name].checked;
   workspace.sources = next;
+  stationBrief.syncScope();
   recommendationCache.clear();
   persist();
   $('settings-dialog').close();
@@ -1237,6 +1239,7 @@ function addStock(stock) {
   renderScope();
   updateMarket();
   renderPool();
+  stationBrief.syncScope();
   subscribe();
   notify('已加入自选 · ' + preferredName(stock.symbol));
   return true;
@@ -1266,6 +1269,7 @@ function removeStock(symbol) {
   persist();
   renderScope();
   renderPool();
+  stationBrief.syncScope();
   subscribe();
   notify('已移除自选 · ' + displayTicker(symbol));
 }
@@ -1350,7 +1354,7 @@ const modelSettings = createModelSettings(option, (model) => {
   updateRunChrome();
 });
 
-const stationBrief = createStationBrief({workspace, account, el, button, option, persist, preferredName,
+const stationBrief = createStationBrief({workspace, account, el, button, option, preferredName,
   openStock: openStockDetail, openMind: openMindStock, openFill: (fillId) => chooseView('paper', {fillId}),
 });
 

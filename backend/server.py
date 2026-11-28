@@ -21,7 +21,8 @@ from firewatch_screening import (
 )
 from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
 from firewatch_sources import DataSources, fetch_quotes, normalize, present
-from firewatch_station import router as station_router
+from firewatch_station import router as station_router, run_station
+from firewatch_station_history import StationHistory, TradingCalendar
 from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router
 from firewatch_universe import sector_catalog
 
@@ -97,9 +98,11 @@ async def lifespan(app):
         model_path = os.getenv("FIREWATCH_MODEL_CONFIG") or (root / "data" / "model-settings.json" if path != ":memory:" else None)
         app.state.model_settings = ModelSettings(model_path)
         app.state.paper = PaperStore(store.db)
+        app.state.station_history = StationHistory(store.db, TradingCalendar(research_client))
         worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_client)
         app.state.tracking = worker
-        tasks = [asyncio.create_task(app.state.market.run()), asyncio.create_task(worker.run())]
+        tasks = [asyncio.create_task(app.state.market.run()), asyncio.create_task(worker.run()),
+                 asyncio.create_task(run_station(app.state))]
         try:
             yield
         finally:

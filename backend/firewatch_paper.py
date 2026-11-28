@@ -220,4 +220,5 @@ async def remove_account(request: Request, account: str):
     with db:
         db.execute("DELETE FROM tracking_tasks WHERE client=? AND account=?", (client, account))
         db.execute("DELETE FROM paper_wallets WHERE client=? AND account=?", (client, account))
+        request.app.state.station_history.delete_account(client, account)
     return {"ok": True}
