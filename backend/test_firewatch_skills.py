@@ -15,7 +15,7 @@ class ResearchSkillTests(unittest.TestCase):
         skill, message = resolve_skill("/突破 崇达技术", "trend")
         self.assertEqual((skill.id, message), ("breakout", "崇达技术"))
         self.assertEqual(resolve_skill("/trend", None)[1], BY_ID["trend"].prompt)
-        self.assertEqual({item["id"] for item in catalog()}, {SCREENING_ID, "trend", "breakout", "sector", "review"})
+        self.assertEqual({item["id"] for item in catalog()}, {SCREENING_ID, "reports", "trend", "breakout", "sector", "review"})
         self.assertEqual(resolve_skill("$firewatcher-stock-screening 002815", None)[0].id, SCREENING_ID)
         self.assertEqual(resolve_skill("/选股 002815", None)[0].id, SCREENING_ID)
         with self.assertRaises(ValueError):
@@ -93,7 +93,7 @@ class ResearchSkillTests(unittest.TestCase):
 
         with TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
             listing = client.get("/api/catalog").json()["skills"]
-            self.assertEqual(len(listing), 5)
+            self.assertEqual(len(listing), 6)
             with client.websocket_connect("/ws/chat") as socket:
                 socket.send_json({"type": "ask", "id": "selected", "locale": "zh", "events": True,
                                   "skill": "breakout", "message": "分析崇达", "sources": {"quotes": False}})

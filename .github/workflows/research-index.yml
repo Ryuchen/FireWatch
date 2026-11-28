@@ -1,0 +1,41 @@
+name: Institutional research index
+on:
+  push:
+    branches: [master]
+    paths: ['scripts/sync_research_index.py', '.github/workflows/research-index.yml']
+  schedule:
+    - cron: '17 2,14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: institutional-research-index
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: master
+      - name: Collect official publication metadata
+        id: collect
+        continue-on-error: true
+        run: python3 scripts/sync_research_index.py
+      - name: Publish changed index
+        run: |
+          git add -- research-index/reports.json
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh institutional research index'
+          git pull --rebase origin master
+          git push origin HEAD:master
+      - name: Flag unavailable sources
+        if: steps.collect.outcome == 'failure'
+        run: exit 1

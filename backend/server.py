@@ -10,6 +10,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from firewatch_research_index import ReportIndex, router as reports_router
 
 from firewatch_agent import AgentSettings, router as agent_router
 from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
@@ -115,6 +116,7 @@ async def lifespan(app):
                                  headers={"User-Agent": "Mozilla/5.0 FireWatch/1.0"}) as client, httpx.AsyncClient(
             timeout=5, follow_redirects=False, trust_env=False, proxy=os.getenv("FIREWATCH_RESEARCH_PROXY") or None
     ) as research_client:
+        app.state.report_index = ReportIndex(None if path == ":memory:" else Path(path).parent / "research-index-cache.json")
         app.state.market = Market(client)
         app.state.market_research = MarketResearch(research_client)
         store = TrackingStore(path)
@@ -149,6 +151,7 @@ app.include_router(market_router)
 app.include_router(station_router)
 app.include_router(universe_router)
 app.include_router(agent_router)
+app.include_router(reports_router)
 
 
 @app.get("/health")
