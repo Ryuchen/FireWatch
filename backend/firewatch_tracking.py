@@ -305,13 +305,13 @@ def tracker(request, account):
     return request.app.state.tracking, local_client(request, account, "跟踪")
 
 
-async def body_for(request, feature="跟踪设置"):
+async def body_for(request, feature="跟踪设置", *, max_bytes=24000):
     if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
         raise HTTPException(415, f"请提交 JSON {feature}")
     raw = bytearray()
     async for block in request.stream():
         raw.extend(block)
-        if len(raw) > 24000:
+        if len(raw) > max_bytes:
             raise HTTPException(413, f"{feature}过长")
     try:
         value = json.loads(raw)

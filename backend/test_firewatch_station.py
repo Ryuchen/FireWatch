@@ -71,12 +71,13 @@ class StationTests(unittest.IsolatedAsyncioTestCase):
         captured = []
 
         async def provider(client, config, instructions, text):
+            self.assertIn("正在使用的 BROKE 指令。", instructions)
             captured.append(json.loads(text))
             yield "试验解读"
 
         with patch("firewatch_station.stream_model", provider):
             config = ModelConfig("custom", "https://sample.invalid", "sample", "")
-            output = await model_readout(config, "post", ["sz002815"], [], report)
+            output = await model_readout(config, "post", ["sz002815"], [], report, "正在使用的 BROKE 指令。")
         self.assertEqual(output["status"], "done")
         self.assertEqual([row["symbol"] for row in captured[0]["market"]], ["sz002815"])
         self.assertNotIn("held", captured[0]["market"][0])

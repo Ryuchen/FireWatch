@@ -2,6 +2,7 @@ import {branchTypes, buildMindMap, mindScope, stockNode} from './mind-state.js';
 import {displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
 import {createMindCamera} from './mind-camera.js';
+import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
 const statuses = {open: '待复核', verified: '已验证', invalid: '已失效'};
@@ -34,8 +35,11 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
   }
 
   function showReader(node) {
-    const meta = [labels[node.kind], describe(node)].filter(Boolean).join(' · ');
-    reader.replaceChildren(el('p', 'mind-node-kind', meta), el('h2', '', node.title));
+    const header = el('header', 'mind-reader-head');
+    header.append(el('span', 'mind-node-kind card-chip', labels[node.kind]), el('h2', '', node.title));
+    const meta = describe(node);
+    if (meta) header.append(el('p', 'card-meta', meta));
+    reader.replaceChildren(header);
     reader.scrollTop = 0;
     let evidenceNode = node;
     while (evidenceNode && !evidenceNode.run) evidenceNode = tree.nodes.get(evidenceNode.parent);
@@ -117,8 +121,11 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     const card = button('', 'mind-card', null, () => select(node.id), node.title);
     card.removeAttribute('aria-label');
     card.setAttribute('aria-pressed', String(node.id === view.selected));
-    card.dataset.kind = Object.hasOwn(branchTypes, node.kind) ? 'branch' : node.kind;
-    card.append(el('span', 'mind-node-kind', labels[node.kind]), el('strong', '', node.title));
+    card.dataset.kind = node.kind;
+    const kind = el('span', 'mind-node-kind card-chip', labels[node.kind]);
+    if (node.kind === 'risk') kind.dataset.tone = 'warning';
+    if (node.kind === 'run' || node.kind === 'sector') kind.dataset.tone = 'accent';
+    card.append(kind, el('strong', '', node.title));
     const meta = describe(node);
     if (meta) card.append(el('small', '', meta));
     pin.append(card);
@@ -183,7 +190,7 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     if (!tree.nodes.has(view.selected)) view.selected = tree.root.id;
     if (!tree.nodes.has(view.focused)) view.focused = null;
     $('mind-account').textContent = `${current.name} · ${[...tree.nodes.values()].filter((node) => node.kind === 'stock').length} 只股票`;
-    $('mind-locate').replaceChildren(...[...tree.nodes.values()].map((node) => option(node.id, `${labels[node.kind]} · ${node.title}`)));
+    replaceSelectOptions($('mind-locate'), ...[...tree.nodes.values()].map((node) => option(node.id, `${labels[node.kind]} · ${node.title}`)));
     camera.attach(view);
     if (tree.nodes.has(id)) reveal(id);
     else if (tree.nodes.has(fallback)) reveal(fallback);

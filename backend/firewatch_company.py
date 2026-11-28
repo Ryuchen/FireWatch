@@ -16,6 +16,7 @@ F10 = "https://emweb.securities.eastmoney.com"
 DATACENTER = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
 NEWS = "https://search-api-web.eastmoney.com/search/jsonp"
 FLOW = "https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get"
+FLOW_HISTORY_LIMIT = 120
 SUGGEST = "https://searchapi.eastmoney.com/api/suggest/get"
 SECTIONS = ("profile", "news", "financials", "flow", "holders")
 FLOW_FIELDS = ("main", "small", "medium", "large", "extra_large")
@@ -186,7 +187,7 @@ def parse_flow(data, market, code, cutoff):
         ratios = {name: numeric(value) for name, value in zip(FLOW_FIELDS, parts[6:])}
         if totals["main"] is not None:
             records[stamp] = {"date": stamp, **totals, "ratios": ratios}
-    return sorted(records.values(), key=lambda row: row["date"], reverse=True)[:20]
+    return sorted(records.values(), key=lambda row: row["date"], reverse=True)[:FLOW_HISTORY_LIMIT]
 
 
 def parse_a_holders(data, symbol, cutoff):
@@ -320,7 +321,7 @@ class CompanyResearch:
             if market not in ("105", "106", "107"):
                 return [], currency
         result = await self._get(("flow", symbol), FLOW, {
-            "secid": f"{market}.{code}", "klt": 101, "lmt": 20, "fields1": "f1,f2,f3,f7",
+            "secid": f"{market}.{code}", "klt": 101, "lmt": FLOW_HISTORY_LIMIT, "fields1": "f1,f2,f3,f7",
             "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61", "ut": "b2884a393a59ad64002292a3e90d46a5",
         }, ttl=60)
         return parse_flow(result.get("data"), market, code, cutoff), currency

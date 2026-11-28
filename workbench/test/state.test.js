@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  loadWorkspace, normalizeTicker, resolveScope, storageKey, trendRows, evidenceUrl,
+  loadWorkspace, marketFor, normalizeTicker, resolveScope, storageKey, trendRows, evidenceUrl,
 } from '../src/state.js';
 
 test('keeps prior research accounts and restores a selected thread and its feed settings', () => {
@@ -36,6 +36,15 @@ test('keeps sector rankings within the latest trading date', () => {
   assert.deepEqual(ranked.rows.map((item) => item.symbol), ['B', 'C']);
 });
 
+test('preserves the six market identities and prioritizes each market in portfolio research', () => {
+  const symbols = ['600519.SH', 'T', '0700.HK', '285a.t', '005930.ks', 'd05.si'].map(normalizeTicker);
+  assert.deepEqual(symbols, ['sh600519', 'T', '0700.HK', '285A.T', '005930.KS', 'D05.SI']);
+  assert.deepEqual(symbols.map(marketFor), ['CN', 'US', 'HK', 'JP', 'KR', 'SG']);
+  const account = {portfolios: [{id: 'mixed', stocks: ['AAPL', ...symbols].map((symbol) => ({symbol}))}]};
+  assert.deepEqual(resolveScope('portfolio:mixed', account, null, {}).symbols,
+    ['AAPL', 'sh600519', '0700.HK', '285A.T', '005930.KS', 'D05.SI', 'T']);
+});
+
 test('distinguishes a filtered watchlist from the full built-in sector sample', () => {
   const account = {stocks: [{symbol: 'sz002815', sector: 'PCB'}, {symbol: 'AAPL', sector: ''}]};
   const catalog = {PCB: [{symbol: 'sz002815'}, {symbol: 'sz002463'}]};
@@ -56,4 +65,19 @@ test('normalizes cross-market symbols and limits links to known online and impor
   assert.equal(evidenceUrl('https://foo:bar@issuer.example/filing', disclosure), null);
   assert.equal(evidenceUrl('javascript:alert(1)', disclosure), null);
   assert.equal(evidenceUrl('https://issuer.example/filing', {provider: 'dataset', channel: 'daily'}), null);
+});
+
+test('restores account-owned mixed portfolios and prioritizes a representative of each market', () => {
+  const accounts = [
+    {id: 'first', name: '一', stocks: [], portfolios: [{id: 'mixed', name: '组合', stocks: [
+      {symbol: '600519.SH', name: '贵州茅台'}, {symbol: '000858.SZ', name: '五粮液'},
+      {symbol: '700.HK', name: '腾讯控股'}, {symbol: 'AAPL', name: '苹果'}, {symbol: '0700.HK'}, {symbol: 'invalid ticker'},
+    ]}]},
+    {id: 'second', name: '二', stocks: []},
+  ];
+  const restored = loadWorkspace({getItem: () => JSON.stringify({accounts, active: 'first'})});
+  assert.equal(restored.accounts[0].portfolios[0].stocks.length, 4);
+  assert.deepEqual(resolveScope('portfolio:mixed', restored.accounts[0], null, {}),
+    {symbols: ['sh600519', '0700.HK', 'AAPL', 'sz000858']});
+  assert.deepEqual(resolveScope('portfolio:mixed', restored.accounts[1], null, {}), {symbols: []});
 });

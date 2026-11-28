@@ -13,7 +13,13 @@ UTC = timezone.utc
 QUOTE_URL = "https://qt.gtimg.cn/q="
 DAILY_URL = "https://ifzq.gtimg.cn/appstock/app/fqkline/get"
 MINUTE_URL = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
-INDEX_SYMBOLS = frozenset({"sh000001", "sh000300", "sh000688", "sz399001", "sz399006", "sz399107", "HSI.HK", "IXIC"})
+REGIONAL_INDEXES = {"N225.JP": "^N225", "KOSPI.KR": "^KS11", "STI.SG": "^STI"}
+INDEX_SYMBOLS = frozenset({"sh000001", "sh000300", "sh000688", "sz399001", "sz399006", "sz399107", "HSI.HK", "IXIC", *REGIONAL_INDEXES})
+MARKETS = {"CN": ("A 股", "CNY"), "US": ("美股", "USD"), "HK": ("港股", "HKD"),
+           "JP": ("日本 / 日经", "JPY"), "KR": ("韩国", "KRW"), "SG": ("新加坡", "SGD")}
+MARKET_SUFFIXES = {"HK": "HK", "T": "JP", "JP": "JP", "KS": "KR", "KQ": "KR", "KN": "KR", "KR": "KR", "SI": "SG", "SG": "SG"}
+MARKET_TIMEZONES = {"CN": CN, "HK": HK, "US": NY, "JP": ZoneInfo("Asia/Tokyo"),
+                    "KR": ZoneInfo("Asia/Seoul"), "SG": ZoneInfo("Asia/Singapore")}
 
 
 @dataclass(frozen=True)
@@ -66,6 +72,10 @@ def normalize(value):
         return market.lower() + code
     if re.fullmatch(r"\d{1,5}\.HK", s):
         return s.split(".")[0].zfill(4) + ".HK"
+    if re.fullmatch(r"(?:\d{3}[0-9A-Z]|\d{5})\.T", s) or re.fullmatch(r"\d[0-9A-Z]{5}\.(KS|KQ|KN)", s):
+        return s
+    if re.fullmatch(r"[0-9A-Z][0-9A-Z-]{1,9}\.SI", s):
+        return s
     if re.fullmatch(r"[A-Z][A-Z0-9-]{0,9}", s):
         return s
     raise ValueError("Unrecognized ticker")
@@ -75,6 +85,16 @@ def cnkey(symbol):
     return symbol.startswith(("sh", "sz", "bj"))
 
 
+def market_for(symbol):
+    if cnkey(symbol):
+        return "CN"
+    return MARKET_SUFFIXES.get(symbol.partition(".")[2], "US")
+
+
+def market_currency(symbol):
+    return MARKETS[market_for(symbol)][1]
+
+
 def tencent_code(symbol):
     if cnkey(symbol):
         return symbol
@@ -82,11 +102,17 @@ def tencent_code(symbol):
         if symbol == "HSI.HK":
             return "hkHSI"
         return "hk" + symbol.split(".")[0].zfill(5)
+    if symbol in REGIONAL_INDEXES or symbol.endswith(".SI"):
+        return None
+    if symbol.endswith(".T"):
+        return "jp" + symbol.split(".")[0]
+    if symbol.endswith((".KS", ".KQ", ".KN")):
+        return "kr" + symbol.split(".")[0]
     return "us" + symbol
 
 
 def exchange_timezone(symbol):
-    return CN if cnkey(symbol) else HK if symbol.endswith(".HK") else NY
+    return MARKET_TIMEZONES[market_for(symbol)]
 
 
 def field_number(fields, index, *, factor=1, zero=False):
@@ -124,30 +150,42 @@ def quote_details(fields, symbol):
 
 
 def parse_tencent(raw, wanted):
-    codes = {tencent_code(symbol): symbol for symbol in wanted}
+    codes = {}
+    for symbol in wanted:
+        code = tencent_code(symbol)
+        if code:
+            codes.setdefault(code, []).append(symbol)
     out = {}
     for code, data in re.findall(r'v_([a-zA-Z0-9-]+)="([^"]*)"', raw):
-        symbol = codes.get(code)
-        if symbol is None:
+        candidates = codes.get(code)
+        if not candidates:
             continue
         fields = data.split("~")
         try:
+            regional = code.startswith(("jp", "kr"))
+            symbol = next((item for item in candidates if item == fields[2].upper()), None) if regional else candidates[0]
+            if symbol is None:
+                continue
             stamp = datetime.strptime(fields[30], "%Y%m%d%H%M%S" if cnkey(symbol)
                                       else "%Y/%m/%d %H:%M:%S" if code.startswith("hk")
                                       else "%Y-%m-%d %H:%M:%S")
-            stamp = stamp.replace(tzinfo=exchange_timezone(symbol))
+            stamp = stamp.replace(tzinfo=CN if regional else exchange_timezone(symbol))
             price, previous = float(fields[3]), float(fields[4])
             size = int(float(fields[6])) * (100 if cnkey(symbol) else 1)
             if not all(map(math.isfinite, (price, previous))) or min(price, previous) <= 0 or size < 0:
                 continue
+            currency = market_currency(symbol)
+            quoted_currency = fields[75] if code.startswith("hk") and len(fields) > 75 else currency
+            details = {name: field_number(fields, index) for name, index in (("open", 5), ("high", 33), ("low", 34))} if regional else quote_details(fields, symbol)
             out[symbol] = {
                 "symbol": symbol, "name": fields[1] or symbol,
                 "price": price, "previous_close": previous,
                 "change_pct": (price / previous - 1) * 100, "volume": size,
-                "currency": "CNY" if cnkey(symbol) else "HKD" if code.startswith("hk") else "USD",
+                "currency": currency,
+                "quote_currency": quoted_currency if quoted_currency in ("CNY", "HKD", "USD") else currency,
                 "source": "tencent", "source_url": QUOTE_URL + code,
                 "as_of": stamp.astimezone(UTC).isoformat(), "received_at": now().isoformat(),
-                **quote_details(fields, symbol),
+                **details,
             }
         except (ValueError, IndexError, OverflowError):
             continue
@@ -155,9 +193,10 @@ def parse_tencent(raw, wanted):
 
 
 async def fetch_quotes(client, symbols):
-    if not symbols:
+    codes = {code for symbol in symbols if (code := tencent_code(symbol))}
+    if not codes:
         return {}
-    response = await client.get(QUOTE_URL + ",".join(sorted(map(tencent_code, symbols))))
+    response = await client.get(QUOTE_URL + ",".join(sorted(codes)))
     response.raise_for_status()
     return parse_tencent(response.content.decode("gb18030", errors="replace"), symbols)
 

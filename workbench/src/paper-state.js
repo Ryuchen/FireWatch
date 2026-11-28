@@ -1,13 +1,16 @@
-export const currencies = Object.freeze({CNY: '人民币', HKD: '港币', USD: '美元'});
-const days = Object.fromEntries(Object.entries({CNY: 'Asia/Shanghai', HKD: 'Asia/Hong_Kong', USD: 'America/New_York'})
-  .map(([currency, timeZone]) => [currency, new Intl.DateTimeFormat('sv-SE', {dateStyle: 'short', timeZone})]));
+import {marketFor, markets} from './state.js';
+
+export const currencies = Object.freeze({CNY: '人民币', HKD: '港币', USD: '美元', JPY: '日元', KRW: '韩元', SGD: '新加坡元'});
+const days = Object.fromEntries(Object.values(markets)
+  .map(([, currency, timeZone]) => [currency, new Intl.DateTimeFormat('sv-SE', {dateStyle: 'short', timeZone})]));
 
 export function tickerCurrency(symbol) {
-  return /^(sh|sz|bj)\d{6}$/.test(symbol) ? 'CNY' : symbol.endsWith('.HK') ? 'HKD' : 'USD';
+  return markets[marketFor(symbol)][1];
 }
 
 export function paperQuoteInput(symbol, quote) {
-  if (!symbol || quote?.symbol !== symbol || quote.source !== 'tencent' || quote.currency !== tickerCurrency(symbol)) return null;
+  if (!symbol || quote?.symbol !== symbol || !['tencent', 'yahoo'].includes(quote.source)
+    || (quote.quote_currency ?? quote.currency) !== tickerCurrency(symbol)) return null;
   const {price, as_of: at} = quote;
   if (!Number.isFinite(price) || price <= 0 || !at || !Number.isFinite(new Date(at).valueOf())) return null;
   const text = String(Number(price.toFixed(4)));
@@ -21,8 +24,8 @@ export function markedPortfolio(positions, quotes) {
     const {symbol, currency, quantity, basis} = position;
     const quote = quotes.get(symbol);
     const stamp = new Date(quote?.as_of);
-    const valid = quote?.currency === currency && Number.isFinite(quote.price) && quote.price > 0 && Number.isFinite(stamp.valueOf());
-    const date = valid ? days[currency].format(stamp) : null;
+    const valid = (quote?.quote_currency ?? quote?.currency) === currency && Number.isFinite(quote.price) && quote.price > 0 && Number.isFinite(stamp.valueOf());
+    const date = valid ? days[currency]?.format(stamp) ?? null : null;
     const value = valid ? Math.round(quote.price * quantity * 100) : null;
     const move = valid && Number.isFinite(quote.previous_close) && quote.previous_close > 0
       ? value - Math.round(quote.previous_close * quantity * 100) : null;

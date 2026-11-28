@@ -1,5 +1,5 @@
 import {
-  Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
+  Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock, ChevronLeft, ChevronRight,
   Database, Download, Ellipsis, FileText, FileUp, GitFork, HardDrive, Layers3, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
   RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X, createIcons,
 } from 'lucide';
@@ -7,7 +7,7 @@ import './layout.css';
 import './workspace.css';
 import './report-layout.css';
 import {
-  channelNames, displayTicker, evidenceChannels, evidenceUrl, loadWorkspace, normalizeTicker, resolveScope,
+  channelNames, displayTicker, evidenceChannels, evidenceUrl, loadWorkspace, marketFor, markets, normalizeTicker, resolveScope,
   sectorNames, storageKey, trendRows,
 } from './state.js';
 import {createResearchSpace} from './research-space.js';
@@ -18,16 +18,25 @@ import {runNode, stockNode} from './mind-state.js';
 import {createPaper, removeAccountData} from './paper.js';
 import {reportSource} from './report-format.js';
 import {createModelSettings} from './model-settings.js';
+import {createAgentWorkbench} from './agent-workbench.js';
 import './settings.css';
 import './market-layout.css';
-import './pixel-theme.css';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
+import {removeChartAnnotations} from './chart-annotations.js';
 import {createStationBrief} from './station-brief.js';
 import './station-brief.css';
 import './research-dock.css';
-import {indexNames} from './market-state.js';
+import './market-catalog.css';
+import './theme.css';
+import './select.css';
+import {createMarketCatalog} from './market-catalog.js';
+import {indexNames, marketStamp} from './market-state.js';
+import {runTime} from './research-state.js';
+import {enhanceSelectTriggers, replaceSelectOptions} from './select-control.js';
 
-const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
+enhanceSelectTriggers();
+
+const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock, ChevronLeft, ChevronRight,
   Database, Download, Ellipsis, FileText, FileUp, GitFork, HardDrive, Layers3, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
   RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X};
 const $ = (id) => document.getElementById(id);
@@ -45,6 +54,7 @@ const lastRun = () => thread()?.turns.findLast((turn) => turn.role === 'assistan
 let activeView = 'overview';
 let detailReturn = 'overview';
 let poolView = 'watch';
+const catalogPool = () => poolView === 'catalog' || poolView === 'portfolio';
 let poolSector = 'all';
 let selectedSkill = null;
 let researchDetailSymbol;
@@ -198,6 +208,8 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
   $('mind-view').hidden = view !== 'mind';
   $('paper-view').hidden = view !== 'paper';
   $('settings-view').hidden = view !== 'settings';
+  $('skill-library-view').hidden = view !== 'skills';
+  if (view !== 'stocks') marketCatalog.enter(null);
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
   for (const item of document.querySelectorAll('[data-view]')) item.setAttribute('aria-pressed', String(item.dataset.view === view));
   if (view === 'overview') {
@@ -208,6 +220,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
     if (focus) $('overview-title').focus();
   } else if (view === 'detail') {
     stockDetail.show(symbol ?? stockDetail.current());
+    marketCatalog.detail(symbol ?? stockDetail.current());
     if (prior !== view) paper.refresh({quiet: true});
     if (focus) $('detail-title').focus();
   } else if (view === 'stocks') {
@@ -230,7 +243,11 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
     }
   } else if (view === 'settings') {
     modelSettings.refresh();
+    agentWorkbench.loadEditor();
     if (focus) $('settings-page-title').focus();
+  } else if (view === 'skills') {
+    agentWorkbench.refreshSkills();
+    if (focus) $('skill-library-title').focus();
   }
   scene?.pause(view !== 'overview' || workspace.paused || motionPreference.matches);
   subscribe();
@@ -256,7 +273,7 @@ function researchStock(symbol) {
 
 function renderAccount() {
   const select = $('account');
-  select.replaceChildren(...workspace.accounts.map((item) => option(item.id, item.name)));
+  replaceSelectOptions(select, ...workspace.accounts.map((item) => option(item.id, item.name)));
   select.value = workspace.active;
 }
 
@@ -332,11 +349,13 @@ function renderScope() {
   watchScopes.label = '自选股板块';
   watchScopes.append(option('watch-sector:', '自选 · 未分类'),
     ...Object.entries(sectorNames).map(([id, label]) => option('watch-sector:' + id, '自选 · ' + label)));
-  select.replaceChildren(
+  replaceSelectOptions(select,
     option('auto', thread()?.symbols?.length ? '沿用会话范围' : '当前账户自选池'),
     ...(mindDraft ? [option('mind', '脑图 · ' + mindDraft.title)] : []),
     option('account', '所有自选股'),
     ...(paper.symbols().length ? [option('paper', '模拟持仓标的')] : []),
+    ...(account().portfolios ?? []).filter((group) => group.stocks.length)
+      .map((group) => option('portfolio:' + group.id, '组合 · ' + group.name)),
     watchScopes,
     ...(researchDetailSymbol && !account().stocks.some(({symbol}) => symbol === researchDetailSymbol)
       ? [option('stock:' + researchDetailSymbol, preferredName(researchDetailSymbol) + ' · ' + displayTicker(researchDetailSymbol))] : []),
@@ -425,23 +444,28 @@ function openScreeningTemplates(selection = $('scope').value) {
   dialog.showModal();
 }
 
+function useSkill(skill) {
+  selectSkill(skill.id);
+  if (!$('prompt').value.trim()) $('prompt').value = skill.prompt;
+  focusResearch();
+}
+
 function openSkills() {
   const list = $('skill-list');
   list.replaceChildren();
   for (const skill of skills.values()) {
     const card = button('', 'skill-option', null, () => {
-      selectSkill(skill.id);
-      if (!$('prompt').value.trim()) $('prompt').value = skill.prompt;
       $('skills-dialog').close();
-      focusResearch();
+      useSkill(skill);
     }, skill.name);
     card.removeAttribute('aria-label');
     card.dataset.skill = skill.id;
     card.setAttribute('aria-pressed', String(selectedSkill === skill.id));
     const title = el('span', 'skill-option-title');
     title.append(el('strong', '', skill.name), el('code', '', skill.command));
-    card.append(title, el('span', 'skill-option-summary', skill.summary),
-      el('small', 'skill-option-source', skill.accepts_dataset ? '腾讯财经 · 支持导入研究 JSON' : '需要 ' + skill.required));
+    const source = skill.requires_model ? '开源技能 · 需要大模型'
+      : skill.accepts_dataset ? '腾讯财经 · 支持导入研究 JSON' : '需要 ' + skill.required;
+    card.append(title, el('span', 'skill-option-summary', skill.summary), el('small', 'skill-option-source', source));
     list.append(card);
   }
   $('skill-clear').disabled = selectedSkill === null;
@@ -687,10 +711,10 @@ function renderLedger(run = lastRun()) {
     $('ledger-count').textContent = available + '/' + run.records.length + ' 已取得';
     const list = el('div', 'evidence-list');
     for (const record of run.records) {
-      const row = el('div', 'evidence-row');
-      const label = el('div');
+      const row = el('article', 'evidence-row');
+      const label = el('header', 'evidence-heading');
       const channel = evidenceChannels[record.channel] ?? record.channel;
-      const title = el('strong', '', [displayTicker(record.symbol), channel, record.title].filter(Boolean).join(' · '));
+      const title = el('h4', '', record.title || channel);
       const link = evidenceUrl(record.url, record);
       const imported = record.provider === 'dataset';
       if (link) {
@@ -701,10 +725,21 @@ function renderLedger(run = lastRun()) {
         anchor.append(title);
         label.append(anchor);
       } else label.append(title);
-      const provider = imported ? '导入文件' : '腾讯财经';
+      const provider = imported ? '导入文件' : record.provider === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
       const host = imported && link ? new URL(link).hostname : '';
-      label.append(el('small', '', [provider, host, record.context, record.date].filter(Boolean).join(' · ')));
-      row.append(label, el('span', '', record.status === 'available' ? imported ? '文件提供' : record.stale ? '缓存' : '已取得' : '未取得'));
+      const status = el('span', 'card-chip', record.status === 'available' ? imported ? '文件提供' : record.stale ? '缓存' : '已取得' : '未取得');
+      status.dataset.tone = record.status !== 'available' || record.stale ? 'warning' : 'done';
+      label.append(status);
+      const context = el('p', 'card-meta', [displayTicker(record.symbol), channel !== title.textContent && channel, record.context].filter(Boolean).join(' · '));
+      const footer = el('footer', 'evidence-meta');
+      footer.append(el('span', 'card-meta', [provider, host].filter(Boolean).join(' · ')));
+      if (typeof record.date === 'string' && record.date) {
+        const time = record.date.includes('T') ? runTime(record.date) : '';
+        const stamp = el('span', 'card-meta', time ? `${time} 上海时间` : record.date);
+        if (time) stamp.title = record.date;
+        footer.append(stamp);
+      }
+      row.append(label, context, footer);
       list.append(row);
     }
     container.append(list);
@@ -712,7 +747,7 @@ function renderLedger(run = lastRun()) {
   }
   const data = el('div', 'ledger-data');
   const row = el('div');
-  row.append(el('span', '', '行情供应商'), el('strong', '', '腾讯财经'));
+  row.append(el('span', '', '行情供应商'), el('strong', '', '腾讯财经 · Yahoo Finance'));
   data.append(row);
   for (const [key, caption] of Object.entries(channelNames)) {
     const item = el('div');
@@ -748,7 +783,8 @@ function subscribedSymbols() {
   if (activeView === 'overview') return new Set([...new Set([...symbols, ...paper.symbols(), ...marketOverview.symbols()])].slice(0, 64));
   if (activeView === 'detail') symbols.unshift(stockDetail.current());
   if (activeView === 'paper') return new Set([...new Set([...paper.symbols(), ...symbols])].slice(0, 30));
-  if (activeView === 'stocks' && poolView !== 'watch') {
+  if (activeView === 'stocks' && poolView === 'portfolio') symbols.push(...marketCatalog.symbols());
+  if (activeView === 'stocks' && !catalogPool() && poolView !== 'watch') {
     symbols.push(...(catalog[poolSector] ?? []).map((stock) => stock.symbol));
   }
   return new Set(symbols);
@@ -766,6 +802,7 @@ function subscribe() {
   if (activeView === 'paper' || paper.tradeSymbol()) paper.updateQuotes();
   if (activeView === 'overview') marketOverview.update();
   if (activeView === 'detail') stockDetail.update();
+  if (activeView === 'stocks' && poolView === 'portfolio') marketCatalog.updateQuotes();
 }
 
 function connectFeeds() {
@@ -993,7 +1030,7 @@ function overrideSettings(event) {
   else renderLedger(ledgerRun);
   renderPool();
   requestRecommendations();
-  notify('腾讯财经数据源设置已保存。');
+  notify('行情数据源设置已保存。');
 }
 
 function setPaused(paused) {
@@ -1045,7 +1082,7 @@ function saveAccount(event) {
 function confirmAccountDelete() {
   if (workspace.accounts.length < 2) return;
   selectedForRemoval = account().id;
-  $('remove-copy').textContent = '将从本机删除“' + account().name + '”及其中的自选股、脑图分支、研究会话、报告、跟踪任务与模拟盘记录。';
+  $('remove-copy').textContent = '将从本机删除“' + account().name + '”及其中的自选股、股票组合、K 线标注、脑图分支、研究会话、报告、跟踪任务与模拟盘记录。';
   $('account-dialog').close();
   $('remove-dialog').showModal();
 }
@@ -1064,6 +1101,8 @@ async function removeAccount() {
     return;
   }
   if (activeResearch?.thread.account === target) finishResearch(activeResearch, 'stopped');
+  try { removeChartAnnotations(localStorage, target); }
+  catch { notify('浏览器存储不可用，未能清理该账户的 K 线标注。'); }
   workspace.accounts = workspace.accounts.filter((item) => item.id !== target);
   workspace.threads = workspace.threads.filter((item) => item.account !== target);
   workspace.reportFiles = workspace.reportFiles.filter((item) => item.account !== target);
@@ -1074,7 +1113,7 @@ async function removeAccount() {
 
 function setPool(view) {
   poolView = view;
-  if (view !== 'watch' && !Object.hasOwn(sectorNames, poolSector)) poolSector = 'PCB';
+  if (!catalogPool() && view !== 'watch' && !Object.hasOwn(sectorNames, poolSector)) poolSector = 'PCB';
   for (const item of document.querySelectorAll('[data-pool]')) item.setAttribute('aria-pressed', String(item.dataset.pool === view));
   renderPool();
   subscribe();
@@ -1093,23 +1132,36 @@ function poolCandidates() {
 }
 
 function recommendationLabel(stock) {
-  const state = stock.volume_confirmed ? '放量突破' : stock.close_breakout ? '收盘突破'
+  return stock.volume_confirmed ? '放量突破' : stock.close_breakout ? '收盘突破'
     : stock.strict_intervals >= 2 ? '多周期多头' : '观察';
-  return state + (Number.isFinite(stock.relative_volume) ? ' · 量比 ' + stock.relative_volume.toFixed(2) : '');
 }
 
 function createStockRow(stock, index) {
-  const row = el('div', 'stock-row');
+  const row = el('article', 'stock-row');
+  const headline = el('header', 'stock-row-head');
+  const identity = el('div');
+  const title = el('h2', 'stock-row-title');
   const ident = button('', 'stock-graph-link', null, () => openStockDetail(stock.symbol), '查看行情 ' + displayTicker(stock.symbol));
-  const name = el('strong');
-  const meta = el('small', '', displayTicker(stock.symbol));
-  ident.append(name, meta);
+  title.append(ident);
+  identity.append(title, el('small', 'market-number', displayTicker(stock.symbol)));
+  const region = markets[marketFor(stock.symbol)][0];
+  headline.append(identity, el('span', 'card-chip', region));
+  const summary = el('div', 'stock-row-quote');
+  const numbers = el('div', 'stock-price');
+  const price = el('strong', 'market-number'), currency = el('span', 'card-meta');
+  const change = el('span', 'market-number stock-change-badge');
+  const timestamp = el('time', 'card-meta');
+  numbers.append(price, currency, change);
+  summary.append(numbers, timestamp);
+  const footer = el('footer', 'stock-row-footer');
   const info = el('div', 'stock-signal');
-  info.append(el('small', '', poolView === 'recommended' ? recommendationLabel(stock) : sectorNames[stock.sector] || '未分类'));
-  const quote = el('div', 'stock-price');
-  const price = el('span');
-  const change = el('span', 'change');
-  quote.append(price, change);
+  if (poolView === 'recommended') {
+    const label = el('span', 'card-chip', recommendationLabel(stock));
+    if (stock.volume_confirmed || stock.close_breakout || stock.strict_intervals >= 2) label.dataset.tone = 'accent';
+    info.append(label);
+    if (Number.isFinite(stock.relative_volume)) info.append(el('span', 'card-meta', `量比 ${stock.relative_volume.toFixed(2)}`));
+  } else if (sectorNames[stock.sector]) info.append(el('span', 'card-chip', sectorNames[stock.sector]));
+  if (poolView !== 'watch') info.append(el('span', 'card-meta stock-rank', `排名 ${index + 1}`));
   const actions = el('div', 'stock-actions');
   const follow = account().stocks.some((item) => item.symbol === stock.symbol);
   if (poolView === 'watch') {
@@ -1123,15 +1175,22 @@ function createStockRow(stock, index) {
     control.disabled = follow;
     actions.append(control);
   }
-  row.append(ident, info, quote, actions);
-  row.dataset.rank = poolView === 'watch' ? '' : String(index + 1);
-  stockNodes.set(stock.symbol, {ident, name, meta, price, change});
+  footer.append(info, actions);
+  row.append(headline, summary, footer);
+  stockNodes.set(stock.symbol, {ident, price, change, currency, timestamp});
   return row;
 }
 
 function renderPool() {
   $('pool-title').textContent = account().name;
   $('pool-count').textContent = account().stocks.length + ' 只自选股';
+  const alternate = catalogPool();
+  for (const id of ['pool-sector-control', 'pool-context', 'stock-list']) $(id).hidden = alternate;
+  marketCatalog.enter(activeView === 'stocks' && alternate ? poolView : null);
+  if (alternate) {
+    if (poolView === 'portfolio') marketCatalog.updateQuotes();
+    return;
+  }
   const selector = $('pool-sector');
   const sectorOptions = [
     ...(poolView === 'watch' ? [option('all', '全部板块'), option('', '未分类')] : []),
@@ -1139,7 +1198,7 @@ function renderPool() {
   ];
   const optionsKey = JSON.stringify(sectorOptions.map((item) => item.value));
   if (selector.dataset.options !== optionsKey) {
-    selector.replaceChildren(...sectorOptions);
+    replaceSelectOptions(selector, ...sectorOptions);
     selector.dataset.options = optionsKey;
   }
   selector.value = poolSector;
@@ -1168,16 +1227,20 @@ function renderPool() {
     }
     renderIcons();
   }
-  for (const [index, stock] of rows.entries()) {
+  for (const stock of rows) {
     const refs = stockNodes.get(stock.symbol);
     if (!refs) continue;
     const quote = quotes.get(stock.symbol);
-    refs.name.textContent = (poolView === 'watch' ? '' : String(index + 1) + ' · ') + preferredName(stock.symbol);
-    refs.ident.setAttribute('aria-label', `查看 ${preferredName(stock.symbol)} ${displayTicker(stock.symbol)} 行情`);
+    const name = preferredName(stock.symbol);
+    refs.ident.textContent = name;
+    refs.ident.setAttribute('aria-label', `查看 ${name} ${displayTicker(stock.symbol)} 行情`);
     refs.price.textContent = priceText(quote);
+    refs.currency.textContent = quote?.quote_currency ?? quote?.currency ?? '';
     refs.change.textContent = changeText(quote);
     refs.change.dataset.sign = changeSign(quote);
-    refs.meta.textContent = displayTicker(stock.symbol) + (quote?.stale ? ' · 缓存' : '');
+    const stamp = marketStamp(quote);
+    refs.timestamp.dateTime = stamp ? quote.as_of : '';
+    refs.timestamp.textContent = stamp ? stamp + (quote.stale ? ' · 快照' : '') : '暂无报价';
   }
 }
 
@@ -1233,7 +1296,7 @@ function openStockForm(stock = null) {
   ticker.required = !stock;
   ticker.disabled = Boolean(stock);
   const selector = $('stock-sector');
-  selector.replaceChildren(option('', '未分类'), ...Object.entries(sectorNames).map(([key, label]) => option(key, label)));
+  replaceSelectOptions(selector, option('', '未分类'), ...Object.entries(sectorNames).map(([key, label]) => option(key, label)));
   selector.value = stock?.sector ?? (Object.hasOwn(sectorNames, poolSector) ? poolSector : '');
   $('stock-dialog').showModal();
   if (stock) selector.focus();
@@ -1368,6 +1431,22 @@ const modelSettings = createModelSettings(option, (model) => {
   updateRunChrome();
 });
 
+const agentWorkbench = createAgentWorkbench({el, button, useSkill,
+  openSkills: () => chooseView('skills', {focus: true}),
+  openImport() {
+    chooseView('settings');
+    $('skill-import-title').focus();
+  },
+  onCatalog(items) {
+    skills.clear();
+    for (const item of items) if (item.enabled) skills.set(item.id, item);
+    $('skills-open').disabled = skills.size === 0;
+    if (selectedSkill && !skills.has(selectedSkill)) selectSkill(null);
+    else refreshScreeningTools();
+    renderPool();
+  },
+});
+
 const stationBrief = createStationBrief({workspace, account, el, button, option, preferredName,
   openStock: openStockDetail, openMind: openMindStock, openFill: (fillId) => chooseView('paper', {fillId}),
 });
@@ -1388,6 +1467,22 @@ const stockDetail = createStockDetail({workspace, account, quotes, catalog, pref
   addWatch(symbol) {
     const sector = Object.keys(catalog).find((key) => catalog[key].some((stock) => stock.symbol === symbol)) ?? '';
     return addStock({symbol, sector, name: preferredName(symbol)});
+  },
+});
+
+const marketCatalog = createMarketCatalog({account, el, option, button, persist, openStock: openStockDetail,
+  quotes, priceText, changeText, changeSign,
+  openPool: setPool,
+  changed() { renderScope(); subscribe(); },
+  research(group) {
+    if (!group?.stocks.length) return;
+    if (!thread() || thread().turns.length) newThread();
+    selectSkill(null);
+    renderScope();
+    $('scope').value = 'portfolio:' + group.id;
+    $('prompt').value = `研究「${group.name}」中的标的，各市场按自身交易日和币种呈现，列出需要复核的条件。`;
+    updateScope();
+    focusResearch();
   },
 });
 
@@ -1431,6 +1526,7 @@ for (const item of document.querySelectorAll('[data-close]')) {
 }
 $('market-open').addEventListener('click', () => { chooseView('stocks'); setPool('watch'); });
 $('overview-open-pool').addEventListener('click', () => { setPool('watch'); chooseView('stocks'); });
+$('overview-catalog').addEventListener('click', () => { setPool('catalog'); chooseView('stocks', {focus: true}); });
 $('overview-open-paper').addEventListener('click', () => chooseView('paper', {focus: true}));
 $('overview-open-research').addEventListener('click', () => chooseView('research', {focus: true}));
 $('detail-back').addEventListener('click', () => chooseView(detailReturn, {focus: true}));
@@ -1442,6 +1538,9 @@ $('overview-search').addEventListener('submit', (event) => {
   if (symbol) openStockDetail(symbol);
 });
 $('settings-open').addEventListener('click', () => chooseView('settings', {focus: true}));
+for (const jump of document.querySelectorAll('[data-settings-jump]')) {
+  jump.addEventListener('click', () => $(jump.dataset.settingsJump).focus());
+}
 $('market-settings-open').addEventListener('click', openSettings);
 $('settings-form').addEventListener('submit', overrideSettings);
 $('account').addEventListener('change', (event) => selectAccount(event.target.value));
@@ -1462,6 +1561,10 @@ $('dataset-clear').addEventListener('click', () => {
   updateScope();
 });
 $('skills-open').addEventListener('click', openSkills);
+$('skill-library-open').addEventListener('click', () => {
+  $('skills-dialog').close();
+  chooseView('skills', {focus: true});
+});
 $('screening-templates').addEventListener('click', () => openScreeningTemplates());
 $('pool-screening').addEventListener('click', () => {
   const selection = poolView !== 'watch' ? 'sector:' + poolSector
@@ -1504,7 +1607,6 @@ $('motion-toggle').addEventListener('click', () => { setPaused(!workspace.paused
 motionPreference.addEventListener('change', () => setPaused(workspace.paused));
 
 fetch('/api/catalog').then((response) => response.ok ? response.json() : null).then((data) => {
-  for (const skill of data?.skills ?? []) skills.set(skill.id, skill);
   const profiles = $('source-profiles');
   for (const profile of data?.source_profiles ?? []) {
     const item = el('li');
@@ -1514,8 +1616,6 @@ fetch('/api/catalog').then((response) => response.ok ? response.json() : null).t
     profiles.append(item);
   }
   profiles.hidden = !profiles.childElementCount;
-  $('skills-open').disabled = skills.size === 0;
-  refreshScreeningTools();
   if (data?.sectors) {
     Object.assign(catalog, data.sectors);
     renderScope();
@@ -1527,6 +1627,7 @@ setupStationPrompts();
 renderWorkspace();
 paper.refresh({quiet: true});
 modelSettings.refresh({automatic: false});
+agentWorkbench.refreshSkills();
 loadScene();
 connectFeeds();
 setPaused(workspace.paused);
@@ -1536,8 +1637,8 @@ function showSceneFailure(failed) {
   $('motion-toggle').hidden = failed;
 }
 function loadScene() {
-  sceneLoad ??= import('./scene.js').then(({mountTower}) => {
-    scene = mountTower($('tower-canvas'), showSceneFailure);
+  sceneLoad ??= import('./scene.js').then(({mountWatchSignal}) => {
+    scene = mountWatchSignal($('watch-signal'), showSceneFailure);
     setPaused(workspace.paused);
     updateScene();
   }).catch(() => showSceneFailure(true));
