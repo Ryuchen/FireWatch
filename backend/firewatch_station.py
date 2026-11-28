@@ -234,7 +234,7 @@ def compare_plan(plan, metrics, target):
     return {"status": "matched", "plan_id": plan["id"], "plan_time": plan["generated_at"], "checks": checks}
 
 
-async def build_brief(state, client, account, scope, at, *, day=None, origin="manual"):
+async def build_brief(state, client, account, scope, at, *, day=None, origin="manual", inference=None):
     kind, boards, watch, daily, model = scope
 
     store = state.paper
@@ -280,8 +280,12 @@ async def build_brief(state, client, account, scope, at, *, day=None, origin="ma
         report["comparison"] = compare_plan(plan, metrics, day)
         for check in report["comparison"]["checks"]:
             check["fill_id"] = (last_fills.get(check["symbol"]) or {}).get("id")
-    report["model"] = await model_readout(state.model_settings.current(), kind, watch, boards, report,
-                                         state.agent_settings.instructions()) if model else {"status": "off"}
+    report["model"] = {"status": "off"}
+    if model:
+        config, (agent, instructions) = inference or (state.model_settings.current(), state.agent_settings.snapshot())
+        report["model"] = await model_readout(config, kind, watch, boards, report, instructions)
+        if report["model"]["status"] == "done":
+            report["model"]["agent"] = agent
     report["generated_at"] = now().astimezone(CN).isoformat(timespec="seconds")
     return report
 
@@ -320,12 +324,20 @@ async def run_station(state):
 @router.post("/briefs")
 async def generate_brief(request: Request, account: str):
     client = local_client(request, account, "观测台")
+    body = await body_for(request, "观测台报告设置")
     try:
-        scope = read_scope(await body_for(request, "观测台报告设置"))
+        scope = read_scope(body)
     except ValueError as error:
         raise HTTPException(422, str(error)) from error
     state = request.app.state
-    report = await build_brief(state, client, account, scope, now())
+    inference = None
+    if scope[-1]:
+        config = state.model_settings.current()
+        snapshot = state.agent_settings.snapshot()
+        if body.get("expected_runtime") is not None and body["expected_runtime"] != config.route(snapshot[0]):
+            raise HTTPException(409, "Agent 或模型连接已更新。请核对当前连接后重试。")
+        inference = (config, snapshot)
+    report = await build_brief(state, client, account, scope, now(), inference=inference)
     return {"id": state.station_history.save_report(client, account, report), **report}
 
 

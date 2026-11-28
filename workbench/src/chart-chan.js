@@ -100,3 +100,24 @@ export function chanStructure(rows) {
   const strokes = chain(fractals, (from, to) => to.center - from.center >= 4);
   return {fractals, strokes, segments: segmentCandidates(strokes), zones: zones(strokes)};
 }
+
+export const chanLayerNames = Object.freeze({fractals: '分型', strokes: '笔', segments: '线段候选', zones: '中枢参考'});
+
+export function chanWindow(structure, enabled, data, view) {
+  const {rows, symbol, period, adjustment} = data;
+  const touches = (start, end) => end >= view.start && start < view.end;
+  const pivot = ({index, price}) => ({time: rows[index].time, price});
+  const layers = {};
+  for (const key of Object.keys(chanLayerNames).filter((name) => enabled.has(name))) {
+    const selected = structure[key].filter((item) => key === 'fractals' ? touches(item.index, item.index)
+      : key === 'zones' ? touches(item.start, item.end) : touches(item.from.index, item.to.index));
+    const items = selected.slice(-5).map((item) => {
+      if (key === 'fractals') return {...pivot(item), kind: item.kind};
+      if (key === 'zones') return {start: rows[item.start].time, end: rows[item.end].time, low: item.low, high: item.high};
+      return {from: pivot(item.from), to: pivot(item.to)};
+    });
+    layers[key] = {count: selected.length, items};
+  }
+  return {symbol, period, adjustment, start: rows[view.start].time, end: rows[view.end - 1].time,
+    candle_count: view.end - view.start, last_close: rows[view.end - 1].close, layers};
+}

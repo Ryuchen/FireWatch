@@ -22,13 +22,19 @@ function feedback(id, message, error = false) {
   $(id).dataset.error = String(error);
 }
 
-function createAgentEditor(el) {
+function createAgentEditor(el, onAgent) {
   const form = $('agent-editor');
   const save = $('agent-save');
   const reset = $('agent-reset');
   const reload = $('agent-reload');
+  const name = $('agent-name'), importer = $('agent-import-file');
   const fields = new Map();
   let configuration, loading;
+
+  function apply(data) {
+    name.value = data.name;
+    fill(data.prompt);
+  }
 
   function fill(prompt) {
     for (const [group, key, input] of fields.values()) {
@@ -68,12 +74,13 @@ function createAgentEditor(el) {
   async function load(force = false) {
     if (loading || configuration && !force) return;
     loading = true;
-    reload.disabled = save.disabled = reset.disabled = true;
+    reload.disabled = save.disabled = reset.disabled = importer.disabled = true;
     feedback('agent-feedback', '正在读取 Agent Prompt…');
     try {
       configuration = await request('prompt');
       build(configuration);
-      fill(configuration.prompt);
+      apply(configuration);
+      onAgent(configuration);
       reload.hidden = true;
       feedback('agent-feedback', '');
     } catch (error) {
@@ -81,12 +88,12 @@ function createAgentEditor(el) {
       reload.hidden = false;
     } finally {
       reload.disabled = loading = false;
-      save.disabled = reset.disabled = !configuration;
+      save.disabled = reset.disabled = importer.disabled = !configuration;
     }
   }
 
   form.addEventListener('input', (event) => {
-    if (event.target.tagName !== 'TEXTAREA') return;
+    if (event.target.tagName !== 'TEXTAREA' && event.target !== name) return;
     event.target.removeAttribute('aria-invalid');
     event.target.removeAttribute('aria-describedby');
     if (reload.hidden) feedback('agent-feedback', '');
@@ -98,38 +105,55 @@ function createAgentEditor(el) {
     for (const [group, key, input] of fields.values()) (prompt[group] ??= {})[key] = input.value;
     const blocks = form.querySelectorAll('fieldset');
     for (const block of blocks) block.disabled = true;
-    save.disabled = reset.disabled = true;
+    save.disabled = reset.disabled = importer.disabled = true;
     feedback('agent-feedback', '正在保存…');
     try {
-      configuration = await request('prompt', 'PUT', {revision: configuration.revision, prompt});
-      fill(configuration.prompt);
+      configuration = await request('prompt', 'PUT', {revision: configuration.revision, name: name.value, prompt});
+      apply(configuration);
+      onAgent(configuration);
       reload.hidden = true;
       feedback('agent-feedback', 'Agent Prompt 已保存。');
     } catch (error) {
       feedback('agent-feedback', error.message, true);
       if (error.status === 409) reload.hidden = false;
-      const field = fields.get(error.field)?.[2];
+      const field = error.field === 'name' ? name : fields.get(error.field)?.[2];
       if (field) {
-        field.closest('fieldset').disabled = false;
+        const group = field.closest('fieldset');
+        if (group) group.disabled = false;
         field.setAttribute('aria-invalid', 'true');
         field.setAttribute('aria-describedby', 'agent-feedback');
         field.focus();
       }
     } finally {
       for (const block of blocks) block.disabled = false;
-      save.disabled = reset.disabled = false;
+      save.disabled = reset.disabled = importer.disabled = false;
     }
   });
   reset.addEventListener('click', () => {
-    fill(configuration.default);
+    apply({name: configuration.default_name, prompt: configuration.default});
     feedback('agent-feedback', '已将默认指令填入草稿。保存后生效。');
+  });
+  importer.addEventListener('change', async () => {
+    const file = importer.files[0];
+    if (!file) return;
+    importer.disabled = save.disabled = reset.disabled = true;
+    try {
+      if (file.size > 24000) throw new Error('Agent 文件不能超过 24 KB。');
+      const draft = await request('prompt/import', 'POST', {document: await file.text()});
+      apply(draft);
+      feedback('agent-feedback', '已导入「' + draft.name + '」至草稿。核对字段后保存。');
+    } catch (error) { feedback('agent-feedback', error.message, true); }
+    finally {
+      importer.value = '';
+      importer.disabled = save.disabled = reset.disabled = false;
+    }
   });
   reload.addEventListener('click', () => load(true));
   return load;
 }
 
-export function createAgentWorkbench({el, button, openSkills, openImport, useSkill, onCatalog}) {
-  const loadEditor = createAgentEditor(el);
+export function createAgentWorkbench({el, button, openSkills, openImport, useSkill, onCatalog, onAgent}) {
+  const loadEditor = createAgentEditor(el, onAgent);
   const query = $('library-query');
   const filterButtons = document.querySelectorAll('[data-skill-filter]');
   const list = $('library-skills');

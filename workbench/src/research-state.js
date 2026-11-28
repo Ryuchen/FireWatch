@@ -95,6 +95,10 @@ export function researchMarkdown({thread, turn, question}) {
       + (turn.skill?.version ? ' v' + markdownInline(turn.skill.version) : ''),
   ];
   if (turn.scope) content.push('- 范围 · ' + markdownInline(turn.scope));
+  if (turn.agent?.name && turn.mode === 'model') content.push('- Agent · ' + markdownInline(turn.agent.name)
+    + (Number.isInteger(turn.agent.revision) ? ' · 版本 ' + turn.agent.revision : ''));
+  if (turn.model?.id && turn.mode === 'model') content.push('- 模型 · ' + markdownInline(turn.model.id));
+  if (turn.pageContext?.title) content.push('- 页面材料 · ' + markdownInline(turn.pageContext.title));
   if (turn.completedAt) content.push('- 完成于 · ' + runTime(turn.completedAt) + ' 上海时间');
   if (turn.datasetName) content.push('- 导入文件 · ' + markdownInline(turn.datasetName));
   if (turn.trackingState) content.push('- 跟踪状态 · ' + markdownInline(turn.trackingState));

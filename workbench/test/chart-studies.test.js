@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {priceStudies, lowerStudy} from '../src/chart-indicators.js';
-import {chanStructure} from '../src/chart-chan.js';
-import {annotationShape, chartAnnotationKey, removeChartAnnotations} from '../src/chart-annotations.js';
+import {chanStructure, chanWindow} from '../src/chart-chan.js';
+import {adjustAnnotation, annotationShape, chartAnnotationKey, hitAnnotation, removeChartAnnotations} from '../src/chart-annotations.js';
 
 const bars = (closes) => closes.map((close) => ({close, high: close + 1, low: close - 1, volume: 100}));
 const points = (values) => values.map((close) => ({high: close, low: close}));
@@ -95,4 +95,38 @@ test('account cleanup deletes all its annotation keys and preserves other browse
   };
   removeChartAnnotations(storage, scope.account);
   assert.deepEqual(keys, others);
+});
+
+test('annotation hit testing selects topmost artwork and prioritizes the selected corner', () => {
+  const a = {time: '2026-11-02', price: 18}, b = {time: '2026-11-05', price: 21};
+  const shapes = [annotationShape('rectangle', a, b), annotationShape('line', a, b)];
+  const project = (time, value) => ({x: time === a.time ? 20 : 80, y: (22 - value) * 20});
+  assert.deepEqual(hitAnnotation(shapes, -1, 50, 50, project), {index: 1});
+  assert.deepEqual(hitAnnotation(shapes, 0, 20, 20, project), {index: 0, handle: ['start', 'end']});
+  assert.equal(hitAnnotation(shapes, -1, 4, 4, project), null);
+});
+
+test('moving an annotation preserves its range and resizing a mixed corner affects only two coordinates', () => {
+  const dates = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05'];
+  const lookup = new Map(dates.map((date, index) => [date, index]));
+  const shape = annotationShape('rectangle', {time: dates[0], price: 4}, {time: dates[2], price: 7});
+  const move = adjustAnnotation(shape, null, 9, -8, dates, lookup);
+  assert.deepEqual([move.start, move.end], [{time: dates[1], price: 0}, {time: dates[3], price: 3}]);
+  const resized = adjustAnnotation(shape, ['start', 'end'], 1, 2, dates, lookup);
+  assert.deepEqual([resized.start, resized.end], [{time: dates[1], price: 4}, {time: dates[2], price: 9}]);
+  assert.equal(adjustAnnotation(shape, ['start', 'start'], 2, 0, dates, lookup), shape);
+});
+
+test('Chan research snapshot includes only enabled layers and caps details to the five most recent visible items', () => {
+  const rows = Array.from({length: 12}, (_, i) => ({time: '2026-11-' + String(i + 1).padStart(2, '0'), close: 10 + i}));
+  const fractals = rows.map(({close}, index) => ({kind: 'top', index, price: close}));
+  const structure = {fractals, zones: [{start: 0, end: 4, low: 11, high: 13}, {start: 10, end: 11, low: 15, high: 16}]};
+  const data = {symbol: 'AAPL', period: 'day', adjustment: 'raw', rows};
+  const result = chanWindow(structure, new Set(['fractals', 'zones']), data, {start: 3, end: 10});
+  assert.deepEqual(Object.keys(result.layers), ['fractals', 'zones']);
+  assert.equal(result.candle_count, 7);
+  assert.equal(result.last_close, 19);
+  assert.equal(result.layers.fractals.count, 7);
+  assert.deepEqual(result.layers.fractals.items.map(({price}) => price), [15, 16, 17, 18, 19]);
+  assert.deepEqual(result.layers.zones.items, [{start: rows[0].time, end: rows[4].time, low: 11, high: 13}]);
 });

@@ -112,7 +112,7 @@
               <div id="overview-paper"></div>
             </section>
             <section class="panel market-block" aria-labelledby="overview-watch-title">
-              <div class="market-section-head"><h2 id="overview-watch-title">我的自选</h2><button type="button" class="button" id="overview-open-pool">管理自选</button></div>
+              <div class="market-section-head"><h2 id="overview-watch-title">我的自选</h2><div class="workspace-actions"><button type="button" class="button" id="overview-agent-research">研究自选</button><button type="button" class="button" id="overview-open-pool">管理自选</button></div></div>
               <p id="overview-breadth" class="market-caption"></p>
               <div id="overview-watch"></div>
             </section>
@@ -187,13 +187,22 @@
                 <button type="button" class="button" data-chart-tool="pan" aria-pressed="true" aria-controls="detail-canvas">平移</button>
                 <button type="button" class="button" data-chart-tool="line" aria-pressed="false" aria-controls="detail-canvas">画线</button>
                 <button type="button" class="button" data-chart-tool="rectangle" aria-pressed="false" aria-controls="detail-canvas">画方块</button>
+                <button type="button" class="button" data-chart-tool="edit" aria-pressed="false" aria-controls="detail-canvas">编辑标注</button>
+                <button type="button" class="button" id="detail-chart-delete" disabled>删除所选标注</button>
                 <button type="button" class="button" id="detail-chart-undo" disabled>撤销标注</button>
               </div>
               <div class="detail-study-tools" role="group" aria-label="K 线指标">
                 <label for="detail-main-study">主图<select id="detail-main-study"><option value="ma">MA</option><option value="ema">EMA</option><option value="boll">BOLL</option><option value="none">关闭叠加</option></select></label>
                 <label for="detail-lower-study">副图<select id="detail-lower-study"><option value="vol">成交量</option><option value="macd">MACD</option><option value="rsi">RSI</option><option value="kdj">KDJ</option><option value="atr">ATR</option><option value="obv">OBV</option><option value="wr">W%R</option><option value="cci">CCI</option><option value="dmi">DMI / ADX</option></select></label>
-                <label class="detail-chan-control" for="detail-chan"><input type="checkbox" id="detail-chan" aria-controls="detail-canvas detail-chan-notes"> 缠论识别</label>
               </div>
+              <fieldset class="detail-chan-tools">
+                <legend>缠论识别</legend>
+                <label><input type="checkbox" data-chan-layer="fractals" aria-controls="detail-canvas"> 分型</label>
+                <label><input type="checkbox" data-chan-layer="strokes" aria-controls="detail-canvas"> 笔</label>
+                <label><input type="checkbox" data-chan-layer="segments" aria-controls="detail-canvas"> 线段</label>
+                <label><input type="checkbox" data-chan-layer="zones" aria-controls="detail-canvas"> 中枢</label>
+                <button type="button" class="button" id="detail-chan-research" disabled>带入研究</button>
+              </fieldset>
             </div>
             <p id="detail-drawing-status" class="market-caption detail-drawing-status" role="status"></p>
             <p id="detail-chart-readout" class="detail-chart-readout" role="status" aria-live="off"></p>
@@ -210,6 +219,14 @@
             <details id="detail-drawing-log" class="detail-history" hidden>
               <summary>当前周期标注<span id="detail-drawing-count"></span></summary>
               <ol id="detail-drawing-records" class="detail-drawing-records"></ol>
+              <form id="detail-drawing-edit" class="detail-drawing-edit" aria-label="编辑所选标注" hidden>
+                <datalist id="detail-drawing-times"></datalist>
+                <label>端点一时间<input name="startTime" list="detail-drawing-times" required autocomplete="off"></label>
+                <label>端点一价格<input name="startPrice" type="number" step="any" min="0" required></label>
+                <label>端点二时间<input name="endTime" list="detail-drawing-times" required autocomplete="off"></label>
+                <label>端点二价格<input name="endPrice" type="number" step="any" min="0" required></label>
+                <button type="submit" class="button">保存端点</button>
+              </form>
             </details>
             <p id="detail-chart-status" class="market-caption" role="status"></p>
             <a id="detail-chart-source" class="market-source" hidden target="_blank" rel="noopener noreferrer">行情原始数据</a>
@@ -295,13 +312,14 @@
         </div>
         <div class="pool-context" id="pool-context">
           <p id="pool-details" class="pool-details"></p>
+          <button type="button" class="button" id="pool-agent-research">研究当前范围</button>
           <button type="button" class="button" id="pool-screening" aria-haspopup="dialog" aria-describedby="pool-details" hidden><i data-lucide="scan-line"></i> 用吹哨人筛选</button>
         </div>
         <div id="stock-list" class="stock-list"></div>
         <section id="universe-view" class="catalog-pane" aria-label="证券市场目录" hidden>
           <header class="catalog-head">
             <div><h2>证券市场目录</h2><p id="universe-status" class="market-caption">正在读取本地目录…</p></div>
-            <button type="button" id="universe-sync" class="button">同步目录</button>
+            <div class="workspace-actions"><button type="button" id="universe-research" class="button" disabled>研究当前结果</button><button type="button" id="universe-sync" class="button">同步目录</button></div>
           </header>
           <details class="catalog-coverage">
             <summary>数据覆盖与同步状态</summary>
@@ -406,6 +424,7 @@
             <div class="research-record-actions">
               <button type="button" class="button" id="tracking-add" aria-haspopup="dialog" hidden><i data-lucide="calendar-clock"></i> 建立跟踪</button>
               <button type="button" class="button" id="research-export"><i data-lucide="download"></i> 导出 .md</button>
+              <button type="button" class="button" id="research-agent-review">复核这份报告</button>
             </div>
           </div>
           <article class="research-article" aria-labelledby="research-question">
@@ -569,7 +588,7 @@
       <section class="paper-view panel" id="paper-view" aria-labelledby="paper-title" hidden>
         <header class="workspace-heading">
           <div><h1 id="paper-title" tabindex="-1">模拟盘</h1><p id="paper-account"></p></div>
-          <button type="button" class="button button-accent" id="paper-trade" aria-haspopup="dialog"><i data-lucide="plus"></i> 模拟成交</button>
+          <div class="workspace-actions"><button type="button" class="button" id="paper-agent-research" disabled>研究持仓标的</button><button type="button" class="button button-accent" id="paper-trade" aria-haspopup="dialog"><i data-lucide="plus"></i> 模拟成交</button></div>
         </header>
         <p id="paper-status" class="paper-status" role="status"></p>
         <section id="paper-linked-fill" class="paper-linked-fill" aria-labelledby="paper-linked-title" hidden>
@@ -608,11 +627,16 @@
           <div><h1 id="settings-page-title" tabindex="-1">设置</h1></div>
           <nav class="settings-jumps" aria-label="设置区块">
             <button type="button" class="button" data-settings-jump="agent-settings-title">Agent Prompt</button>
+            <button type="button" class="button" data-settings-jump="model-settings-title">大模型 API</button>
             <button type="button" class="button" data-settings-jump="skill-import-title">开源技能</button>
           </nav>
         </header>
+        <section class="settings-section" aria-labelledby="settings-principle-title">
+          <h2 id="settings-principle-title">Bring Your Own Agent + Bring Your Own Key</h2>
+          <p>使用自己的研究指令和技能，再选择模型接口。Agent 文件可迁移，API 密钥保存在本机后端。</p>
+        </section>
         <section class="settings-section" aria-labelledby="model-settings-title">
-          <header><div><h2 id="model-settings-title">大模型 API</h2><p id="model-active"></p></div></header>
+          <header><div><h2 id="model-settings-title" tabindex="-1">大模型 API</h2><p id="model-active"></p></div></header>
           <form id="model-form" method="post" action="/api/model-settings" aria-labelledby="model-settings-title">
             <label class="field" for="model-provider">服务商<select id="model-provider" name="provider" disabled required></select></label>
             <fieldset id="model-fields" hidden disabled>
@@ -636,9 +660,17 @@
         <section class="settings-section agent-settings" aria-labelledby="agent-settings-title">
           <header class="agent-settings-header">
             <div><h2 id="agent-settings-title" tabindex="-1">Agent Prompt</h2><p>按 BROKE 的五个区块编辑研究指令。保存后用于新的模型研究与观测台模型摘要。</p></div>
-            <a class="button" id="agent-export" href="/api/agent/Agent.md" download="Agent.md"><i data-lucide="download"></i> 导出 Agent.md</a>
+            <div class="workspace-actions">
+              <a class="button" id="agent-export" href="/api/agent/Agent.md" download="Agent.md">导出 Agent.md</a>
+              <a class="button" href="/api/agent/Agent.json" download="Agent.json">导出 Agent.json</a>
+            </div>
           </header>
           <form id="agent-editor" method="post" action="/api/agent/prompt" aria-labelledby="agent-settings-title" aria-describedby="agent-field-help">
+            <div class="agent-file-controls">
+              <label class="field" for="agent-name">Agent 名称<input id="agent-name" name="name" maxlength="60" required></label>
+              <label class="field" for="agent-import-file">导入 Agent 文件<input type="file" id="agent-import-file" name="agent_file" accept=".md,.json" disabled></label>
+            </div>
+            <p id="agent-file-help">支持 FireWatch 格式的 Agent.md 和 Agent.json。导入后可逐字段核对，保存后应用。</p>
             <p id="agent-field-help" class="agent-field-help">每个字段必填，请填写纯文本段落。</p>
             <div id="agent-blocks" class="agent-blocks"></div>
             <div class="agent-form-footer">
@@ -698,6 +730,10 @@
             <button type="button" class="icon-button" id="accounts-open" title="管理账户" aria-label="管理账户"><i data-lucide="ellipsis"></i></button>
           </div>
         </div>
+        <div class="dock-runtime" aria-label="研究运行环境">
+          <button type="button" class="button" id="dock-agent-settings"><span>Agent</span><strong id="dock-agent-name">读取中…</strong></button>
+          <button type="button" class="button" id="dock-model-settings"><span>模型连接</span><strong id="dock-model-name">读取中…</strong></button>
+        </div>
         <details class="thread-group" id="thread-list">
           <summary>研究会话</summary>
           <ul id="threads" class="threads"></ul>
@@ -733,6 +769,18 @@
         <form id="composer" class="composer" method="post" aria-label="发起研究">
           <label class="sr-only" for="prompt">输入调研问题</label>
           <textarea id="prompt" name="prompt" rows="2" maxlength="3000" placeholder="问吹哨人，例如：比较自选股的量价变化"></textarea>
+          <div class="dataset-control" id="chart-context-draft" hidden>
+            <div class="dataset-label"><strong>缠论识别结果</strong><small id="chart-context-summary"></small>
+              <details id="chart-context-details"><summary>查看带入明细</summary><ul id="chart-context-items"></ul></details>
+            </div>
+            <button type="button" class="button" id="chart-context-clear" aria-label="移除缠论识别结果">移除</button>
+          </div>
+          <div class="dataset-control page-context-draft" id="page-context-draft" hidden>
+            <div class="dataset-label"><strong id="page-context-title"></strong><small id="page-context-scope"></small>
+              <details id="page-context-details"><summary>查看带入材料</summary><p id="page-context-text"></p></details>
+            </div>
+            <button type="button" class="button" id="page-context-clear" aria-label="移除页面研究材料">移除</button>
+          </div>
           <div class="dataset-control" id="screening-dataset-control" hidden>
             <div class="dataset-label">
               <label for="screening-dataset">导入研究 JSON</label>
