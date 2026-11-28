@@ -35,8 +35,11 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
   }
 
   function showReader(node) {
-    const meta = [labels[node.kind], describe(node)].filter(Boolean).join(' · ');
-    reader.replaceChildren(el('p', 'mind-node-kind', meta), el('h2', '', node.title));
+    const header = el('header', 'mind-reader-head');
+    header.append(el('span', 'mind-node-kind card-chip', labels[node.kind]), el('h2', '', node.title));
+    const meta = describe(node);
+    if (meta) header.append(el('p', 'card-meta', meta));
+    reader.replaceChildren(header);
     reader.scrollTop = 0;
     let evidenceNode = node;
     while (evidenceNode && !evidenceNode.run) evidenceNode = tree.nodes.get(evidenceNode.parent);
@@ -118,8 +121,11 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     const card = button('', 'mind-card', null, () => select(node.id), node.title);
     card.removeAttribute('aria-label');
     card.setAttribute('aria-pressed', String(node.id === view.selected));
-    card.dataset.kind = Object.hasOwn(branchTypes, node.kind) ? 'branch' : node.kind;
-    card.append(el('span', 'mind-node-kind', labels[node.kind]), el('strong', '', node.title));
+    card.dataset.kind = node.kind;
+    const kind = el('span', 'mind-node-kind card-chip', labels[node.kind]);
+    if (node.kind === 'risk') kind.dataset.tone = 'warning';
+    if (node.kind === 'run' || node.kind === 'sector') kind.dataset.tone = 'accent';
+    card.append(kind, el('strong', '', node.title));
     const meta = describe(node);
     if (meta) card.append(el('small', '', meta));
     pin.append(card);

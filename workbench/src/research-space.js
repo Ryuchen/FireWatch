@@ -290,9 +290,10 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     $('archive-sector-tags').replaceChildren(...boards);
     $('archive-stock-actions').replaceChildren(...archive.symbols.map((symbol) => {
       const entry = el('li');
-      const stock = el('button', 'archive-ticker', displayTicker(symbol));
+      const stock = el('button', 'archive-ticker');
       stock.type = 'button';
-      stock.title = stockName(symbol);
+      const name = stockName(symbol);
+      stock.append(el('strong', '', name), el('small', 'market-number', displayTicker(symbol)));
       stock.addEventListener('click', () => openStock(symbol, true));
       const added = account.stocks.some((item) => item.symbol === symbol);
       const follow = el('button', 'button', added ? '已在自选' : '加入自选');

@@ -100,14 +100,13 @@ export function createTracking({getAccount, isVisible, el, button, renderIcons, 
     }
     const items = tasks.map((task) => {
       const row = el('article', 'tracking-task');
-      const header = el('div', 'tracking-task-heading');
+      const header = el('header', 'tracking-task-heading');
       const frequency = task.schedule.frequency === 'weekdays' ? '工作日' : '每' + week[task.schedule.weekday];
-      const next = task.next_at ? ' · 下次 ' + runTime(task.next_at) : ' · 已暂停';
-      header.append(el('h3', '', task.title),
-        el('p', '', `${task.symbols.length} 只 · ${frequency} ${task.schedule.time}${next}`));
-      if (task.plan) header.append(el('p', '', planLabels(task.plan).join(' · ')));
+      const next = task.next_at ? '下次 ' + runTime(task.next_at) : '已暂停';
+      header.append(el('h3', '', task.title), el('p', '', `${task.symbols.length} 只 · ${frequency} ${task.schedule.time}`), el('p', 'card-meta', next));
+      const criteria = task.plan ? el('p', 'tracking-criteria', planLabels(task.plan).join(' · ')) : null;
       if (task.last_run) header.append(makeStatus(task.last_run.status));
-      const actions = el('div', 'tracking-actions');
+      const actions = el('footer', 'tracking-actions');
       const run = taskAction('立即运行', 'play', task, 'run', () => mutate(task, '/runs', 'POST', {}, '已提交运行'));
       run.disabled = ['queued', 'running'].includes(task.last_run?.status);
       const toggle = taskAction(task.enabled ? '暂停' : '恢复', task.enabled ? 'pause' : 'play', task, 'toggle',
@@ -122,7 +121,9 @@ export function createTracking({getAccount, isVisible, el, button, renderIcons, 
         loadHistory();
       });
       actions.append(run, toggle, edit, view);
-      row.append(header, actions);
+      row.append(header);
+      if (criteria) row.append(criteria);
+      row.append(actions);
       return row;
     });
     list.replaceChildren(...items);

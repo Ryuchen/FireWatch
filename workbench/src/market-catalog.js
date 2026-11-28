@@ -98,6 +98,9 @@ export function createMarketCatalog({account, el, option, button, persist, openS
       const row = el('tr'), market = marketFor(stock.symbol);
       counts.set(market, (counts.get(market) ?? 0) + 1);
       const quote = el('div', 'catalog-quote');
+      const value = el('strong', 'market-number'), change = el('span', 'market-number stock-change-badge');
+      const freshness = el('small', 'card-meta');
+      quote.append(value, change, freshness);
       const remove = button('移出', 'button', null, () => {
         const index = group.stocks.indexOf(stock);
         group.stocks.splice(index, 1);
@@ -105,9 +108,11 @@ export function createMarketCatalog({account, el, option, button, persist, openS
         renderGroup();
         changed();
       }, `将 ${stock.name} 移出组合`);
-      const marketCell = cell(marketNames[market]);
+      const marketCell = cell(el('span', 'card-chip', marketNames[market]));
+      const currency = el('small', 'card-meta');
+      marketCell.append(currency);
       row.append(cell(stockLink(stock), 'th'), marketCell, cell(quote), cell(remove));
-      quoteCells.set(stock.symbol, {quote, marketCell, market});
+      quoteCells.set(stock.symbol, {value, change, freshness, currency, market});
       rows.push(row);
     }
     $('portfolio-rows').replaceChildren(...rows);
@@ -118,11 +123,13 @@ export function createMarketCatalog({account, el, option, button, persist, openS
 
   function updateQuotes() {
     if (active !== 'portfolio') return;
-    for (const [symbol, {quote, marketCell, market}] of quoteCells) {
+    for (const [symbol, {value, change, freshness, currency, market}] of quoteCells) {
       const data = quotes.get(symbol);
-      quote.dataset.sign = changeSign(data);
-      quote.textContent = data ? `${priceText(data)} · ${changeText(data)}${data.stale ? ' · 快照' : ''}` : '—';
-      marketCell.textContent = marketNames[market] + (data ? ' · ' + (data.quote_currency ?? data.currency ?? currencies[market]) : '');
+      value.textContent = priceText(data);
+      change.textContent = changeText(data);
+      change.dataset.sign = changeSign(data);
+      freshness.textContent = data?.stale ? '快照' : data ? '' : '暂无报价';
+      currency.textContent = data ? data.quote_currency ?? data.currency ?? currencies[market] : '';
     }
   }
 

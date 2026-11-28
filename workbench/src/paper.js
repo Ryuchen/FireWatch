@@ -65,22 +65,27 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
   function walletTile(currency, wallet) {
     const card = el('article', 'paper-wallet');
     const head = el('header');
-    head.append(el('h2', '', currencies[currency]), el('span', '', currency));
+    head.append(el('h2', '', currencies[currency]), el('span', 'card-chip', currency));
     card.append(head);
     if (!wallet) {
-      card.append(button('设置模拟资金', 'button', 'plus', () => openFund(currency)));
+      const footer = el('footer');
+      footer.append(button('设置模拟资金', 'button', 'plus', () => openFund(currency)));
+      card.append(el('p', 'paper-coverage', '尚未设置模拟资金'), footer);
       return card;
     }
-    const cash = el('p', 'paper-cash paper-number', amount(wallet.cash));
+    const summary = el('dl', 'paper-wallet-total');
+    const equity = metric(summary, '合计权益');
     const metrics = el('dl', 'paper-metrics');
-    const equity = metric(metrics, '合计权益');
+    metric(metrics, '可用现金').textContent = amount(wallet.cash);
     const value = metric(metrics, '持仓市值');
     const unrealized = metric(metrics, '浮动盈亏');
     const realized = metric(metrics, '已实现盈亏');
     const daily = metric(metrics, '持仓最新日变动');
     fillSign(realized, wallet.realized);
+    const footer = el('footer', 'paper-wallet-foot');
     const coverage = el('p', 'paper-coverage');
-    card.append(cash, el('p', 'paper-coverage', `可用现金 · 期初 ${amount(wallet.initial)}`), metrics, coverage);
+    footer.append(el('p', 'paper-coverage', `期初资金 ${amount(wallet.initial)}`), coverage);
+    card.append(summary, metrics, footer);
     walletNodes.set(currency, {cash: wallet.cash, equity, value, unrealized, daily, coverage});
     return card;
   }

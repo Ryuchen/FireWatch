@@ -65,6 +65,11 @@
 .evidence-pane { padding: 8px 12px; }
 .evidence-pane .panel-header { padding-inline: 6px; }
 .evidence-pane .panel-title h3 { font-size: 13px; }
+.evidence-list { display: grid; gap: 7px; padding-top: 6px; }
+.evidence-list .evidence-row { display: grid; min-width: 0; gap: 6px; padding: 9px; border: 1px solid var(--border); border-radius: 9px; background: var(--inset); }
+.evidence-list .evidence-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 4px 7px; }
+.evidence-heading h4 { margin: 0; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.evidence-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; padding-top: 5px; border-top: 1px solid var(--border); }
 .dock-market { margin-top: 10px; border: 1px solid var(--border); }
 .dock-market > .panel-header { padding-inline: 10px; }
 .research-dock .composer-area {

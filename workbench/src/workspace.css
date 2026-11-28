@@ -38,11 +38,13 @@
 }
 .mind-card strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; overflow-wrap: anywhere; }
 .mind-card small { color: var(--muted); font: 11px/1.5 var(--typeface); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
-.mind-card[data-kind='run'] { border-left: 3px solid var(--accent); }
-.mind-card[data-kind='branch'] { border-left: 3px solid var(--green); }
+.mind-card[data-kind='run'] { box-shadow: inset 3px 0 var(--accent); }
+.mind-card[data-kind='risk'] { box-shadow: inset 3px 0 var(--warning); }
 .mind-card[aria-pressed='true'] { background: var(--accent-dim); border-color: var(--accent); }
 .mind-card:hover { background: var(--hover); }
-.mind-node-kind { color: var(--accent); font-size: 11px; line-height: 1.4; }
+.mind-reader-head { padding-bottom: 11px; border-bottom: 1px solid var(--border); }
+.mind-reader-head h2 { margin-block: 5px; }
+.mind-card .mind-node-kind { padding-block: 1px; }
 .mind-fold {
   position: relative; z-index: 1; display: grid; place-items: center; margin-inline-start: -1px; min-width: 28px;
   min-height: 36px; border: 1px solid var(--lighter-border); border-radius: 0; background: var(--panel); color: var(--muted);
@@ -73,22 +75,25 @@
 .paper-status:not(:empty) { margin-bottom: 10px; }
 .paper-status[data-error='true'] { color: var(--up); }
 .paper-wallets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(174px, 100%), 1fr)); gap: 10px; }
-.paper-wallet { background: var(--inset); border: 1px solid var(--border); border-radius: 0; padding: 13px; }
-.paper-wallet header { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 10px; }
-.paper-wallet h2 { font-size: 15px; }
-.paper-wallet header span { color: var(--accent); font: 11px var(--typeface); }
-.paper-wallet .paper-cash { font-size: clamp(18px, 3vw, 27px); overflow-wrap: anywhere; }
-.paper-coverage { margin-block: 4px; color: var(--muted); font-size: 11px; }
-.paper-metrics { display: grid; gap: 7px; border-top: 1px solid var(--border); padding-top: 10px; margin: 12px 0 8px; }
+.paper-wallet { display: flex; flex-direction: column; gap: 10px; min-width: 0; background: var(--inset); border: 1px solid var(--border); padding: 14px; }
+.paper-wallet header { display: flex; justify-content: space-between; gap: 5px 8px; align-items: baseline; }
+.paper-wallet h2 { font-size: 16px; }
+.paper-wallet footer { margin-top: auto; }
+.paper-wallet-total { margin: 0; }
+.paper-wallet-total dt { color: var(--muted); font-size: 12px; }
+.paper-wallet-total dd { font-size: clamp(23px, 3vw, 32px); font-weight: 650; margin: 2px 0 0; line-height: 1.1; overflow-wrap: anywhere; }
+.paper-coverage { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.paper-wallet-foot { display: grid; gap: 3px; border-top: 1px solid var(--border); padding-top: 8px; }
+.paper-metrics { display: grid; gap: 7px; border-top: 1px solid var(--border); padding-top: 10px; margin: 0; }
 .paper-metrics div { display: flex; justify-content: space-between; gap: 2px 6px; flex-wrap: wrap; font-size: 12px; }
 .paper-metrics dt { color: var(--muted); }
-.paper-metrics dd { margin: 0; }
+.paper-metrics dd { margin: 0; font-weight: 650; }
 .paper-section-title { margin-block: 21px 8px; font-size: 17px; }
-.paper-empty { padding: 16px; border: 1px dashed var(--lighter-border); border-radius: 0; color: var(--muted); font-size: 13px; }
+.paper-empty { padding: 16px; border: 1px dashed var(--lighter-border); border-radius: var(--control-radius); color: var(--muted); font-size: 13px; }
 .paper-number { font-family: var(--typeface); font-variant-numeric: tabular-nums; }
 .paper-number[data-sign='up'] { color: var(--up); }
 .paper-number[data-sign='down'] { color: var(--down); }
-.paper-table-scroll { overflow: auto; max-width: 100%; max-height: 390px; border: 1px solid var(--border); border-radius: 0; }
+.paper-table-scroll { overflow: auto; max-width: 100%; max-height: 390px; border: 1px solid var(--border); border-radius: var(--control-radius); }
 .paper-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; text-align: start; white-space: nowrap; }
 .paper-table th, .paper-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: start; }
 .paper-table thead th { position: sticky; inset-block-start: 0; z-index: 2; background: var(--inset); color: var(--muted); font-weight: 500; }

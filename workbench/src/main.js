@@ -28,7 +28,8 @@ import './market-catalog.css';
 import './theme.css';
 import './select.css';
 import {createMarketCatalog} from './market-catalog.js';
-import {indexNames} from './market-state.js';
+import {indexNames, marketStamp} from './market-state.js';
+import {runTime} from './research-state.js';
 import {enhanceSelectTriggers, replaceSelectOptions} from './select-control.js';
 
 enhanceSelectTriggers();
@@ -698,10 +699,10 @@ function renderLedger(run = lastRun()) {
     $('ledger-count').textContent = available + '/' + run.records.length + ' 已取得';
     const list = el('div', 'evidence-list');
     for (const record of run.records) {
-      const row = el('div', 'evidence-row');
-      const label = el('div');
+      const row = el('article', 'evidence-row');
+      const label = el('header', 'evidence-heading');
       const channel = evidenceChannels[record.channel] ?? record.channel;
-      const title = el('strong', '', [displayTicker(record.symbol), channel, record.title].filter(Boolean).join(' · '));
+      const title = el('h4', '', record.title || channel);
       const link = evidenceUrl(record.url, record);
       const imported = record.provider === 'dataset';
       if (link) {
@@ -714,8 +715,19 @@ function renderLedger(run = lastRun()) {
       } else label.append(title);
       const provider = imported ? '导入文件' : '腾讯财经';
       const host = imported && link ? new URL(link).hostname : '';
-      label.append(el('small', '', [provider, host, record.context, record.date].filter(Boolean).join(' · ')));
-      row.append(label, el('span', '', record.status === 'available' ? imported ? '文件提供' : record.stale ? '缓存' : '已取得' : '未取得'));
+      const status = el('span', 'card-chip', record.status === 'available' ? imported ? '文件提供' : record.stale ? '缓存' : '已取得' : '未取得');
+      status.dataset.tone = record.status !== 'available' || record.stale ? 'warning' : 'done';
+      label.append(status);
+      const context = el('p', 'card-meta', [displayTicker(record.symbol), channel !== title.textContent && channel, record.context].filter(Boolean).join(' · '));
+      const footer = el('footer', 'evidence-meta');
+      footer.append(el('span', 'card-meta', [provider, host].filter(Boolean).join(' · ')));
+      if (typeof record.date === 'string' && record.date) {
+        const time = record.date.includes('T') ? runTime(record.date) : '';
+        const stamp = el('span', 'card-meta', time ? `${time} 上海时间` : record.date);
+        if (time) stamp.title = record.date;
+        footer.append(stamp);
+      }
+      row.append(label, context, footer);
       list.append(row);
     }
     container.append(list);
@@ -1106,23 +1118,36 @@ function poolCandidates() {
 }
 
 function recommendationLabel(stock) {
-  const state = stock.volume_confirmed ? '放量突破' : stock.close_breakout ? '收盘突破'
+  return stock.volume_confirmed ? '放量突破' : stock.close_breakout ? '收盘突破'
     : stock.strict_intervals >= 2 ? '多周期多头' : '观察';
-  return state + (Number.isFinite(stock.relative_volume) ? ' · 量比 ' + stock.relative_volume.toFixed(2) : '');
 }
 
 function createStockRow(stock, index) {
   const row = el('article', 'stock-row');
+  const headline = el('header', 'stock-row-head');
+  const identity = el('div');
+  const title = el('h2', 'stock-row-title');
   const ident = button('', 'stock-graph-link', null, () => openStockDetail(stock.symbol), '查看行情 ' + displayTicker(stock.symbol));
-  const name = el('strong');
-  const meta = el('small', '', displayTicker(stock.symbol));
-  ident.append(name, meta);
+  title.append(ident);
+  identity.append(title, el('small', 'market-number', displayTicker(stock.symbol)));
+  const region = /^(sh|sz|bj)/.test(stock.symbol) ? 'A 股' : stock.symbol.endsWith('.HK') ? '港股' : '美股';
+  headline.append(identity, el('span', 'card-chip', region));
+  const summary = el('div', 'stock-row-quote');
+  const numbers = el('div', 'stock-price');
+  const price = el('strong', 'market-number'), currency = el('span', 'card-meta');
+  const change = el('span', 'market-number stock-change-badge');
+  const timestamp = el('time', 'card-meta');
+  numbers.append(price, currency, change);
+  summary.append(numbers, timestamp);
+  const footer = el('footer', 'stock-row-footer');
   const info = el('div', 'stock-signal');
-  info.append(el('small', '', poolView === 'recommended' ? recommendationLabel(stock) : sectorNames[stock.sector] || '未分类'));
-  const quote = el('div', 'stock-price');
-  const price = el('span');
-  const change = el('span', 'change stock-change-badge');
-  quote.append(price, change);
+  if (poolView === 'recommended') {
+    const label = el('span', 'card-chip', recommendationLabel(stock));
+    if (stock.volume_confirmed || stock.close_breakout || stock.strict_intervals >= 2) label.dataset.tone = 'accent';
+    info.append(label);
+    if (Number.isFinite(stock.relative_volume)) info.append(el('span', 'card-meta', `量比 ${stock.relative_volume.toFixed(2)}`));
+  } else if (sectorNames[stock.sector]) info.append(el('span', 'card-chip', sectorNames[stock.sector]));
+  if (poolView !== 'watch') info.append(el('span', 'card-meta stock-rank', `排名 ${index + 1}`));
   const actions = el('div', 'stock-actions');
   const follow = account().stocks.some((item) => item.symbol === stock.symbol);
   if (poolView === 'watch') {
@@ -1136,9 +1161,9 @@ function createStockRow(stock, index) {
     control.disabled = follow;
     actions.append(control);
   }
-  row.append(ident, info, quote, actions);
-  row.dataset.rank = poolView === 'watch' ? '' : String(index + 1);
-  stockNodes.set(stock.symbol, {ident, name, meta, price, change});
+  footer.append(info, actions);
+  row.append(headline, summary, footer);
+  stockNodes.set(stock.symbol, {ident, price, change, currency, timestamp});
   return row;
 }
 
@@ -1188,17 +1213,20 @@ function renderPool() {
     }
     renderIcons();
   }
-  for (const [index, stock] of rows.entries()) {
+  for (const stock of rows) {
     const refs = stockNodes.get(stock.symbol);
     if (!refs) continue;
     const quote = quotes.get(stock.symbol);
-    refs.name.textContent = (poolView === 'watch' ? '' : String(index + 1) + ' · ') + preferredName(stock.symbol);
-    refs.ident.setAttribute('aria-label', `查看 ${preferredName(stock.symbol)} ${displayTicker(stock.symbol)} 行情`);
+    const name = preferredName(stock.symbol);
+    refs.ident.textContent = name;
+    refs.ident.setAttribute('aria-label', `查看 ${name} ${displayTicker(stock.symbol)} 行情`);
     refs.price.textContent = priceText(quote);
+    refs.currency.textContent = quote?.quote_currency ?? quote?.currency ?? '';
     refs.change.textContent = changeText(quote);
     refs.change.dataset.sign = changeSign(quote);
-    const region = /^(sh|sz|bj)/.test(stock.symbol) ? 'A 股' : stock.symbol.endsWith('.HK') ? '港股' : '美股';
-    refs.meta.textContent = [displayTicker(stock.symbol), region, quote?.quote_currency ?? quote?.currency, quote?.stale && '快照'].filter(Boolean).join(' · ');
+    const stamp = marketStamp(quote);
+    refs.timestamp.dateTime = stamp ? quote.as_of : '';
+    refs.timestamp.textContent = stamp ? stamp + (quote.stale ? ' · 快照' : '') : '暂无报价';
   }
 }
 

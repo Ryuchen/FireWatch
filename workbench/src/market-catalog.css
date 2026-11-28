@@ -26,9 +26,10 @@
 .catalog-coverage p { padding: 0 9px 9px; }
 .catalog-feedback { color: var(--muted); font-size: 13px; }
 .catalog-feedback:empty { display: none; }
-.catalog-table-scroll { max-width: 100%; max-block-size: min(65vh, 650px); overflow: auto; }
+.catalog-table-scroll { max-width: 100%; max-block-size: min(65vh, 650px); overflow: auto; border: 1px solid var(--border); border-radius: var(--control-radius); }
 .catalog-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: start; font-size: 13px; }
-.catalog-table :is(th, td) { padding: 8px; border-bottom: 1px solid var(--border); text-align: start; }
+.catalog-table :is(th, td) { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: start; }
+.catalog-table tbody tr:last-child > * { border-bottom: 0; }
 .catalog-table thead { position: sticky; inset-block-start: 0; z-index: 1; background: var(--inset); color: var(--muted); }
 .catalog-table th { font-weight: 650; }
 .catalog-table .stock-graph-link { min-inline-size: 115px; }
@@ -40,7 +41,11 @@
 .catalog-page { justify-content: start; color: var(--muted); font-size: 13px; }
 #universe-board-clear { justify-self: start; }
 #portfolio-controls { display: grid; gap: 12px; }
-.catalog-quote { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.catalog-quote[data-sign='up'] { color: var(--up); }
-.catalog-quote[data-sign='down'] { color: var(--down); }
+#portfolio-controls > :is(.catalog-actions, .catalog-controls) { justify-content: start; }
+#portfolio-controls .catalog-actions label { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+#portfolio-controls .catalog-actions select { inline-size: min(220px, 100%); }
+.catalog-quote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; font-variant-numeric: tabular-nums; }
+.catalog-quote strong { font-size: 17px; }
+.catalog-table td > .card-meta { display: block; margin-top: 3px; }
+.catalog-table td > .card-meta:empty { display: none; }
 .security-catalog-detail h2 { font-size: 15px; margin-bottom: 8px; }
