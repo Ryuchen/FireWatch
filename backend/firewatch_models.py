@@ -54,6 +54,10 @@ class ModelConfig:
     def headers(self):
         return {"Authorization": "Bearer " + self.key} if self.key else {}
 
+    def route(self, agent):
+        return {"provider": self.provider, "model": self.model, "base_url": self.base_url,
+                "agent_revision": agent["revision"] if self.model else None}
+
 
 class ModelSettings:
     def __init__(self, path=None):

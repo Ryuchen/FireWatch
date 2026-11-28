@@ -1,16 +1,18 @@
-import {displayTicker, sectorNames} from './state.js';
+import {displayTicker, evidenceUrl, markets, sectorNames} from './state.js';
 import {runTime} from './research-state.js';
 import {number, percent, price, quantity, sign} from './market-state.js';
 import {boardScope, createStationSchedule, stationRequest} from './station-schedule.js';
+import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
 const titles = {pre: '盘前观察计划', post: '盘后复盘'};
-const markets = {CNY: 'A 股', HKD: '港股', USD: '美股'};
+const marketNames = Object.fromEntries(Object.values(markets).map(([name, currency]) => [currency, name]));
 const historyClock = new Intl.DateTimeFormat('zh-CN', {timeStyle: 'medium', timeZone: 'Asia/Shanghai'});
 const money = (cents) => cents == null ? '—' : number(cents / 100);
 const signedMoney = (cents) => cents == null ? '—' : (cents > 0 ? '+' : '') + money(cents);
 
-export function createStationBrief({workspace, account, el, button, option, preferredName, openStock, openMind, openFill}) {
+export function createStationBrief({workspace, account, el, button, option, preferredName, openStock, openMind, openFill, openResearch,
+  runtime, refreshRuntime}) {
   const form = $('station-brief-form');
   const output = $('station-brief-output');
   const status = $('station-brief-status');
@@ -61,66 +63,64 @@ export function createStationBrief({workspace, account, el, button, option, pref
     const header = el('header', 'brief-report-head');
     const title = el('h3', '', titles[report.kind]);
     title.tabIndex = -1;
-    header.append(title, el('small', '', [report.session_day && '交易日 ' + report.session_day,
-      report.origin === 'scheduled' ? '定时生成' : '手动生成', runTime(report.generated_at) + ' 上海时间'].filter(Boolean).join(' · ')));
-    const dates = Object.entries(report.market_dates).map(([key, value]) => `${markets[key]} ${value.date || '暂无收盘数据'}`);
+    const headline = el('div', 'brief-headline');
+    headline.append(title, el('span', 'card-chip', report.origin === 'scheduled' ? '定时生成' : '手动生成'));
+    const symbols = [...new Set(report.observations.filter((row) => row.watch || row.boards?.length).map((row) => row.symbol))].slice(0, 6);
+    if (symbols.length) headline.append(button('复核本次观测', 'button', 'messages-square', () => openResearch(report, symbols)));
+    const stamp = el('time', 'card-meta', `${runTime(report.generated_at)} 上海时间`);
+    if (runTime(report.generated_at)) stamp.dateTime = new Date(report.generated_at).toISOString();
+    const dates = Object.entries(report.market_dates).map(([key, value]) => [(marketNames[key] ?? key) + '收盘', value.date || '暂无数据']);
     const coverage = report.observations.filter((row) => row.watch && row.aligned).length;
-    fragment.append(header, el('p', 'market-caption', [
-      ...dates, `自选行情覆盖 ${coverage}/${report.watch_count}`, `${report.holding_count} 只模拟持仓`,
-    ].join(' · ')));
+    header.append(headline, stamp, metrics([
+      ...(report.session_day ? [['交易日', report.session_day]] : []),
+      ['自选行情覆盖', `${coverage}/${report.watch_count}`], ['模拟持仓', `${report.holding_count} 只`], ...dates,
+    ]));
+    fragment.append(header);
     if (!report.daily_enabled) fragment.append(el('p', 'brief-note', '日 K 线通道已关闭。此报告保留模拟账面数据。'));
     return title;
   }
 
-  function boardReadout(report, parent) {
-    if (!report.sectors.length) return;
-    const section = block('板块样本', parent);
-    const list = el('ul', 'brief-board-list');
-    for (const board of report.sectors) {
-      const tile = el('li');
-      tile.append(el('h5', '', sectorNames[board.name] ?? board.name),
-        signed(percent(board.average), board.average),
-        el('small', '', `收盘可比 ${board.covered}/${board.count} · 涨 ${board.up} · 跌 ${board.down}`));
-      const members = [];
-      if (board.leader) members.push(['样本领涨', board.leader]);
-      if (board.laggard && board.laggard !== board.leader) members.push(['样本末位', board.laggard]);
-      for (const [name, symbol] of members) {
-        tile.append(button(`${name} · ${preferredName(symbol)}`, 'market-text-link', null, () => openStock(symbol)));
-      }
-      list.append(tile);
-    }
-    section.append(list);
-  }
-
   function observation(report, row) {
     const entry = el('li', 'brief-observation');
-    const name = el('h5', '', `${preferredName(row.symbol)} · ${displayTicker(row.symbol)}`);
+    const header = el('header', 'brief-stock-head');
+    header.append(el('h5', '', preferredName(row.symbol)), el('small', 'market-number', displayTicker(row.symbol)));
+    entry.append(header);
     const groups = [row.held && '持仓', row.watch && '自选', ...row.boards.map((id) => sectorNames[id] ?? id)].filter(Boolean);
-    entry.append(name, el('small', '', [row.date, ...groups].filter(Boolean).join(' · ')));
+    if (groups.length) {
+      const tags = el('div', 'brief-stock-tags');
+      tags.append(...groups.map((group) => el('span', 'card-chip', group)));
+      entry.append(tags);
+    }
+    const footer = el('footer', 'brief-card-foot');
+    if (row.date) {
+      const stamp = el('time', 'card-meta', row.date);
+      stamp.dateTime = row.date;
+      footer.append(stamp);
+    }
     if (!row.aligned) entry.append(el('p', 'brief-note', row.date ? '收盘日期与市场报告日不同，等待可比行情。' : '暂无可用收盘数据，待核对。'));
     else {
-      const volume = row.volume_ratio == null ? '' : ` · 成交量 ${number(row.volume_ratio)} 倍（前 20 日中位数）`;
       const range = row.range_low != null && row.range_high != null;
       const crossed = range && (row.close > row.range_high || row.close < row.range_low);
       const direction = row.close > row.range_high ? '上沿' : '下沿';
       const limits = range ? `前 20 个交易日区间 ${price(row.range_low)} – ${price(row.range_high)}` : '前 20 日行情不足';
-      const info = el('p', 'brief-price-line');
-      info.append(`收盘 ${price(row.close)} · `, row.change_pct == null ? '缺少可比昨收' : signed(percent(row.change_pct), row.change_pct), volume);
-      entry.append(info, el('p', '', report.kind === 'pre'
+      entry.append(metrics([['收盘价', price(row.close)], ['涨跌幅', percent(row.change_pct), row.change_pct],
+        ...(row.volume_ratio == null ? [] : [['量能 / 20 日中位数', number(row.volume_ratio) + ' 倍']]),
+      ]), el('p', 'brief-analysis', report.kind === 'pre'
         ? (crossed ? `复核收盘能否维持在区间${direction}之外，并核对成交量。` : '观察价格接近区间边界时的收盘位置和量能。') + ` ${limits}。`
         : (crossed ? `收盘已越过区间${direction}。` : range ? '收盘位于此前区间内。' : '') + ` ${limits}。`));
       if (row.source && URL.canParse(row.source)) {
         const url = new URL(row.source);
-        if (url.protocol === 'https:' && ['ifzq.gtimg.cn', 'web.ifzq.gtimg.cn'].includes(url.hostname) && !url.port && !url.username && !url.password) {
+        if (evidenceUrl(row.source, {provider: 'yahoo', channel: 'daily'})) {
           const source = el('a', 'market-source', '日线来源');
           source.href = url.href;
           source.target = '_blank';
           source.rel = 'noopener noreferrer';
-          entry.append(source);
+          footer.append(source);
         }
       }
     }
-    entry.append(links(row.symbol, row.fill_id));
+    footer.append(links(row.symbol, row.fill_id));
+    entry.append(footer);
     return entry;
   }
 
@@ -140,16 +140,25 @@ export function createStationBrief({workspace, account, el, button, option, pref
     }
   }
 
-  function portfolioReadout(report, parent) {
-    const section = block('模拟持仓盈亏与风险', parent);
-    if (!report.wallets.length) {
-      section.append(el('p', 'market-empty', '当前账户尚未设置模拟资金。'));
+  function portfolioReadout(report, emptyMessage = '生成盘前计划或盘后复盘后，可查看对应报告的持仓快照。') {
+    const section = $('station-risk-output');
+    section.replaceChildren();
+    const generated = runTime(report?.generated_at);
+    $('station-risk-stamp').textContent = report ? [titles[report.kind],
+      report.session_day && '交易日 ' + report.session_day, generated && '生成于 ' + generated,
+    ].filter(Boolean).join(' · ') : '';
+    if (!report) {
+      section.append(el('p', 'market-empty', emptyMessage));
       return;
     }
-    const wallets = el('div', 'brief-board-list');
+    if (!report.wallets.length) {
+      section.append(el('p', 'market-empty', '生成这份报告时，账户尚未设置模拟资金。'));
+      return;
+    }
+    const wallets = el('div', 'brief-wallet-list');
     for (const wallet of report.wallets) {
-      const card = el('article');
-      card.append(el('h5', '', wallet.currency + ' 模拟账本'),
+      const card = el('article', 'brief-wallet');
+      card.append(el('h4', '', wallet.currency + ' 模拟账本'),
         metrics([
           ['合计权益', money(wallet.equity)],
           ['累计已实现', signedMoney(wallet.realized), wallet.realized],
@@ -172,7 +181,12 @@ export function createStationBrief({workspace, account, el, button, option, pref
           concentration: `${name} 占 ${risk.currency} 持仓市值 ${number(risk.pct)}%，达到 40% 集中度观察线。`,
           drawdown: `${name} 较模拟成本浮亏 ${number(-risk.pct)}%，达到 8% 亏损观察线。`,
         }[risk.code];
-        item.append(el('p', '', message));
+        const label = {coverage: '估值不完整', daily_gap: '行情缺口', concentration: '集中度', drawdown: '成本浮亏'}[risk.code];
+        const detail = el('div', 'brief-risk-detail');
+        const badge = el('span', 'card-chip', label);
+        badge.dataset.tone = 'warning';
+        detail.append(badge, el('p', '', message));
+        item.append(detail);
         if (risk.symbol) item.append(links(risk.symbol, risk.fill_id));
         list.append(item);
       }
@@ -185,7 +199,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
     const list = el('ul', 'brief-observation-list');
     for (const row of report.positions) {
       const entry = el('li', 'brief-observation');
-      entry.append(el('h5', '', `${preferredName(row.symbol)} · ${row.currency}`),
+      entry.append(el('h4', '', `${preferredName(row.symbol)} · ${row.currency}`),
         el('small', '', `${quantity(row.quantity)} 股 · 成本 ${money(row.basis)}${row.date ? ' · ' + row.date : ''}`),
         metrics([['持仓市值', money(row.value)], ['浮动盈亏', signedMoney(row.unrealized), row.unrealized],
           ['成本回报', percent(row.return_pct), row.return_pct], ['同币种仓重', row.weight_pct == null ? '—' : number(row.weight_pct) + '%']]),
@@ -225,7 +239,9 @@ export function createStationBrief({workspace, account, el, button, option, pref
       section.append(button('查看当天盘前计划', 'button', null, () => openSaved(String(comparison.plan_id))),
         el('p', 'market-caption', '盘前计划生成于 ' + runTime(comparison.plan_time)));
       const count = (status) => checks.filter((item) => item.status === status).length;
-      section.append(metrics([['已触发', String(count('triggered'))], ['待跟踪', String(count('follow'))], ['未核实', String(count('unverified'))]]));
+      const summary = metrics([['已触发', String(count('triggered'))], ['待跟踪', String(count('follow'))], ['未核实', String(count('unverified'))]]);
+      summary.classList.add('brief-comparison-metrics');
+      section.append(summary);
     }
     if (!checks.length) {
       section.append(el('p', 'market-caption', '盘前没有足够日线生成可核对条件。'));
@@ -237,18 +253,26 @@ export function createStationBrief({workspace, account, el, button, option, pref
     const statuses = {triggered: '已触发', follow: '待跟踪', unverified: '未核实'};
     for (const [symbol, rows] of groups) {
       const item = el('li', 'brief-observation');
-      item.append(el('h5', '', preferredName(symbol)), el('small', '', '阈值基准日 ' + rows[0].basis_day));
+      const header = el('header', 'brief-stock-head');
+      header.append(el('h5', '', preferredName(symbol)), el('small', '', '阈值基准日 ' + rows[0].basis_day));
+      item.append(header);
+      const conditions = el('dl', 'brief-trigger-metrics');
       for (const row of rows) {
         const format = row.code === 'volume' ? (value) => quantity(value) + ' 股' : price;
-        const line = el('p', '', labels[row.code] + ' ' + format(row.threshold));
+        const line = el('div'), value = el('dd');
+        value.append(el('span', 'market-number', format(row.threshold)));
         if (row.status) {
-          const state = el('strong', '', statuses[row.status]);
+          const state = el('strong', 'card-chip', statuses[row.status]);
           state.dataset.condition = row.status;
-          line.append(document.createTextNode(row.actual == null ? ' · ' : ' · 实际 ' + format(row.actual) + ' · '), state);
+          if (row.actual != null) value.append(el('small', 'card-meta', `实际 ${format(row.actual)}`));
+          value.append(state);
         }
-        item.append(line);
+        line.append(el('dt', '', labels[row.code]), value);
+        conditions.append(line);
       }
-      item.append(links(symbol, rows[0].fill_id ?? report.observations.find((row) => row.symbol === symbol)?.fill_id));
+      const actions = el('footer', 'brief-card-foot');
+      actions.append(links(symbol, rows[0].fill_id ?? report.observations.find((row) => row.symbol === symbol)?.fill_id));
+      item.append(conditions, actions);
       list.append(item);
     }
     const details = el('details', 'brief-more');
@@ -259,12 +283,14 @@ export function createStationBrief({workspace, account, el, button, option, pref
 
   function render(report) {
     output.replaceChildren();
+    portfolioReadout(report);
     if (!report) return null;
     const fragment = document.createDocumentFragment();
     const title = reportHead(report, fragment);
     if (report.model?.status === 'done') {
       const section = block('模型行情解读', fragment);
-      section.append(el('small', 'market-caption', report.model.name), el('p', 'brief-narrative', report.model.text));
+      section.append(el('small', 'market-caption', [report.model.agent?.name, report.model.name].filter(Boolean).join(' · ')),
+        el('p', 'brief-narrative', report.model.text));
     } else if (report.model?.status && report.model.status !== 'off') {
       fragment.append(el('p', 'brief-note', {
         no_data: '本次没有可供模型补充的公开行情。',
@@ -273,8 +299,6 @@ export function createStationBrief({workspace, account, el, button, option, pref
       }[report.model.status]));
     }
     conditionsReadout(report, fragment);
-    portfolioReadout(report, fragment);
-    boardReadout(report, fragment);
     stockReadout(report, fragment);
     tradeReadout(report, fragment);
     output.append(fragment);
@@ -301,7 +325,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
     const key = JSON.stringify(options.map(({value, textContent}) => [value, textContent]));
     if (key !== optionKey) {
       optionKey = key;
-      selector.replaceChildren(...options);
+      replaceSelectOptions(selector, ...options);
     }
     if (selected && selector.value !== selected) selector.value = selected;
     $('station-brief-switch').hidden = !options.length;
@@ -318,6 +342,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       render(cached.get(id));
       return;
     }
+    portfolioReadout(null, '正在读取所选报告的持仓快照…');
     output.replaceChildren(el('p', 'market-caption', '正在读取历史报告…'));
     try {
       const report = await stationRequest(current, '/briefs/' + id);
@@ -327,7 +352,10 @@ export function createStationBrief({workspace, account, el, button, option, pref
       updateOptions();
       render(report);
     } catch (error) {
-      if (detailTask === task && owner === current) output.replaceChildren(el('p', 'brief-note', error.message));
+      if (detailTask === task && owner === current) {
+        output.replaceChildren(el('p', 'brief-note', error.message));
+        portfolioReadout(null, '暂时无法读取所选报告的持仓快照。');
+      }
     }
   }
 
@@ -390,6 +418,14 @@ export function createStationBrief({workspace, account, el, button, option, pref
     refresh();
     const kind = event.submitter?.value;
     if (!Object.hasOwn(titles, kind)) return;
+    const useModel = modelAvailable && form.elements.model.checked;
+    const route = useModel ? runtime() : null;
+    if (useModel && !route) {
+      status.dataset.error = 'true';
+      status.textContent = '研究运行环境尚未读取，请稍后重试。';
+      void refreshRuntime();
+      return;
+    }
     const current = account();
     const task = new AbortController();
     active = task;
@@ -402,7 +438,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
         method: 'POST',
         signal: AbortSignal.any([task.signal, AbortSignal.timeout(60000)]),
         body: {kind, watch: current.stocks.map(({symbol}) => symbol), boards: boardScope(board),
-          daily: workspace.sources.daily, model: modelAvailable && form.elements.model.checked},
+          daily: workspace.sources.daily, model: useModel, ...(route ? {expected_runtime: route} : {})},
       });
       if (active !== task || account().id !== current.id) return;
       detailTask = null;
@@ -414,6 +450,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       if (document.activeElement === event.submitter) heading?.focus();
     } catch (error) {
       if (active !== task || task.signal.aborted) return;
+      if (error.status === 409) void refreshRuntime();
       status.dataset.error = 'true';
       status.textContent = error.name === 'TimeoutError' ? '取数超时，请重试。'
         : error instanceof TypeError ? '无法连接观测台服务，请检查本地后端。' : error.message;
@@ -437,6 +474,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       modelAvailable = Boolean(config?.model && config.id !== 'rules');
       $('station-model-control').hidden = $('station-model-note').hidden = !modelAvailable;
       if (!modelAvailable) form.elements.model.checked = false;
+      else $('station-model-note').textContent = `发送所选标的和公开行情至 ${config.name}。模拟持仓、盈亏与成交留在本机。`;
     },
   };
 }

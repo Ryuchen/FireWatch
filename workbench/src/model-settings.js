@@ -1,3 +1,5 @@
+import {replaceSelectOptions} from './select-control.js';
+
 const $ = (id) => document.getElementById(id);
 
 async function request(path = '', method = 'GET', body, signal) {
@@ -33,7 +35,7 @@ export function createModelSettings(option, onActive) {
   function resetModels(label = '请先拉取模型') {
     discovery?.abort();
     discovery = undefined;
-    list.replaceChildren(option('', label));
+    replaceSelectOptions(list, option('', label));
     list.disabled = true;
     discoverButton.disabled = false;
   }
@@ -80,13 +82,13 @@ export function createModelSettings(option, onActive) {
     try {
       const {models} = await request('/models', 'POST', body, controller.signal);
       if (discovery !== controller) return;
-      list.replaceChildren(option('', models.length ? '选择可用模型' : '未返回模型'), ...models.map((model) => option(model, model)));
+      replaceSelectOptions(list, option('', models.length ? '选择可用模型' : '未返回模型'), ...models.map((model) => option(model, model)));
       list.disabled = !models.length;
       if (models.includes(fields.model.value)) list.value = fields.model.value;
       announce(models.length ? `已取得 ${models.length} 个模型。` : '服务商未返回模型，可手动填写模型 ID。');
     } catch (error) {
       if (discovery !== controller) return;
-      list.replaceChildren(option('', '拉取失败'));
+      replaceSelectOptions(list, option('', '拉取失败'));
       announce(error.message, true);
     } finally {
       if (discovery === controller) discoverButton.disabled = false;
@@ -110,7 +112,7 @@ export function createModelSettings(option, onActive) {
     announce('正在读取模型配置…');
     try {
       configuration = await request();
-      selector.replaceChildren(...configuration.providers.map((item) => option(item.id, item.name)));
+      replaceSelectOptions(selector, ...configuration.providers.map((item) => option(item.id, item.name)));
       activeLabel();
       selectProvider(configuration.active, discoverOnLoad);
       discoveryPending = !discoverOnLoad;

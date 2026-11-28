@@ -1,13 +1,15 @@
 import {archiveForReport} from './report-archive.js';
 import {researchRuns} from './research-state.js';
+import {markets} from './state.js';
 
 export const indices = Object.freeze([
   ['sh000001', '上证指数'], ['sz399001', '深证成指'], ['sz399006', '创业板指'],
   ['sh000300', '沪深 300'], ['HSI.HK', '恒生指数'], ['IXIC', '纳斯达克'],
+  ['N225.JP', '日经 225'], ['KOSPI.KR', '韩国 KOSPI'], ['STI.SG', '新加坡海峡时报'],
 ]);
 export const indexNames = new Map([...indices, ['sh000688', '科创 50'], ['sz399107', '深证 A 指']]);
-const clocks = Object.fromEntries(Object.entries({CNY: 'Asia/Shanghai', HKD: 'Asia/Hong_Kong', USD: 'America/New_York'})
-  .map(([code, timeZone]) => [code, new Intl.DateTimeFormat('sv-SE', {dateStyle: 'short', timeStyle: 'short', timeZone})]));
+const clocks = Object.fromEntries(Object.values(markets)
+  .map(([, code, timeZone]) => [code, new Intl.DateTimeFormat('sv-SE', {dateStyle: 'short', timeStyle: 'short', timeZone})]));
 const decimals = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const precision = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 4});
 

@@ -4,6 +4,7 @@ import {createCandidateChart} from './research-chart.js';
 import {comparableRuns, compareRows, researchMarkdown, researchRuns, runTime, screeningResult, screeningStates} from './research-state.js';
 import {reportSource} from './report-format.js';
 import {archiveDraft, archiveForReport, archiveLimit, sectorLabel} from './report-archive.js';
+import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
 const reportMaxBytes = 512 * 1024;
@@ -26,7 +27,7 @@ function fileDownload(run) {
 }
 
 export function createResearchSpace({workspace, catalog, el, option, persist, openConversation, showEvidence, revealEvidence,
-  setTrackingSource, openMind, openStock, openSector, addWatch, stockName}) {
+  setTrackingSource, openMind, openStock, openSector, addWatch, stockName, reviewReport}) {
   const table = $('candidate-table');
   const tbody = $('research-rows');
   let current;
@@ -269,7 +270,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
 
   function populateFilter(control, values, all, label, maintain) {
     const prior = maintain ? control.value : '';
-    control.replaceChildren(option('', all), ...[...values].sort((a, b) => label(a).localeCompare(label(b), 'zh-CN'))
+    replaceSelectOptions(control, option('', all), ...[...values].sort((a, b) => label(a).localeCompare(label(b), 'zh-CN'))
       .map((value) => option(value, label(value))));
     control.value = values.has(prior) ? prior : '';
   }
@@ -289,9 +290,10 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     $('archive-sector-tags').replaceChildren(...boards);
     $('archive-stock-actions').replaceChildren(...archive.symbols.map((symbol) => {
       const entry = el('li');
-      const stock = el('button', 'archive-ticker', displayTicker(symbol));
+      const stock = el('button', 'archive-ticker');
       stock.type = 'button';
-      stock.title = stockName(symbol);
+      const name = stockName(symbol);
+      stock.append(el('strong', '', name), el('small', 'market-number', displayTicker(symbol)));
       stock.addEventListener('click', () => openStock(symbol, true));
       const added = account.stocks.some((item) => item.symbol === symbol);
       const follow = el('button', 'button', added ? '已在自选' : '加入自选');
@@ -355,11 +357,11 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     const {turn, question} = current;
     const result = screeningResult(turn);
     const currentDate = runTime(turn.completedAt);
-    $('research-run').replaceChildren(...visible.map((run) => option(run.turn.id, runLabel(run))));
+    replaceSelectOptions($('research-run'), ...visible.map((run) => option(run.turn.id, runLabel(run))));
     $('research-run').value = turn.id;
     $('research-question').textContent = question;
     $('research-run-meta').textContent = [turn.reportFile ? '导入 Markdown' : turn.skill?.name ?? '对话研究',
-      turn.skill?.version ? 'v' + turn.skill.version : '', turn.model?.id, currentDate]
+      turn.skill?.version ? 'v' + turn.skill.version : '', turn.agent?.name, turn.model?.id, currentDate]
       .filter(Boolean).join(' · ');
     $('research-run-scope').textContent = [turn.scope, turn.reportFile, turn.datasetName ? '导入 · ' + turn.datasetName : '',
       turn.trackingState ? '跟踪状态 ' + turn.trackingState : ''].filter(Boolean).join(' · ');
@@ -391,7 +393,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       ].filter(Boolean).join(' · ');
       const prior = changed ? '' : $('research-baseline').value;
       alternatives = comparableRuns(turn, runs.slice(runs.indexOf(current) + 1));
-      $('research-baseline').replaceChildren(option('', alternatives.length ? '选择历史运行' : '暂无可对照运行'),
+      replaceSelectOptions($('research-baseline'), option('', alternatives.length ? '选择历史运行' : '暂无可对照运行'),
         ...alternatives.map((run) => option(run.turn.id, runLabel(run))));
       $('research-baseline').value = alternatives.some((run) => run.turn.id === prior) ? prior : '';
       $('research-baseline').disabled = !alternatives.length;
@@ -424,6 +426,12 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
   $('research-mind').addEventListener('click', () => { if (current) openMind(current); });
   $('research-start').addEventListener('click', () => openConversation());
   $('research-export').addEventListener('click', () => { if (current) fileDownload(current); });
+  $('research-agent-review').addEventListener('click', () => {
+    if (!current) return;
+    const {turn, question} = current;
+    reviewReport({title: question, text: turn.content ?? '',
+      symbols: currentArchive?.symbols ?? turn.resolvedSymbols ?? turn.records?.map(({symbol}) => symbol) ?? []});
+  });
   $('research-import').addEventListener('click', () => $('research-file').click());
   $('research-file').addEventListener('change', importFile);
   for (const control of [sectorFilter, stockFilter]) control.addEventListener('change', () => refresh());

@@ -15,7 +15,9 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
   const tabList = $('detail-tabs');
   const tabs = [...tabList.querySelectorAll('[data-detail-tab]')];
   const panels = new Map(tabs.map((tab) => [tab.dataset.detailTab, $('detail-panel-' + tab.dataset.detailTab)]));
+  const capital = $('detail-capital'), flowContent = $('detail-content-flow'), flowSource = $('detail-source-flow');
   let symbol, request, selected = tabs[0];
+  let flowRequest, flowData, marketWindow, flowFrame;
   const loaded = new Set();
 
   function external(label, url) {
@@ -96,9 +98,8 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
             ...available.map(([, field, format]) => [format(row[field]), field.endsWith('_yoy') ? row[field] : undefined])])));
     },
     flow({items, currency}, out) {
-      if (!items.length) return;
       const latest = items[0];
-      out.append(el('p', 'market-caption', `${latest.date} · ${currency} · 东方财富按成交分档统计，主力净额为超大单与大单净额之和。`),
+      out.append(el('p', 'market-caption', `${latest.date} · ${currency} · 主力净额为超大单与大单净额之和。`),
         metrics(flowFields.map(([label, field]) => [label + '净额', showAmount(latest[field]), latest[field]]),
           'detail-metrics detail-flow-metrics'));
       const days = items.slice().reverse();
@@ -117,10 +118,15 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
       }
       const axis = el('div', 'detail-flow-axis');
       axis.append(el('span', '', days[0].date), el('span', '', latest.date));
-      figure.append(el('figcaption', '', '主力净额 · 最近 ' + days.length + ' 个交易日'), bars, axis);
-      out.append(figure, grid('日度资金流向', ['交易日', '主力净额', '主力净占比', '超大单净额', '大单净额', '中单净额', '小单净额'],
+      figure.append(el('figcaption', '', '主力净额 · ' + days.length + ' 个交易日'), bars, axis);
+      const details = el('details', 'detail-history');
+      details.open = flowContent.querySelector('details')?.open ?? false;
+      const summary = el('summary', '', '查看日度资金明细');
+      summary.append(el('span', '', `${days.length} 个交易日`));
+      details.append(summary, grid('日度资金流向', ['交易日', '主力净额', '主力净占比', '超大单净额', '大单净额', '中单净额', '小单净额'],
         items.map((row) => [row.date, [showAmount(row.main), row.main], [percent(row.ratios.main), row.ratios.main],
           ...flowFields.slice(1).map(([, field]) => [showAmount(row[field]), row[field]])])));
+      out.append(figure, details);
     },
     holders(result, out) {
       if (result.counts?.length) {
@@ -149,6 +155,50 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
     },
   };
 
+  function renderMarketFlow() {
+    if (flowFrame !== undefined) return;
+    flowFrame = requestAnimationFrame(() => {
+      flowFrame = undefined;
+      if (!flowData || marketWindow === null) return;
+      const all = flowData.items;
+      const rows = marketWindow ? all.filter(({date}) => date >= marketWindow.start && date <= marketWindow.end) : all;
+      const fragment = document.createDocumentFragment();
+      if (!all.length) fragment.append(el('p', 'market-empty', '东方财富暂无该标的的日度资金流向。'));
+      else {
+        const first = all.at(-1).date, last = all[0].date;
+        const coverage = `数据源覆盖 ${first} 至 ${last}`;
+        if (!rows.length) fragment.append(el('p', 'market-empty', `当前窗口没有日度资金流向。${coverage}。`));
+        else {
+          const label = marketWindow ? `当前窗口 · ${rows.length} 个交易日` : '行情窗口不可用 · 显示最近可用数据';
+          const partial = marketWindow && (marketWindow.start < first || marketWindow.end > last);
+          fragment.append(el('p', 'detail-flow-coverage market-caption', label + (partial ? ` · ${coverage}` : '')));
+          render.flow({...flowData, items: rows}, fragment);
+        }
+      }
+      flowContent.replaceChildren(fragment);
+    });
+  }
+
+  function loadMarketFlow() {
+    flowRequest?.abort();
+    const controller = new AbortController();
+    flowRequest = controller;
+    const status = el('p', 'market-empty', '正在读取资金流向…');
+    status.setAttribute('role', 'status');
+    flowContent.replaceChildren(status);
+    load('company/flow', {symbol}, controller.signal).then((result) => {
+      if (flowRequest !== controller || controller.signal.aborted) return;
+      flowData = result;
+      if (result.source) flowSource.href = result.source;
+      flowSource.hidden = !result.source;
+      renderMarketFlow();
+    }).catch(() => {
+      if (flowRequest !== controller || controller.signal.aborted) return;
+      status.textContent = '暂时无法读取资金流向。';
+      flowContent.append(button('重新读取', 'button', null, loadMarketFlow));
+    });
+  }
+
   function fetchSection(key) {
     request?.abort();
     const out = $('detail-content-' + key);
@@ -160,8 +210,8 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
     out.replaceChildren(status);
     load('company/' + key, {symbol}, controller.signal).then((result) => {
       if (request !== controller || controller.signal.aborted) return;
-      source.href = result.source;
-      source.hidden = false;
+      if (result.source) source.href = result.source;
+      source.hidden = !result.source;
       const fragment = document.createDocumentFragment();
       render[key](result, fragment);
       if (!fragment.hasChildNodes()) status.textContent = '资料源暂无这个标的的记录。';
@@ -214,9 +264,16 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
   return {
     show(next, isIndex) {
       request?.abort();
+      flowRequest?.abort();
+      flowData = undefined;
+      marketWindow = null;
       symbol = next;
       loaded.clear();
       tabList.hidden = isIndex;
+      capital.hidden = isIndex;
+      flowSource.hidden = true;
+      flowContent.replaceChildren();
+      if (!isIndex) loadMarketFlow();
       const marketPanel = panels.get('market');
       if (isIndex) marketPanel.removeAttribute('role');
       else marketPanel.setAttribute('role', 'tabpanel');
@@ -227,6 +284,11 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
       }
       select(tabs[0]);
     },
-    leave() { request?.abort(); },
+    setMarketWindow(start, end) {
+      if (start && marketWindow?.start === start && marketWindow.end === end) return;
+      marketWindow = start ? {start, end} : undefined;
+      renderMarketFlow();
+    },
+    leave() { request?.abort(); flowRequest?.abort(); },
   };
 }

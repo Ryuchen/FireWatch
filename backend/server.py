@@ -10,17 +10,22 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from firewatch_research_index import ReportIndex, bibliography, without_references, router as reports_router
 
+from firewatch_agent import AgentSettings, router as agent_router
+from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
 from firewatch_chat import Research, register_chat
 from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
 from firewatch_plan import parse_plan
 from firewatch_paper import PaperStore, router as paper_router
+from firewatch_regional import REGIONAL_MARKETS
 from firewatch_screening import (
     DATASET_MAX_BYTES, SCREENING_ID, dataset_records, screening_report, screening_snapshot, stock_dataset,
 )
+from firewatch_skill_library import SkillLibrary
 from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
-from firewatch_sources import DataSources, fetch_quotes, normalize, present
+from firewatch_sources import DataSources, fetch_quotes, market_for, normalize, present, tencent_code
 from firewatch_station import router as station_router, run_station
 from firewatch_station_history import StationHistory, TradingCalendar
 from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router
@@ -41,23 +46,29 @@ class Market:
     def symbols(self):
         return set().union(*self.subscriptions.values())
 
+    def remember(self, symbol, quote):
+        prior = self.quotes.get(symbol)
+        if prior and (quote["as_of"] < prior["as_of"] or
+                      (prior["source"] == "tencent" and quote["source"] != "tencent")):
+            return
+        self.quotes[symbol] = quote
+        recent = self.quote_history.setdefault(symbol, {})
+        recent[quote["as_of"]] = quote
+        if len(recent) > 32:
+            recent.pop(next(iter(recent)))
+
     async def run(self):
         loop = asyncio.get_running_loop()
         while True:
             started = loop.time()
-            symbols = self.symbols()
+            symbols = {symbol for symbol in self.symbols() if tencent_code(symbol)}
             if symbols and started >= self.cooldown:
                 try:
                     data = await fetch_quotes(self.client, symbols)
                     if not data:
                         raise ValueError("Empty Tencent quote response")
                     for symbol, quote in data.items():
-                        if symbol not in self.quotes or quote["as_of"] >= self.quotes[symbol]["as_of"]:
-                            self.quotes[symbol] = quote
-                            recent = self.quote_history.setdefault(symbol, {})
-                            recent[quote["as_of"]] = quote
-                            if len(recent) > 32:
-                                recent.pop(next(iter(recent)))
+                        self.remember(symbol, quote)
                     self.errors.clear()
                 except (httpx.HTTPError, ValueError) as exc:
                     self.errors["tencent"] = type(exc).__name__
@@ -66,6 +77,19 @@ class Market:
             self.quotes = {symbol: quote for symbol, quote in self.quotes.items() if symbol in current}
             self.quote_history = {symbol: recent for symbol, recent in self.quote_history.items() if symbol in current}
             await asyncio.sleep(max(.02, 1 - (loop.time() - started)))
+
+    async def run_regional(self, research):
+        while True:
+            candidates = [symbol for symbol in sorted(self.symbols()) if market_for(symbol) in REGIONAL_MARKETS
+                          and self.quotes.get(symbol, {}).get("source") != "tencent"]
+            for start in range(0, len(candidates), 8):
+                batch = candidates[start:start + 8]
+                snapshots = await asyncio.gather(*(research.regional_snapshot(symbol) for symbol in batch))
+                active = self.symbols()
+                for symbol, snapshot in zip(batch, snapshots):
+                    if symbol in active and snapshot:
+                        self.remember(symbol, snapshot)
+            await asyncio.sleep(12)
 
     def quote_lookup(self, symbol):
         q = self.quotes.get(normalize(symbol))
@@ -92,17 +116,24 @@ async def lifespan(app):
                                  headers={"User-Agent": "Mozilla/5.0 FireWatch/1.0"}) as client, httpx.AsyncClient(
             timeout=5, follow_redirects=False, trust_env=False, proxy=os.getenv("FIREWATCH_RESEARCH_PROXY") or None
     ) as research_client:
+        app.state.report_index = ReportIndex(None if path == ":memory:" else Path(path).parent / "research-index-cache.json")
         app.state.market = Market(client)
         app.state.market_research = MarketResearch(research_client)
         store = TrackingStore(path)
+        app.state.agent_settings = AgentSettings(store.db)
+        app.state.skill_library = SkillLibrary(store.db)
         model_path = os.getenv("FIREWATCH_MODEL_CONFIG") or (root / "data" / "model-settings.json" if path != ":memory:" else None)
         app.state.model_settings = ModelSettings(model_path)
+        app.state.catalog_sync = CatalogSync(CatalogStore(store.db), research_client, client,
+                                             auto=path != ":memory:" and os.getenv("FIREWATCH_CATALOG_AUTO") != "0",
+                                             market_research=app.state.market_research)
         app.state.paper = PaperStore(store.db)
         app.state.station_history = StationHistory(store.db, TradingCalendar(research_client))
         worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_client)
         app.state.tracking = worker
         tasks = [asyncio.create_task(app.state.market.run()), asyncio.create_task(worker.run()),
-                 asyncio.create_task(run_station(app.state))]
+                 asyncio.create_task(run_station(app.state)), asyncio.create_task(app.state.catalog_sync.run()),
+                 asyncio.create_task(app.state.market.run_regional(app.state.market_research))]
         try:
             yield
         finally:
@@ -118,6 +149,9 @@ app.include_router(paper_router)
 app.include_router(models_router)
 app.include_router(market_router)
 app.include_router(station_router)
+app.include_router(universe_router)
+app.include_router(agent_router)
+app.include_router(reports_router)
 
 
 @app.get("/health")
@@ -128,11 +162,14 @@ async def health():
 
 
 @app.get("/api/catalog")
-async def catalog():
-    return {"sectors": sector_catalog(), "sources": asdict(DataSources()), "skills": skill_catalog(),
+async def catalog(request: Request):
+    skills = [*skill_catalog(), *(skill.entry() for skill in request.app.state.skill_library.all() if skill.enabled)]
+    return {"sectors": sector_catalog(), "sources": asdict(DataSources()), "skills": skills,
             "source_profiles": [
                 {"id": "tencent", "name": "腾讯财经", "mode": "在线行情",
-                 "coverage": "A 股、港股和美股的报价与日线 · A 股分钟线 · 深证 A 指基准"},
+                 "coverage": "A 股、美股、港股的报价与日线 · 部分日股与韩股报价 · A 股分钟线"},
+                {"id": "yahoo", "name": "Yahoo Finance", "mode": "补充行情",
+                 "coverage": "日本、韩国、新加坡的日线及补充报价"},
                 {"id": "dataset", "name": "研究 JSON", "mode": "本地导入",
                  "coverage": "行情与基准 · 官方涨停价 · 分单资金流 · 带来源的财报、市值和合同公告"},
             ]}
@@ -151,11 +188,7 @@ async def imported_screening(request: Request):
             raise HTTPException(413, "研究 JSON 文件最大为 32 MiB")
         content.extend(chunk)
 
-    def evaluate():
-        body = json.loads(content)
-        question = body.get("question")
-        if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
-            raise ValueError("请输入本次研究问题")
+    def evaluate(body, question):
         skill, question = resolve_skill(question, SCREENING_ID)
         if skill.id != SCREENING_ID:
             raise ValueError("导入数据仅适用于「吹哨人 A 股选股」技能")
@@ -169,7 +202,14 @@ async def imported_screening(request: Request):
                 "records": dataset_records(rows, result)}
 
     try:
-        return await asyncio.to_thread(evaluate)
+        body = await asyncio.to_thread(json.loads, content)
+        question = body.get("question")
+        if not isinstance(question, str) or not 1 <= len(question.strip()) <= 4000:
+            raise ValueError("请输入本次研究问题")
+        refs = await request.app.state.report_index.references(question)
+        report = await asyncio.to_thread(evaluate, body, without_references(question, refs))
+        report["report"] += bibliography(refs)
+        return report
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise HTTPException(422, "无法读取 JSON，请检查文件格式") from exc
     except KeyError as exc:

@@ -16,13 +16,13 @@ export function runTime(value) {
   return Number.isFinite(at.valueOf()) ? runClock.format(at) : '';
 }
 
-export function researchRuns(threads, accountId, reportFiles = []) {
+export function researchRuns(threads, accountId, reportFiles = [], {includeUnfinished = false} = {}) {
   const runs = [];
   for (const thread of threads) {
     if (thread.account !== accountId) continue;
     for (let index = thread.turns.length - 1; index >= 0; index--) {
       const turn = thread.turns[index];
-      if (turn.role !== 'assistant' || turn.status !== 'done' || !turn.content) continue;
+      if (turn.role !== 'assistant' || (!includeUnfinished && (turn.status !== 'done' || !turn.content))) continue;
       const previous = thread.turns[index - 1];
       runs.push({thread, turn, question: previous?.role === 'user' ? previous.content : thread.title});
     }
@@ -95,6 +95,10 @@ export function researchMarkdown({thread, turn, question}) {
       + (turn.skill?.version ? ' v' + markdownInline(turn.skill.version) : ''),
   ];
   if (turn.scope) content.push('- 范围 · ' + markdownInline(turn.scope));
+  if (turn.agent?.name && turn.mode === 'model') content.push('- Agent · ' + markdownInline(turn.agent.name)
+    + (Number.isInteger(turn.agent.revision) ? ' · 版本 ' + turn.agent.revision : ''));
+  if (turn.model?.id && turn.mode === 'model') content.push('- 模型 · ' + markdownInline(turn.model.id));
+  if (turn.pageContext?.title) content.push('- 页面材料 · ' + markdownInline(turn.pageContext.title));
   if (turn.completedAt) content.push('- 完成于 · ' + runTime(turn.completedAt) + ' 上海时间');
   if (turn.datasetName) content.push('- 导入文件 · ' + markdownInline(turn.datasetName));
   if (turn.trackingState) content.push('- 跟踪状态 · ' + markdownInline(turn.trackingState));

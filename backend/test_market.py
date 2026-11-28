@@ -45,6 +45,13 @@ class MarketContractTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             normalize("002815.SH")
 
+    def test_hong_kong_dual_counter_preserves_the_quoted_currency(self):
+        raw = quote_fixture("hk80700", "320", "316", "10500", "2026/11/27 16:09:04").removesuffix('\";')
+        raw += "~" * 45 + 'CNY\";'
+        quote = parse_tencent(raw, {"80700.HK"})["80700.HK"]
+        self.assertEqual(quote["currency"], "HKD")
+        self.assertEqual(quote["quote_currency"], "CNY")
+
     def test_intraday_respects_completed_tencent_bar_end(self):
         result = parse_intraday(minute_fixture(), "sz002815", datetime(2026, 11, 27, 10, 5, tzinfo=CN))
         interval = result["intervals"]["30"]

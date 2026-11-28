@@ -1,13 +1,15 @@
 import {branchTypes, buildMindMap, mindScope, stockNode} from './mind-state.js';
 import {displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
+import {mindPositions} from './mind-layout.js';
 import {createMindCamera} from './mind-camera.js';
+import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
 const statuses = {open: '待复核', verified: '已验证', invalid: '已失效'};
 const labels = {account: '账户', sector: '板块', stock: '股票', run: '研究成果', ...branchTypes};
 
-export function createMindMap({account, threads, reportFiles, catalog, persist, el, option, button, renderIcons, showEvidence, openRun, openFollowup, openPaper}) {
+export function createMindMap({account, threads, reportFiles, catalog, persist, el, option, button, renderIcons, showEvidence, openRun, openConversation, openFollowup, openPaper}) {
   const viewport = $('mind-viewport');
   const surface = $('mind-surface');
   const camera = createMindCamera(viewport, surface, (scale, min, max) => {
@@ -20,7 +22,23 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
   const form = $('mind-form');
   const views = new Map();
   const controls = new Map();
-  let tree, view, editing;
+  let tree, view, editing, positions, drag;
+  const svgNS = 'http://www.w3.org/2000/svg';
+  const edges = new Map();
+
+  function origins(node) {
+    if (node.run) return [node.run];
+    const matches = new Set(tree.sources.get(node.id));
+    for (let parent = tree.nodes.get(node.parent); parent; parent = tree.nodes.get(parent.parent)) {
+      if (parent.run) { matches.add(parent.run); break; }
+    }
+    return [...matches];
+  }
+
+  function openSource(run) {
+    if (run.turn.reportFile) openRun(run);
+    else openConversation(run);
+  }
 
   function link(text, action, icon) {
     return button(text, 'button', icon, action);
@@ -28,14 +46,21 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
 
   function describe(node) {
     if (node.kind === 'stock') return displayTicker(node.symbol) + (node.watched ? ' · 自选' : '');
-    if (node.kind === 'run') return runTime(node.run.turn.completedAt) || node.run.turn.scope;
+    if (node.kind === 'run') {
+      const {turn} = node.run;
+      return ({failed: '研究失败', interrupted: '研究中断', stopped: '已停止', running: '研究中'})[turn.status]
+        || runTime(turn.completedAt) || turn.scope;
+    }
     if (node.kind === 'sector') return node.symbols.length + ' 只股票';
     return statuses[node.status] ?? '';
   }
 
   function showReader(node) {
-    const meta = [labels[node.kind], describe(node)].filter(Boolean).join(' · ');
-    reader.replaceChildren(el('p', 'mind-node-kind', meta), el('h2', '', node.title));
+    const header = el('header', 'mind-reader-head');
+    header.append(el('span', 'mind-node-kind card-chip', labels[node.kind]), el('h2', '', node.title));
+    const meta = describe(node);
+    if (meta) header.append(el('p', 'card-meta', meta));
+    reader.replaceChildren(header);
     reader.scrollTop = 0;
     let evidenceNode = node;
     while (evidenceNode && !evidenceNode.run) evidenceNode = tree.nodes.get(evidenceNode.parent);
@@ -55,7 +80,7 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     }
     if (node.note) reader.append(el('p', 'mind-detail-note', node.note));
     const actions = el('div', 'workspace-actions mind-actions');
-    if (node.kind === 'run') actions.append(link('打开研究成果', () => openRun(node.run), 'book-open'));
+    if (node.run && (node.run.turn.reportFile || (node.run.turn.status === 'done' && node.run.turn.content))) actions.append(link('打开研究成果', () => openRun(node.run), 'book-open'));
     if (node.kind === 'stock' || (node.kind !== 'account' && symbols.length === 1)) {
       actions.append(link('模拟交易', () => openPaper(symbols[0], node), 'wallet'));
     }
@@ -64,17 +89,20 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     if (node.parent) actions.append(link('定位上级', () => reveal(node.parent)));
     reader.append(actions);
 
-    const ids = node.kind === 'sector' ? tree.sectorReports.get(node.sector) : tree.related.get(node.symbol);
-    const related = ids?.map((id) => tree.nodes.get(id)) ?? [];
-    if (related.length) {
+    const sources = origins(node);
+    reader.append(el('h3', '', '研究来源'));
+    if (sources.length) {
       const list = el('ul', 'mind-related');
-      for (const item of related) {
+      for (const run of sources) {
         const li = el('li');
-        li.append(link(item.title, () => reveal(item.id)));
+        const turns = run.thread.turns;
+        const round = turns && turns.slice(0, turns.indexOf(run.turn) + 1).filter(turn => turn.role === 'assistant').length;
+        const title = run.turn.reportFile ? '报告原文' : '原始问答 · 第 ' + round + ' 轮';
+        li.append(link(title + ' · ' + run.question, () => openSource(run)));
         list.append(li);
       }
-      reader.append(el('h3', '', '关联研究'), list);
-    }
+      reader.append(list);
+    } else reader.append(el('p', 'mind-detail-line', '此节点尚未关联研究，可从此发起研究。'));
     if (node.sectors?.length) {
       const list = el('ul', 'mind-related');
       for (const sector of node.sectors) {
@@ -112,15 +140,29 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
   }
 
   function treeItem(node) {
-    const item = el('li', 'mind-item');
+    const item = el('div', 'mind-item');
+    item.dataset.nodeId = node.id;
     const pin = el('div', 'mind-pin');
-    const card = button('', 'mind-card', null, () => select(node.id), node.title);
+    const card = button('', 'mind-card', null, (event) => {
+      if (event.detail && card.dataset.moved) { delete card.dataset.moved; return; }
+      select(node.id);
+      const sources = origins(node);
+      if (sources.length === 1 && !sources[0].turn.reportFile) openConversation(sources[0]);
+      else if (node.run?.turn.reportFile) openRun(node.run);
+    }, node.title);
     card.removeAttribute('aria-label');
     card.setAttribute('aria-pressed', String(node.id === view.selected));
-    card.dataset.kind = Object.hasOwn(branchTypes, node.kind) ? 'branch' : node.kind;
-    card.append(el('span', 'mind-node-kind', labels[node.kind]), el('strong', '', node.title));
+    card.dataset.kind = node.kind;
+    const kind = el('span', 'mind-node-kind card-chip', (node.run && !node.run.turn.reportFile ? '研究问答' : labels[node.kind]));
+    if (node.kind === 'risk') kind.dataset.tone = 'warning';
+    if (node.kind === 'run' || node.kind === 'sector') kind.dataset.tone = 'accent';
+    card.append(kind, el('strong', '', node.title));
     const meta = describe(node);
     if (meta) card.append(el('small', '', meta));
+    const sources = origins(node);
+    const preview = node.note || node.run?.turn.content || sources[0]?.question;
+    if (preview) card.append(el('span', 'mind-preview', preview.slice(0, 220)));
+    card.append(el('small', 'mind-source-count', sources.length ? sources.length + ' 条研究来源' : '尚无研究来源'));
     pin.append(card);
     const collapsed = view.collapsed.has(node.id);
     let toggle;
@@ -135,15 +177,65 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
       toggle.setAttribute('aria-expanded', String(!collapsed));
       pin.append(toggle);
     }
-    controls.set(node.id, {card, toggle});
+    controls.set(node.id, {card, item, toggle});
     item.append(pin);
-    if (node.children.length && !collapsed) {
-      const children = el('ul', 'mind-children');
-      for (const child of node.children) children.append(treeItem(child));
-      item.append(children);
-    }
     return item;
   }
+
+  function positionCard(id) {
+    const {x, y} = positions.get(id);
+    controls.get(id).item.style.transform = `translate(${x}px, ${y}px)`;
+  }
+
+  function drawEdge(id, path) {
+    const parent = positions.get(tree.nodes.get(id).parent);
+    const child = positions.get(id);
+    const x = parent.x + controls.get(tree.nodes.get(id).parent).card.offsetWidth;
+    const y = parent.y + controls.get(tree.nodes.get(id).parent).card.offsetHeight / 2;
+    const end = child.y + controls.get(id).card.offsetHeight / 2;
+    const bend = Math.max(32, Math.abs(child.x - x) / 2);
+    path.setAttribute('d', `M ${x} ${y} C ${x + bend} ${y}, ${child.x - bend} ${end}, ${child.x} ${end}`);
+  }
+
+  function shiftCard(id, point) {
+    positions.set(id, point);
+    positionCard(id);
+    for (const [child, path] of edges) {
+      if (child === id || tree.nodes.get(child).parent === id) drawEdge(child, path);
+    }
+  }
+
+  function endDrag(event) {
+    if (drag?.pointer !== event.pointerId) return;
+    const {id, start, moved, card} = drag;
+    drag = null;
+    if (!moved) return;
+    card.dataset.moved = 'true';
+    if (event.type !== 'pointerup') { shiftCard(id, start); return; }
+    const current = account(), prior = current.mapPositions;
+    current.mapPositions = {...prior, [id]: positions.get(id)};
+    if (!persist()) {
+      current.mapPositions = prior;
+      shiftCard(id, start);
+      $('mind-status').textContent = '位置未保存，已还原卡片。';
+    }
+  }
+  surface.addEventListener('pointerdown', event => {
+    const card = event.target.closest('.mind-card');
+    if (!card || drag || event.button !== 0 || !event.isPrimary) return;
+    delete card.dataset.moved;
+    const id = card.closest('.mind-item').dataset.nodeId;
+    drag = {id, pointer: event.pointerId, card, x: event.clientX, y: event.clientY, start: positions.get(id)};
+    card.setPointerCapture(event.pointerId);
+  });
+  surface.addEventListener('pointermove', event => {
+    if (drag?.pointer !== event.pointerId) return;
+    const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+    shiftCard(drag.id, {x: drag.start.x + dx / view.scale, y: drag.start.y + dy / view.scale});
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) surface.addEventListener(type, endDrag);
 
   function ancestorOf(ancestor, id) {
     for (let node = tree.nodes.get(id); node; node = tree.nodes.get(node.parent)) if (node.id === ancestor) return true;
@@ -152,9 +244,26 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
 
   function renderTree() {
     controls.clear();
-    const list = el('ul', 'mind-tree');
-    list.append(treeItem(tree.nodes.get(view.focused) ?? tree.root));
-    surface.replaceChildren(list);
+    edges.clear();
+    drag = null;
+    positions = mindPositions(tree.root, account().mapPositions);
+    const lines = document.createElementNS(svgNS, 'svg');
+    lines.classList.add('mind-wires');
+    lines.setAttribute('aria-hidden', 'true');
+    const cards = document.createDocumentFragment();
+    function visit(node) {
+      cards.append(treeItem(node));
+      positionCard(node.id);
+      if (controls.has(node.parent)) {
+        const path = document.createElementNS(svgNS, 'path');
+        lines.append(path);
+        edges.set(node.id, path);
+      }
+      if (!view.collapsed.has(node.id)) node.children.forEach(visit);
+    }
+    visit(tree.nodes.get(view.focused) ?? tree.root);
+    surface.replaceChildren(lines, cards);
+    edges.forEach((path, id) => drawEdge(id, path));
     const focus = $('mind-focus');
     focus.setAttribute('aria-pressed', String(Boolean(view.focused)));
     focus.replaceChildren(document.createTextNode(view.focused ? '返回全图' : '聚焦分支'));
@@ -183,13 +292,19 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     if (!tree.nodes.has(view.selected)) view.selected = tree.root.id;
     if (!tree.nodes.has(view.focused)) view.focused = null;
     $('mind-account').textContent = `${current.name} · ${[...tree.nodes.values()].filter((node) => node.kind === 'stock').length} 只股票`;
-    $('mind-locate').replaceChildren(...[...tree.nodes.values()].map((node) => option(node.id, `${labels[node.kind]} · ${node.title}`)));
+    replaceSelectOptions($('mind-locate'), ...[...tree.nodes.values()].map((node) => option(node.id, `${labels[node.kind]} · ${node.title}`)));
     camera.attach(view);
     if (tree.nodes.has(id)) reveal(id);
     else if (tree.nodes.has(fallback)) reveal(fallback);
     else {
       renderTree();
-      if (fresh) camera.fit();
+      if (fresh) {
+        camera.fit();
+        if (view.scale < .75) {
+          camera.zoom(.85);
+          camera.center(controls.get(tree.root.id).card);
+        }
+      }
     }
   }
 
