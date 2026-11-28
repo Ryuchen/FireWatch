@@ -14,7 +14,8 @@ select:disabled { opacity: .64; }
 @supports (appearance: base-select) and selector(::picker(select)) {
   select:not([multiple]):not([size]), select:not([multiple]):not([size])::picker(select) { appearance: base-select; }
   select::picker(select) {
-    max-inline-size: calc(100dvw - 24px);
+    min-inline-size: min(anchor-size(width, 10rem), 32rem, calc(100dvw - 24px));
+    max-inline-size: min(32rem, calc(100dvw - 24px));
     max-block-size: min(20rem, 52dvh);
     padding: 4px;
     border: 1px solid var(--lighter-border);
@@ -24,9 +25,10 @@ select:disabled { opacity: .64; }
     box-shadow: 3px 3px 0 var(--pixel-shadow);
   }
   select::picker-icon { flex: none; margin-inline-start: auto; padding-inline-start: 8px; color: var(--accent); }
-  select > option, select optgroup > option {
-    min-block-size: 42px;
-    padding: 8px;
+  select option {
+    min-block-size: 44px;
+    padding: 10px 8px;
+    line-height: 1.5;
     border: 1px solid transparent;
     white-space: normal;
     overflow-wrap: anywhere;

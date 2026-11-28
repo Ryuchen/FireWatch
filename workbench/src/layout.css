@@ -74,6 +74,7 @@ select, input:not([type="checkbox"]) {
   min-height: 42px; min-width: 0; border: 1px solid var(--lighter-border); border-radius: 0;
   background: var(--inset); padding: 7px 10px;
 }
+select { min-height: 44px; padding-block: 8px; line-height: 1.5; }
 .icon-button, .button {
   min-height: 42px; display: inline-flex; gap: 8px; align-items: center; justify-content: center; border-radius: 0;
   border: 1px solid var(--lighter-border); background: transparent; padding: 0 12px; font-size: 13px; font-weight: 650;
@@ -128,7 +129,7 @@ select, input:not([type="checkbox"]) {
 .composer-controls { justify-content: space-between; padding: 4px 8px 7px; }
 .scope-control { display: flex; gap: 4px; align-items: center; min-width: 0; color: var(--muted); }
 .scope-control svg { margin-left: 4px; color: var(--accent); }
-.scope-control select { background: transparent; border-color: transparent; max-width: 100%; min-height: 36px; font-size: 12px; padding: 5px; }
+.scope-control select { background: transparent; border-color: transparent; max-width: 100%; min-height: 38px; font-size: 12px; padding: 6px 5px; }
 .submit-button, .stop-button { min-height: 36px; min-width: 36px; padding: 0 8px; }
 .skill-toggle { min-height: 36px; padding: 0 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .skill-toggle svg.lucide { width: 15px; height: 15px; }
