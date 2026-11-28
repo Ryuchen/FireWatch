@@ -1,7 +1,7 @@
 import {
-  Activity, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
-  Database, Download, Ellipsis, FileText, FileUp, Flame, GitFork, HardDrive, Layers3, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
-  RadioTower, RotateCcw, ScanLine, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X, createIcons,
+  Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
+  Database, Download, Ellipsis, FileText, FileUp, Flame, GitFork, HardDrive, Layers3, LayoutDashboard, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
+  RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X, createIcons,
 } from 'lucide';
 import './layout.css';
 import './workspace.css';
@@ -19,10 +19,13 @@ import {createPaper, removeAccountData} from './paper.js';
 import {reportSource} from './report-format.js';
 import {createModelSettings} from './model-settings.js';
 import './settings.css';
+import './market-layout.css';
+import {createMarketOverview, createStockDetail} from './market-workspace.js';
+import {indexNames} from './market-state.js';
 
-const icons = {Activity, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
-  Database, Download, Ellipsis, FileText, FileUp, Flame, GitFork, HardDrive, Layers3, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
-  RadioTower, RotateCcw, ScanLine, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X};
+const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
+  Database, Download, Ellipsis, FileText, FileUp, Flame, GitFork, HardDrive, Layers3, LayoutDashboard, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
+  RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X};
 const $ = (id) => document.getElementById(id);
 const workspace = loadWorkspace(localStorage);
 const quotes = new Map();
@@ -35,11 +38,12 @@ const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const account = () => workspace.accounts.find((item) => item.id === workspace.active);
 const thread = () => workspace.threads.find((item) => item.id === workspace.activeThreads[workspace.active]);
 const lastRun = () => thread()?.turns.findLast((turn) => turn.role === 'assistant');
-let activeView = 'tower';
+let activeView = 'overview';
+let detailReturn = 'overview';
 let poolView = 'watch';
 let poolSector = 'all';
-let watchedSymbol = null;
 let selectedSkill = null;
+let researchDetailSymbol;
 let mindDraft;
 let activeResearch;
 let tickSocket;
@@ -48,6 +52,7 @@ let retries = 0;
 let connected = false;
 let channelError = false;
 let scene;
+let sceneLoad;
 let noticeTimer;
 let stockBeingEdited;
 let selectedForRemoval;
@@ -149,9 +154,12 @@ function wsUrl(path) {
   return url;
 }
 
-function chooseView(view, {runId, nodeId, fallbackNode, focus = false} = {}) {
+function chooseView(view, {runId, nodeId, fallbackNode, symbol, focus = false} = {}) {
+  if (activeView === 'detail' && view !== 'detail') stockDetail.leave();
   activeView = view;
   $('workspace-shell').dataset.workspaceView = view;
+  $('overview-view').hidden = view !== 'overview';
+  $('detail-view').hidden = view !== 'detail';
   $('tower-view').hidden = view !== 'tower';
   $('stocks-view').hidden = view !== 'stocks';
   $('research-view').hidden = view !== 'research';
@@ -160,7 +168,13 @@ function chooseView(view, {runId, nodeId, fallbackNode, focus = false} = {}) {
   $('settings-view').hidden = view !== 'settings';
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
   for (const item of document.querySelectorAll('[data-view]')) item.setAttribute('aria-pressed', String(item.dataset.view === view));
-  if (view === 'stocks') {
+  if (view === 'overview') {
+    marketOverview.refresh();
+    if (focus) $('overview-title').focus();
+  } else if (view === 'detail') {
+    stockDetail.show(symbol ?? stockDetail.current());
+    if (focus) $('detail-title').focus();
+  } else if (view === 'stocks') {
     renderPool();
     requestRecommendations();
     renderLedger();
@@ -179,10 +193,31 @@ function chooseView(view, {runId, nodeId, fallbackNode, focus = false} = {}) {
     modelSettings.refresh();
     if (focus) $('settings-page-title').focus();
   } else {
+    loadScene();
     renderConversation({resultId: runId});
     renderLedger(runId ? thread()?.turns.find((turn) => turn.id === runId) : undefined);
   }
+  scene?.pause(view !== 'tower' || workspace.paused || motionPreference.matches);
   subscribe();
+}
+
+function openStockDetail(symbol) {
+  if (activeView !== 'detail') detailReturn = activeView;
+  chooseView('detail', {symbol, focus: true});
+}
+
+function researchStock(symbol) {
+  if (!thread() || thread().turns.length) newThread();
+  mindDraft = undefined;
+  researchDetailSymbol = symbol;
+  selectSkill(null);
+  renderScope();
+  $('scope').value = 'stock:' + symbol;
+  $('prompt').value = `分析 ${displayTicker(symbol)} 的行情、量价与需要复核的条件`;
+  updateScope();
+  refreshScreeningTools();
+  chooseView('tower');
+  $('prompt').focus();
 }
 
 function renderAccount() {
@@ -195,8 +230,8 @@ function selectAccount(id) {
   if (!workspace.accounts.some((item) => item.id === id)) return;
   workspace.active = id;
   mindDraft = undefined;
+  researchDetailSymbol = undefined;
   $('scope').value = 'auto';
-  watchedSymbol = null;
   selectSkill(null);
   poolSector = poolView === 'watch' ? 'all' : 'PCB';
   persist();
@@ -214,9 +249,9 @@ function newThread() {
   workspace.threads.unshift(next);
   workspace.activeThreads[workspace.active] = next.id;
   mindDraft = undefined;
+  researchDetailSymbol = undefined;
   persist();
   $('scope').value = 'auto';
-  watchedSymbol = null;
   renderThreads();
   return next;
 }
@@ -235,8 +270,8 @@ function renderThreads() {
     const entry = button('', 'thread-button', null, () => {
       workspace.activeThreads[workspace.active] = item.id;
       mindDraft = undefined;
+      researchDetailSymbol = undefined;
       persist();
-      watchedSymbol = null;
       $('scope').value = 'auto';
       selectSkill(null);
       renderWorkspace();
@@ -262,6 +297,8 @@ function renderScope() {
     ...(mindDraft ? [option('mind', '脑图 · ' + mindDraft.title)] : []),
     option('account', '所有自选股'),
     watchScopes,
+    ...(researchDetailSymbol && !account().stocks.some(({symbol}) => symbol === researchDetailSymbol)
+      ? [option('stock:' + researchDetailSymbol, preferredName(researchDetailSymbol) + ' · ' + displayTicker(researchDetailSymbol))] : []),
     ...account().stocks.map((stock) => option('stock:' + stock.symbol, preferredName(stock.symbol) + ' · ' + displayTicker(stock.symbol))),
     ...Object.entries(sectorNames).map(([id, label]) => option('sector:' + id, label + '板块样本')),
   );
@@ -284,7 +321,6 @@ function updateScope() {
   $('scope').disabled = attached;
   $('dataset-clear').hidden = !attached;
   $('scope-summary').textContent = attached ? '研究范围由文件和问题决定' : label;
-  watchedSymbol = !attached && $('scope').value.startsWith('stock:') ? $('scope').value.slice(6) : null;
   updateMarket();
 }
 
@@ -568,12 +604,7 @@ function updateMarket() {
     list.replaceChildren();
     if (!stocks.length) list.append(empty('这个账户暂无自选股。'));
     for (const stock of stocks) {
-      const row = button('', 'quote-row', null, () => {
-        chooseView('tower');
-        $('scope').value = 'stock:' + stock.symbol;
-        updateScope();
-        $('prompt').focus({preventScroll: false});
-      }, displayTicker(stock.symbol));
+      const row = button('', 'quote-row', null, () => openStockDetail(stock.symbol), displayTicker(stock.symbol));
       const names = el('span');
       const name = el('strong');
       const meta = el('small');
@@ -596,9 +627,7 @@ function updateMarket() {
     refs.price.textContent = priceText(quote);
     refs.change.textContent = changeText(quote);
     refs.change.dataset.sign = changeSign(quote);
-    const selected = watchedSymbol === symbol;
-    refs.row.setAttribute('aria-pressed', String(selected));
-    refs.row.setAttribute('aria-label', `${refs.name.textContent} ${code}，价格 ${refs.price.textContent}，涨跌 ${refs.change.textContent}，选为研究标的`);
+    refs.row.setAttribute('aria-label', `查看 ${refs.name.textContent} ${code}，价格 ${refs.price.textContent}，涨跌 ${refs.change.textContent}`);
   }
   const market = activeChannelLabel();
   $('market-tag').textContent = market;
@@ -661,7 +690,9 @@ function renderWorkspace() {
   renderThreads();
   renderScope();
   renderConversation();
-  if (activeView === 'research') {
+  if (activeView === 'overview') marketOverview.refresh();
+  else if (activeView === 'detail') stockDetail.show(stockDetail.current());
+  else if (activeView === 'research') {
     researchSpace.refresh();
     tracking.refresh();
   } else {
@@ -676,6 +707,8 @@ function renderWorkspace() {
 
 function subscribedSymbols() {
   const symbols = account().stocks.map((stock) => stock.symbol);
+  if (activeView === 'overview') return new Set([...new Set([...symbols, ...marketOverview.symbols()])].slice(0, 64));
+  if (activeView === 'detail') symbols.unshift(stockDetail.current());
   if (activeView === 'paper') return new Set([...new Set([...paper.symbols(), ...symbols])].slice(0, 30));
   if (activeView === 'stocks' && poolView !== 'watch') {
     symbols.push(...(catalog[poolSector] ?? []).map((stock) => stock.symbol));
@@ -693,6 +726,8 @@ function subscribe() {
   }
   updateMarket();
   if (activeView === 'paper') paper.updateQuotes();
+  if (activeView === 'overview') marketOverview.update();
+  if (activeView === 'detail') stockDetail.update();
 }
 
 function connectFeeds() {
@@ -721,6 +756,8 @@ function connectFeeds() {
     }
     updateMarket();
     if (activeView === 'paper') paper.updateQuotes();
+    if (activeView === 'overview') marketOverview.update();
+    if (activeView === 'detail') stockDetail.update();
     if (activeView === 'stocks') renderPool();
   });
   socket.addEventListener('close', () => {
@@ -928,7 +965,7 @@ function setPaused(paused) {
   toggle.setAttribute('aria-label', label);
   toggle.replaceChildren(icon(paused || reduce ? 'play' : 'pause'));
   renderIcons();
-  scene?.pause(paused);
+  scene?.pause(paused || activeView !== 'tower');
 }
 
 function openAccounts() {
@@ -1021,7 +1058,7 @@ function recommendationLabel(stock) {
 
 function createStockRow(stock, index) {
   const row = el('div', 'stock-row');
-  const ident = button('', 'stock-graph-link', null, () => openMindStock(stock.symbol), '在脑图定位 ' + displayTicker(stock.symbol));
+  const ident = button('', 'stock-graph-link', null, () => openStockDetail(stock.symbol), '查看行情 ' + displayTicker(stock.symbol));
   const name = el('strong');
   const meta = el('small', '', displayTicker(stock.symbol));
   ident.append(name, meta);
@@ -1046,7 +1083,7 @@ function createStockRow(stock, index) {
   }
   row.append(ident, info, quote, actions);
   row.dataset.rank = poolView === 'watch' ? '' : String(index + 1);
-  stockNodes.set(stock.symbol, {name, meta, price, change});
+  stockNodes.set(stock.symbol, {ident, name, meta, price, change});
   return row;
 }
 
@@ -1094,6 +1131,7 @@ function renderPool() {
     if (!refs) continue;
     const quote = quotes.get(stock.symbol);
     refs.name.textContent = (poolView === 'watch' ? '' : String(index + 1) + ' · ') + preferredName(stock.symbol);
+    refs.ident.setAttribute('aria-label', `查看 ${preferredName(stock.symbol)} ${displayTicker(stock.symbol)} 行情`);
     refs.price.textContent = priceText(quote);
     refs.change.textContent = changeText(quote);
     refs.change.dataset.sign = changeSign(quote);
@@ -1131,6 +1169,9 @@ function requestRecommendations(force = false) {
 
 function resolveStock(value) {
   const name = value.trim().toLowerCase();
+  const local = account().stocks.find((item) => item.name?.toLowerCase() === name);
+  if (local) return local.symbol;
+  for (const [symbol, label] of indexNames) if (label === value.trim()) return symbol;
   for (const entries of Object.values(catalog)) {
     const match = entries.find((item) => item.name.toLowerCase() === name || item.name_en?.toLowerCase() === name);
     if (match) return match.symbol;
@@ -1268,6 +1309,25 @@ const mindMap = createMindMap({account, threads: () => workspace.threads, report
 
 const modelSettings = createModelSettings(option);
 
+const marketOverview = createMarketOverview({workspace, account, quotes, catalog, preferredName, el, button,
+  openStock: openStockDetail,
+  openReport: (runId) => chooseView('research', {runId, focus: true}),
+  resubscribe: () => { if (activeView === 'overview') subscribe(); },
+  openPool(sector) {
+    poolSector = sector;
+    setPool('trending');
+    chooseView('stocks');
+  },
+});
+
+const stockDetail = createStockDetail({workspace, account, quotes, catalog, preferredName, el, button, renderIcons,
+  openReport: (runId) => chooseView('research', {runId, focus: true}), openMind: openMindStock, openResearch: researchStock,
+  addWatch(symbol) {
+    const sector = Object.keys(catalog).find((key) => catalog[key].some((stock) => stock.symbol === symbol)) ?? '';
+    return addStock({symbol, sector, name: preferredName(symbol)});
+  },
+});
+
 const researchSpace = createResearchSpace({workspace, catalog, el, option, persist, showEvidence: renderLedger,
   setTrackingSource: tracking.setSource,
   openMind: (run) => chooseView('mind', {nodeId: runNode(run.turn.id)}),
@@ -1303,6 +1363,17 @@ for (const item of document.querySelectorAll('[data-close]')) {
   item.addEventListener('click', () => $(item.dataset.close).close());
 }
 $('market-open').addEventListener('click', () => { chooseView('stocks'); setPool('watch'); });
+$('overview-open-pool').addEventListener('click', () => { setPool('watch'); chooseView('stocks'); });
+$('overview-open-paper').addEventListener('click', () => chooseView('paper', {focus: true}));
+$('overview-open-research').addEventListener('click', () => chooseView('research', {focus: true}));
+$('detail-back').addEventListener('click', () => chooseView(detailReturn, {focus: true}));
+$('overview-search').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const input = $('overview-symbol');
+  const symbol = resolveStock(input.value);
+  $('overview-feedback').textContent = symbol ? '' : '请输入有效代码，或使用已知的自选股与板块股票名称。';
+  if (symbol) openStockDetail(symbol);
+});
 $('settings-open').addEventListener('click', () => chooseView('settings', {focus: true}));
 $('market-settings-open').addEventListener('click', openSettings);
 $('settings-form').addEventListener('submit', overrideSettings);
@@ -1394,11 +1465,13 @@ function showSceneFailure(failed) {
   $('scene-fallback').hidden = !failed;
   $('motion-toggle').hidden = failed;
 }
-import('./scene.js').then(({mountTower}) => {
-  scene = mountTower($('tower-canvas'), showSceneFailure);
-  setPaused(workspace.paused);
-  updateScene();
-}).catch(() => showSceneFailure(true));
+function loadScene() {
+  sceneLoad ??= import('./scene.js').then(({mountTower}) => {
+    scene = mountTower($('tower-canvas'), showSceneFailure);
+    setPaused(workspace.paused);
+    updateScene();
+  }).catch(() => showSceneFailure(true));
+}
 
 addEventListener('pagehide', (event) => {
   if (event.persisted) return;

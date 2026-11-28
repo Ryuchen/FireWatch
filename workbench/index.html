@@ -15,7 +15,8 @@
       <span class="brand-word">吹哨人 <small>FIREWATCHER</small></span>
     </a>
     <nav class="top-nav" aria-label="工作台">
-      <button type="button" data-view="tower" aria-pressed="true"><i data-lucide="telescope"></i> 观测台</button>
+      <button type="button" data-view="overview" aria-pressed="true"><i data-lucide="layout-dashboard"></i> 总览</button>
+      <button type="button" data-view="tower" aria-pressed="false"><i data-lucide="telescope"></i> 观测台</button>
       <button type="button" data-view="stocks" aria-pressed="false"><i data-lucide="layers-3"></i> 股票池</button>
       <button type="button" data-view="research" aria-pressed="false"><i data-lucide="book-open"></i> 研究空间</button>
       <button type="button" data-view="mind" aria-pressed="false"><i data-lucide="git-fork"></i> 选股脑图</button>
@@ -27,7 +28,7 @@
     </div>
   </header>
 
-  <div class="shell" id="workspace-shell" data-workspace-view="tower">
+  <div class="shell" id="workspace-shell" data-workspace-view="overview">
     <aside class="sidebar panel" aria-label="账户和研究会话">
       <div class="side-top">
         <label for="account">研究账户</label>
@@ -45,7 +46,139 @@
     </aside>
 
     <main id="main" class="main" tabindex="-1">
-      <div id="tower-view" class="tower-view">
+      <section id="overview-view" class="market-overview" aria-labelledby="overview-title">
+        <header class="market-workspace-heading">
+          <div><h1 id="overview-title" tabindex="-1">市场总览</h1><p id="overview-account"></p></div>
+          <form id="overview-search" class="market-search" role="search" aria-label="查找证券">
+            <label class="sr-only" for="overview-symbol">股票代码或名称</label>
+            <input id="overview-symbol" name="symbol" type="search" placeholder="搜索股票代码或名称" maxlength="32" required>
+            <button type="submit" class="button" aria-label="查看证券"><i data-lucide="search"></i></button>
+          </form>
+        </header>
+        <p id="overview-feedback" class="market-feedback" role="status"></p>
+        <section class="panel market-block" aria-labelledby="overview-indices-title">
+          <div class="market-section-head"><h2 id="overview-indices-title">主要指数</h2><span>腾讯财经快照</span></div>
+          <div id="overview-indices" class="market-indices"></div>
+        </section>
+        <div class="overview-columns">
+          <section class="panel market-block" aria-labelledby="overview-watch-title">
+            <div class="market-section-head"><h2 id="overview-watch-title">我的自选</h2><button type="button" class="button" id="overview-open-pool">管理自选</button></div>
+            <p id="overview-breadth" class="market-caption"></p>
+            <div id="overview-watch"></div>
+          </section>
+          <section class="panel market-block" aria-labelledby="overview-paper-title">
+            <div class="market-section-head"><h2 id="overview-paper-title">模拟持仓</h2><button type="button" class="button" id="overview-open-paper">打开模拟盘</button></div>
+            <div id="overview-paper"></div>
+          </section>
+        </div>
+        <div class="overview-columns">
+          <section class="panel market-block" aria-labelledby="overview-sectors-title">
+            <div class="market-section-head"><h2 id="overview-sectors-title">板块观察</h2><span>预置股票样本</span></div>
+            <div id="overview-sectors" class="overview-sectors"></div>
+          </section>
+          <section class="panel market-block" aria-labelledby="overview-research-title">
+            <div class="market-section-head"><h2 id="overview-research-title">最近研究</h2><button type="button" class="button" id="overview-open-research">打开研究空间</button></div>
+            <div id="overview-reports"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="detail-view" class="stock-detail" aria-labelledby="detail-title" hidden>
+        <header class="panel stock-detail-head">
+          <div class="stock-detail-top">
+            <button type="button" class="button" id="detail-back"><i data-lucide="arrow-left"></i><span>返回</span></button>
+            <div id="detail-actions" class="workspace-actions">
+              <button type="button" class="button" id="detail-watch"><i data-lucide="bookmark-plus"></i><span>加入自选</span></button>
+              <button type="button" class="button" id="detail-mind"><i data-lucide="git-fork"></i> 选股脑图</button>
+              <button type="button" class="button button-accent" id="detail-research"><i data-lucide="messages-square"></i> 发起研究</button>
+            </div>
+          </div>
+          <div class="stock-detail-quote"><div><h1 id="detail-title" tabindex="-1"></h1><p id="detail-meta"></p></div>
+            <div><p id="detail-price"></p><p id="detail-change"></p></div></div>
+          <p id="detail-as-of" class="market-caption"></p>
+          <dl id="detail-snapshot" class="detail-metrics"></dl>
+        </header>
+        <div id="detail-tabs" class="panel detail-tabs" role="tablist" aria-label="个股详情">
+          <button id="detail-tab-market" type="button" role="tab" aria-selected="true" data-detail-tab="market">行情</button>
+          <button id="detail-tab-profile" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="profile">公司概况</button>
+          <button id="detail-tab-news" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="news">新闻公告</button>
+          <button id="detail-tab-financials" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="financials">财务指标</button>
+          <button id="detail-tab-flow" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="flow">资金流向</button>
+          <button id="detail-tab-holders" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="holders">股东变化</button>
+        </div>
+        <div id="detail-panel-market" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-market">
+        <div class="detail-columns">
+          <section class="panel market-block stock-chart-block" aria-labelledby="detail-chart-title">
+            <div class="market-section-head"><h2 id="detail-chart-title">行情走势</h2><label class="chart-adjust" for="detail-adjust">复权<select id="detail-adjust"><option value="qfq">前复权</option><option value="raw">不复权</option></select></label></div>
+            <div id="detail-periods" class="detail-periods" aria-label="行情周期"></div>
+            <p id="detail-chart-readout" class="detail-chart-readout" role="status" aria-live="off"></p>
+            <canvas id="detail-canvas" class="detail-canvas" aria-hidden="true"></canvas>
+            <div class="detail-chart-controls">
+              <label id="detail-range-wrap" for="detail-point">定位数据<input id="detail-point" type="range" min="0" max="0" value="0"></label>
+              <label id="detail-window-wrap" for="detail-window">区间<select id="detail-window"><option value="45">45 根</option><option value="75" selected>75 根</option><option value="150">150 根</option><option value="0">全部</option></select></label>
+            </div>
+            <p id="detail-chart-status" class="market-caption" role="status"></p>
+            <a id="detail-chart-source" class="market-source" hidden target="_blank" rel="noopener noreferrer">行情原始数据</a>
+            <details id="detail-history" class="detail-history" hidden><summary>查看行情数据<span id="detail-history-caption"></span></summary><div id="detail-history-table"></div></details>
+          </section>
+          <section class="panel market-block" aria-labelledby="detail-book-title">
+            <div class="market-section-head"><h2 id="detail-book-title">盘口与成交</h2><span>报价快照</span></div>
+            <div id="detail-book"></div>
+            <dl id="detail-flow" class="detail-metrics detail-side-metrics"></dl>
+          </section>
+        </div>
+          <section id="detail-reports-section" class="panel market-block" aria-labelledby="detail-reports-title">
+            <div class="market-section-head"><h2 id="detail-reports-title">我的研究</h2></div>
+            <div id="detail-reports"></div>
+          </section>
+        </div>
+        <div id="detail-panel-profile" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-profile" hidden>
+          <section class="panel market-block" aria-labelledby="detail-profile-title">
+            <div class="market-section-head"><h2 id="detail-profile-title">公司概况</h2><a id="detail-source-profile" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富资料</a></div>
+            <div id="detail-content-profile" class="detail-tab-content"></div>
+          </section>
+        </div>
+        <div id="detail-panel-news" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-news" hidden>
+          <div class="detail-columns detail-bottom">
+            <section class="panel market-block" aria-labelledby="detail-news-title">
+              <div class="market-section-head"><h2 id="detail-news-title">媒体新闻</h2><a id="detail-source-news" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富资讯</a></div>
+              <div id="detail-content-news" class="detail-tab-content"></div>
+            </section>
+            <section class="panel market-block" aria-labelledby="detail-disclosures-title">
+              <div class="market-section-head"><h2 id="detail-disclosures-title">公司公告</h2><a id="detail-issuer" class="market-source" target="_blank" rel="noopener noreferrer"></a></div>
+              <div id="detail-disclosures"></div>
+            </section>
+          </div>
+        </div>
+        <div id="detail-panel-financials" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-financials" hidden>
+          <section class="panel market-block" aria-labelledby="detail-financials-title">
+            <div class="market-section-head"><h2 id="detail-financials-title">主要财务指标</h2><a id="detail-source-financials" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富资料</a></div>
+            <div id="detail-content-financials" class="detail-tab-content"></div>
+          </section>
+          <section class="panel market-block" aria-labelledby="detail-fundamentals-title">
+            <div class="market-section-head"><h2 id="detail-fundamentals-title">行情估值</h2><span>腾讯财经快照</span></div>
+            <dl id="detail-valuation" class="detail-metrics"></dl>
+          </section>
+          <section class="panel market-block" aria-labelledby="detail-filings-title">
+            <div class="market-section-head"><h2 id="detail-filings-title">近期财报原件</h2><a id="detail-financial-issuer" class="market-source" target="_blank" rel="noopener noreferrer"></a></div>
+            <div id="detail-financials"></div>
+          </section>
+        </div>
+        <div id="detail-panel-flow" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-flow" hidden>
+          <section class="panel market-block" aria-labelledby="detail-capital-title">
+            <div class="market-section-head"><h2 id="detail-capital-title">日度资金流向</h2><a id="detail-source-flow" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富资料</a></div>
+            <div id="detail-content-flow" class="detail-tab-content"></div>
+          </section>
+        </div>
+        <div id="detail-panel-holders" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-holders" hidden>
+          <section class="panel market-block" aria-labelledby="detail-holders-title">
+            <div class="market-section-head"><h2 id="detail-holders-title">股东变化</h2><a id="detail-source-holders" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富资料</a></div>
+            <div id="detail-content-holders" class="detail-tab-content"></div>
+          </section>
+        </div>
+      </section>
+
+      <div id="tower-view" class="tower-view" hidden>
         <figure class="scene panel" id="scene">
           <canvas id="tower-canvas" aria-hidden="true"></canvas>
           <div class="scene-overlay">

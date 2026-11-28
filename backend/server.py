@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from firewatch_chat import Research, register_chat
+from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
 from firewatch_plan import parse_plan
 from firewatch_paper import PaperStore, router as paper_router
@@ -90,6 +91,7 @@ async def lifespan(app):
             timeout=5, follow_redirects=False, trust_env=False, proxy=os.getenv("FIREWATCH_RESEARCH_PROXY") or None
     ) as research_client:
         app.state.market = Market(client)
+        app.state.market_research = MarketResearch(research_client)
         store = TrackingStore(path)
         model_path = os.getenv("FIREWATCH_MODEL_CONFIG") or (root / "data" / "model-settings.json" if path != ":memory:" else None)
         app.state.model_settings = ModelSettings(model_path)
@@ -110,6 +112,7 @@ app = FastAPI(title="Firewatcher", lifespan=lifespan)
 app.include_router(tracking_router)
 app.include_router(paper_router)
 app.include_router(models_router)
+app.include_router(market_router)
 
 
 @app.get("/health")
@@ -192,7 +195,7 @@ async def ticks(ws: WebSocket):
             if not isinstance(msg, dict) or msg.get("type") != "subscribe":
                 continue
             symbols = msg.get("symbols")
-            if not isinstance(symbols, list) or len(symbols) > 30:
+            if not isinstance(symbols, list) or len(symbols) > 64:
                 continue
             try:
                 requested = DataSources.parse(msg.get("sources"))

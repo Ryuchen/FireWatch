@@ -15,6 +15,7 @@ const defaultStocks = [
 
 export function normalizeTicker(value) {
   const s = value.trim().toUpperCase();
+  if (s === 'HSI.HK') return s;
   if (['SH000001', 'SH000300', 'SH000688', 'SZ399001', 'SZ399006', 'SZ399107'].includes(s)) return s.toLowerCase();
   const match = /^(?:(SH|SZ|BJ))?([036489]\d{5})(?:\.(SH|SZ|SS|BJ))?$/.exec(s);
   if (match) {

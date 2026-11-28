@@ -7,7 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 
-from firewatch_sources import cnkey, normalize
+from firewatch_sources import INDEX_SYMBOLS, cnkey, normalize
 from firewatch_tracking import body_for, local_client
 
 router = APIRouter(prefix="/api/paper")
@@ -36,7 +36,7 @@ def trade_fields(body, market):
         symbol = normalize(body.get("symbol"))
     except ValueError as exc:
         raise ValueError("请输入有效的股票代码") from exc
-    if symbol in {"sh000001", "sh000300", "sh000688", "sz399001", "sz399006", "sz399107"}:
+    if symbol in INDEX_SYMBOLS:
         raise ValueError("指数仅供观察，请填写可交易标的代码")
     currency = "CNY" if cnkey(symbol) else "HKD" if symbol.endswith(".HK") else "USD"
     side, qty = body.get("side"), body.get("quantity")

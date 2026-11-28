@@ -90,22 +90,32 @@ class Research:
         self.locks = {}
         self.slots = asyncio.Semaphore(12)
 
-    async def _get(self, client, tag, url, params):
+    async def _get(self, client, tag, url, params, *, decoder=None, ttl=60, headers=None):
         if tag not in self.locks and len(self.locks) >= 512:
             raise RuntimeError("research capacity")
-        async with self.locks.setdefault(tag, asyncio.Lock()):
-            hit = self.cache.get(tag)
-            if hit and monotonic() - hit[0] < 60:
-                return hit[1]
-            async with self.slots:
-                r = await client.get(url, params=params)
-                r.raise_for_status()
-                value = r.json()
-                self.cache[tag] = (monotonic(), value)
-                self.cache.move_to_end(tag)
-                if len(self.cache) > 256:
-                    self.cache.popitem(last=False)
-                return value
+        lock, users = self.locks.get(tag) or (asyncio.Lock(), 0)
+        self.locks[tag] = (lock, users + 1)
+        try:
+            async with lock:
+                hit = self.cache.get(tag)
+                if hit and monotonic() - hit[0] < ttl:
+                    self.cache.move_to_end(tag)
+                    return hit[1]
+                async with self.slots:
+                    r = await client.get(url, params=params, headers=headers)
+                    r.raise_for_status()
+                    value = decoder(r) if decoder else r.json()
+                    self.cache[tag] = (monotonic(), value)
+                    self.cache.move_to_end(tag)
+                    if len(self.cache) > 256:
+                        self.cache.popitem(last=False)
+                    return value
+        finally:
+            remaining = self.locks[tag][1] - 1
+            if remaining:
+                self.locks[tag] = (lock, remaining)
+            else:
+                self.locks.pop(tag)
 
     async def daily(self, client, symbol, at):
         params = {"param": f"{tencent_code(symbol)},day,,,540,qfq"}

@@ -31,6 +31,10 @@ export function removeAccountData(owner) {
   return request(owner, '/account', {method: 'DELETE', body: {}});
 }
 
+export function paperSnapshot(owner) {
+  return request(owner);
+}
+
 export function createPaper({account, quotes, quotesEnabled, preferredName, el, button, renderIcons, resubscribe, openMind}) {
   const fundDialog = $('paper-fund-dialog');
   const fundForm = $('paper-fund-form');

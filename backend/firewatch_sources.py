@@ -13,6 +13,7 @@ UTC = timezone.utc
 QUOTE_URL = "https://qt.gtimg.cn/q="
 DAILY_URL = "https://ifzq.gtimg.cn/appstock/app/fqkline/get"
 MINUTE_URL = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
+INDEX_SYMBOLS = frozenset({"sh000001", "sh000300", "sh000688", "sz399001", "sz399006", "sz399107", "HSI.HK", "IXIC"})
 
 
 @dataclass(frozen=True)
@@ -47,7 +48,9 @@ def normalize(value):
     if not isinstance(value, str):
         raise ValueError("Ticker must be a string")
     s = value.strip().upper()
-    if s in {"SH000001", "SH000300", "SH000688", "SZ399001", "SZ399006", "SZ399107"}:
+    if s in INDEX_SYMBOLS:
+        return s
+    if s.lower() in INDEX_SYMBOLS:
         return s.lower()
     match = re.fullmatch(r"(?:(SH|SZ|BJ))?([036489]\d{5})(?:\.(SH|SZ|SS|BJ))?", s)
     if match:
@@ -76,12 +79,48 @@ def tencent_code(symbol):
     if cnkey(symbol):
         return symbol
     if symbol.endswith(".HK"):
+        if symbol == "HSI.HK":
+            return "hkHSI"
         return "hk" + symbol.split(".")[0].zfill(5)
     return "us" + symbol
 
 
 def exchange_timezone(symbol):
     return CN if cnkey(symbol) else HK if symbol.endswith(".HK") else NY
+
+
+def field_number(fields, index, *, factor=1, zero=False):
+    try:
+        value = float(fields[index]) * factor
+    except (ValueError, IndexError, OverflowError):
+        return None
+    return value if math.isfinite(value) and (zero or value != 0) else None
+
+
+def quote_details(fields, symbol):
+    mainland = cnkey(symbol)
+    fields_by_name = {"open": 5, "high": 33, "low": 34, "amplitude_pct": 43}
+    details = {name: field_number(fields, index) for name, index in fields_by_name.items()}
+    details["turnover_amount"] = field_number(fields, 37, factor=10000 if mainland else 1)
+    if mainland and len(fields) > 35 and fields[35].count("/") == 2:
+        full_amount = field_number(fields[35].split("/"), 2)
+        if full_amount is not None:
+            details["turnover_amount"] = full_amount
+    if symbol in INDEX_SYMBOLS:
+        return details
+    factors = {"turnover_pct": (38, 1), "pe": (39, 1), "pb": (46 if mainland else 47, 1),
+               "market_cap": (45, 100000000), "float_cap": (44, 100000000)}
+    if mainland:
+        factors.update(relative_volume=(49, 1), limit_up=(47, 1), limit_down=(48, 1))
+    details.update({name: field_number(fields, index, factor=factor) for name, (index, factor) in factors.items()})
+    for side, start in (("bid", 9), ("ask", 19)):
+        levels = []
+        for depth in range(5 if mainland else 1):
+            price = field_number(fields, start + depth * 2)
+            size = field_number(fields, start + depth * 2 + 1, factor=100 if mainland else 1)
+            levels.append({"price": price, "size": size} if price and price > 0 else None)
+        details[side] = levels
+    return details
 
 
 def parse_tencent(raw, wanted):
@@ -108,6 +147,7 @@ def parse_tencent(raw, wanted):
                 "currency": "CNY" if cnkey(symbol) else "HKD" if code.startswith("hk") else "USD",
                 "source": "tencent", "source_url": QUOTE_URL + code,
                 "as_of": stamp.astimezone(UTC).isoformat(), "received_at": now().isoformat(),
+                **quote_details(fields, symbol),
             }
         except (ValueError, IndexError, OverflowError):
             continue
