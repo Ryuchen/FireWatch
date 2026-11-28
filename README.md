@@ -15,6 +15,10 @@ Use Node.js 22.12+ and Python 3.11–3.14.
 
 Open the [local workbench](http://127.0.0.1:8765/). With the backend running, use `./dev.sh web` or `./dev.sh frontend` to open the development server. Run `./dev.sh test` for the Python, web and Flutter checks. The original Flutter client runs with `./dev.sh classic` on macOS or `./dev.sh classic-web`.
 
+## Continuous integration
+
+GitHub Actions checks every pull request and push to `master`. The workflow runs Python 3.13 unit and integration tests and byte-compiles the backend, runs the Node.js 22 tests and Vite production build, and uses Flutter 3.50.1 to analyze, test and build the Flutter client for Web and macOS. The workflow can also be started manually from the Actions tab.
+
 ## Workbench
 
 - The market watchtower brings research chat, evidence, indexes, watchlist and paper holdings together. Research shortcuts use the active watchlist, a sector sample, or held symbols. The pixel scene reflects the current research stage and can be paused.
