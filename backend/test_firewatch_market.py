@@ -9,6 +9,24 @@ from firewatch_sources import CN, normalize, quote_details, tencent_code
 
 
 class MarketWorkspaceTests(unittest.IsolatedAsyncioTestCase):
+    async def test_us_raw_fallback_only_accepts_an_unadjusted_day_series(self):
+        def upstream(request):
+            param = request.url.params["param"]
+            symbol = param.split(",")[0]
+            key = "day" if symbol == "usAAPL" else "qfqday"
+            data = {symbol: {key: [["2026-11-27", "9", "10", "11", "8", "300"]]}}
+            return httpx.Response(200, json={"data": data if param.endswith("qfq") else {}})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            market = MarketResearch(client)
+            cutoff = datetime(2026, 11, 29, tzinfo=CN)
+            rows, basis, source, _ = await market.series("AAPL", "day", "raw", cutoff)
+            self.assertEqual(rows[0]["close"], 10)
+            self.assertEqual(basis, "raw")
+            self.assertTrue(source.endswith(",qfq"))
+            rows, basis, source, _ = await market.series("TSLA", "day", "raw", cutoff)
+            self.assertEqual((rows, basis, source), ([], "raw", None))
+
     def test_mainland_intraday_counts_regular_session_shares(self):
         node = {"data": {"date": "20261127", "data": [
             "0925 16 0", "0930 16 30", "1130 17 45", "1200 999 45", "1301 18 66",

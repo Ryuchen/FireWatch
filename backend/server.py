@@ -21,6 +21,7 @@ from firewatch_screening import (
 )
 from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
 from firewatch_sources import DataSources, fetch_quotes, normalize, present
+from firewatch_station import router as station_router
 from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router
 from firewatch_universe import sector_catalog
 
@@ -113,6 +114,7 @@ app.include_router(tracking_router)
 app.include_router(paper_router)
 app.include_router(models_router)
 app.include_router(market_router)
+app.include_router(station_router)
 
 
 @app.get("/health")

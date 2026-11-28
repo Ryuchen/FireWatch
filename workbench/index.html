@@ -115,6 +115,21 @@
           </section>
         </div>
         <details id="overview-evidence" class="overview-evidence panel"><summary>研究证据与数据来源</summary><div id="overview-ledger-slot"></div></details>
+        <section id="station-briefs" class="panel market-block station-briefs" aria-labelledby="station-brief-title">
+          <div class="market-section-head"><h2 id="station-brief-title">盘前计划与盘后复盘</h2></div>
+          <form id="station-brief-form" class="brief-controls">
+            <label>板块样本 <select name="board" id="station-board"><option value="all">全部预置板块</option></select></label>
+            <div class="workspace-actions">
+              <button class="button button-accent" type="submit" name="brief" value="pre">生成盘前计划</button>
+              <button class="button" type="submit" name="brief" value="post">生成盘后复盘</button>
+            </div>
+            <label id="station-model-control" class="brief-model-control" hidden><input name="model" type="checkbox" aria-describedby="station-model-note"> 用已配置模型补充行情解读</label>
+            <p id="station-model-note" class="market-caption" hidden>发送所选自选及板块标的和公开行情。模拟持仓、盈亏与成交留在本机。</p>
+          </form>
+          <div class="brief-feedback"><p id="station-brief-status" role="status"></p><progress id="station-brief-progress" aria-label="报告生成进度" hidden></progress></div>
+          <label id="station-brief-switch" class="brief-report-switch" hidden>已保存报告 <select id="station-brief-select"></select></label>
+          <div id="station-brief-output" class="brief-output"></div>
+        </section>
         <section class="panel market-block" aria-labelledby="overview-indices-title">
           <div class="market-section-head"><h2 id="overview-indices-title">主要指数</h2><span>腾讯财经快照</span></div>
           <div id="overview-indices" class="market-indices"></div>
@@ -468,6 +483,11 @@
           <button type="button" class="button button-accent" id="paper-trade" aria-haspopup="dialog"><i data-lucide="plus"></i> 模拟成交</button>
         </header>
         <p id="paper-status" class="paper-status" role="status"></p>
+        <section id="paper-linked-fill" class="paper-linked-fill" aria-labelledby="paper-linked-title" hidden>
+          <div class="market-section-head"><h2 id="paper-linked-title" tabindex="-1">关联模拟成交</h2><button class="button" id="paper-linked-close" type="button">收起</button></div>
+          <p id="paper-linked-status" class="market-caption" role="status"></p>
+          <div id="paper-linked-content"></div>
+        </section>
         <div id="paper-content"></div>
       </section>
       <section class="settings-page panel" id="settings-view" aria-labelledby="settings-page-title" hidden>

@@ -71,6 +71,10 @@ export function loadWorkspace(storage) {
     accounts, active, threads, activeThreads: data?.activeThreads ?? {},
     reportFiles: Array.isArray(data?.reportFiles) ? data.reportFiles.filter((item) => typeof item?.id === 'string'
       && typeof item.title === 'string' && typeof item.reportFile === 'string' && typeof item.content === 'string') : [],
+    stationBriefs: Array.isArray(data?.stationBriefs) ? data.stationBriefs.filter((entry) =>
+      accounts.some(({id}) => id === entry?.owner) && entry.report?.version === 1 && ['pre', 'post'].includes(entry.report.kind)
+        && entry.report.market_dates && ['wallets', 'positions', 'risks', 'sectors', 'observations', 'fills']
+          .every((key) => Array.isArray(entry.report[key]))) : [],
     sources: parseSources(data?.sources), paused: data?.paused === true,
   };
 }

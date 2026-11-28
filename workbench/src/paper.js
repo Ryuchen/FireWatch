@@ -42,6 +42,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
   const positionNodes = new Map();
   let data = blank(), owner, read = 0, busy = false, holdingsCursor, historyRows;
   let selectedCurrency, anchor, appliedQuote, quoteSymbol, lastAttempt, prefill;
+  let linkedRequest;
 
   function announce(value, error = false) {
     $('paper-status').textContent = value;
@@ -177,6 +178,34 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     } catch (error) {
       if (owner === target) announce(error.message, true);
     } finally { control.disabled = false; }
+  }
+
+  function clearLinkedFill() {
+    linkedRequest = undefined;
+    $('paper-linked-fill').hidden = true;
+    $('paper-linked-content').replaceChildren();
+    $('paper-linked-status').textContent = '';
+  }
+
+  async function showLinkedFill(id) {
+    clearLinkedFill();
+    const target = account().id;
+    const token = Symbol();
+    linkedRequest = token;
+    $('paper-linked-fill').hidden = false;
+    $('paper-linked-status').textContent = '正在定位成交…';
+    $('paper-linked-title').focus();
+    try {
+      const fill = data.fills.find((row) => owner === target && row.id === id) ?? await request(target, '/fills/' + id);
+      if (linkedRequest !== token || account().id !== target) return;
+      if (fill.id !== id) throw new Error('当前账户找不到这笔模拟成交');
+      const linked = table('关联模拟成交记录', ['成交时间', '标的', '方向', '股数', '单价', '费用', '已实现盈亏', '研究依据']);
+      linked.rows.append(fillRow(fill));
+      $('paper-linked-content').replaceChildren(linked.wrapper);
+      $('paper-linked-status').textContent = '';
+    } catch (error) {
+      if (linkedRequest === token && account().id === target) $('paper-linked-status').textContent = error.message;
+    }
   }
 
   function publish(changed) {
@@ -353,8 +382,9 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
   $('paper-fill-fund').addEventListener('click', () => { if (quoteSymbol) openFund(tickerCurrency(quoteSymbol)); });
   fillDialog.addEventListener('close', () => { quoteSymbol = undefined; prefill = false; resubscribe(); });
   $('paper-trade').addEventListener('click', () => openFill());
+  $('paper-linked-close').addEventListener('click', () => { clearLinkedFill(); $('paper-title').focus(); });
 
-  return {refresh, openFill, updateQuotes, tradeSymbol: () => quoteSymbol,
+  return {refresh, openFill, updateQuotes, showLinkedFill, clearLinkedFill, tradeSymbol: () => quoteSymbol,
     symbols: () => owner === account().id ? data.positions.map((item) => item.symbol) : [],
     position: (symbol) => owner === account().id ? data.positions.find((item) => item.symbol === symbol) : null};
 }

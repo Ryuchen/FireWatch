@@ -61,3 +61,38 @@ class PaperTradingTests(unittest.TestCase):
         self.assertEqual(self.client.request('DELETE', self.url + '/account', params=self.account,
                                              headers=self.headers, json={}).status_code, 200)
         self.assertEqual(self.client.get(self.url, params=self.account, headers=self.headers).json(), other)
+
+    def test_report_can_open_an_older_fill_by_id_only_in_its_own_account(self):
+        self.post('/fund', {'currency': 'CNY', 'initial': '100000'})
+        first = self.post('/fills', self.trade(note='old record'))['fills'][0]
+        for _ in range(31):
+            self.post('/fills', self.trade(quantity=1))
+        self.assertNotIn(first['id'], [row['id'] for row in self.client.get(
+            self.url, params=self.account, headers=self.headers).json()['fills']])
+        url = f"{self.url}/fills/{first['id']}"
+        self.assertEqual(self.client.get(url, params=self.account, headers=self.headers).json(), first)
+        self.assertEqual(self.client.get(url, params={'account': 'research-b'}, headers=self.headers).status_code, 404)
+        self.assertEqual(self.client.get(url, params=self.account,
+                                         headers={'X-FireWatch-Client': str(uuid4())}).status_code, 404)
+
+    def test_station_brief_reads_current_account_and_links_realized_fill(self):
+        self.post('/fund', {'currency': 'CNY', 'initial': '10000'})
+        self.post('/fills', self.trade(price='10', fee='0'))
+        fill = self.post('/fills', self.trade(side='sell', quantity=40, price='12', fee='0'))['fills'][0]
+
+        async def bars(research, symbol, period, adjustment, at):
+            rows = [dict(time='2026-11-26', close=10, high=11, low=9, volume=100),
+                    dict(time='2026-11-27', close=11, high=12, low=10, volume=120)]
+            return rows, adjustment, 'https://ifzq.gtimg.cn/sample', None
+
+        with patch('server.MarketResearch.series', bars):
+            request = {'kind': 'post', 'boards': [], 'watch': []}
+            report = self.client.post('/api/station/briefs', params=self.account, headers=self.headers, json=request).json()
+            other = self.client.post('/api/station/briefs', params={'account': 'research-b'}, headers=self.headers, json=request).json()
+        self.assertEqual(report['positions'][0]['quantity'], 60)
+        self.assertEqual(report['positions'][0]['fill_id'], fill['id'])
+        self.assertEqual(report['wallets'][0]['realized'], 8000)
+        self.assertEqual(report['wallets'][0]['unrealized'], 6000)
+        self.assertEqual(report['wallets'][0]['total_return'], 14000)
+        self.assertEqual(other['wallets'], [])
+        self.assertEqual(other['fills'], [])

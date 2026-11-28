@@ -13,6 +13,7 @@ from firewatch_tracking import body_for, local_client
 router = APIRouter(prefix="/api/paper")
 CURRENCIES = ("CNY", "HKD", "USD")
 PAGE = 30
+FILL_COLUMNS = "id, currency, symbol, side, quantity, price, fee, amount, realized, filled_at, note, anchor, quote_as_of"
 
 
 def money(value, places, label, *, allow_zero=False):
@@ -86,11 +87,24 @@ class PaperStore:
         """)
 
     def history(self, client, account, before=None):
-        rows = self.db.execute("""SELECT id, currency, symbol, side, quantity, price, fee, amount, realized,
-            filled_at, note, anchor, quote_as_of FROM paper_fills
+        rows = self.db.execute(f"""SELECT {FILL_COLUMNS} FROM paper_fills
             WHERE client=? AND account=? AND (? IS NULL OR id < ?) ORDER BY id DESC LIMIT ?""",
                                (client, account, before, before, PAGE + 1)).fetchall()
         return {"fills": [dict(row) for row in rows[:PAGE]], "next": rows[PAGE-1]["id"] if len(rows) > PAGE else None}
+
+    def fill_record(self, client, account, fill_id):
+        row = self.db.execute(f"SELECT {FILL_COLUMNS} FROM paper_fills WHERE client=? AND account=? AND id=?",
+                              (client, account, fill_id)).fetchone()
+        return dict(row) if row else None
+
+    def latest_fills(self, client, account, symbols):
+        if not symbols:
+            return {}
+        placeholders = ",".join("?" for _ in symbols)
+        rows = self.db.execute(f"""SELECT {FILL_COLUMNS} FROM paper_fills WHERE id IN (
+            SELECT max(id) FROM paper_fills WHERE client=? AND account=? AND symbol IN ({placeholders}) GROUP BY symbol
+        )""", (client, account, *symbols)).fetchall()
+        return {row["symbol"]: dict(row) for row in rows}
 
     def snapshot(self, client, account):
         wallets = self.db.execute("SELECT currency, initial, cash, realized FROM paper_wallets WHERE client=? AND account=?",
@@ -161,6 +175,17 @@ async def snapshot(request: Request, account: str):
 @router.get("/fills")
 async def history(request: Request, account: str, before: int):
     return request.app.state.paper.history(local_client(request, account, "模拟盘"), account, before)
+
+
+@router.get("/fills/{fill_id}")
+async def fill_record(request: Request, account: str, fill_id: int):
+    client = local_client(request, account, "模拟盘")
+    if not 0 < fill_id < 2 ** 63:
+        raise HTTPException(404, "当前账户找不到这笔模拟成交")
+    row = request.app.state.paper.fill_record(client, account, fill_id)
+    if row is None:
+        raise HTTPException(404, "当前账户找不到这笔模拟成交")
+    return row
 
 
 @router.post("/fund")

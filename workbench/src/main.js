@@ -22,6 +22,8 @@ import './settings.css';
 import './market-layout.css';
 import './pixel-theme.css';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
+import {createStationBrief} from './station-brief.js';
+import './station-brief.css';
 import {indexNames} from './market-state.js';
 
 const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock,
@@ -163,9 +165,10 @@ function placeLedger() {
   if (ledger.parentNode !== target) target.append(ledger);
 }
 
-function chooseView(view, {runId, nodeId, fallbackNode, symbol, focus = false} = {}) {
+function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = false} = {}) {
   const prior = activeView;
   if (prior === 'detail' && view !== 'detail') stockDetail.leave();
+  if (prior === 'paper' && view !== 'paper') paper.clearLinkedFill();
   activeView = view;
   $('workspace-shell').dataset.workspaceView = view;
   $('overview-view').hidden = view !== 'overview';
@@ -203,7 +206,11 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, focus = false} =
   } else if (view === 'paper') {
     paper.refresh();
     renderLedger(null);
-    if (focus) $('paper-title').focus();
+    if (fillId) paper.showLinkedFill(fillId);
+    else {
+      paper.clearLinkedFill();
+      if (focus) $('paper-title').focus();
+    }
   } else if (view === 'settings') {
     modelSettings.refresh();
     if (focus) $('settings-page-title').focus();
@@ -240,6 +247,7 @@ function renderAccount() {
 function selectAccount(id) {
   if (!workspace.accounts.some((item) => item.id === id)) return;
   workspace.active = id;
+  paper.clearLinkedFill();
   mindDraft = undefined;
   researchDetailSymbol = undefined;
   $('scope').value = 'auto';
@@ -703,6 +711,7 @@ function renderWorkspace() {
   renderThreads();
   renderScope();
   renderConversation();
+  stationBrief.refresh();
   if (activeView === 'overview') marketOverview.refresh();
   else if (activeView === 'detail') stockDetail.show(stockDetail.current());
   else if (activeView === 'research') {
@@ -1041,6 +1050,7 @@ async function removeAccount() {
   workspace.accounts = workspace.accounts.filter((item) => item.id !== target);
   workspace.threads = workspace.threads.filter((item) => item.account !== target);
   workspace.reportFiles = workspace.reportFiles.filter((item) => item.account !== target);
+  workspace.stationBriefs = workspace.stationBriefs.filter((item) => item.owner !== target);
   delete workspace.activeThreads[target];
   selectAccount(workspace.active === target ? workspace.accounts[0].id : workspace.active);
 }
@@ -1336,7 +1346,12 @@ const mindMap = createMindMap({account, threads: () => workspace.threads, report
 
 const modelSettings = createModelSettings(option, (model) => {
   engineLabel = model?.id === 'rules' ? '本地规则研究' : model ? (model.model || model.name) : '研究模式不可用';
+  stationBrief.setModel(model);
   updateRunChrome();
+});
+
+const stationBrief = createStationBrief({workspace, account, el, button, option, persist, preferredName,
+  openStock: openStockDetail, openMind: openMindStock, openFill: (fillId) => chooseView('paper', {fillId}),
 });
 
 const marketOverview = createMarketOverview({workspace, account, quotes, catalog, preferredName, el, button,

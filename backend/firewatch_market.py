@@ -136,7 +136,15 @@ class MarketResearch(Research):
         param = f"{code},day,,,540,{adjustment if adjustment == 'qfq' else 'bfq'}"
         url = DAILY_URL if cnkey(symbol) or symbol.endswith(".HK") else US_DAILY_URL
         payload = await self._get(self.client, ("stock-daily", symbol, adjustment), url, {"param": param})
-        daily, actual = parse_daily(payload, symbol, cutoff)
+        if url == US_DAILY_URL and adjustment == "raw" and not ((payload.get("data") or {}).get(code) or {}).get("day"):
+            # The US feed can expose unadjusted day bars only under the qfq request parameter.
+            param = f"{code},day,,,540,qfq"
+            candidate = await self._get(self.client, ("stock-daily", symbol, "qfq"), url, {"param": param})
+            daily, actual = parse_daily(candidate, symbol, cutoff)
+            if actual != "raw":
+                return [], "raw", None, None
+        else:
+            daily, actual = parse_daily(payload, symbol, cutoff)
         for row in daily:
             row["time"] = row.pop("date")
         bars = valid_rows(daily, symbol)
