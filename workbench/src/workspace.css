@@ -30,7 +30,7 @@
 .mind-pin { position: relative; display: flex; align-items: center; }
 .mind-card {
   width: 166px; min-height: 72px; display: grid; gap: 4px; align-content: center; padding: 10px 11px;
-  text-align: start; border: 1px solid var(--lighter-border); border-radius: 7px; color: var(--ink); background: var(--panel);
+  text-align: start; border: 1px solid var(--lighter-border); border-radius: 0; color: var(--ink); background: var(--panel);
 }
 .mind-card strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; overflow-wrap: anywhere; }
 .mind-card small { color: var(--muted); font: 11px/1.5 var(--mono); text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
@@ -41,7 +41,7 @@
 .mind-node-kind { color: var(--accent); font-size: 11px; line-height: 1.4; }
 .mind-fold {
   position: relative; z-index: 1; display: grid; place-items: center; margin-inline-start: -1px; min-width: 28px;
-  min-height: 36px; border: 1px solid var(--lighter-border); border-radius: 0 5px 5px 0; background: var(--panel); color: var(--muted);
+  min-height: 36px; border: 1px solid var(--lighter-border); border-radius: 0; background: var(--panel); color: var(--muted);
 }
 .mind-fold svg.lucide { width: 14px; height: 14px; }
 .mind-children { padding-inline-start: 34px; }
@@ -69,7 +69,7 @@
 .paper-status:not(:empty) { margin-bottom: 10px; }
 .paper-status[data-error='true'] { color: var(--up); }
 .paper-wallets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(174px, 100%), 1fr)); gap: 10px; }
-.paper-wallet { background: var(--inset); border: 1px solid var(--border); border-radius: 8px; padding: 13px; }
+.paper-wallet { background: var(--inset); border: 1px solid var(--border); border-radius: 0; padding: 13px; }
 .paper-wallet header { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-bottom: 10px; }
 .paper-wallet h2 { font-size: 15px; }
 .paper-wallet header span { color: var(--accent); font: 11px var(--mono); }
@@ -80,11 +80,11 @@
 .paper-metrics dt { color: var(--muted); }
 .paper-metrics dd { margin: 0; }
 .paper-section-title { margin-block: 21px 8px; font-size: 17px; }
-.paper-empty { padding: 16px; border: 1px dashed var(--lighter-border); border-radius: 8px; color: var(--muted); font-size: 13px; }
+.paper-empty { padding: 16px; border: 1px dashed var(--lighter-border); border-radius: 0; color: var(--muted); font-size: 13px; }
 .paper-number { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .paper-number[data-sign='up'] { color: var(--up); }
 .paper-number[data-sign='down'] { color: var(--down); }
-.paper-table-scroll { overflow: auto; max-width: 100%; max-height: 390px; border: 1px solid var(--border); border-radius: 8px; }
+.paper-table-scroll { overflow: auto; max-width: 100%; max-height: 390px; border: 1px solid var(--border); border-radius: 0; }
 .paper-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 12px; text-align: start; white-space: nowrap; }
 .paper-table th, .paper-table td { padding: 10px; border-bottom: 1px solid var(--border); text-align: start; }
 .paper-table thead th { position: sticky; inset-block-start: 0; z-index: 2; background: var(--inset); color: var(--muted); font-weight: 500; }

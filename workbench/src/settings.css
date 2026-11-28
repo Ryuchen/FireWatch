@@ -20,15 +20,15 @@
 .archive-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 10px 20px; border-bottom: 1px solid var(--border); }
 .archive-filters label { display: grid; gap: 5px; min-width: 0; font-size: 13px; color: var(--muted); }
 .archive-filters select { min-width: 0; color: var(--ink); }
-.report-archive { margin: 4px 20px 12px; padding: 11px; border: 1px solid var(--border); border-radius: 7px; background: var(--inset); }
+.report-archive { margin: 4px 20px 12px; padding: 11px; border: 1px solid var(--border); border-radius: 0; background: var(--inset); }
 .report-archive-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .report-archive-heading h3 { font-size: 15px; }
 .report-archive-heading .button { min-height: 36px; }
 .archive-sector-tags, .archive-stock-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 0; margin: 9px 0 0; list-style: none; }
 .archive-sector-tags:empty, .archive-stock-actions:empty, #archive-status:empty { display: none; }
-.archive-stock-actions li { display: flex; align-items: center; min-width: 0; gap: 5px; padding: 4px; border: 1px solid var(--border); border-radius: 6px; }
+.archive-stock-actions li { display: flex; align-items: center; min-width: 0; gap: 5px; padding: 4px; border: 1px solid var(--border); border-radius: 0; }
 .archive-stock-actions .button { min-height: 32px; padding-inline: 7px; font-size: 12px; }
-.archive-tag, .archive-ticker { min-height: 32px; background: transparent; color: var(--accent); border: 1px solid var(--lighter-border); border-radius: 5px; padding: 4px 8px; overflow-wrap: anywhere; }
+.archive-tag, .archive-ticker { min-height: 32px; background: transparent; color: var(--accent); border: 1px solid var(--lighter-border); border-radius: 0; padding: 4px 8px; overflow-wrap: anywhere; }
 .archive-tag { background: var(--accent-dim); }
 .archive-ticker { font: 12px var(--mono); border-color: transparent; }
 .archive-tag:hover, .archive-ticker:hover { background: var(--hover); }

@@ -1,8 +1,8 @@
 import {averages, percent, price, quantity} from './market-state.js';
 
 const spans = [5, 10, 20];
-const accent = ['#e9aa70', '#b1c481', '#8ab8cc'];
-const colors = {grid: '#34362e', text: '#b1b2a3', up: '#f6a793', down: '#a6cea0'};
+const accent = ['#cbf76e', '#b5a6ff', '#7dbaff'];
+const colors = {grid: '#35445d', text: '#b7c4de', up: '#ff9d98', down: '#7ee2c1'};
 
 function label(time) {
   return time.length === 10 ? time : time.slice(0, 16).replace('T', ' ');

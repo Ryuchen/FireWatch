@@ -1,7 +1,7 @@
 import {clientId} from './tracking.js';
 import {displayTicker, normalizeTicker} from './state.js';
 import {runTime} from './research-state.js';
-import {currencies, markedPortfolio, tickerCurrency} from './paper-state.js';
+import {currencies, markedPortfolio, paperQuoteInput, tickerCurrency} from './paper-state.js';
 
 const $ = (id) => document.getElementById(id);
 const blank = () => ({wallets: [], positions: [], fills: [], next: null});
@@ -31,11 +31,8 @@ export function removeAccountData(owner) {
   return request(owner, '/account', {method: 'DELETE', body: {}});
 }
 
-export function paperSnapshot(owner) {
-  return request(owner);
-}
-
-export function createPaper({account, quotes, quotesEnabled, preferredName, el, button, renderIcons, resubscribe, openMind}) {
+export function createPaper({account, quotes, quotesEnabled, preferredName, el, button, renderIcons,
+  resubscribe, openStock, openMind, onSnapshot, onMutation}) {
   const fundDialog = $('paper-fund-dialog');
   const fundForm = $('paper-fund-form');
   const fillDialog = $('paper-fill-dialog');
@@ -44,7 +41,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
   const walletNodes = new Map();
   const positionNodes = new Map();
   let data = blank(), owner, read = 0, busy = false, holdingsCursor, historyRows;
-  let selectedCurrency, anchor, quoteStamp, quoteSymbol, lastAttempt;
+  let selectedCurrency, anchor, appliedQuote, quoteSymbol, lastAttempt, prefill;
 
   function announce(value, error = false) {
     $('paper-status').textContent = value;
@@ -112,7 +109,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     const row = el('tr');
     const name = el('th');
     name.scope = 'row';
-    const stock = button(preferredName(position.symbol), 'stock-graph-link', null, () => openMind('stock:' + position.symbol));
+    const stock = button(preferredName(position.symbol), 'stock-graph-link', null, () => openStock(position.symbol));
     name.append(stock, el('small', '', displayTicker(position.symbol) + ' · ' + position.currency));
     const price = el('td', 'paper-number');
     const value = el('td', 'paper-number');
@@ -131,7 +128,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     const time = el('th', 'paper-number', runTime(fill.filled_at));
     time.scope = 'row';
     const identity = el('td');
-    identity.append(button(displayTicker(fill.symbol), 'stock-graph-link', null, () => openMind('stock:' + fill.symbol)),
+    identity.append(button(displayTicker(fill.symbol), 'stock-graph-link', null, () => openStock(fill.symbol)),
       el('small', '', fill.currency));
     const price = el('td', 'paper-number', fill.price);
     price.append(el('small', '', fill.quote_as_of ? '快照 ' + runTime(fill.quote_as_of) : '手动价格'));
@@ -182,25 +179,30 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     } finally { control.disabled = false; }
   }
 
-  async function refresh() {
+  function publish(changed) {
+    if (changed) render();
+    onSnapshot(owner, data);
+  }
+
+  async function refresh({quiet = false} = {}) {
     const current = account();
     $('paper-account').textContent = `${current.name} · 虚拟资金与交易记录`;
     if (owner !== current.id) {
       owner = current.id;
       data = blank();
-      render();
+      publish(true);
     }
     const generation = ++read;
-    announce('');
+    if (!quiet) announce('');
     try {
       const next = await request(current.id);
-      if (generation !== read) return;
+      if (generation !== read || current.id !== account().id) return;
       const changed = JSON.stringify(data) !== JSON.stringify(next);
-      data = next;
-      if (changed) render();
+      if (changed) data = next;
+      publish(changed);
       resubscribe();
     } catch (error) {
-      if (generation === read) announce(error.message, true);
+      if (generation === read && current.id === account().id && !quiet) announce(error.message, true);
     }
   }
 
@@ -223,12 +225,21 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
       refs.weight.textContent = mark.weight == null ? '—' : (100 * mark.weight).toFixed(1) + '%';
     }
     if (fillDialog.open) {
-      const quote = quotes.get(quoteSymbol);
+      const quote = quotesEnabled() ? paperQuoteInput(quoteSymbol, quotes.get(quoteSymbol)) : null;
+      if (prefill && quote && !fillForm.elements.price.value) setQuote(quote);
       const text = !quoteSymbol ? '输入股票代码后可带入参考价格。' : !quotesEnabled() ? '报价通道未启用，可手动录入价格。'
-        : quote ? `${tickerCurrency(quoteSymbol)} · ${runTime(quote.as_of)}${quote.stale ? ' · 缓存' : ''}` : '暂无可用快照，可手动录入价格。';
+        : appliedQuote ? `已带入 ${tickerCurrency(quoteSymbol)} ${appliedQuote.price} · ${runTime(appliedQuote.at)} 上海时间${appliedQuote.stale ? ' · 缓存' : ''}`
+          : quote ? `可带入 ${tickerCurrency(quoteSymbol)} ${quote.price} · ${runTime(quote.at)} 上海时间${quote.stale ? ' · 缓存' : ''}`
+            : '暂无可用快照，可手动录入价格。';
       $('paper-quote-hint').textContent = text;
       $('paper-use-quote').disabled = !quote;
-      $('paper-fill-fund').hidden = !quoteSymbol || data.wallets.some(({currency}) => currency === tickerCurrency(quoteSymbol));
+      const currency = quoteSymbol && tickerCurrency(quoteSymbol);
+      const current = owner === account().id;
+      const wallet = currency && current ? data.wallets.find((item) => item.currency === currency) : null;
+      const position = currency && current ? data.positions.find((item) => item.symbol === quoteSymbol) : null;
+      $('paper-fill-fund').hidden = !currency || !current || Boolean(wallet);
+      $('paper-fill-position').textContent = currency && current
+        ? `持仓 ${whole.format(position?.quantity ?? 0)} 股 · ${wallet ? `虚拟现金 ${amount(wallet.cash)} ${currency}` : `待设置 ${currency} 模拟资金`}` : '';
     }
   }
 
@@ -240,13 +251,18 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     fundDialog.showModal();
   }
 
-  function openFill(symbol, node, side = 'buy') {
+  function openFill(symbol, node, side = 'buy', {fromStock = false} = {}) {
+    if (busy || fillDialog.open) return;
     fillForm.reset();
     fillForm.elements.symbol.value = symbol ? displayTicker(symbol) : '';
+    fillForm.elements.symbol.readOnly = fromStock;
+    fillForm.elements.symbol.autofocus = !fromStock;
+    fillForm.elements.quantity.autofocus = fromStock;
     fillForm.elements.side.value = side;
     anchor = node;
     quoteSymbol = symbol;
-    quoteStamp = undefined;
+    appliedQuote = undefined;
+    prefill = fromStock;
     lastAttempt = undefined;
     $('paper-fill-anchor').textContent = node ? `研究依据 · ${node.title}` : '';
     $('paper-fill-anchor').hidden = !node;
@@ -255,6 +271,13 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     fillDialog.showModal();
     resubscribe();
     updateQuotes();
+    if (owner !== account().id) refresh({quiet: true});
+  }
+
+  function setQuote(quote) {
+    fillForm.elements.price.value = quote.price;
+    appliedQuote = quote;
+    prefill = false;
   }
 
   function setSide() {
@@ -274,9 +297,10 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
       owner = target;
       data = next;
       dialog.close();
-      render();
+      publish(true);
       resubscribe();
       announce(message);
+      onMutation(message);
     } catch (error) {
       if (target === account().id) $(errorId).textContent = error.message;
     } finally {
@@ -303,7 +327,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     body.quantity = Number(body.quantity);
     body.fee ||= '0';
     if (anchor && symbol === quoteSymbol && normalizeTicker(anchor.symbol ?? '') === symbol) body.anchor = anchor.id;
-    if (quoteStamp) body.quote_as_of = quoteStamp;
+    if (appliedQuote) body.quote_as_of = appliedQuote.at;
     const signature = JSON.stringify(body);
     if (lastAttempt?.signature !== signature) lastAttempt = {signature, id: crypto.randomUUID()};
     body.request_id = lastAttempt.id;
@@ -311,23 +335,26 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
   });
   fillForm.elements.side.addEventListener('change', setSide);
   fillForm.elements.symbol.addEventListener('change', () => {
-    if (quoteStamp) fillForm.elements.price.value = '';
-    quoteStamp = undefined;
+    if (appliedQuote) fillForm.elements.price.value = '';
+    appliedQuote = undefined;
+    prefill = false;
     quoteSymbol = normalizeTicker(fillForm.elements.symbol.value);
     $('paper-fill-anchor').hidden = !anchor || normalizeTicker(anchor.symbol ?? '') !== quoteSymbol;
     resubscribe();
     updateQuotes();
   });
-  fillForm.elements.price.addEventListener('input', () => { quoteStamp = undefined; });
+  fillForm.elements.price.addEventListener('input', () => { appliedQuote = undefined; prefill = false; updateQuotes(); });
   $('paper-use-quote').addEventListener('click', () => {
-    const quote = quotes.get(quoteSymbol);
+    const quote = quotesEnabled() ? paperQuoteInput(quoteSymbol, quotes.get(quoteSymbol)) : null;
     if (!quote) return;
-    fillForm.elements.price.value = String(quote.price);
-    quoteStamp = quote.as_of;
+    setQuote(quote);
+    updateQuotes();
   });
   $('paper-fill-fund').addEventListener('click', () => { if (quoteSymbol) openFund(tickerCurrency(quoteSymbol)); });
-  fillDialog.addEventListener('close', () => { quoteSymbol = undefined; resubscribe(); });
+  fillDialog.addEventListener('close', () => { quoteSymbol = undefined; prefill = false; resubscribe(); });
   $('paper-trade').addEventListener('click', () => openFill());
 
-  return {refresh, openFill, updateQuotes, symbols: () => [...new Set([quoteSymbol, ...data.positions.map((item) => item.symbol)].filter(Boolean))]};
+  return {refresh, openFill, updateQuotes, tradeSymbol: () => quoteSymbol,
+    symbols: () => owner === account().id ? data.positions.map((item) => item.symbol) : [],
+    position: (symbol) => owner === account().id ? data.positions.find((item) => item.symbol === symbol) : null};
 }

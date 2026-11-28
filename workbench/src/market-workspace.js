@@ -1,7 +1,6 @@
 import {displayTicker, sectorNames} from './state.js';
 import {createMarketChart} from './market-chart.js';
 import {indices, indexNames, marketBreadth, marketStamp, number, percent, price, quantity, relatedStockReports, sign} from './market-state.js';
-import {paperSnapshot} from './paper.js';
 import {markedPortfolio} from './paper-state.js';
 import {researchRuns, runTime} from './research-state.js';
 import {createCompanyTabs} from './company-tabs.js';
@@ -55,9 +54,9 @@ function reportsList(el, button, runs, openReport) {
 }
 
 export function createMarketOverview({workspace, account, quotes, catalog, preferredName, el, button, openStock,
-  openReport, openPool, resubscribe}) {
+  openReport, openPool}) {
   const watchNodes = new Map(), indexNodes = new Map(), sectorNodes = new Map(), positionNodes = new Map();
-  let portfolio, portfolioOwner, generation = 0, watchKey, portfolioNodes = new Map();
+  let portfolio, portfolioOwner, watchKey, portfolioNodes = new Map();
   for (const [symbol, name] of indices) {
     const card = button('', 'market-index', null, () => openStock(symbol), '查看 ' + name);
     const value = el('strong', 'market-number', '—');
@@ -167,25 +166,22 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
     const runs = researchRuns(workspace.threads, owner.id, workspace.reportFiles).slice(0, 4);
     $('overview-reports').replaceChildren(runs.length ? reportsList(el, button, runs, openReport) : el('p', 'market-empty', '当前账户暂无研究报告。'));
     update();
-    const token = ++generation;
-    paperSnapshot(owner.id).then((snapshot) => {
-      if (generation !== token || account().id !== owner.id) return;
-      const current = portfolio?.positions.map(({symbol}) => symbol).join();
-      portfolio = snapshot;
-      renderPositions();
-      update();
-      if (current !== portfolio.positions.map(({symbol}) => symbol).join()) resubscribe();
-    }).catch(() => {
-      if (generation === token && account().id === owner.id) $('overview-paper').replaceChildren(el('p', 'market-empty', '暂时无法读取模拟持仓。'));
-    });
   }
 
-  return {refresh, update, symbols: () => [...indices.map(([symbol]) => symbol),
-    ...(portfolio?.positions.map(({symbol}) => symbol) ?? []), ...Object.values(catalog).flat().map(({symbol}) => symbol)]};
+  function setPortfolio(owner, snapshot) {
+    if (owner !== account().id || (owner === portfolioOwner && portfolio === snapshot)) return;
+    portfolioOwner = owner;
+    portfolio = snapshot;
+    renderPositions();
+    update();
+  }
+
+  return {refresh, update, setPortfolio, symbols: () => [...indices.map(([symbol]) => symbol),
+    ...Object.values(catalog).flat().map(({symbol}) => symbol)]};
 }
 
 export function createStockDetail({workspace, account, quotes, catalog, preferredName, el, button, renderIcons,
-  openReport, addWatch, openMind, openResearch}) {
+  openReport, addWatch, openMind, openResearch, openTrade, paperPosition}) {
   const chart = createMarketChart($('detail-canvas'), $('detail-point'), $('detail-chart-readout'));
   let symbol, period = 'day', data, chartLoad, disclosureLoad, books, metricNodes = new Map();
   const company = createCompanyTabs({el, button, table, load: fetchMarket, onDisclosures: showDisclosures});
@@ -238,6 +234,9 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     const watched = account().stocks.some((item) => item.symbol === symbol);
     $('detail-watch').disabled = watched;
     $('detail-watch').querySelector('span').textContent = watched ? '已在自选' : '加入自选';
+    const held = isIndex ? null : paperPosition(symbol);
+    const caption = held ? `模拟持仓 ${quantity(held.quantity)} 股` : '当前账户暂无模拟持仓';
+    if ($('detail-paper-position').textContent !== caption) $('detail-paper-position').textContent = caption;
   }
 
   function loadChart() {
@@ -330,7 +329,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     symbol = next;
     if (changed) period = 'day';
     const isIndex = indexNames.has(symbol);
-    $('detail-actions').hidden = $('detail-reports-section').hidden = isIndex;
+    $('detail-actions').hidden = $('detail-reports-section').hidden = $('detail-trade').hidden = isIndex;
     resetDisclosures();
     company.show(symbol, isIndex);
     book();
@@ -356,5 +355,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
   $('detail-watch').addEventListener('click', () => { if (symbol && addWatch(symbol)) update(); });
   $('detail-mind').addEventListener('click', () => openMind(symbol));
   $('detail-research').addEventListener('click', () => openResearch(symbol));
+  $('detail-paper-buy').addEventListener('click', () => openTrade(symbol, 'buy'));
+  $('detail-paper-sell').addEventListener('click', () => openTrade(symbol, 'sell'));
   return {show, update, current: () => symbol, leave() { chartLoad?.abort(); disclosureLoad?.abort(); company.leave(); }};
 }

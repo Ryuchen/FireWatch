@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildMindMap, mindScope} from '../src/mind-state.js';
-import {markedPortfolio} from '../src/paper-state.js';
+import {markedPortfolio, paperQuoteInput} from '../src/paper-state.js';
 
 test('uses account-scoped original runs, preserves branches, and keeps the real follow-up parent', () => {
   const stock = 'sz002815';
@@ -38,4 +38,14 @@ test('keeps currencies and same-exchange trading dates separate in paper valuati
     value: 18000, unrealized: 4000, daily: 1000});
   assert.equal(totals.get('CNY').daily, 5000);
   assert.equal(bySymbol.get('GOOGL').value, null);
+});
+
+test('autofills only a usable quote for the active security and preserves its provenance', () => {
+  const symbol = 'sz002815';
+  const quote = {symbol, source: 'tencent', currency: 'CNY', price: 16.79, as_of: '2026-11-27T07:00:00Z', stale: true};
+  assert.deepEqual(paperQuoteInput(symbol, quote), {price: '16.79', at: quote.as_of, stale: true});
+  assert.equal(paperQuoteInput('sz002463', quote), null);
+  assert.equal(paperQuoteInput(symbol, {...quote, currency: 'USD'}), null);
+  assert.equal(paperQuoteInput(symbol, {...quote, price: 16.78901}), null);
+  assert.equal(paperQuoteInput(symbol, {...quote, as_of: ''}), null);
 });

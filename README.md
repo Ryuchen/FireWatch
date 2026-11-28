@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-A local stock research workbench. A Three.js watchtower puts the Firewatcher character beside a market board. The Python backend collects Tencent Finance evidence and calculates technical indicators.
+A local stock research workbench with an 8-bit interface. The Python backend collects Tencent Finance evidence and calculates technical indicators.
 
 ## Start
 
@@ -17,7 +17,8 @@ Open the [local workbench](http://127.0.0.1:8765/). With the backend running, us
 
 ## Workbench
 
-- The watchtower reflects the research stages. Its market board reads the active account's watchlist, and the scene has a pause control.
+- The market watchtower brings research chat, evidence, indexes, watchlist and paper holdings together. Research shortcuts use the active watchlist, a sector sample, or held symbols. The pixel scene reflects the current research stage and can be paused.
+- Buy or sell in the paper ledger from an equity's quote page. The ticket prefills an available, timestamped quote and the overview shares the paper ledger's updated positions.
 - Research threads have a configurable scope, evidence links, streamed replies, cancellation and follow-ups. Accounts, threads and settings are stored in the browser for the site.
 - Tencent Finance provides quote snapshots, daily bars and mainland Chinese intraday bars. Configure each channel and the market-board push interval in Settings. Quote timestamps come from the provider.
 - The accounts and stock pool support per-account watchlists, sector recommendations based on same-session technical evidence, and trending stocks ranked by absolute percentage move. The four sector samples are PCB, chip packaging, Ascend and home improvement.

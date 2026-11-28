@@ -7,7 +7,7 @@
 .market-workspace-heading p, .stock-detail-quote p, .market-caption, .market-feedback, .market-empty { color: var(--muted); font-size: 13px; line-height: 1.55; }
 .market-workspace-heading p { margin-top: 5px; }
 .market-search { display: flex; align-items: center; gap: 6px; width: min(340px, 100%); }
-.market-search input { min-width: 0; flex: 1 1 auto; padding: 8px 10px; min-height: 38px; background: var(--inset); color: var(--ink); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+.market-search input { min-width: 0; flex: 1 1 auto; padding: 8px 10px; min-height: 38px; background: var(--inset); color: var(--ink); border: 1px solid var(--border); border-radius: 0; font: inherit; }
 .market-search input::placeholder { color: var(--muted); }
 .market-feedback:empty { display: none; }
 .market-feedback { color: var(--up); }
@@ -21,7 +21,7 @@
 .market-overview [data-sign='up'], .stock-detail [data-sign='up'] { color: var(--up); }
 .market-overview [data-sign='down'], .stock-detail [data-sign='down'] { color: var(--down); }
 .market-indices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.market-index, .overview-sector { display: grid; min-width: 0; gap: 6px; text-align: start; border: 1px solid var(--border); border-radius: 7px; background: var(--inset); padding: 11px; }
+.market-index, .overview-sector { display: grid; min-width: 0; gap: 6px; text-align: start; border: 1px solid var(--border); border-radius: 0; background: var(--inset); padding: 11px; }
 .market-index:hover, .overview-sector:hover { border-color: var(--lighter-border); background: var(--hover); }
 .market-index-name, .overview-sector > span { font-size: 13px; font-weight: 600; }
 .market-index strong { font-size: clamp(15px, 1.65vw, 24px); letter-spacing: -.04em; overflow-wrap: anywhere; }
@@ -32,10 +32,10 @@
 .overview-sectors { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .overview-sector { padding: 9px; }
 .overview-wallets { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 10px; }
-.overview-wallets > div { flex: 1 1 115px; min-width: 0; background: var(--inset); border: 1px solid var(--border); padding: 8px; border-radius: 6px; }
+.overview-wallets > div { flex: 1 1 115px; min-width: 0; background: var(--inset); border: 1px solid var(--border); padding: 8px; border-radius: 0; }
 .overview-wallets dt { color: var(--muted); font-size: 11px; }
 .overview-wallets dd { margin: 3px 0; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
-.market-table-scroll { overflow: auto; max-inline-size: 100%; max-block-size: min(46vh, 370px); border: 1px solid var(--border); border-radius: 7px; }
+.market-table-scroll { overflow: auto; max-inline-size: 100%; max-block-size: min(46vh, 370px); border: 1px solid var(--border); border-radius: 0; }
 .market-table { width: 100%; border-collapse: separate; border-spacing: 0; white-space: nowrap; text-align: start; font-size: 12px; }
 .market-table :is(td,th) { text-align: start; padding: 8px; border-bottom: 1px solid var(--border); }
 .market-table thead th { position: sticky; inset-block-start: 0; background: var(--inset); z-index: 2; color: var(--muted); }
@@ -62,7 +62,7 @@
 #detail-change { margin-top: 3px; font-family: var(--mono); }
 #detail-as-of { margin: 8px 0; }
 .detail-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
-.detail-metrics div { min-width: 0; background: var(--inset); border-radius: 6px; padding: 8px; }
+.detail-metrics div { min-width: 0; background: var(--inset); border-radius: 0; padding: 8px; }
 .detail-metrics dt { color: var(--muted); font-size: 11px; }
 .detail-metrics dd { margin: 4px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .detail-side-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -70,11 +70,11 @@
 .detail-columns { grid-template-columns: minmax(0, 2fr) minmax(275px, 1fr); }
 .detail-periods { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
 .detail-periods .button { padding-inline: 9px; min-height: 35px; font-size: 12px; }
-.detail-periods .button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent); border-color: #936d4a; }
+.detail-periods .button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
 .chart-adjust, .detail-chart-controls label { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
 .chart-adjust select, .detail-chart-controls select { color: var(--ink); }
 .detail-chart-readout { min-height: 18px; margin: 8px 0 5px; color: var(--muted); font: 11px/1.5 var(--mono); overflow-wrap: anywhere; }
-.detail-canvas { width: 100%; height: clamp(280px, 45vh, 450px); display: block; background: var(--inset); border: 1px solid var(--border); border-radius: 6px; }
+.detail-canvas { width: 100%; height: clamp(280px, 45vh, 450px); display: block; background: var(--inset); border: 1px solid var(--border); border-radius: 0; }
 .detail-chart-controls { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 7px; }
 .detail-chart-controls input { flex: 1; min-width: 100px; accent-color: var(--accent); }
 #detail-range-wrap { flex: 1 1 165px; }
@@ -101,11 +101,11 @@
 .company-news-list a { font-size: 14px; color: var(--ink); }
 .company-news-list a:hover { color: var(--accent); text-decoration: underline; }
 .company-news-list small { color: var(--muted); font-size: 12px; }
-.detail-flow-figure { background: var(--inset); border: 1px solid var(--border); border-radius: 7px; margin: 14px 0; padding: 12px; }
+.detail-flow-figure { background: var(--inset); border: 1px solid var(--border); border-radius: 0; margin: 14px 0; padding: 12px; }
 .detail-flow-figure figcaption { font-size: 12px; color: var(--muted); }
 .detail-flow-bars { display: flex; gap: 3px; block-size: 110px; margin-block: 8px; background: linear-gradient(to bottom, transparent calc(50% - .5px), var(--lighter-border) calc(50% - .5px) calc(50% + .5px), transparent calc(50% + .5px)); }
 .detail-flow-bars > span { position: relative; flex: 1; }
-.detail-flow-bars > span > span { position: absolute; inset-inline: 14%; border-radius: 2px; }
+.detail-flow-bars > span > span { position: absolute; inset-inline: 14%; border-radius: 0; }
 .detail-flow-bars [data-sign='up'] { inset-block-end: 50%; background: var(--up); }
 .detail-flow-bars [data-sign='down'] { inset-block-start: 50%; background: var(--down); }
 .detail-flow-axis { display: flex; justify-content: space-between; gap: 7px; font: 11px var(--mono); color: var(--muted); }

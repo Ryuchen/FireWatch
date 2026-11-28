@@ -16,14 +16,14 @@ async function request(path = '', method = 'GET', body, signal) {
   return payload;
 }
 
-export function createModelSettings(option) {
+export function createModelSettings(option, onActive) {
   const form = $('model-form');
   const fields = form.elements;
   const selector = fields.provider;
   const list = $('model-catalog');
   const discoverButton = $('model-discover');
   const saveButton = $('model-save');
-  let configuration, loading, discovery;
+  let configuration, loading, discovery, discoverOnLoad, discoveryPending = true;
 
   function announce(message, error = false) {
     $('model-feedback').textContent = message;
@@ -46,6 +46,7 @@ export function createModelSettings(option) {
   function activeLabel() {
     const current = configuration.providers.find(({id}) => id === configuration.active);
     $('model-active').textContent = current.model ? `当前使用 ${current.name} · ${current.model}` : `当前使用 ${current.name}`;
+    onActive(current);
   }
 
   function selectProvider(id, automatic = true) {
@@ -92,17 +93,29 @@ export function createModelSettings(option) {
     }
   }
 
-  async function refresh() {
-    if (configuration || loading) return;
+  async function refresh({automatic = true} = {}) {
+    if (configuration) {
+      if (automatic && discoveryPending) {
+        discoveryPending = false;
+        selectProvider(configuration.active);
+      }
+      return;
+    }
+    if (loading) {
+      discoverOnLoad ||= automatic;
+      return;
+    }
+    discoverOnLoad = automatic;
     loading = true;
     announce('正在读取模型配置…');
     try {
       configuration = await request();
       selector.replaceChildren(...configuration.providers.map((item) => option(item.id, item.name)));
       activeLabel();
-      selectProvider(configuration.active);
+      selectProvider(configuration.active, discoverOnLoad);
+      discoveryPending = !discoverOnLoad;
       selector.disabled = saveButton.disabled = false;
-    } catch (error) { announce(error.message, true); }
+    } catch (error) { announce(error.message, true); onActive(null); }
     finally { loading = false; }
   }
 

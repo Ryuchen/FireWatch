@@ -6,6 +6,14 @@ export function tickerCurrency(symbol) {
   return /^(sh|sz|bj)\d{6}$/.test(symbol) ? 'CNY' : symbol.endsWith('.HK') ? 'HKD' : 'USD';
 }
 
+export function paperQuoteInput(symbol, quote) {
+  if (!symbol || quote?.symbol !== symbol || quote.source !== 'tencent' || quote.currency !== tickerCurrency(symbol)) return null;
+  const {price, as_of: at} = quote;
+  if (!Number.isFinite(price) || price <= 0 || !at || !Number.isFinite(new Date(at).valueOf())) return null;
+  const text = String(Number(price.toFixed(4)));
+  return Number(text) === price && /^\d{1,10}(?:\.\d{1,4})?$/.test(text) ? {price: text, at, stale: Boolean(quote.stale)} : null;
+}
+
 export function markedPortfolio(positions, quotes) {
   const bySymbol = new Map();
   const groups = new Map();

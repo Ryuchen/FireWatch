@@ -26,7 +26,7 @@
 .report-panel { min-width: 0; padding: 19px 20px 23px; background: var(--inset); }
 .report-reading-layout { display: grid; gap: 16px; align-items: start; min-width: 0; }
 .report-prose { max-inline-size: min(75ch, 49ic); min-width: 0; }
-.report-outline, .report-source { border: 1px solid var(--border); border-radius: 7px; background: var(--panel); }
+.report-outline, .report-source { border: 1px solid var(--border); border-radius: 0; background: var(--panel); }
 .report-source { margin-block-start: 23px; }
 .report-outline summary, .report-source summary { cursor: pointer; min-height: 41px; align-content: center; color: var(--muted); font-size: 13px; padding-inline: 11px; }
 .report-outline summary::marker, .report-source summary::marker { color: var(--accent); }
@@ -34,9 +34,9 @@
 .report-outline ol { margin: 0; padding: 0; list-style: none; }
 .report-outline li[data-depth='1'] { margin-inline-start: 8px; }
 .report-outline li[data-depth='2'] { margin-inline-start: 16px; }
-.report-outline a { display: block; padding: 6px; color: var(--muted); border-radius: 4px; text-decoration: none; overflow-wrap: anywhere; font-size: 12px; line-height: 1.45; }
+.report-outline a { display: block; padding: 6px; color: var(--muted); border-radius: 0; text-decoration: none; overflow-wrap: anywhere; font-size: 12px; line-height: 1.45; }
 .report-outline a:hover, .report-outline a:focus-visible { color: var(--ink); background: var(--hover); }
-.report-source pre { margin: 0; border-top: 1px solid var(--border); border-radius: 0 0 7px 7px; }
+.report-source pre { margin: 0; border-top: 1px solid var(--border); border-radius: 0; }
 .research-article > .research-candidates, .research-article > .research-journal { padding-block: 19px; border-top: 0; }
 .research-journal-heading h3 { font-size: 17px; }
 .markdown-content { color: var(--ink); white-space: normal; line-height: 1.75; font-size: 15px; overflow-wrap: anywhere; min-inline-size: 0; }
@@ -59,9 +59,9 @@
 .markdown-content blockquote { margin-inline: 0; padding: .22em .9em; border-inline-start: 2px solid var(--accent); background: var(--panel); color: var(--muted); }
 .markdown-content hr { border: 0; border-top: 1px solid var(--border); margin-block: 1.4em; }
 .markdown-content code, .report-source code { font-family: var(--mono); font-size: .88em; }
-.markdown-content :not(pre) > code { padding: .13em .25em; border-radius: 4px; background: var(--hover); }
+.markdown-content :not(pre) > code { padding: .13em .25em; border-radius: 0; background: var(--hover); }
 .markdown-content pre, .report-source pre { max-width: 100%; max-height: 370px; padding: 12px; overflow: auto; background: var(--canvas); font: 13px/1.65 var(--mono); white-space: pre; }
-.markdown-table { max-inline-size: 100%; max-block-size: min(53vh, 480px); overflow: auto; border: 1px solid var(--border); border-radius: 6px; margin-block: 1em; }
+.markdown-table { max-inline-size: 100%; max-block-size: min(53vh, 480px); overflow: auto; border: 1px solid var(--border); border-radius: 0; margin-block: 1em; }
 .markdown-table table { width: 100%; border-collapse: separate; border-spacing: 0; line-height: 1.5; font-size: .9em; }
 .markdown-table :is(th,td) { min-inline-size: 72px; padding: 8px 11px; text-align: start; border-block-end: 1px solid var(--border); }
 .markdown-table :is(th,td) + :is(th,td) { border-inline-start: 1px solid var(--border); }
