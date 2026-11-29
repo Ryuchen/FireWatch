@@ -54,9 +54,8 @@ test('archives a Markdown report across sectors and stocks without duplicating i
   const archive = archiveForReport(report, account.stocks, catalog);
   assert.deepEqual(archive, {sectors: ['PCB', '算力服务器'], symbols: ['sz002815', '0700.HK', 'AAPL']});
   const graph = buildMindMap(account, [], catalog, [{...report, archive}]);
-  assert.equal(graph.nodes.get('run:one').parent, 'sector:PCB');
-  assert.deepEqual(graph.sectorReports.get('算力服务器'), ['run:one']);
-  assert.deepEqual(graph.related.get('AAPL'), ['run:one']);
+  assert.deepEqual(graph.neighbors.get('run:one').map(n => n.id).sort(),
+    ['sector:PCB', 'sector:算力服务器', 'stock:0700.HK', 'stock:AAPL', 'stock:sz002815']);
   assert.equal(graph.nodes.get('run:one').run.turn.content, report.content);
   assert.deepEqual(archiveDraft('半导体封测, 封测', '0700.HK，错误'), {
     sectors: ['封测'], symbols: ['0700.HK'], invalid: ['错误'], invalidSectors: [],

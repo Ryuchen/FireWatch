@@ -23,6 +23,9 @@ class CatalogStorageTests(unittest.TestCase):
         self.store.replace_members("us-tech", [{"code": "usAAPL.OQ", "name": "苹果"}], "US", "美股科技股")
         self.assertEqual(self.store.status()["markets"], {"CN": 1, "HK": 1, "US": 1, "JP": 0, "KR": 0, "SG": 0})
         cn = self.store.securities("CN", "pt02GN2091", "688371.SH", 0, 30, "GP-A-KCB")["rows"][0]
+        self.assertEqual(self.store.securities("CN", "", "688371.SH", 0, 30, concept="封装")["total"], 1)
+        self.assertEqual(self.store.securities("CN", "", "", 0, 30, concept="江苏")["total"], 0)
+        self.assertEqual(self.store.securities("HK", "", "", 0, 30, concept="封装")["total"], 0)
         self.assertEqual(cn["boards"][0]["name"], "先进封装")
         self.assertEqual(cn["profile"], {"market": [], "hy": ["电子"], "hy2": ["电子材料"], "dy": ["江苏"]})
         self.assertEqual(self.store.boards("", "", "", 0, 30)["total"], 1)

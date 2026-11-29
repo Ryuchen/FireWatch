@@ -8,4 +8,3 @@
 #reports-results li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 4px; border-block-end: 1px solid var(--border); }
 #reports-results a { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; text-underline-offset: 3px; }
 #reports-results small { display: block; margin-top: 5px; color: var(--muted); }
-#reports-cite { background: transparent; border: 0; color: var(--accent); font-size: 12px; padding: 4px; }

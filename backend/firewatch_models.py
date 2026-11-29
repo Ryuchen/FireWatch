@@ -192,7 +192,7 @@ async def list_models(client, config):
                    and row[field].strip() and len(row[field]) <= 200 and not re.search(r"[\x00-\x1f\x7f]", row[field])})
 
 
-async def stream_model(client, config, instructions, content):
+async def stream_model(client, config, instructions, content, *, ranked_review=False):
     if config.provider == "openai":
         path = "/responses"
         payload = {"model": config.model, "stream": True, "store": False, "instructions": instructions,
@@ -201,6 +201,8 @@ async def stream_model(client, config, instructions, content):
         path = "/api/chat" if config.provider == "ollama" else "/chat/completions"
         payload = {"model": config.model, "stream": True,
                    "messages": [{"role": "system", "content": instructions}, {"role": "user", "content": content}]}
+        if ranked_review and preset_id(config.provider) == "custom":
+            payload["max_tokens"] = 1200
         if config.provider == "ollama":
             payload["options"] = {"num_predict": 2200}
 
@@ -251,6 +253,21 @@ async def save_settings(request: Request):
         raise HTTPException(422, str(exc)) from exc
     except OSError as exc:
         raise HTTPException(500, "无法保存本机模型配置") from exc
+    return settings.public()
+
+
+@router.put("/active/{provider}")
+async def activate_connection(provider: str, request: Request):
+    settings = local_settings(request)
+    if provider not in PRESETS and provider not in settings.profiles:
+        raise HTTPException(404, "模型连接不存在")
+    profile = settings.profile(provider)
+    if provider != "rules" and not profile.model:
+        raise HTTPException(422, "请先在设置中保存模型")
+    try:
+        settings.save(profile)
+    except OSError as exc:
+        raise HTTPException(500, "无法保存当前模型连接") from exc
     return settings.public()
 
 

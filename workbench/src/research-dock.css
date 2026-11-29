@@ -79,41 +79,29 @@
   padding: 10px 13px 12px;
   border-top: 1px solid var(--border);
 }
-/* The range and skill share the available width. Icon actions occupy one square. */
-.composer-area {
-  --composer-control-size: 44px;
-  --composer-gap: 8px;
-}
+/* Small desktop toolbar. Scope and model yield space before the action buttons. */
 .research-dock .composer-controls {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) var(--composer-control-size);
-  align-items: stretch;
-  gap: var(--composer-gap);
-  padding: var(--composer-gap);
+  --composer-control-size: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
 }
 .research-dock .composer-actions { display: contents; }
-.composer-area .scope-control select { width: 100%; }
-.composer-controls .skill-toggle { min-inline-size: 0; }
-.composer-controls .skill-toggle span {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.composer-controls :is(.model-control, .scope-control) { display: flex; flex: 1 1 76px; min-width: 0; }
+.composer-controls :is(.model-control, .scope-control) select {
+  width: 100%; min-block-size: var(--composer-control-size); block-size: var(--composer-control-size);
+  padding-inline: 6px; gap: 4px; font-size: 11px;
 }
-.composer-area :is(.composer-controls .button, .composer-controls .icon-button, .scope-control select, .suggestion, .dataset-control .button) {
-  min-block-size: var(--composer-control-size);
-  line-height: 1.4;
+.composer-controls :is(.icon-button, .button) {
+  flex: none; min-inline-size: var(--composer-control-size); block-size: var(--composer-control-size);
+  min-block-size: var(--composer-control-size); padding: 0 5px; font-size: 11px; gap: 3px;
 }
-.composer-controls .icon-button { inline-size: var(--composer-control-size); padding: 0; }
-.composer-controls:has(#plan-open:not([hidden])) .scope-control { grid-column: 1 / -1; }
+.composer-controls .icon-button { inline-size: var(--composer-control-size); }
+.composer-controls .skill-toggle span { max-inline-size: 6em; overflow: hidden; text-overflow: ellipsis; }
 .composer-controls:has(#stop:not([hidden])) #send { display: none; }
-.composer-area .suggestions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--composer-gap);
-  margin-block-start: var(--composer-gap);
-}
-.composer-area .suggestion { justify-content: center; text-align: center; }
-.composer-area .suggestion svg { flex-shrink: 0; }
+.composer-controls .icon-button svg { width: 15px; height: 15px; }
 
 .font-credit { padding: 12px clamp(14px, 3vw, 26px); border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
 .font-credit a { text-underline-offset: 3px; }
@@ -121,7 +109,7 @@
 @media (min-width: 681px) {
   dialog.research-tool {
     position: fixed;
-    inset: 16px max(16px, calc((100vw - 1880px) / 2)) auto auto;
+    inset: 16px auto auto max(16px, calc((100vw - 1880px) / 2));
     width: clamp(340px, 42vw, 500px);
     margin: 0;
   }
@@ -139,10 +127,6 @@
 #chart-context-summary { overflow-wrap: anywhere; }
 #chart-context-details summary { cursor: pointer; color: var(--accent); }
 #chart-context-items { max-block-size: 9rem; overflow: auto; margin: 5px 0 0; padding-inline-start: 17px; color: var(--muted); font: 11px/1.65 var(--typeface); }
-.dock-runtime { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-.dock-runtime .button { display: grid; justify-content: stretch; gap: 2px; min-width: 0; min-height: 42px; padding: 5px 8px; text-align: start; }
-.dock-runtime span { color: var(--muted); font-size: 11px; }
-.dock-runtime strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .page-context-draft { align-items: start; }
 .page-context-draft .dataset-label { flex: 1 1 205px; min-inline-size: 0; }
 .page-context-draft strong, .page-context-draft details { font-size: 12px; }
@@ -154,3 +138,8 @@
 .conversation .turn[data-role="assistant"] { width: 94%; margin-inline-end: auto; border: 1px solid var(--border); border-end-start-radius: 4px; background: var(--inset); }
 .conversation .turn[data-located="true"] { border-inline-start: 3px solid var(--accent); }
 .conversation .turn header { margin-block-end: 8px; }
+
+.turn-secondary { min-width: 0; align-self: start; }
+.turn-secondary summary { color: var(--muted); font-size: 12px; padding: 8px 4px; cursor: pointer; }
+.turn-secondary[open] { flex-basis: 100%; }
+.turn-secondary .button { margin: 0 4px 4px 0; }

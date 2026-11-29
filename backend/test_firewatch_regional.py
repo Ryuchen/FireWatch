@@ -4,7 +4,7 @@ import unittest
 
 from openpyxl import Workbook
 
-from firewatch_regional import closed_rows, jpx_records, krx_records, regional_result, sgx_records
+from firewatch_regional import closed_rows, jpx_records, krx_records, regional_quote, regional_result, sgx_records
 from firewatch_sources import market_for, normalize, parse_tencent
 from firewatch_universe import scope
 
@@ -48,6 +48,18 @@ class RegionalMarketsTests(unittest.TestCase):
     def test_research_scope_does_not_mistake_korean_codes_for_a_shares(self):
         symbols, *_ = scope("比较 7203.T、005930.KS 和 D05.SI", [], lambda _: None)
         self.assertEqual(symbols, ["7203.T", "005930.KS", "D05.SI"])
+
+    def test_single_session_index_snapshot_without_currency(self):
+        stamp = int(datetime(2020, 11, 27, 5, tzinfo=timezone.utc).timestamp())
+        result = {"meta": {"symbol": "^NKVI.OS", "regularMarketPrice": 29, "regularMarketTime": stamp,
+                           "chartPreviousClose": 31}, "timestamp": [stamp],
+                  "indicators": {"quote": [{"open": [32], "high": [33], "low": [28], "close": [29], "volume": [0]}]}}
+        payload = {"chart": {"result": [result]}}
+        quote = regional_quote(payload, "NKVI.JP")
+        self.assertEqual((quote["previous_close"], quote["high"], quote["currency"]), (31, 33, "JPY"))
+        result["meta"]["chartPreviousClose"] = float("nan")
+        with self.assertRaises(ValueError):
+            regional_quote(payload, "NKVI.JP")
 
     def test_regional_history_rejects_wrong_symbol_and_incomplete_session(self):
         stamps = [int(datetime(2026, 11, day, 1, tzinfo=timezone.utc).timestamp()) for day in (26, 27)]

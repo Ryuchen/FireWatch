@@ -1,7 +1,7 @@
 name: Institutional research index
 on:
   push:
-    branches: [master]
+    branches: [main]
     paths: ['scripts/sync_research_index.py', '.github/workflows/research-index.yml']
   schedule:
     - cron: '17 2,14 * * *'
@@ -16,13 +16,13 @@ concurrency:
 
 jobs:
   collect:
-    if: github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: master
+          ref: main
       - name: Collect official publication metadata
         id: collect
         continue-on-error: true
@@ -34,8 +34,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git commit -m 'Refresh institutional research index'
-          git pull --rebase origin master
-          git push origin HEAD:master
+          git pull --rebase origin main
+          git push origin HEAD:main
       - name: Flag unavailable sources
         if: steps.collect.outcome == 'failure'
         run: exit 1

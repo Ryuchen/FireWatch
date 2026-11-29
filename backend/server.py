@@ -242,7 +242,7 @@ async def ticks(ws: WebSocket):
             if not isinstance(msg, dict) or msg.get("type") != "subscribe":
                 continue
             symbols = msg.get("symbols")
-            if not isinstance(symbols, list) or len(symbols) > 64:
+            if not isinstance(symbols, list) or len(symbols) > 120:
                 continue
             try:
                 requested = DataSources.parse(msg.get("sources"))

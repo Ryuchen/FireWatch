@@ -1,3 +1,4 @@
+import {marketCurrency, marketRows, selectedMarket, inMarket} from './market-scope.js';
 import {clientId} from './tracking.js';
 import {displayTicker, normalizeTicker} from './state.js';
 import {runTime} from './research-state.js';
@@ -40,7 +41,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
   const holder = $('paper-content');
   const walletNodes = new Map();
   const positionNodes = new Map();
-  let data = blank(), owner, read = 0, busy = false, holdingsCursor, historyRows;
+  let data = blank(), owner, lastMarket, read = 0, busy = false, holdingsCursor, historyRows;
   let selectedCurrency, anchor, appliedQuote, quoteSymbol, lastAttempt, prefill;
   let linkedRequest;
 
@@ -153,18 +154,18 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     walletNodes.clear();
     positionNodes.clear();
     const wallets = el('div', 'paper-wallets');
-    for (const currency of Object.keys(currencies)) wallets.append(walletTile(currency, data.wallets.find((wallet) => wallet.currency === currency)));
+    wallets.append(walletTile(marketCurrency(), data.wallets.find((wallet) => wallet.currency === marketCurrency())));
     const positions = table('模拟持仓', ['标的', '股数', '均价', '行情快照', '市值', '浮动盈亏', '市值权重', '操作']);
     const history = table('模拟成交记录', ['成交时间', '标的', '方向', '股数', '单价', '费用', '已实现盈亏', '研究依据']);
-    positions.rows.replaceChildren(...data.positions.map(positionRow));
-    history.rows.replaceChildren(...data.fills.map(fillRow));
+    positions.rows.replaceChildren(...marketRows(data.positions).map(positionRow));
+    history.rows.replaceChildren(...marketRows(data.fills).map(fillRow));
     historyRows = history.rows;
     holdingsCursor = data.next;
     const more = button('加载较早成交', 'button', null, () => loadMore(more));
     more.hidden = !holdingsCursor;
-    holder.replaceChildren(wallets, el('h2', 'paper-section-title', '模拟持仓'), data.positions.length ? positions.wrapper :
+    holder.replaceChildren(wallets, el('h2', 'paper-section-title', '模拟持仓'), positions.rows.children.length ? positions.wrapper :
       el('p', 'paper-empty', '暂无模拟持仓。'), el('h2', 'paper-section-title', '成交记录'),
-      data.fills.length ? history.wrapper : el('p', 'paper-empty', '暂无模拟成交。'), more);
+      history.rows.children.length || holdingsCursor ? history.wrapper : el('p', 'paper-empty', '暂无模拟成交。'), more);
     updateQuotes();
     renderIcons();
   }
@@ -177,7 +178,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
       const next = await request(target, '/fills', {before: holdingsCursor});
       if (owner !== target || read !== generation) return;
       holdingsCursor = next.next;
-      historyRows.append(...next.fills.map(fillRow));
+      historyRows.append(...marketRows(next.fills).map(fillRow));
       control.hidden = !holdingsCursor;
       announce(`已加载 ${next.fills.length} 笔成交。`);
     } catch (error) {
@@ -226,6 +227,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
       data = blank();
       publish(true);
     }
+    if (lastMarket !== selectedMarket) { lastMarket = selectedMarket; render(); }
     const generation = ++read;
     if (!quiet) announce('');
     try {
@@ -352,6 +354,7 @@ export function createPaper({account, quotes, quotesEnabled, preferredName, el, 
     event.preventDefault();
     const body = Object.fromEntries(new FormData(fillForm));
     const symbol = normalizeTicker(body.symbol);
+    if (symbol && !inMarket(symbol)) { $('paper-fill-error').textContent = '请先选择该证券所属市场。'; return; }
     if (!symbol) {
       $('paper-fill-error').textContent = '请输入有效的股票代码。';
       fillForm.elements.symbol.focus();

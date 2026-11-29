@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import defaultdict
-from datetime import time
+from datetime import date, time
 from decimal import Decimal
 import json
 import logging
@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from firewatch_models import model_client, stream_model
 from firewatch_paper import cents
-from firewatch_sources import CN, cnkey, market_currency, normalize, now
+from firewatch_sources import CN, MARKETS, MARKET_TIMEZONES, market_for, market_currency, normalize, now
 from firewatch_station_history import OPEN, read_times
 from firewatch_tracking import body_for, local_client
 from firewatch_universe import BASKETS
@@ -205,10 +205,10 @@ async def model_readout(config, kind, watch, boards, report, agent_prompt=""):
     return {"status": "done", "name": config.model, "text": text} if text else {"status": "unavailable"}
 
 
-def plan_conditions(report, metrics, target):
+def plan_conditions(report, metrics, target, market="CN"):
     result = []
     for row in report["observations"]:
-        if not row["aligned"] or not cnkey(row["symbol"]) or row["date"] >= target:
+        if not row["aligned"] or market_for(row["symbol"]) != market or row["date"] >= target:
             continue
         meta = metrics[row["symbol"]]
         for code, field in (("upper", "range_high"), ("lower", "range_low"), ("volume", "volume_threshold")):
@@ -234,11 +234,16 @@ def compare_plan(plan, metrics, target):
     return {"status": "matched", "plan_id": plan["id"], "plan_time": plan["generated_at"], "checks": checks}
 
 
-async def build_brief(state, client, account, scope, at, *, day=None, origin="manual", inference=None):
+async def build_brief(state, client, account, scope, at, *, day=None, origin="manual", inference=None, market=None):
     kind, boards, watch, daily, model = scope
 
     store = state.paper
     paper = store.snapshot(client, account)
+    if market:
+        watch = [symbol for symbol in watch if market_for(symbol) == market]
+        boards = boards if market == "CN" else []
+        paper = {**paper, "wallets": [row for row in paper["wallets"] if row["currency"] == MARKETS[market][1]],
+                 **{key: [row for row in paper[key] if market_for(row["symbol"]) == market] for key in ("positions", "fills")}}
     positions = [row["symbol"] for row in paper["positions"]]
     universe = list(dict.fromkeys([*positions[:MAX_HOLDINGS_FETCH], *watch, *(symbol for board in boards for symbol in BASKETS[board])]))
     async def read(symbol):
@@ -249,7 +254,8 @@ async def build_brief(state, client, account, scope, at, *, day=None, origin="ma
         return market_metrics(rows, source) if adjustment == "raw" else {}
 
     history = state.station_history
-    anchor = BENCHMARKS["CNY"]
+    currency = MARKETS[market or "CN"][1]
+    anchor = BENCHMARKS[currency]
     metrics = {anchor: await read(anchor)} if daily else {}
     if day is None and kind == "pre":
         due = history.calendar.upcoming(at, OPEN)
@@ -263,9 +269,9 @@ async def build_brief(state, client, account, scope, at, *, day=None, origin="ma
         recorded_day = metrics.get(anchor, {}).get("date")
         if not recorded_day or (kind == "pre" and recorded_day >= day) or (kind == "post" and recorded_day != day):
             return None
-    plan = history.pre_plan(client, account, day) if kind == "post" else None
+    plan = history.pre_plan(client, account, day, market or "CN") if kind == "post" else None
     planned = [row["symbol"] for row in plan.get("conditions", [])] if plan else []
-    currencies = {"CNY", *map(market_currency, [*positions, *universe, *planned])}
+    currencies = {currency, *map(market_currency, [*positions, *universe, *planned])}
     symbols = list(dict.fromkeys([*universe, *planned, *(BENCHMARKS[key] for key in BENCHMARKS if key in currencies)]))
     rest = [symbol for symbol in symbols if symbol not in metrics]
     if daily:
@@ -273,9 +279,9 @@ async def build_brief(state, client, account, scope, at, *, day=None, origin="ma
     references = session_references(metrics, sorted(currencies))
     last_fills = store.latest_fills(client, account, symbols)
     report = compile_report(kind, boards, watch, paper, metrics, references, last_fills, universe, at)
-    report.update(daily_enabled=daily, session_day=day, origin=origin)
+    report.update(market=market or "CN", daily_enabled=daily, session_day=day, origin=origin)
     if kind == "pre":
-        report["conditions"] = plan_conditions(report, metrics, day) if day else []
+        report["conditions"] = plan_conditions(report, metrics, day, market or "CN") if day else []
     else:
         report["comparison"] = compare_plan(plan, metrics, day)
         for check in report["comparison"]["checks"]:
@@ -301,7 +307,7 @@ async def run_due_station(state, at):
     try:
         scope = read_scope({**config, "kind": kind, "model": False})
         result = await asyncio.wait_for(build_brief(state, client, account, scope, at,
-                                                   day=day, origin="scheduled"), timeout=70)
+                                                   day=day, origin="scheduled", market="CN"), timeout=70)
     except asyncio.CancelledError:
         store.finish(keys, attempt, now())
         raise
@@ -337,16 +343,28 @@ async def generate_brief(request: Request, account: str):
         if body.get("expected_runtime") is not None and body["expected_runtime"] != config.route(snapshot[0]):
             raise HTTPException(409, "Agent 或模型连接已更新。请核对当前连接后重试。")
         inference = (config, snapshot)
-    report = await build_brief(state, client, account, scope, now(), inference=inference)
+    market = body.get("market")
+    if market is not None and (not isinstance(market, str) or market not in MARKETS):
+        raise HTTPException(422, "未知证券市场")
+    day = None
+    if market and market != "CN" and scope[0] == "pre":
+        try:
+            target = date.fromisoformat(body.get("plan_day", ""))
+            if target.weekday() >= 5 or target < now().astimezone(MARKET_TIMEZONES[market]).date():
+                raise ValueError
+            day = target.isoformat()
+        except (ValueError, TypeError):
+            raise HTTPException(422, "请选择该市场当前或未来的交易日")
+    report = await build_brief(state, client, account, scope, now(), inference=inference, market=market, day=day)
     return {"id": state.station_history.save_report(client, account, report), **report}
 
 
 @router.get("/briefs")
-async def brief_history(request: Request, account: str, before: int | None = None):
+async def brief_history(request: Request, account: str, before: int | None = None, market: str | None = None):
     client = local_client(request, account, "观测台")
     if before is not None and not 0 < before < 2 ** 63:
         raise HTTPException(422, "报告游标无效")
-    return request.app.state.station_history.list_reports(client, account, before)
+    return request.app.state.station_history.list_reports(client, account, before, market)
 
 
 @router.get("/briefs/{report_id}")

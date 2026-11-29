@@ -4,10 +4,14 @@ import {markets} from './state.js';
 
 export const indices = Object.freeze([
   ['sh000001', '上证指数'], ['sz399001', '深证成指'], ['sz399006', '创业板指'],
-  ['sh000300', '沪深 300'], ['HSI.HK', '恒生指数'], ['IXIC', '纳斯达克'],
-  ['N225.JP', '日经 225'], ['KOSPI.KR', '韩国 KOSPI'], ['STI.SG', '新加坡海峡时报'],
+  ['sh000300', '沪深 300'], ['sh000688', '科创 50'], ['sz399107', '深证 A 指'],
+  ['HSI.HK', '恒生指数'], ['HSCEI.HK', '恒生国企指数'], ['HSTECH.HK', '恒生科技指数'],
+  ['IXIC', '纳斯达克综合'], ['INX', '标普 500'], ['DJI', '道琼斯工业平均'],
+  ['N225.JP', '日经 225'], ['NKVI.JP', '日经波动率指数'],
+  ['KOSPI.KR', '韩国综合指数'], ['KOSPI200.KR', 'KOSPI 200'], ['KOSDAQ.KR', 'KOSDAQ 综合'],
+  ['STI.SG', '海峡时报指数'], ['FSTM.SG', '富时新加坡中盘'], ['SGDOW.SG', '道琼斯新加坡'],
 ]);
-export const indexNames = new Map([...indices, ['sh000688', '科创 50'], ['sz399107', '深证 A 指']]);
+export const indexNames = new Map(indices);
 const clocks = Object.fromEntries(Object.values(markets)
   .map(([, code, timeZone]) => [code, new Intl.DateTimeFormat('sv-SE', {dateStyle: 'short', timeStyle: 'short', timeZone})]));
 const decimals = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});

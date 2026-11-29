@@ -75,6 +75,46 @@ class BringYourOwnTests(unittest.TestCase):
         self.assertNotIn("fixture-key", json.dumps(payload))
         self.assertEqual(json.loads(payload["messages"][-1]["content"])["page_context"], context)
 
+    def test_ranked_review_delivers_all_ten_pairs_in_order_with_point_in_time_financials(self):
+        symbols = [f"sh60000{i}" for i in reversed(range(10))]
+        rows = [{"symbol": symbol, "date": "2026-11-27", "summary": f"收盘 {i + 10}"}
+                for i, symbol in enumerate(symbols)]
+        context = {"kind": "ranked", "title": "筛选结果", "text": "按量比排序", "symbols": symbols, "rows": rows}
+        received = []
+
+        def inbound(request):
+            received.append(json.loads(json.loads(request.content)["messages"][-1]["content"]))
+            return httpx.Response(200, text='data: {"choices":[{"delta":{"content":"复核完成"}}]}\n\ndata: [DONE]\n')
+
+        async def filings(symbol, cutoff):
+            self.assertEqual(cutoff.isoformat(), "2026-11-27")
+            if symbol == symbols[2]:
+                raise ValueError("missing provider response")
+            return [{"date": "2026-09-30", "published": day, "profit_yoy": pct, "kind": "三季报"}
+                    for day, pct in [("2026-11-28", 99), ("2026-10-30", int(symbol[-1]))]]
+
+        with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:"}), TestClient(app, base_url="http://localhost") as client, \
+                patch.object(app.state.market_research.company, "financials", filings), \
+                patch("firewatch_chat.model_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(inbound))):
+            client.put("/api/model-settings", json={"provider": "custom", "base_url": "https://example.invalid/v1",
+                                                    "model": "fixture", "api_key": "fixture"})
+            with client.websocket_connect("/ws/chat") as socket:
+                request = {"type": "ask", "message": "复核", "symbols": symbols, "events": True, "page_context": context}
+                socket.send_json({**request, "page_context": {**context, "rows": rows[::-1]}})
+                self.assertEqual(socket.receive_json()["type"], "error")
+                socket.send_json(request)
+                while (frame := socket.receive_json())["type"] not in {"error", "done"}:
+                    pass
+                self.assertEqual(frame["type"], "done", frame)
+        self.assertEqual(len(received), 1)
+        evidence = received[0]["evidence"]
+        items = [dict(zip(evidence["columns"], row, strict=True)) for row in evidence["rows"]]
+        self.assertEqual([(r["顺序"], r["代码"], r["行情摘要"]) for r in items],
+                         [(i, r["symbol"], r["summary"]) for i, r in enumerate(rows, 1)])
+        self.assertIsNone(items[2]["报告期"])
+        self.assertEqual([r["净利润同比(%)"] for r in items if r["报告期"]],
+                         [int(symbol[-1]) for symbol in symbols if symbol != symbols[2]])
+
     def test_station_rejects_changed_endpoint_before_building_report(self):
         with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:"}), patch("firewatch_station.build_brief") as build, \
                 TestClient(app, base_url="http://localhost") as client:

@@ -1,3 +1,4 @@
+import {inMarket, marketRows, selectedMarket} from './market-scope.js';
 import {displayTicker, marketFor, markets, normalizeTicker} from './state.js';
 import {runTime} from './research-state.js';
 import {replaceSelectOptions} from './select-control.js';
@@ -21,7 +22,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
   const catalog = $('universe-view'), portfolio = $('portfolio-view');
   const selected = new Map(), quoteCells = new Map();
   let active, owner, mode = 'securities', board, offset = 0, search, requestId = 0, refreshId = 0, statusRequest, detailId = 0, pending = false;
-  let lastCoverage, displayed;
+  let lastCoverage, displayed, previousMarket;
   const researchButton = $('universe-research');
   researchButton.addEventListener('click', () => { if (displayed) researchCatalog(displayed); });
   const groups = () => account().portfolios ?? [];
@@ -40,6 +41,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
 
   function addToGroup(stock, group, feedback) {
     if (!group) return;
+    if (!inMarket(stock.symbol)) { feedback.textContent = '请先选择该证券所属市场。'; return; }
     if (group.stocks.some(({symbol}) => symbol === stock.symbol)) {
       feedback.textContent = '这只证券已在组合中。';
       return;
@@ -75,13 +77,13 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     syncGroupSelectors();
     const group = current();
     $('portfolio-controls').hidden = !group;
-    $('portfolio-research').disabled = !group?.stocks.length;
+    $('portfolio-research').disabled = !(group && marketRows(group.stocks).length);
     $('portfolio-delete').hidden = Boolean(group?.stocks.length);
     quoteCells.clear();
     if (!group) return;
     const rows = [];
     const counts = new Map();
-    for (const stock of group.stocks) {
+    for (const stock of marketRows(group.stocks)) {
       const row = el('tr'), market = marketFor(stock.symbol);
       counts.set(market, (counts.get(market) ?? 0) + 1);
       const quote = el('div', 'catalog-quote');
@@ -125,12 +127,12 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     statusRequest = true;
     try {
       const data = await request('status');
-      const counts = Object.entries(markets).map(([key, [name]]) => name + ' ' + (data.markets[key] ?? 0));
+      const counts = [markets[selectedMarket][0] + ' · 已收录 ' + (data.markets[selectedMarket] ?? 0) + ' 只证券'];
       const progress = data.running || data.requested ? ` · 同步中 ${data.processed}/${data.queued || '准备目录'}` : '';
-      const errors = data.boards.errors ? ` · ${data.boards.errors} 个板块待重试` : '';
-      $('universe-status').textContent = [`成分股已收录 ${data.boards.synced}/${data.boards.total} 个概念`, ...counts].join(' · ') + progress + errors;
+      const errors = selectedMarket === 'CN' && data.boards.errors ? ` · ${data.boards.errors} 个板块待重试` : '';
+      $('universe-status').textContent = [...counts, ...(selectedMarket === 'CN' ? [`成分股已收录 ${data.boards.synced}/${data.boards.total} 个概念`] : [])].join(' · ') + progress + errors;
       $('universe-sync').disabled = data.running || data.requested;
-      $('universe-coverage').replaceChildren(...data.feeds.map((feed) => {
+      $('universe-coverage').replaceChildren(...data.feeds.filter(feed => feed.id.startsWith(selectedMarket.toLowerCase() + '-') || (selectedMarket === 'CN' && ['hy','hy2','dy','gn'].includes(feed.id))).map((feed) => {
         const row = el('li');
         const link = el('a', 'market-source', feed.label);
         link.href = feed.source;
@@ -165,7 +167,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     for (const tab of document.querySelectorAll('[data-catalog-mode]')) {
       tab.setAttribute('aria-pressed', String(tab.dataset.catalogMode === mode));
     }
-    $('universe-market-field').hidden = mode === 'boards';
+    $('universe-market-field').hidden = true;
     $('universe-search-label').textContent = mode === 'boards' ? '概念名称或代码' : '证券名称或代码';
     filters.q.placeholder = mode === 'boards' ? '例如 半导体' : '例如 600519.SH';
     loadRows();
@@ -176,8 +178,8 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     researchButton.disabled = true;
     search?.abort();
     search = new AbortController();
-    const id = ++requestId, listingBoards = mode === 'boards', market = filters.market.value, q = filters.q.value.trim();
-    const params = {market: listingBoards ? '' : market, q, offset, limit: pageSize};
+    const id = ++requestId, listingBoards = mode === 'boards', market = selectedMarket, q = filters.q.value.trim();
+    const params = {market, q, offset, limit: pageSize};
     if (!listingBoards && board) params.board = board.id;
     const badge = $('universe-board-clear');
     badge.hidden = !board;
@@ -269,7 +271,10 @@ export function createMarketCatalog({account, el, option, button, persist, openS
   function enter(view) {
     portfolio.hidden = view !== 'portfolio';
     catalog.hidden = view !== 'catalog';
-    if (active === view && owner === account().id) return;
+    if (active === view && owner === account().id && previousMarket === selectedMarket) return;
+    if (previousMarket !== selectedMarket) {
+      previousMarket = selectedMarket; filters.market.value = selectedMarket; offset = 0; board = null;
+    }
     const sameOwner = owner === account().id;
     active = view;
     owner = account().id;
@@ -376,7 +381,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     }
   });
   $('portfolio-browse').addEventListener('click', () => openPool('catalog'));
-  $('portfolio-research').addEventListener('click', () => research(current()));
+  $('portfolio-research').addEventListener('click', () => { const group = current(); if (group) research({...group, stocks: marketRows(group.stocks)}); });
   $('portfolio-delete').addEventListener('click', () => {
     const group = current(), owner = account(), prior = groups();
     if (!group || group.stocks.length) return;
@@ -386,5 +391,5 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     changed();
   });
 
-  return {enter, detail, updateQuotes, symbols: () => current()?.stocks.map(({symbol}) => symbol) ?? []};
+  return {enter, detail, updateQuotes, symbols: () => marketRows(current()?.stocks ?? []).map(({symbol}) => symbol)};
 }

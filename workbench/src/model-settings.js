@@ -18,13 +18,15 @@ async function request(path = '', method = 'GET', body, signal) {
   return payload;
 }
 
-export function createModelSettings(option, onActive) {
+export function createModelSettings(option, onActive, notify) {
   const form = $('model-form');
   const fields = form.elements;
   const selector = fields.provider;
+  const dock = $('dock-model');
   const list = $('model-catalog');
   const discoverButton = $('model-discover');
   const saveButton = $('model-save');
+  let editingDraft = false;
   let configuration, loading, discovery, discoverOnLoad, discoveryPending = true;
 
   function announce(message, error = false) {
@@ -61,6 +63,13 @@ export function createModelSettings(option, onActive) {
   function activeLabel() {
     const current = configuration.providers.find(({id}) => id === configuration.active);
     $('model-active').textContent = current.model ? `当前使用 ${current.name} · ${current.model}` : `当前使用 ${current.name}`;
+    const available = configuration.providers.filter((item) => item.id === 'rules'
+      || (item.saved_url && item.model && (!item.requires_key || item.has_key)));
+    replaceSelectOptions(dock, ...available.map((item) => option(item.id,
+      item.model ? `${item.name} · ${item.model}` : item.name)));
+    dock.value = current.id;
+    dock.title = '研究模型 · ' + dock.selectedOptions[0].textContent;
+    dock.disabled = false;
     onActive(current);
   }
 
@@ -116,7 +125,7 @@ export function createModelSettings(option, onActive) {
     if (configuration) {
       if (automatic && discoveryPending) {
         discoveryPending = false;
-        selectProvider(configuration.active);
+        if (!editingDraft) selectProvider(configuration.active);
       }
       return;
     }
@@ -137,6 +146,25 @@ export function createModelSettings(option, onActive) {
     finally { loading = false; }
   }
 
+  dock.addEventListener('change', async () => {
+    const preset = configuration.providers.find((item) => item.id === dock.value);
+    const editing = selector.value;
+    dock.disabled = saveButton.disabled = true;
+    try {
+      updateProviders(await request('/active/' + encodeURIComponent(preset.id), 'PUT'));
+      if (editingDraft) {
+        selector.value = configuration.providers.some((item) => item.id === editing) ? editing : configuration.providers.at(-1).id;
+      } else selectProvider(configuration.active, false);
+      activeLabel();
+      notify('研究模型已切换为' + preset.name);
+    } catch (error) {
+      dock.value = configuration.active;
+      notify(error.message);
+    } finally {
+      dock.disabled = saveButton.disabled = false;
+    }
+  });
+  form.addEventListener('input', () => { editingDraft = true; });
   selector.addEventListener('change', () => selectProvider(selector.value));
   discoverButton.addEventListener('click', discover);
   for (const control of [fields.base_url, fields.api_key, fields.clear_key]) control.addEventListener('input', () => {
@@ -150,15 +178,16 @@ export function createModelSettings(option, onActive) {
     if (saveButton.disabled) return;
     const body = draft();
     resetModels();
-    fields.provider.disabled = $('model-fields').disabled = saveButton.disabled = true;
+    dock.disabled = fields.provider.disabled = $('model-fields').disabled = saveButton.disabled = true;
     try {
       updateProviders(await request('', 'PUT', body));
       activeLabel();
       selectProvider(configuration.active, false);
+      editingDraft = false;
       announce('模型设置已保存。');
     } catch (error) { announce(error.message, true); }
     finally {
-      fields.provider.disabled = saveButton.disabled = false;
+      dock.disabled = fields.provider.disabled = saveButton.disabled = false;
       $('model-fields').disabled = selector.value === 'rules';
     }
   });

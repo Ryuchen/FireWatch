@@ -1,3 +1,6 @@
+import {reviewLimit} from './ranked-review.js';
+import {inMarket, selectedMarket, setMarket, marketName, marketRows} from './market-scope.js';
+import {createCandidateScreen} from './candidate-screen.js';
 import {
   Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock, ChevronLeft, ChevronRight,
   Database, Download, Ellipsis, FileText, FileUp, GitFork, HardDrive, Layers3, MessagesSquare, Minus, Orbit, Pause, Pencil, Play, Plus,
@@ -14,7 +17,7 @@ import {createResearchSpace} from './research-space.js';
 import {createTracking, trackingStatus} from './tracking.js';
 import {createPlanEditor, defaultPlan, screeningDraft, screeningId} from './research-plan.js';
 import {createMindMap} from './mind-map.js';
-import {runNode, stockNode} from './mind-state.js';
+import {researchSymbols, runNode, stockNode} from './mind-state.js';
 import {createPaper, removeAccountData} from './paper.js';
 import {reportSource} from './report-format.js';
 import {createModelSettings} from './model-settings.js';
@@ -32,8 +35,8 @@ import './theme.css';
 import './select.css';
 import {setupReportLibrary} from './institutional-reports.js';
 import {createMarketCatalog} from './market-catalog.js';
-import {indexNames, marketStamp} from './market-state.js';
-import {runTime} from './research-state.js';
+import {indexNames} from './market-state.js';
+import {researchRuns, runTime} from './research-state.js';
 import {enhanceSelectTriggers, replaceSelectOptions} from './select-control.js';
 
 enhanceSelectTriggers();
@@ -43,11 +46,13 @@ const icons = {Activity, ArrowLeft, ArrowUp, ArrowUpRight, BookOpen, BookmarkChe
   RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X};
 const $ = (id) => document.getElementById(id);
 const workspace = loadWorkspace(localStorage);
+setMarket(workspace.market);
 const quotes = new Map();
+const watchQuotes = new Map();
+let watchOwner;
 const catalog = {};
 const skills = new Map();
 const marketNodes = new Map();
-const stockNodes = new Map();
 const recommendationCache = new Map();
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const account = () => workspace.accounts.find((item) => item.id === workspace.active);
@@ -55,8 +60,9 @@ const thread = () => workspace.threads.find((item) => item.id === workspace.acti
 const lastRun = () => thread()?.turns.findLast((turn) => turn.role === 'assistant');
 let activeView = location.hash === '#station-briefs' ? 'briefs' : 'overview';
 let detailReturn = 'overview';
-let poolView = 'watch';
+let poolView = 'signals';
 const catalogPool = () => poolView === 'catalog' || poolView === 'portfolio';
+let poolResearchScope;
 let poolSector = 'all';
 let selectedSkill = null;
 let researchDetailSymbol;
@@ -77,7 +83,6 @@ let noticeTimer;
 let stockBeingEdited;
 let selectedForRemoval;
 let marketKey;
-let poolKey;
 let engineLabel = '读取研究模式…';
 let paperScopeKey;
 
@@ -190,6 +195,10 @@ function showResearchPane(name) {
 }
 
 function focusResearch(target = 'prompt') {
+  if (activeView === 'mind') {
+    $('workspace-shell').classList.remove('mind-hide-dock');
+    $('mind-dock-toggle').setAttribute('aria-pressed', 'true');
+  }
   $('thread-list').open = false;
   showResearchPane('chat');
   $(target).focus();
@@ -202,6 +211,18 @@ function revealEvidence() {
 
 function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = false} = {}) {
   const prior = activeView;
+  if (view === 'detail' && symbol) setMarket(marketFor(symbol));
+  const targetRun = runId ?? (nodeId?.startsWith('run:') ? nodeId.slice(4) : null);
+  if (targetRun) {
+    const run = researchRuns(workspace.threads, account().id, workspace.reportFiles, {includeUnfinished: true})
+      .find(({turn}) => turn.id === targetRun);
+    if (run) {
+      const symbols = researchSymbols(run, account().stocks, catalog);
+      if (!symbols.length) setMarket(run.turn.market ?? 'CN');
+      else if (!symbols.some(inMarket)) setMarket(marketFor(symbols[0]));
+    }
+  }
+  syncMarketControls();
   if (view === 'briefs' && location.hash !== '#station-briefs') {
     history.replaceState({...history.state, briefReturn: prior}, '');
     history.pushState(null, '', '#station-briefs');
@@ -221,7 +242,8 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
   $('paper-view').hidden = view !== 'paper';
   $('settings-view').hidden = view !== 'settings';
   $('skill-library-view').hidden = view !== 'skills';
-  if (view !== 'stocks') marketCatalog.enter(null);
+  $('workspace-market').hidden = ['settings','skills'].includes(view);
+  if (view !== 'stocks') { marketCatalog.enter(null); candidates.show(null); }
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
   for (const item of document.querySelectorAll('[data-view]')) item.setAttribute('aria-pressed', String(item.dataset.view === view));
   if (view === 'overview') {
@@ -296,15 +318,16 @@ function setChartDraft(context) {
   $('chart-context-details').hidden = !$('chart-context-items').children.length;
 }
 
-function setPageDraft(context, scopeKey) {
-  pageDraft = context ? {context, scopeKey} : null;
+function setPageDraft(context, scopeKey, sourceNode) {
+  pageDraft = context ? {context, scopeKey, sourceNode} : null;
   $('page-context-draft').hidden = !context;
   $('page-context-details').open = false;
   if (!context) return;
   $('page-context-title').textContent = context.title;
   $('page-context-scope').textContent = context.symbols.length ? context.symbols.map(displayTicker).join(' · ') : '仅附带材料';
-  $('page-context-text').textContent = context.text;
-  $('page-context-details').hidden = !context.text;
+  $('page-context-text').textContent = [context.text, ...(context.rows || []).map((row, i) =>
+    (i + 1) + '. ' + displayTicker(row.symbol) + ' · ' + row.summary)].filter(Boolean).join('\n');
+  $('page-context-details').hidden = !context.text && !context.rows?.length;
 }
 
 function suggestQuestion(question) {
@@ -315,8 +338,8 @@ function suggestQuestion(question) {
   }
 }
 
-function preparePageDraft({kind, title, text = '', symbols, question, scopeKey = 'auto', prepare}) {
-  const scope = [...new Set(symbols.filter((symbol) => typeof symbol === 'string').map(normalizeTicker).filter(Boolean))].slice(0, 6);
+function preparePageDraft({kind, title, text = '', rows, symbols = rows?.map(row => row.symbol), question, scopeKey = 'auto', prepare, sourceNode}) {
+  const scope = [...new Set(symbols.filter((symbol) => typeof symbol === 'string').map(normalizeTicker).filter(Boolean))].slice(0, rows ? reviewLimit : 6);
   const material = text.trim().slice(0, 3000);
   if (!scope.length && !(['report', 'mind'].includes(kind) && material)) return;
   setChartDraft(null);
@@ -328,7 +351,7 @@ function preparePageDraft({kind, title, text = '', symbols, question, scopeKey =
   prepare?.();
   renderScope();
   $('scope').value = scopeKey;
-  setPageDraft({kind, title: title.trim().slice(0, 120), text: material, symbols: scope}, scopeKey);
+  setPageDraft({kind, title: title.trim().slice(0, 120), text: material, symbols: scope, ...(rows ? {rows} : {})}, scopeKey, sourceNode);
   suggestQuestion(question);
   refreshScreeningTools();
   updateScope();
@@ -445,6 +468,7 @@ function renderScope() {
     option('auto', thread()?.symbols?.length ? '沿用会话范围' : '当前账户自选池'),
     ...(mindDraft ? [option('mind', '脑图 · ' + mindDraft.title)] : []),
     option('account', '所有自选股'),
+    ...(poolResearchScope?.owner === account().id ? [option('pool-sample', poolResearchScope.title)] : []),
     ...(paper.symbols().length ? [option('paper', '模拟持仓标的')] : []),
     ...(account().portfolios ?? []).filter((group) => group.stocks.length)
       .map((group) => option('portfolio:' + group.id, '组合 · ' + group.name)),
@@ -459,6 +483,7 @@ function renderScope() {
 }
 
 function composerScope(value) {
+  if (value === 'pool-sample' && poolResearchScope?.owner === account().id) return {symbols: poolResearchScope.symbols};
   if (value === 'mind' && mindDraft) return mindDraft.scope;
   if (value === 'paper') return {symbols: paper.symbols()};
   return resolveScope(value, account(), thread(), catalog);
@@ -567,42 +592,14 @@ function openSkills() {
   $('skills-dialog').showModal();
 }
 
-function setupStationPrompts() {
-  const presets = [
-    ['account', '复核自选', 'scan-line', '比较当前账户自选股最近的量价变化，按证据列出待复核的问题。'],
-    ['sector:PCB', 'PCB 板块横评', 'layers-3', '横评 PCB 板块的多周期趋势、放量突破和相对强弱。', screeningId],
-    ['paper', '复核模拟持仓', 'wallet', '比较当前模拟持仓标的的近期量价变化，并列出各自需要复核的信号。'],
-  ];
-  for (const [scope, caption, glyph, question, skill] of presets) {
-    const control = button(caption, 'suggestion', glyph, () => {
-      setChartDraft(null);
-      setPageDraft(null);
-      selectSkill(skills.has(skill) ? skill : null);
-      $('scope').value = scope;
-      $('prompt').value = question;
-      suggestedQuestion = question;
-      updateScope();
-      refreshScreeningTools();
-      focusResearch();
-    });
-    control.dataset.stationScope = scope;
-    control.hidden = scope === 'paper';
-    $('station-prompts').append(control);
-  }
-}
-
-function openMindStock(symbol, archived = false) {
-  const current = account();
-  if (!archived && !current.stocks.some((stock) => stock.symbol === symbol) && !current.mapStocks?.includes(symbol)) {
-    current.mapStocks = [...(current.mapStocks ?? []), symbol];
-    persist();
-  }
+function openMindStock(symbol) {
+  setMarket(marketFor(symbol));
   chooseView('mind', {nodeId: stockNode(symbol)});
 }
 
 function turnStatus(turn) {
   if (turn.status === 'running') return turn.stage === 'writing' ? '正在整理结论'
-    : turn.datasetName ? '正在计算导入数据' : '正在读取腾讯财经';
+    : turn.datasetName ? '正在计算导入数据' : turn.pageContext?.kind === 'ranked' ? '正在核对排名与财报' : '正在读取腾讯财经';
   if (turn.status === 'interrupted') return '研究已中断';
   if (turn.status === 'stopped') return '已停止';
   if (turn.status === 'failed') return turn.error || '研究请求未完成';
@@ -670,9 +667,15 @@ function renderTurn(turn, index) {
       }
     }, savedScope ? '沿用原股票池和技能版本，按当前设置更新证据' : label);
     retry.dataset.replay = '';
-    controls.append(retry);
+    if (turn.status === 'done') controls.append(retry);
+    else controls.prepend(retry);
   }
-  if (controls.childElementCount) node.append(controls);
+  if (controls.childElementCount > 1) {
+    const more = el('details', 'turn-secondary');
+    more.append(el('summary', '', '更多操作'), ...[...controls.children].slice(1));
+    controls.append(more);
+  }
+  node.append(controls);
   return node;
 }
 
@@ -683,7 +686,7 @@ function renderConversation({follow = false, resultId} = {}) {
   $('thread-title').textContent = current?.turns.length ? current.title : '新研究';
   container.replaceChildren();
   if (current?.turns.length) current.turns.forEach((turn, index) => container.append(renderTurn(turn, index)));
-  else container.append(empty('输入问题，或从下方选择一个研究主题。'));
+  else container.append(empty('输入问题，开始本次研究。'));
   container.scrollTop = follow ? container.scrollHeight : priorScroll;
   if (resultId) {
     const result = container.querySelector(`[data-turn="${resultId}"]`);
@@ -725,41 +728,26 @@ function updateRunChrome() {
 }
 
 function activeChannelLabel() {
+  if (workspace.paused) return '盯盘已暂停';
   if (!workspace.sources.quotes) return '报价已停用';
-  if (!connected) return quotes.size ? '离线缓存' : '等待行情';
-  if (channelError) return quotes.size ? '上游暂不可用 · 缓存' : '上游暂不可用';
-  const inAccount = account().stocks.map((stock) => quotes.get(stock.symbol)).filter(Boolean);
-  if (!inAccount.length) return '等待行情';
-  return inAccount.some((quote) => !quote.stale) ? '报价已更新' : '历史快照';
+  if (!account().stocks.length) return '等待添加自选';
+  if (!connected) return watchQuotes.size ? '离线缓存' : '等待连接';
+  if (!watchQuotes.size) return channelError ? '上游暂不可用' : '等待行情';
+  return [...watchQuotes.values()].some((quote) => !quote.stale) ? '报价已更新' : '历史快照';
 }
 
 function updateScene() {
-  const last = lastRun();
-  const market = activeChannelLabel();
-  const stage = last?.status === 'running' ? last.stage : last?.status;
-  const phase = stage ?? (market === '报价已更新' || market === '历史快照' ? 'ready' : 'waiting');
-  const labels = {
-    waiting: ['等待行情', '吹哨人正在等待行情'],
-    ready: ['观察中', '吹哨人正在观察远端行情'],
-    observing: ['正在取证', last?.datasetName ? '吹哨人正在计算导入数据' : '吹哨人正在读取腾讯财经'],
-    writing: ['正在整理', '吹哨人正在整理研究证据'],
-    done: ['研究完成', '吹哨人已完成当前研究'],
-    failed: ['研究未完成', '可重试当前研究'],
-    stopped: ['研究已停止', '可继续发起研究'],
-    interrupted: ['研究已中断', '可继续发起研究'],
-  };
-  const [label, caption] = labels[phase] ?? labels.waiting;
-  if ($('phase').textContent !== label) $('phase').textContent = label;
-  $('scene-note').textContent = caption;
-  $('scene-provider').textContent = last?.datasetName ? '导入研究文件' : '腾讯财经';
-  $('phase-dot').dataset.phase = phase;
-  $('phase-dot').dataset.active = String(phase === 'ready' || phase === 'done');
-  const sample = account().stocks.map((stock) => {
-    const quote = quotes.get(stock.symbol);
-    return quote ? {symbol: displayTicker(stock.symbol), price: priceText(quote), change: changeText(quote), sign: changeSign(quote)} : null;
-  }).filter(Boolean);
-  scene?.update({phase: ['observing', 'writing', 'done'].includes(phase) ? phase : phase === 'ready' ? 'ready' : 'waiting',
-    quotes: sample, status: market});
+  const stocks = marketRows(account().stocks);
+  const covered = stocks.filter(({symbol}) => watchQuotes.has(symbol));
+  const label = !workspace.paused && workspace.sources.quotes && connected ? !stocks.length ? '本市场暂无自选'
+    : !covered.length ? '等待行情' : covered.some(({symbol}) => !watchQuotes.get(symbol).stale) ? '报价已更新' : '历史快照' : activeChannelLabel();
+  const monitoring = !workspace.paused && workspace.sources.quotes && connected && stocks.length > 0;
+  $('phase').textContent = label;
+  $('scene-note').textContent = `${account().name} · ${stocks.length} 只自选`;
+  $('scene-provider').textContent = `报价覆盖 ${covered.length}/${stocks.length}`;
+  $('phase-dot').dataset.active = String(monitoring);
+  scene?.update(stocks.map(({symbol}) => ({symbol, sign: watchQuotes.has(symbol)
+    ? changeSign(watchQuotes.get(symbol)) || 'flat' : 'missing'})), monitoring);
 }
 
 function updateMarket() {
@@ -787,7 +775,7 @@ function updateMarket() {
     }
   }
   for (const [symbol, refs] of marketNodes) {
-    const quote = quotes.get(symbol);
+    const quote = watchQuotes.get(symbol);
     refs.name.textContent = preferredName(symbol);
     const time = quoteTime(quote);
     const code = displayTicker(symbol);
@@ -830,7 +818,7 @@ function renderLedger(run = lastRun()) {
         anchor.append(title);
         label.append(anchor);
       } else label.append(title);
-      const provider = imported ? '导入文件' : record.provider === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
+      const provider = imported ? '导入文件' : record.provider === 'eastmoney' ? '东方财富' : record.provider === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
       const host = imported && link ? new URL(link).hostname : '';
       const status = el('span', 'card-chip', record.status === 'available' ? imported ? '文件提供' : record.stale ? '缓存' : '已取得' : '未取得');
       status.dataset.tone = record.status !== 'available' || record.stale ? 'warning' : 'done';
@@ -883,20 +871,26 @@ function renderWorkspace() {
 }
 
 function subscribedSymbols() {
-  const symbols = account().stocks.map((stock) => stock.symbol);
-  if (paper.tradeSymbol()) symbols.unshift(paper.tradeSymbol());
-  if (activeView === 'overview') return new Set([...new Set([...symbols, ...paper.symbols(), ...marketOverview.symbols()])].slice(0, 64));
-  if (activeView === 'detail') symbols.unshift(stockDetail.current());
-  if (activeView === 'paper') return new Set([...new Set([...paper.symbols(), ...symbols])].slice(0, 30));
+  const readPool = activeView === 'stocks' && poolView === 'watch';
+  const symbols = !workspace.paused || readPool ? account().stocks.map((stock) => stock.symbol) : [];
+  if (activeView === 'overview') symbols.push(...marketOverview.symbols(), ...paper.symbols().filter(inMarket));
+  if (activeView === 'stocks' && poolView === 'signals') symbols.push(...candidates.symbols());
+  if (activeView === 'paper') symbols.push(...paper.symbols().filter(inMarket));
   if (activeView === 'stocks' && poolView === 'portfolio') symbols.push(...marketCatalog.symbols());
-  if (activeView === 'stocks' && !catalogPool() && poolView !== 'watch') {
-    symbols.push(...(catalog[poolSector] ?? []).map((stock) => stock.symbol));
+  if (activeView === 'stocks' && ['recommended', 'trending'].includes(poolView)) {
+    symbols.push(...marketRows(catalog[poolSector] ?? []).map(stock => stock.symbol));
   }
-  return new Set(symbols);
+  if (activeView === 'detail') symbols.unshift(stockDetail.current());
+  if (paper.tradeSymbol()) symbols.unshift(paper.tradeSymbol());
+  return new Set([...new Set([...symbols, ...stationBrief.symbols()])].slice(0, 120));
 }
 
 function subscribe() {
   const symbols = subscribedSymbols();
+  if (watchOwner !== account().id || !workspace.sources.quotes) watchQuotes.clear();
+  watchOwner = account().id;
+  const watched = new Set(account().stocks.map((stock) => stock.symbol));
+  for (const symbol of watchQuotes.keys()) if (!watched.has(symbol)) watchQuotes.delete(symbol);
   for (const symbol of quotes.keys()) {
     if (!workspace.sources.quotes || !symbols.has(symbol)) quotes.delete(symbol);
   }
@@ -930,8 +924,11 @@ function connectFeeds() {
     channelError = Object.keys(frame.status?.provider_errors ?? {}).length > 0;
     const symbols = subscribedSymbols();
     if (workspace.sources.quotes) {
+      const watched = new Set(account().stocks.map((stock) => stock.symbol));
       for (const quote of frame.quotes ?? []) {
-        if (symbols.has(quote.symbol) && quote.source === 'tencent') quotes.set(quote.symbol, quote);
+        if (!symbols.has(quote.symbol) || !['tencent', 'yahoo'].includes(quote.source)) continue;
+        quotes.set(quote.symbol, quote);
+        if (!workspace.paused && watched.has(quote.symbol)) watchQuotes.set(quote.symbol, quote);
       }
     }
     updateMarket();
@@ -939,6 +936,7 @@ function connectFeeds() {
     if (activeView === 'overview') marketOverview.update();
     if (activeView === 'detail') stockDetail.update();
     if (activeView === 'stocks') renderPool();
+    stationBrief.updateSignals();
   });
   socket.addEventListener('close', () => {
     if (tickSocket !== socket) return;
@@ -946,6 +944,7 @@ function connectFeeds() {
     channelError = false;
     retries += 1;
     updateMarket();
+    stationBrief.updateSignals();
     tickRetry = setTimeout(connectFeeds, Math.min(2 ** retries, 25) * 1000);
   });
 }
@@ -976,7 +975,8 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
     return;
   }
   const selection = $('scope').value;
-  const origin = mindParent ?? (selection === 'mind' && !preserveDraft ? mindDraft?.id : undefined);
+  const draftOrigin = pageDraft?.sourceNode ?? (selection === 'mind' ? mindDraft?.id : undefined);
+  const origin = mindParent ?? (preserveDraft ? undefined : draftOrigin);
   const chosen = chartContext ? {symbols: [chartContext.symbol]} : pageContext ? {symbols: pageContext.symbols} : scope ?? composerScope(selection);
   const current = thread() ?? newThread();
   $('scope').value = selection;
@@ -984,7 +984,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
     .slice(-8).map(({role, content}) => ({role, content: content.slice(0, 600)}));
   const imported = file ? {datasetName: file.name} : {};
   const prompt = {id: uuid(), role: 'user', content: question, ...imported};
-  const response = {id: uuid(), role: 'assistant', content: '', status: 'running', stage: 'observing', records: [],
+  const response = {id: uuid(), market: selectedMarket, role: 'assistant', content: '', status: 'running', stage: 'observing', records: [],
     requestedScope: chosen, ...imported,
     ...(origin ? {mindParent: origin} : {}),
     ...(chartContext ? {chartContext} : {}),
@@ -1167,14 +1167,12 @@ function overrideSettings(event) {
 function setPaused(paused) {
   workspace.paused = paused;
   const toggle = $('motion-toggle');
-  const reduce = motionPreference.matches;
-  const label = reduce ? '已遵循系统的减少动态效果设置' : paused ? '播放场景动效' : '暂停场景动效';
-  toggle.disabled = reduce;
+  const label = paused ? '开启自选盯盘' : '暂停自选盯盘';
   toggle.title = label;
   toggle.setAttribute('aria-label', label);
-  toggle.replaceChildren(icon(paused || reduce ? 'play' : 'pause'));
+  toggle.replaceChildren(icon(paused ? 'play' : 'pause'));
   renderIcons();
-  scene?.pause(paused || reduce || activeView !== 'overview');
+  scene?.pause(paused || motionPreference.matches || activeView !== 'overview');
 }
 
 function openAccounts() {
@@ -1243,6 +1241,7 @@ async function removeAccount() {
 }
 
 function setPool(view) {
+  if (view === 'watch' && poolView !== 'watch') poolSector = 'all';
   poolView = view;
   if (!catalogPool() && view !== 'watch' && !Object.hasOwn(sectorNames, poolSector)) poolSector = 'PCB';
   for (const item of document.querySelectorAll('[data-pool]')) item.setAttribute('aria-pressed', String(item.dataset.pool === view));
@@ -1253,13 +1252,13 @@ function setPool(view) {
 
 function poolCandidates() {
   if (poolView === 'watch') {
-    return {rows: account().stocks.filter((stock) => poolSector === 'all' || stock.sector === poolSector)};
+    return {rows: marketRows(account().stocks).filter((stock) => poolSector === 'all' || stock.sector === poolSector)};
   }
   if (poolView === 'recommended') {
     const data = recommendationCache.get(poolSector);
-    return {rows: (data?.rows ?? []).map((entry) => ({...entry, sector: poolSector})), date: data?.date, status: data?.status};
+    return {rows: marketRows(data?.rows ?? []).map((entry) => ({...entry, sector: poolSector})), date: data?.date, status: data?.status};
   }
-  return trendRows((catalog[poolSector] ?? []).map((entry) => ({...entry, sector: poolSector})), quotes);
+  return trendRows(marketRows(catalog[poolSector] ?? []).map((entry) => ({...entry, sector: poolSector})), quotes);
 }
 
 function recommendationLabel(stock) {
@@ -1267,62 +1266,21 @@ function recommendationLabel(stock) {
     : stock.strict_intervals >= 2 ? '多周期多头' : '观察';
 }
 
-function createStockRow(stock, index) {
-  const row = el('article', 'stock-row');
-  const headline = el('header', 'stock-row-head');
-  const identity = el('div');
-  const title = el('h2', 'stock-row-title');
-  const ident = button('', 'stock-graph-link', null, () => openStockDetail(stock.symbol), '查看行情 ' + displayTicker(stock.symbol));
-  title.append(ident);
-  identity.append(title, el('small', 'market-number', displayTicker(stock.symbol)));
-  const region = markets[marketFor(stock.symbol)][0];
-  headline.append(identity, el('span', 'card-chip', region));
-  const summary = el('div', 'stock-row-quote');
-  const numbers = el('div', 'stock-price');
-  const price = el('strong', 'market-number'), currency = el('span', 'card-meta');
-  const change = el('span', 'market-number stock-change-badge');
-  const timestamp = el('time', 'card-meta');
-  numbers.append(price, currency, change);
-  summary.append(numbers, timestamp);
-  const footer = el('footer', 'stock-row-footer');
-  const info = el('div', 'stock-signal');
-  if (poolView === 'recommended') {
-    const label = el('span', 'card-chip', recommendationLabel(stock));
-    if (stock.volume_confirmed || stock.close_breakout || stock.strict_intervals >= 2) label.dataset.tone = 'accent';
-    info.append(label);
-    if (Number.isFinite(stock.relative_volume)) info.append(el('span', 'card-meta', `量比 ${stock.relative_volume.toFixed(2)}`));
-  } else if (sectorNames[stock.sector]) info.append(el('span', 'card-chip', sectorNames[stock.sector]));
-  if (poolView !== 'watch') info.append(el('span', 'card-meta stock-rank', `排名 ${index + 1}`));
-  const actions = el('div', 'stock-actions');
-  const follow = account().stocks.some((item) => item.symbol === stock.symbol);
-  if (poolView === 'watch') {
-    actions.append(
-      button('', 'icon-button', 'pencil', () => openStockForm(stock), '调整板块'),
-      button('', 'icon-button', 'trash-2', () => removeStock(stock.symbol), '移除自选'),
-    );
-  } else {
-    const control = button('', 'icon-button' + (follow ? ' stock-added' : ''), follow ? 'bookmark-check' : 'bookmark-plus',
-      () => addStock({symbol: stock.symbol, sector: stock.sector, name: preferredName(stock.symbol)}), follow ? '已加入自选' : '加入自选');
-    control.disabled = follow;
-    actions.append(control);
-  }
-  footer.append(info, actions);
-  row.append(headline, summary, footer);
-  stockNodes.set(stock.symbol, {ident, price, change, currency, timestamp});
-  return row;
-}
-
 function renderPool() {
-  $('pool-title').textContent = account().name;
-  $('pool-count').textContent = account().stocks.length + ' 只自选股';
-  $('overview-agent-research').disabled = !account().stocks.length;
-  const alternate = catalogPool();
-  for (const id of ['pool-sector-control', 'pool-context', 'stock-list']) $(id).hidden = alternate;
-  marketCatalog.enter(activeView === 'stocks' && alternate ? poolView : null);
-  if (alternate) {
+  $('pool-title').textContent = '股票池';
+  $('pool-count').textContent = marketName() + ' · ' + account().name + ' · ' + marketRows(account().stocks).length + ' 只自选';
+  $('overview-agent-research').disabled = !marketRows(account().stocks).length;
+  for (const tab of document.querySelectorAll('[data-pool="recommended"],[data-pool="trending"]')) tab.hidden = selectedMarket !== 'CN';
+  const tableMode = activeView === 'stocks' && !catalogPool() ? poolView : null;
+  $('pool-sector-control').hidden = !tableMode || tableMode === 'signals';
+  marketCatalog.enter(activeView === 'stocks' && catalogPool() ? poolView : null);
+  candidates.show(tableMode);
+  if (!tableMode) {
     if (poolView === 'portfolio') marketCatalog.updateQuotes();
     return;
   }
+  candidates.update();
+  if (tableMode === 'signals') return;
   const selector = $('pool-sector');
   const sectorOptions = [
     ...(poolView === 'watch' ? [option('all', '全部板块'), option('', '未分类')] : []),
@@ -1334,51 +1292,22 @@ function renderPool() {
     selector.dataset.options = optionsKey;
   }
   selector.value = poolSector;
-  const {rows, date, status} = poolCandidates();
-  $('pool-agent-research').disabled = !rows.length;
-  const description = poolView === 'watch' ? '自选股保存在当前账户。'
-    : poolView === 'recommended' ? '同一交易日的板块样本按放量突破、周期趋势和相对强弱排序。'
-      : '板块样本按最近可用交易日的涨跌幅绝对值排序。';
-  $('pool-details').textContent = description + (date ? ' 交易日 ' + date : '');
-  $('pool-screening').hidden = !skills.get(screeningId)?.workflows?.length;
-  const key = JSON.stringify([workspace.active, poolView, poolSector, status, workspace.sources.daily, workspace.sources.quotes,
-    account().stocks.map((item) => [item.symbol, item.sector]),
-    rows.map((row) => [row.symbol, row.sector, row.relative_volume, row.volume_confirmed, row.close_breakout, row.strict_intervals])]);
-  if (key !== poolKey) {
-    poolKey = key;
-    stockNodes.clear();
-    const list = $('stock-list');
-    list.replaceChildren(...rows.map(createStockRow));
-    if (!rows.length) {
-      const message = poolView === 'watch' ? '该范围暂无自选股。'
-        : poolView === 'trending' ? workspace.sources.quotes ? '暂无日期一致的板块报价。' : '请在设置中启用报价快照。'
-          : !workspace.sources.daily ? '请在设置中启用日 K 线。'
-            : status === 'loading' ? '正在读取腾讯财经并计算板块信号…'
-              : status === 'failed' ? '板块信号暂不可用。' : '暂无可对比的已完成日线。';
-      list.append(empty(message));
-      if (status === 'failed') list.append(button('重新读取', 'button', 'rotate-ccw', () => requestRecommendations(true)));
-    }
-    renderIcons();
-  }
-  for (const stock of rows) {
-    const refs = stockNodes.get(stock.symbol);
-    if (!refs) continue;
-    const quote = quotes.get(stock.symbol);
-    const name = preferredName(stock.symbol);
-    refs.ident.textContent = name;
-    refs.ident.setAttribute('aria-label', `查看 ${name} ${displayTicker(stock.symbol)} 行情`);
-    refs.price.textContent = priceText(quote);
-    refs.currency.textContent = quote?.quote_currency ?? quote?.currency ?? '';
-    refs.change.textContent = changeText(quote);
-    refs.change.dataset.sign = changeSign(quote);
-    const stamp = marketStamp(quote);
-    refs.timestamp.dateTime = stamp ? quote.as_of : '';
-    refs.timestamp.textContent = stamp ? stamp + (quote.stale ? ' · 快照' : '') : '暂无报价';
-  }
+}
+
+function localPoolData() {
+  const data = poolCandidates();
+  const caption = poolView === 'recommended' ? '按放量突破、周期趋势和相对强弱综合排名'
+    : poolView === 'trending' ? '按同一交易日涨跌幅的绝对值排名' : '';
+  const empty = poolView === 'watch' ? '当前板块还没有自选股。'
+    : poolView === 'trending' ? '暂无日期一致的板块报价。'
+    : !workspace.sources.daily ? '请在设置中启用日 K 线。'
+    : data.status === 'loading' ? '正在计算板块信号…'
+    : data.status === 'failed' ? '板块信号暂不可用。' : '暂无可比较的已完成日线。';
+  return {...data, caption: [caption, data.date].filter(Boolean).join(' · '), sectors: sectorNames, empty};
 }
 
 function requestRecommendations(force = false) {
-  if (activeView !== 'stocks' || poolView !== 'recommended' || !workspace.sources.daily) return;
+  if (activeView !== 'stocks' || poolView !== 'recommended' || selectedMarket !== 'CN' || !workspace.sources.daily) return;
   const key = poolSector;
   const cached = recommendationCache.get(key);
   if (!force && cached && (cached.status !== 'done' || Date.now() - cached.at < 60000)) return;
@@ -1467,6 +1396,7 @@ function saveStock(event) {
     return;
   }
   const key = resolveStock(symbol.value);
+  if (key && !inMarket(key)) { $('stock-error').textContent = '请先选择该证券所属市场。'; return; }
   if (!key || account().stocks.some((item) => item.symbol === key)) {
     $('stock-error').textContent = key ? '该股票已在当前账户的自选列表中。' : '请输入有效股票代码或板块股票名。';
     return;
@@ -1520,14 +1450,13 @@ const paper = createPaper({account, quotes, quotesEnabled: () => workspace.sourc
   resubscribe: () => { if (['paper', 'detail', 'overview'].includes(activeView)) subscribe(); },
   openStock: openStockDetail,
   onSnapshot(owner, snapshot) {
-    $('paper-agent-research').disabled = !snapshot?.positions.length;
+    $('paper-agent-research').disabled = !snapshot?.positions.some(row => inMarket(row.symbol));
     marketOverview.setPortfolio(owner, snapshot);
     if (activeView === 'detail') stockDetail.update();
     const key = JSON.stringify([owner, paper.symbols()]);
     if (key !== paperScopeKey) {
       paperScopeKey = key;
       renderScope();
-      $('station-prompts').querySelector('[data-station-scope="paper"]').hidden = !paper.symbols().length;
     }
   },
   onMutation(message) { if (activeView !== 'paper') notify(message); },
@@ -1558,10 +1487,14 @@ const mindMap = createMindMap({account, threads: () => workspace.threads, report
   catalog, persist, el, option, button, renderIcons, showEvidence: renderLedger,
   openConversation,
   openRun: ({turn}) => chooseView('research', {runId: turn.id, focus: true}),
+  startResearch(symbol) {
+    if (symbol) researchStock(symbol);
+    else { newThread(); focusResearch(); }
+  },
   openFollowup(node, scope) {
     const summary = node.kind === 'run' ? '继续复核：' + node.title : node.kind === 'stock'
-      ? '分析 ' + displayTicker(node.symbol) + ' 的多周期趋势与放量突破' : '复核选股分支：' + node.title;
-    const material = [node.note, node.run?.turn?.content].filter(Boolean).join('\n\n');
+      ? '分析 ' + displayTicker(node.symbol) + ' 的多周期趋势与放量突破' : '继续研究：' + node.title;
+    const material = [node.note, node.row?.url, node.run?.turn?.content].filter(Boolean).join('\n\n') || node.title;
     preparePageDraft({kind: 'mind', title: node.title, text: material, symbols: scope.symbols, question: summary, scopeKey: 'mind',
       prepare() { mindDraft = {id: node.id, title: node.title, scope: {...scope, mind_pool: true}}; }});
   },
@@ -1571,19 +1504,9 @@ const mindMap = createMindMap({account, threads: () => workspace.threads, report
   },
 });
 
-function setRuntimeAgent(agent) {
-  activeAgent = agent;
-  const label = $('dock-agent-name');
-  label.textContent = agent.name;
-  label.title = agent.name + ' · 版本 ' + agent.revision;
-}
-
 function setRuntimeRoute(route, name) {
   activeRoute = route;
   engineLabel = route?.provider === 'rules' ? '本地规则研究' : route ? (route.model || name) : '研究模式不可用';
-  const label = $('dock-model-name');
-  label.textContent = !route?.base_url ? engineLabel : [name, new URL(route.base_url).host].join(' · ');
-  label.title = route?.base_url ? route.base_url : label.textContent;
   stationBrief.setModel(route ? {id: route.provider, model: route.model, name} : null);
   updateRunChrome();
 }
@@ -1598,17 +1521,17 @@ async function refreshResearchRuntime() {
     const response = await fetch('/api/agent/runtime', {cache: 'no-store', signal: AbortSignal.timeout(7000)});
     if (!response.ok) return;
     const {agent, route, provider_name: providerName} = await response.json();
-    setRuntimeAgent(agent);
+    activeAgent = agent;
     setRuntimeRoute(route, providerName);
   } catch { /* Preserve the last visible connection until the backend responds. */ }
 }
 
 const modelSettings = createModelSettings(option, (model) => {
   setRuntimeRoute(model ? {provider: model.id, model: model.model, base_url: model.saved_url} : null, model?.name);
-});
+}, notify);
 
 const agentWorkbench = createAgentWorkbench({el, button, useSkill,
-  onAgent({name, revision}) { setRuntimeAgent({name, revision}); },
+  onAgent({name, revision}) { activeAgent = {name, revision}; },
   openSkills: () => chooseView('skills', {focus: true}),
   openImport() {
     chooseView('settings');
@@ -1624,7 +1547,7 @@ const agentWorkbench = createAgentWorkbench({el, button, useSkill,
   },
 });
 
-const stationBrief = createStationBrief({workspace, account, el, button, option, preferredName,
+const stationBrief = createStationBrief({workspace, account, quotes, notify, liveConnected: () => connected, signalsChanged: subscribe, el, button, option, preferredName,
   openStock: openStockDetail, openMind: openMindStock, openFill: (fillId) => chooseView('paper', {fillId}),
   runtime: currentResearchRuntime, refreshRuntime: refreshResearchRuntime,
   openResearch(report, symbols) {
@@ -1640,7 +1563,12 @@ const stationBrief = createStationBrief({workspace, account, el, button, option,
   },
 });
 
-const marketOverview = createMarketOverview({workspace, account, quotes, catalog, preferredName, el, button,
+const candidates = createCandidateScreen({el, button, quotes, subscribe, research: researchStock, openStock: openStockDetail,
+  account, localData: localPoolData, preferredName, addStock, editStock: openStockForm, removeStock, renderIcons,
+  signalLabel: recommendationLabel, retryLocal: () => requestRecommendations(true), enabled: () => workspace.sources.quotes,
+  canScreen: () => selectedMarket === 'CN' && skills.get(screeningId)?.workflows?.length});
+
+const marketOverview = createMarketOverview({workspace, account, quotes, watchQuotes, catalog, preferredName, el, button,
   openStock: openStockDetail,
   openReport: (runId) => chooseView('research', {runId, focus: true}),
   openPool(sector) {
@@ -1666,8 +1594,7 @@ const marketCatalog = createMarketCatalog({account, el, option, button, persist,
   changed() { renderScope(); subscribe(); },
   research(group) {
     if (!group?.stocks.length) return;
-    const scopeKey = 'portfolio:' + group.id;
-    preparePageDraft({kind: 'portfolio', title: group.name, symbols: composerScope(scopeKey).symbols, scopeKey,
+      preparePageDraft({kind: 'portfolio', title: group.name, symbols: group.stocks.map(row => row.symbol),
       question: `研究「${group.name}」中的标的，各市场按自身交易日和币种呈现，列出需要复核的条件。`});
   },
   researchCatalog({title, symbols, total}) {
@@ -1677,9 +1604,9 @@ const marketCatalog = createMarketCatalog({account, el, option, button, persist,
 });
 
 const researchSpace = createResearchSpace({workspace, catalog, el, option, persist, showEvidence: renderLedger, revealEvidence,
-  reviewReport({title, text, symbols}) {
-    preparePageDraft({kind: 'report', title, text, symbols,
-      question: '复核附带报告中的论点、证据和待验证事项。'});
+  reviewReport({id, title, text, symbols, rows}) {
+    preparePageDraft({kind: rows ? 'ranked' : 'report', title, text, symbols, rows, sourceNode: runNode(id),
+      question: rows ? '按筛选排名逐只复核行情与财务摘要，列出需要继续验证的条件。' : '复核附带报告中的论点、证据和待验证事项。'});
   },
   setTrackingSource: tracking.setSource,
   openMind: (run) => chooseView('mind', {nodeId: runNode(run.turn.id)}),
@@ -1694,6 +1621,33 @@ const researchSpace = createResearchSpace({workspace, catalog, el, option, persi
   },
   openConversation,
 });
+
+for (const panel of ['dock', 'reader']) {
+  const toggle = $('mind-' + panel + '-toggle');
+  toggle.onclick = () => {
+    const visible = toggle.getAttribute('aria-pressed') !== 'true';
+    toggle.setAttribute('aria-pressed', String(visible));
+    $('workspace-shell').classList.toggle('mind-hide-' + panel, !visible);
+  };
+}
+
+function syncMarketControls() {
+  for (const control of $('index-markets').children) control.setAttribute('aria-pressed', String(control.dataset.market === selectedMarket));
+}
+for (const [code, [label]] of Object.entries(markets)) {
+  const control = button(label, 'index-market', null, () => {
+    if (selectedMarket === code) return;
+    setMarket(code);
+    workspace.market = code;
+    persist();
+    poolSector = poolView === 'watch' ? 'all' : 'PCB';
+    if (code !== 'CN' && ['recommended', 'trending'].includes(poolView)) setPool('signals');
+    chooseView(activeView === 'detail' ? 'stocks' : activeView);
+  });
+  control.dataset.market = code;
+  $('index-markets').append(control);
+}
+syncMarketControls();
 
 for (const item of document.querySelectorAll('[data-view]')) {
   item.addEventListener('click', () => chooseView(item.dataset.view, {focus: true}));
@@ -1711,24 +1665,22 @@ $('overview-catalog').addEventListener('click', () => { setPool('catalog'); choo
 $('overview-open-paper').addEventListener('click', () => chooseView('paper', {focus: true}));
 $('overview-open-research').addEventListener('click', () => chooseView('research', {focus: true}));
 $('overview-agent-research').addEventListener('click', () => preparePageDraft({kind: 'station', title: '观测台 · 当前自选',
-  symbols: composerScope('account').symbols, scopeKey: 'account', question: '比较当前自选股的近期量价并列出观察条件。'}));
-$('pool-agent-research').addEventListener('click', () => preparePageDraft({kind: 'watchlist',
-  title: (poolView === 'watch' ? '自选' : poolView === 'recommended' ? '推荐样本' : '热门样本') + (sectorNames[poolSector] ? ' · ' + sectorNames[poolSector] : ''),
-  symbols: poolCandidates().rows.map(({symbol}) => symbol), question: '复核当前列表标的的量价与数据缺口。'}));
+  symbols: marketRows(account().stocks).map(row => row.symbol), question: '比较当前自选股的近期量价并列出观察条件。'}));
+$('pool-agent-research').addEventListener('click', () => preparePageDraft({kind: 'ranked',
+  title: (poolView === 'watch' ? '自选' : poolView === 'recommended' ? '推荐样本' : poolView === 'trending' ? '热门样本' : '指标选股') + (poolView !== 'signals' && sectorNames[poolSector] ? ' · ' + sectorNames[poolSector] : ''),
+  rows: candidates.reviewRows(), text: candidates.reviewScope(), question: '按当前筛选排名逐只复核行情与财务摘要，列出数据缺口。'}));
 $('paper-agent-research').addEventListener('click', () => preparePageDraft({kind: 'paper', title: '模拟持仓标的',
-  symbols: paper.symbols(), scopeKey: 'paper', text: '本次只包括持仓标的代码。', question: '复核这些模拟持仓的公开行情和待验证风险。'}));
+  symbols: paper.symbols().filter(inMarket), text: '本次只包括持仓标的代码。', question: '复核这些模拟持仓的公开行情和待验证风险。'}));
 $('detail-back').addEventListener('click', () => chooseView(detailReturn, {focus: true}));
 $('overview-search').addEventListener('submit', (event) => {
   event.preventDefault();
   const input = $('overview-symbol');
   const symbol = resolveStock(input.value);
   $('overview-feedback').textContent = symbol ? '' : '请输入有效代码，或使用已知的自选股与板块股票名称。';
-  if (symbol) openStockDetail(symbol);
+  if (symbol && inMarket(symbol)) openStockDetail(symbol);
+  else if (symbol) $('overview-feedback').textContent = '请先选择该证券所属市场。';
 });
 $('settings-open').addEventListener('click', () => chooseView('settings', {focus: true}));
-for (const [button, heading] of [['dock-agent-settings', 'agent-settings-title'], ['dock-model-settings', 'model-settings-title']]) {
-  $(button).addEventListener('click', () => { chooseView('settings'); $(heading).focus(); });
-}
 for (const jump of document.querySelectorAll('[data-settings-jump]')) {
   jump.addEventListener('click', () => $(jump.dataset.settingsJump).focus());
 }
@@ -1758,9 +1710,10 @@ $('skill-library-open').addEventListener('click', () => {
 });
 $('screening-templates').addEventListener('click', () => openScreeningTemplates());
 $('pool-screening').addEventListener('click', () => {
-  const selection = poolView !== 'watch' ? 'sector:' + poolSector
-    : poolSector === 'all' ? 'account' : 'watch-sector:' + poolSector;
-  openScreeningTemplates(selection);
+  poolResearchScope = {owner: account().id, title: marketName() + ' · 当前列表',
+    symbols: candidates.matchedSymbols()};
+  renderScope();
+  openScreeningTemplates('pool-sample');
 });
 $('skill-clear').addEventListener('click', () => {
   selectSkill(null);
@@ -1799,7 +1752,7 @@ $('pool-sector').addEventListener('change', (event) => {
 });
 $('stock-open').addEventListener('click', () => openStockForm());
 $('stock-form').addEventListener('submit', saveStock);
-$('motion-toggle').addEventListener('click', () => { setPaused(!workspace.paused); persist(); });
+$('motion-toggle').addEventListener('click', () => { setPaused(!workspace.paused); subscribe(); persist(); });
 motionPreference.addEventListener('change', () => setPaused(workspace.paused));
 
 fetch('/api/catalog').then((response) => response.ok ? response.json() : null).then((data) => {
@@ -1819,7 +1772,6 @@ fetch('/api/catalog').then((response) => response.ok ? response.json() : null).t
   }
   renderPool();
 }).catch(() => { /* The quote stream will also deliver the board catalog. */ });
-setupStationPrompts();
 renderWorkspace();
 if (location.hash === '#station-briefs') chooseView('briefs');
 addEventListener('hashchange', () => {
@@ -1838,7 +1790,6 @@ setPaused(workspace.paused);
 
 function showSceneFailure(failed) {
   $('scene-fallback').hidden = !failed;
-  $('motion-toggle').hidden = failed;
 }
 function loadScene() {
   sceneLoad ??= import('./scene.js').then(({mountWatchSignal}) => {

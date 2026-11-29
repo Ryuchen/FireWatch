@@ -153,10 +153,14 @@ def regional_quote(payload, symbol):
     local_day = stamp.astimezone(exchange_timezone(symbol)).date().isoformat()
     rows = closed_rows(result, symbol, now(), completed=False)
     prior = next((row["close"] for row in reversed(rows) if row["date"] < local_day), None)
-    if not prior or not isinstance(current, (int, float)) or not math.isfinite(current) or current <= 0:
+    # chartPreviousClose refers to the start of the chart, not necessarily yesterday.
+    stamps = result.get("timestamp") or []
+    if prior is None and len(stamps) == 1 and rows and rows[0]["date"] == local_day:
+        prior = meta.get("chartPreviousClose")
+    if not all(isinstance(value, (int, float)) and math.isfinite(value) and value > 0 for value in (prior, current)):
         raise ValueError("Missing comparable regional quote")
     current = round(current, 4)
-    currency = meta["currency"]
+    currency = market_currency(symbol) if symbol in REGIONAL_INDEXES else meta.get("currency")
     if not isinstance(currency, str) or not re.fullmatch(r"[A-Z]{3}", currency):
         raise ValueError("Invalid regional quote currency")
     last = rows[-1] if rows and rows[-1]["date"] == local_day else {}
