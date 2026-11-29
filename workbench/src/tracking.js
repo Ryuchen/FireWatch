@@ -1,3 +1,4 @@
+import {inMarket, selectedMarket} from './market-scope.js';
 import {channelNames, displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
 import {planLabels} from './research-plan.js';
@@ -45,7 +46,7 @@ export function createTracking({getAccount, isVisible, el, button, renderIcons, 
   let editing;
   let saving = false;
   let account;
-  let tasks = [];
+  let tasks = [], taskMarket;
   let loaded = false;
   let version = 0;
   let history;
@@ -91,14 +92,15 @@ export function createTracking({getAccount, isVisible, el, button, renderIcons, 
   }
 
   function renderTasks() {
+    const visible = tasks.filter(task => task.symbols.some(inMarket));
     const active = document.activeElement?.dataset.trackingFocus;
     const list = $('tracking-tasks');
-    $('tracking-count').textContent = loaded ? `${tasks.filter((task) => task.enabled).length}/${tasks.length} 已开启` : '按账户';
-    if (!loaded || !tasks.length) {
+    $('tracking-count').textContent = loaded ? `${visible.filter((task) => task.enabled).length}/${visible.length} 已开启` : '按账户';
+    if (!loaded || !visible.length) {
       list.replaceChildren(loaded ? el('p', 'tracking-empty', '暂无跟踪任务。可从已完成的在线选股研究建立跟踪。') : '');
       return;
     }
-    const items = tasks.map((task) => {
+    const items = visible.map((task) => {
       const row = el('article', 'tracking-task');
       const header = el('header', 'tracking-task-heading');
       const frequency = task.schedule.frequency === 'weekdays' ? '工作日' : '每' + week[task.schedule.weekday];
@@ -185,6 +187,11 @@ export function createTracking({getAccount, isVisible, el, button, renderIcons, 
 
   async function refresh() {
     setAccount();
+    if (taskMarket !== selectedMarket) {
+      taskMarket = selectedMarket;
+      history = null; $('tracking-history').hidden = true;
+      renderTasks();
+    }
     if (!panel.open) return;
     const owner = account, ticket = ++version;
     try {
@@ -220,7 +227,7 @@ export function createTracking({getAccount, isVisible, el, button, renderIcons, 
   function openDialog(task) {
     if (!task && !source) return;
     const turn = source?.turn;
-    const config = task ?? {symbols: turn.resolvedSymbols, sources: turn.channelConfig ?? {
+    const config = task ?? {symbols: turn.resolvedSymbols.filter(inMarket), sources: turn.channelConfig ?? {
       provider: 'tencent',
       ...Object.fromEntries(Object.keys(channelNames).map((key) => [key, turn.records?.some((item) => item.channel === key) ?? false])),
     }};

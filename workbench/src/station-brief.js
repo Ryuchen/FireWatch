@@ -1,6 +1,8 @@
+import {conditionSignal} from './brief-signal.js';
+import {selectedMarket, marketCurrency, marketRows} from './market-scope.js';
 import {displayTicker, evidenceUrl, markets, sectorNames} from './state.js';
 import {runTime} from './research-state.js';
-import {number, percent, price, quantity, sign} from './market-state.js';
+import {marketStamp, number, percent, price, quantity, sign} from './market-state.js';
 import {boardScope, createStationSchedule, stationRequest} from './station-schedule.js';
 import {replaceSelectOptions} from './select-control.js';
 
@@ -12,7 +14,7 @@ const money = (cents) => cents == null ? '—' : number(cents / 100);
 const signedMoney = (cents) => cents == null ? '—' : (cents > 0 ? '+' : '') + money(cents);
 
 export function createStationBrief({workspace, account, el, button, option, preferredName, openStock, openMind, openFill, openResearch,
-  runtime, refreshRuntime}) {
+  runtime, refreshRuntime, quotes, signalsChanged, liveConnected, notify}) {
   const form = $('station-brief-form');
   const output = $('station-brief-output');
   const status = $('station-brief-status');
@@ -24,6 +26,32 @@ export function createStationBrief({workspace, account, el, button, option, pref
   const cached = new Map();
   let owner, selected, active, listTask, detailTask, before, optionKey, history = [], modelAvailable = false;
   form.elements.board.append(...Object.entries(sectorNames).map(([key, name]) => option(key, name)));
+
+  let scopeMarket, liveRows = [], liveDay, armed = false;
+  const announced = new Set();
+  function updateSignals() {
+    if (!armed || owner !== account().id || scopeMarket !== selectedMarket) return;
+    const notices = [];
+    for (const {row, badge, actual, format} of liveRows) {
+      const quote = workspace.sources.quotes && liveConnected() ? quotes.get(row.symbol) : null;
+      const state = conditionSignal(row, liveDay, quote);
+      badge.textContent = state.label;
+      badge.dataset.condition = state.hit ? 'triggered' : 'follow';
+      actual.textContent = state.actual == null ? '' : '当前 ' + format(state.actual);
+      actual.title = quote ? marketStamp(quote) : '';
+      const id = JSON.stringify([owner, selected, liveDay, row.symbol, row.code]);
+      if (state.hit === false) announced.delete(id);
+      if (state.hit && !announced.has(id)) {
+        announced.add(id);
+        notices.push(preferredName(row.symbol) + ' · ' + {upper: '突破上沿', lower: '跌破下沿', volume: '量能达标'}[row.code]);
+      }
+    }
+    if (notices.length) {
+      const message = '条件信号 · ' + notices.join('，');
+      $('station-signal').textContent = message;
+      notify(message);
+    }
+  }
 
   function signed(text, value) {
     const node = el('span', 'market-number', text);
@@ -231,7 +259,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
     if (!comparison && !report.conditions?.length) return;
     const section = block(comparison ? '对照盘前计划' : '待核对条件', parent);
     if (comparison?.status === 'missing_plan') {
-      section.append(el('p', 'market-caption', report.session_day ? '该交易日没有可对照的开市前计划。' : '缺少可对照的 A 股收盘交易日。'));
+      section.append(el('p', 'market-caption', report.session_day ? '该交易日没有可对照的开市前计划。' : '缺少可对照的市场收盘交易日。'));
       return;
     }
     const checks = comparison?.checks ?? report.conditions;
@@ -261,6 +289,11 @@ export function createStationBrief({workspace, account, el, button, option, pref
         const format = row.code === 'volume' ? (value) => quantity(value) + ' 股' : price;
         const line = el('div'), value = el('dd');
         value.append(el('span', 'market-number', format(row.threshold)));
+        if (!comparison && report.kind === 'pre') {
+          const badge = el('strong', 'card-chip'), actual = el('small', 'card-meta');
+          value.append(actual, badge);
+          liveRows.push({row, badge, actual, format});
+        }
         if (row.status) {
           const state = el('strong', 'card-chip', statuses[row.status]);
           state.dataset.condition = row.status;
@@ -282,6 +315,20 @@ export function createStationBrief({workspace, account, el, button, option, pref
   }
 
   function render(report) {
+    liveRows = [];
+    armed = !$('station-briefs').hidden;
+    liveDay = report?.session_day;
+    $('station-signal').textContent = '';
+    if (report) {
+      const observations = marketRows(report.observations);
+      report = {...report, observations, conditions: marketRows(report.conditions ?? []),
+        comparison: report.comparison && {...report.comparison, checks: marketRows(report.comparison.checks ?? [])},
+        wallets: report.wallets.filter(row => row.currency === marketCurrency()), risks: report.risks.filter(row => row.currency === marketCurrency()),
+        positions: marketRows(report.positions), fills: marketRows(report.fills),
+        watch_count: observations.filter(row => row.watch).length, holding_count: marketRows(report.positions).length,
+        market_dates: Object.fromEntries(Object.entries(report.market_dates).filter(([key]) => key === marketCurrency()))};
+    }
+    queueMicrotask(signalsChanged);
     output.replaceChildren();
     portfolioReadout(report);
     if (!report) return null;
@@ -302,6 +349,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
     stockReadout(report, fragment);
     tradeReadout(report, fragment);
     output.append(fragment);
+    updateSignals();
     return title;
   }
 
@@ -315,7 +363,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
   }
 
   function updateOptions() {
-    const legacy = workspace.stationBriefs.filter((entry) => entry.owner === owner).map(({report}) => report);
+    const legacy = workspace.stationBriefs.filter((entry) => entry.owner === owner && selectedMarket === 'CN').map(({report}) => report);
     for (const report of legacy) cached.set('legacy-' + report.kind, report);
     const options = [
       ...history.map((item) => option(String(item.id), [item.session_day || '未定交易日', titles[item.kind],
@@ -342,6 +390,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       render(cached.get(id));
       return;
     }
+    render(null);
     portfolioReadout(null, '正在读取所选报告的持仓快照…');
     output.replaceChildren(el('p', 'market-caption', '正在读取历史报告…'));
     try {
@@ -366,7 +415,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
     more.disabled = true;
     try {
       const cursor = older ? before : undefined;
-      const result = await stationRequest(current, '/briefs', {before: cursor});
+      const result = await stationRequest(current, '/briefs', {before: cursor, market: selectedMarket});
       if (listTask !== task || owner !== current) return;
       if (result) {
         const found = new Map([...history, ...result.reports].map((row) => [row.id, row]));
@@ -392,8 +441,14 @@ export function createStationBrief({workspace, account, el, button, option, pref
   }
 
   function refresh() {
-    const next = account().id;
-    if (owner === next) return;
+    const current = account();
+    $('station-brief-account').textContent = current.name;
+    const next = current.id;
+    if (owner === next && scopeMarket === selectedMarket) return;
+    scopeMarket = selectedMarket;
+    $('station-board').closest('label').hidden = selectedMarket !== 'CN';
+    $('station-day-field').hidden = selectedMarket === 'CN';
+    $('station-schedule').hidden = selectedMarket !== 'CN';
     owner = next;
     active?.abort();
     active = null;
@@ -418,6 +473,9 @@ export function createStationBrief({workspace, account, el, button, option, pref
     refresh();
     const kind = event.submitter?.value;
     if (!Object.hasOwn(titles, kind)) return;
+    if (selectedMarket !== 'CN' && kind === 'pre' && !form.elements.plan_day.value) {
+      status.textContent = '请选择盘前计划的目标交易日。'; form.elements.plan_day.focus(); return;
+    }
     const useModel = modelAvailable && form.elements.model.checked;
     const route = useModel ? runtime() : null;
     if (useModel && !route) {
@@ -437,7 +495,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       const data = await stationRequest(current.id, '/briefs', {
         method: 'POST',
         signal: AbortSignal.any([task.signal, AbortSignal.timeout(60000)]),
-        body: {kind, watch: current.stocks.map(({symbol}) => symbol), boards: boardScope(board),
+        body: {kind, market: selectedMarket, plan_day: form.elements.plan_day.value, watch: marketRows(current.stocks).map(({symbol}) => symbol), boards: selectedMarket === 'CN' ? boardScope(board) : [],
           daily: workspace.sources.daily, model: useModel, ...(route ? {expected_runtime: route} : {})},
       });
       if (active !== task || account().id !== current.id) return;
@@ -453,7 +511,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       if (error.status === 409) void refreshRuntime();
       status.dataset.error = 'true';
       status.textContent = error.name === 'TimeoutError' ? '取数超时，请重试。'
-        : error instanceof TypeError ? '无法连接观测台服务，请检查本地后端。' : error.message;
+        : error instanceof TypeError ? '无法连接报告服务，请检查本地后端。' : error.message;
     } finally {
       if (active === task) { active = null; busy(false); }
     }
@@ -462,13 +520,19 @@ export function createStationBrief({workspace, account, el, button, option, pref
   selector.addEventListener('change', () => openSaved(selector.value));
   more.addEventListener('click', () => loadHistory(true));
   setInterval(() => {
-    if (document.hidden || $('overview-view').hidden) return;
-    void loadHistory();
-    void schedule.refresh();
+    if (document.hidden) return;
+    const plansVisible = !$('station-briefs').hidden;
+    if (plansVisible || !$('overview-view').hidden) void loadHistory();
+    if (plansVisible) void schedule.refresh();
   }, 15000);
   return {
     refresh,
-    enter() { refresh(); void loadHistory(); },
+    enter() {
+      refresh();
+      void loadHistory();
+      if (!$('station-briefs').hidden) { armed = true; updateSignals(); void schedule.refresh(); }
+    },
+    symbols: () => armed && scopeMarket === selectedMarket && owner === account().id ? [...new Set(liveRows.map(({row}) => row.symbol))] : [], updateSignals,
     syncScope: schedule.syncScope,
     setModel(config) {
       modelAvailable = Boolean(config?.model && config.id !== 'rules');

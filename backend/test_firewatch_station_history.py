@@ -47,6 +47,14 @@ class HistoryTests(unittest.TestCase):
         self.assertEqual(len(days), 14)
         self.assertIsNone(parse_calendar(html.replace("国庆节", "其他节日") + "</table>"))
 
+    def test_market_scoped_history_and_matching_pre_plan(self):
+        legacy = self.store.save_report("c", "one", item("pre", clock(), "manual"))
+        usa = self.store.save_report("c", "one", {**item("pre", clock(hour=20), "manual"), "market": "US"})
+        self.assertEqual(self.store.pre_plan("c", "one", DAY, "US")["id"], usa)
+        self.assertEqual(self.store.pre_plan("c", "one", DAY, "CN")["id"], legacy)
+        self.assertEqual([row["id"] for row in self.store.list_reports("c", "one", None, "US")["reports"]], [usa])
+        self.assertIsNone(self.store.pre_plan("c", "one", DAY, "HK"))
+
     def test_scheduled_runs_retry_and_publish_once_per_phase(self):
         self.store.save_schedule("c", "one", True, SCOPE, DEFAULT_TIMES)
         self.assertIsNone(self.store.claim(clock("2026-11-29")))

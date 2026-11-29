@@ -1,3 +1,4 @@
+import {selectedMarket, inMarket, marketRows, marketCurrency, runSymbols} from './market-scope.js';
 import {displayTicker, marketFor, markets, sectorNames} from './state.js';
 import {createMarketChart} from './market-chart.js';
 import {indices, indexNames, marketBreadth, marketStamp, number, percent, price, quantity, relatedStockReports, sign} from './market-state.js';
@@ -59,24 +60,39 @@ function reportsList(el, button, runs, openReport) {
   return list;
 }
 
-export function createMarketOverview({workspace, account, quotes, catalog, preferredName, el, button, openStock,
+export function createMarketOverview({workspace, account, quotes, watchQuotes, catalog, preferredName, el, button, openStock,
   openReport, openPool}) {
   const watchNodes = new Map(), indexNodes = new Map(), sectorNodes = new Map(), positionNodes = new Map();
   let portfolio, portfolioOwner, watchKey, portfolioNodes = new Map();
   const indexTrack = $('overview-indices');
-  for (const [symbol, name] of indices) {
-    const item = el('li');
-    const card = button('', 'market-index', null, () => openStock(symbol), '查看 ' + name);
-    const heading = el('span', 'market-index-head');
-    heading.append(el('span', 'market-index-name', name), el('span', 'card-chip', regionName(symbol)));
-    const value = el('strong', 'market-number', '—');
-    const change = el('span', 'market-number stock-change-badge', '—');
-    const stamp = el('time', 'card-meta');
-    card.append(heading, value, change, stamp);
-    item.append(card);
-    indexTrack.append(item);
-    indexNodes.set(symbol, {value, change, stamp});
+  let indexMarket = selectedMarket;
+  function renderIndices() {
+    indexNodes.clear();
+    indexTrack.replaceChildren();
+    for (const [symbol, name] of indices.filter(([ticker]) => marketFor(ticker) === indexMarket)) {
+      const item = el('li');
+      const card = button('', 'market-index', null, () => openStock(symbol), '查看 ' + name);
+      const heading = el('span', 'market-index-head');
+      heading.append(el('span', 'market-index-name', name), el('span', 'card-chip', displayTicker(symbol)));
+      const value = el('strong', 'market-number', '—');
+      const change = el('span', 'market-number stock-change-badge', '—');
+      const details = el('span', 'index-details');
+      const fields = {};
+      for (const [key, label] of [['previous_close', '昨收'], ['open', '今开'], ['low', '最低'], ['high', '最高']]) {
+        const row = el('span');
+        fields[key] = el('b', 'market-number', '—');
+        row.append(el('small', '', label), fields[key]);
+        details.append(row);
+      }
+      const stamp = el('time', 'card-meta');
+      card.append(heading, value, change, details, stamp);
+      item.append(card);
+      indexTrack.append(item);
+      indexNodes.set(symbol, {value, change, fields, stamp});
+    }
+    indexTrack.scrollTo({left: 0, behavior: 'instant'});
   }
+  renderIndices();
   const previousIndex = $('indices-prev'), nextIndex = $('indices-next');
   function syncIndexControls() {
     const {scrollLeft, scrollWidth, clientWidth} = indexTrack;
@@ -111,7 +127,7 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
   }
 
   function renderWatch() {
-    const stocks = account().stocks;
+    const stocks = marketRows(account().stocks);
     const next = JSON.stringify([account().id, stocks]);
     if (next === watchKey) return;
     watchKey = next;
@@ -137,18 +153,18 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
       cards.append(row);
       watchNodes.set(stock.symbol, {title, priceText, currency, change, turnover, stamp});
     }
-    $('overview-watch').replaceChildren(stocks.length ? cards : el('p', 'market-empty', '当前账户暂无自选股。'));
+    $('overview-watch').replaceChildren(stocks.length ? cards : el('p', 'market-empty', '当前市场暂无自选股。'));
   }
 
   function renderPositions() {
     portfolioNodes = new Map();
     positionNodes.clear();
-    if (!portfolio?.wallets.length) {
-      $('overview-paper').replaceChildren(el('p', 'market-empty', '当前账户暂无模拟资金。'));
+    if (!portfolio?.wallets.some(wallet => wallet.currency === marketCurrency())) {
+      $('overview-paper').replaceChildren(el('p', 'market-empty', '当前市场尚未设置模拟资金。'));
       return;
     }
     const summary = el('dl', 'overview-wallets');
-    for (const wallet of portfolio.wallets) {
+    for (const wallet of portfolio.wallets.filter(item => item.currency === marketCurrency())) {
       const item = el('div');
       const value = el('dd', 'market-number'), coverage = el('small'), performance = el('small', 'overview-wallet-performance');
       item.append(el('dt', '', wallet.currency + ' 权益'), value, performance, coverage);
@@ -156,7 +172,7 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
       portfolioNodes.set(wallet.currency, {wallet, value, coverage, performance});
     }
     const grid = table(el, '模拟持仓摘要', ['证券', '股数', '市值', '浮动盈亏']);
-    for (const item of portfolio.positions.slice(0, 6)) {
+    for (const item of marketRows(portfolio.positions).slice(0, 6)) {
       const row = el('tr'), ticker = el('th');
       ticker.scope = 'row';
       ticker.append(button(preferredName(item.symbol), 'market-text-link', null, () => openStock(item.symbol)), el('small', '', item.currency));
@@ -164,7 +180,7 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
       row.append(ticker, el('td', 'market-number', quantity(item.quantity)), value, gain); grid.body.append(row);
       positionNodes.set(item.symbol, {value, gain});
     }
-    $('overview-paper').replaceChildren(summary, portfolio.positions.length ? grid.scroll : el('p', 'market-empty', '暂无模拟持仓。'));
+    $('overview-paper').replaceChildren(summary, positionNodes.size ? grid.scroll : el('p', 'market-empty', '暂无模拟持仓。'));
   }
 
   function update() {
@@ -173,14 +189,18 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
     for (const [symbol, refs] of indexNodes) {
       const quote = quotes.get(symbol);
       refs.value.textContent = price(quote?.price);
-      setSigned(refs.change, quote?.change_pct);
+      const delta = quote && Number.isFinite(quote.previous_close) ? quote.price - quote.previous_close : null;
+      setSigned(refs.change, quote?.change_pct, (pct) => delta == null ? percent(pct)
+        : `${delta > 0 ? '+' : ''}${number(delta)} 点 · ${percent(pct)}`);
+      for (const [key, node] of Object.entries(refs.fields)) node.textContent = price(quote?.[key]);
       const time = marketStamp(quote);
       refs.stamp.dateTime = time ? quote.as_of : '';
-      refs.stamp.textContent = time ? time.slice(5) + (quote.stale ? ' · 快照' : '') : '暂无报价';
+      const provider = quote?.source === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
+      refs.stamp.textContent = time ? `${time.slice(5)} · ${provider}${quote.stale ? ' · 快照' : ''}` : '暂无报价';
       refs.stamp.title = time;
     }
     for (const [symbol, refs] of watchNodes) {
-      const quote = quotes.get(symbol);
+      const quote = watchQuotes.get(symbol);
       refs.title.textContent = preferredName(symbol);
       refs.priceText.textContent = price(quote?.price);
       refs.currency.textContent = quote?.quote_currency ?? quote?.currency ?? '';
@@ -191,7 +211,7 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
       refs.stamp.textContent = time ? time.slice(5) + (quote.stale ? ' · 快照' : '') : '暂无报价';
       refs.stamp.title = time;
     }
-    const breadth = marketBreadth([...watchNodes.keys()], quotes);
+    const breadth = marketBreadth([...watchNodes.keys()], watchQuotes);
     $('overview-breadth').textContent = breadth.count ? `${breadth.date} · 上涨 ${breadth.up} · 下跌 ${breadth.down} · 持平 ${breadth.flat} · 覆盖 ${breadth.count}/${watchNodes.size}` : '等待自选行情';
     for (const [sector, refs] of sectorNodes) {
       const sample = catalog[sector] ?? [];
@@ -220,10 +240,17 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
   }
 
   function refresh() {
+    if (indexMarket !== selectedMarket) {
+      indexMarket = selectedMarket;
+      renderIndices();
+      syncIndexControls();
+      renderPositions();
+    }
+    $('overview-sectors').closest('section').hidden = indexMarket !== 'CN';
     const owner = account();
-    $('overview-account').textContent = `${owner.name} · ${owner.stocks.length} 只自选`;
-    const runs = researchRuns(workspace.threads, owner.id, workspace.reportFiles).slice(0, 4);
-    $('overview-reports').replaceChildren(runs.length ? reportsList(el, button, runs, openReport) : el('p', 'market-empty', '当前账户暂无研究报告。'));
+    $('overview-account').textContent = `${owner.name} · ${marketRows(owner.stocks).length} 只本市场自选`;
+    const runs = researchRuns(workspace.threads, owner.id, workspace.reportFiles).filter(({turn}) => runSymbols(turn).some(inMarket)).slice(0, 4);
+    $('overview-reports').replaceChildren(runs.length ? reportsList(el, button, runs, openReport) : el('p', 'market-empty', '当前市场暂无关联研究。'));
     update();
   }
 
@@ -235,8 +262,8 @@ export function createMarketOverview({workspace, account, quotes, catalog, prefe
     update();
   }
 
-  return {refresh, update, setPortfolio, symbols: () => [...indices.map(([symbol]) => symbol),
-    ...Object.values(catalog).flat().map(({symbol}) => symbol)]};
+  return {refresh, update, setPortfolio, symbols: () => [...indexNodes.keys(),
+    ...marketRows(Object.values(catalog).flat()).map(({symbol}) => symbol)]};
 }
 
 export function createStockDetail({workspace, account, quotes, catalog, preferredName, el, button, renderIcons,

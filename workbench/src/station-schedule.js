@@ -4,10 +4,11 @@ import {runTime} from './research-state.js';
 
 const $ = (id) => document.getElementById(id);
 
-export async function stationRequest(owner, path, {method = 'GET', body, signal, before} = {}) {
+export async function stationRequest(owner, path, {method = 'GET', body, signal, before, market} = {}) {
   const client = clientId(method !== 'GET');
   if (!client) return null;
   const params = new URLSearchParams({account: owner});
+  if (market) params.set('market', market);
   if (before != null) params.set('before', String(before));
   const response = await fetch('/api/station' + path + '?' + params, {
     method, headers: {'X-FireWatch-Client': client, ...(body ? {'Content-Type': 'application/json'} : {})},
@@ -15,7 +16,7 @@ export async function stationRequest(owner, path, {method = 'GET', body, signal,
   });
   const data = await response.json();
   if (!response.ok) {
-    const error = new Error(typeof data.detail === 'string' ? data.detail : '观测台请求未完成。');
+    const error = new Error(typeof data.detail === 'string' ? data.detail : '报告请求未完成。');
     error.status = response.status;
     throw error;
   }

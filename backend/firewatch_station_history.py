@@ -9,7 +9,7 @@ from time import monotonic
 import httpx
 from fastapi import HTTPException
 
-from firewatch_sources import CN
+from firewatch_sources import CN, MARKET_TIMEZONES
 
 CALENDAR_URL = "https://www.sse.com.cn/disclosure/dealinstruc/closed/"
 DEFAULT_TIMES = {"pre": "08:45", "post": "16:30"}
@@ -170,10 +170,11 @@ class StationHistory:
     def has_schedule(self):
         return self.db.execute("SELECT 1 FROM station_schedules WHERE enabled=1 LIMIT 1").fetchone() is not None
 
-    def list_reports(self, client, account, before):
+    def list_reports(self, client, account, before, market=None):
         rows = self.db.execute("""SELECT id,kind,session_day,origin,created_at FROM station_reports
-            WHERE client=? AND account=? AND (? IS NULL OR id<?) ORDER BY id DESC LIMIT ?""",
-                               (client, account, before, before, PAGE + 1)).fetchall()
+            WHERE client=? AND account=? AND (? IS NULL OR id<?)
+            AND (? IS NULL OR coalesce(json_extract(report,'$.market'),'CN')=?) ORDER BY id DESC LIMIT ?""",
+                               (client, account, before, before, market, market, PAGE + 1)).fetchall()
         return {"reports": [dict(row) for row in rows[:PAGE]], "before": rows[PAGE - 1]["id"] if len(rows) > PAGE else None}
 
     def report(self, client, account, report_id):
@@ -201,12 +202,14 @@ class StationHistory:
         self.db.execute("DELETE FROM station_schedules WHERE client=? AND account=?", (client, account))
         self.db.execute("DELETE FROM station_reports WHERE client=? AND account=?", (client, account))
 
-    def pre_plan(self, client, account, day):
+    def pre_plan(self, client, account, day, market="CN"):
         if not day:
             return None
-        cutoff = datetime.combine(date.fromisoformat(day), OPEN, CN).isoformat(timespec="seconds")
+        opening = {"CN": OPEN, "HK": time(9, 30), "US": time(9, 30)}.get(market, time(9))
+        cutoff = datetime.combine(date.fromisoformat(day), opening, MARKET_TIMEZONES[market]).astimezone(CN).isoformat(timespec="seconds")
         row = self.db.execute("""SELECT id,report FROM station_reports WHERE client=? AND account=? AND kind='pre'
-            AND session_day=? AND created_at<? ORDER BY id DESC LIMIT 1""", (client, account, day, cutoff)).fetchone()
+            AND session_day=? AND created_at<? AND coalesce(json_extract(report,'$.market'),'CN')=?
+            ORDER BY id DESC LIMIT 1""", (client, account, day, cutoff, market)).fetchone()
         return {"id": row["id"], **json.loads(row["report"])} if row else None
 
     def claim(self, at):

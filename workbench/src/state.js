@@ -4,7 +4,8 @@ export const markets = Object.freeze({CN: ['A 股', 'CNY', 'Asia/Shanghai'], US:
   HK: ['港股', 'HKD', 'Asia/Hong_Kong'], JP: ['日本 / 日经', 'JPY', 'Asia/Tokyo'],
   KR: ['韩国', 'KRW', 'Asia/Seoul'], SG: ['新加坡', 'SGD', 'Asia/Singapore']});
 const marketSuffixes = Object.freeze({HK: 'HK', T: 'JP', JP: 'JP', KS: 'KR', KQ: 'KR', KN: 'KR', KR: 'KR', SI: 'SG', SG: 'SG'});
-const regionalIndexes = ['N225.JP', 'KOSPI.KR', 'STI.SG'];
+const regionalIndexes = ['HSI.HK', 'HSCEI.HK', 'HSTECH.HK', 'N225.JP', 'NKVI.JP', 'KOSPI.KR',
+  'KOSPI200.KR', 'KOSDAQ.KR', 'STI.SG', 'FSTM.SG', 'SGDOW.SG'];
 
 export function marketFor(symbol) {
   if (/^(sh|sz|bj)\d{6}$/.test(symbol)) return 'CN';
@@ -25,7 +26,7 @@ const defaultStocks = [
 
 export function normalizeTicker(value) {
   const s = value.trim().toUpperCase();
-  if (s === 'HSI.HK' || regionalIndexes.includes(s)) return s;
+  if (regionalIndexes.includes(s)) return s;
   if (['SH000001', 'SH000300', 'SH000688', 'SZ399001', 'SZ399006', 'SZ399107'].includes(s)) return s.toLowerCase();
   const match = /^(?:(SH|SZ|BJ))?([036489]\d{5})(?:\.(SH|SZ|SS|BJ))?$/.exec(s);
   if (match) {
@@ -104,6 +105,7 @@ export function loadWorkspace(storage) {
       accounts.some(({id}) => id === entry?.owner) && entry.report?.version === 1 && ['pre', 'post'].includes(entry.report.kind)
         && entry.report.market_dates && ['wallets', 'positions', 'risks', 'sectors', 'observations', 'fills']
           .every((key) => Array.isArray(entry.report[key]))) : [],
+    market: Object.hasOwn(markets, data?.market) ? data.market : 'CN',
     sources: parseSources(data?.sources), paused: data?.paused === true,
   };
 }
@@ -155,6 +157,8 @@ export function evidenceUrl(raw, record) {
   try {
     const url = new URL(raw);
     if (url.protocol !== 'https:' || url.username || url.password) return null;
+    if (record?.provider === 'eastmoney' && record.channel === 'filing' && !url.port
+      && url.hostname === 'emweb.securities.eastmoney.com') return url.href;
     if (record?.provider === 'dataset' && documentChannels.has(record.channel)) return url.href;
     if (!url.port && ['qt.gtimg.cn', 'ifzq.gtimg.cn', 'web.ifzq.gtimg.cn'].includes(url.hostname)) return url.href;
     if (!url.port && record?.provider === 'yahoo' && url.hostname === 'query1.finance.yahoo.com'

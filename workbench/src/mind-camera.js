@@ -15,8 +15,19 @@ export function createMindCamera(viewport, surface, onScale) {
     onScale(scale, scale <= MIN_SCALE, scale >= MAX_SCALE);
   }
 
+  function visibleArea() {
+    const rect = viewport.getBoundingClientRect();
+    const dock = document.querySelector('.research-dock').getBoundingClientRect();
+    const tools = document.querySelector('.mind-floating-tools').getBoundingClientRect();
+    const reader = document.getElementById('mind-reader').getBoundingClientRect();
+    const left = dock.width ? Math.max(0, dock.right - rect.left + 12) : 0;
+    const top = Math.max(0, tools.bottom - rect.top + 12);
+    const right = reader.width && reader.left - rect.left - left > 400 ? reader.left - rect.left - 12 : rect.width;
+    return {left, top, width: Math.max(1, right - left), height: Math.max(1, rect.height - top)};
+  }
   function atCenter() {
-    return {x: viewport.clientWidth / 2, y: viewport.clientHeight / 2};
+    const {left, top, width, height} = visibleArea();
+    return {x: left + width / 2, y: top + height / 2};
   }
 
   function zoom(value, point = atCenter()) {
@@ -37,11 +48,12 @@ export function createMindCamera(viewport, surface, onScale) {
   function center(node, always = true) {
     if (!view || !node || viewport.clientWidth === 0) return;
     const container = viewport.getBoundingClientRect(), target = node.getBoundingClientRect();
-    const fits = target.left >= container.left + 12 && target.top >= container.top + 12
-      && target.right <= container.right - 12 && target.bottom <= container.bottom - 12;
+    const area = visibleArea();
+    const fits = target.left >= container.left + area.left + 12 && target.top >= container.top + area.top + 12
+      && target.right <= container.left + area.left + area.width - 12 && target.bottom <= container.bottom - 12;
     if (!always && fits) return;
-    move(container.left + (container.width - target.width) / 2 - target.left,
-      container.top + (container.height - target.height) / 2 - target.top);
+    move(container.left + area.left + (area.width - target.width) / 2 - target.left,
+      container.top + area.top + (area.height - target.height) / 2 - target.top);
   }
 
   function fit() {
@@ -53,15 +65,16 @@ export function createMindCamera(viewport, surface, onScale) {
     const top = (Math.min(...rects.map(r => r.top)) - box.top) / view.scale;
     const w = (Math.max(...rects.map(r => r.right)) - box.left) / view.scale - left;
     const h = (Math.max(...rects.map(r => r.bottom)) - box.top) / view.scale - top;
-    view.scale = clamp(Math.min(1, (viewport.clientWidth - 40) / w, (viewport.clientHeight - 40) / h));
-    view.x = (viewport.clientWidth - w * view.scale) / 2 - left * view.scale;
-    view.y = (viewport.clientHeight - h * view.scale) / 2 - top * view.scale;
+    const area = visibleArea();
+    view.scale = clamp(Math.min(1, (area.width - 40) / w, (area.height - 40) / h));
+    view.x = area.left + (area.width - w * view.scale) / 2 - left * view.scale;
+    view.y = area.top + (area.height - h * view.scale) / 2 - top * view.scale;
     draw();
   }
 
   viewport.addEventListener('pointerdown', (event) => {
     if (!view || pointer || event.pointerType === 'touch' || (event.button !== 0 && event.button !== 1)
-      || (event.button === 0 && event.target.closest('button'))) return;
+      || (event.button === 0 && event.target.closest('button, a, .mind-citations'))) return;
     viewport.focus({preventScroll: true});
     viewport.setPointerCapture(event.pointerId);
     pointer = {id: event.pointerId, x: event.clientX, y: event.clientY};
@@ -86,6 +99,8 @@ export function createMindCamera(viewport, surface, onScale) {
 
   viewport.addEventListener('wheel', (event) => {
     if (!view) return;
+    const citations = event.target.closest('.mind-citations');
+    if (!event.ctrlKey && !event.metaKey && citations && citations.scrollHeight > citations.clientHeight) return;
     event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
     if (event.ctrlKey || event.metaKey) {
@@ -106,7 +121,7 @@ export function createMindCamera(viewport, surface, onScale) {
   });
 
   viewport.addEventListener('focusin', (event) => {
-    const target = event.target.closest('button');
+    const target = event.target.closest('button, a');
     if (target && surface.contains(target)) center(target, false);
   });
 

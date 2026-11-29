@@ -10,7 +10,7 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from firewatch_research_index import ReportIndex, bibliography, without_references, router as reports_router
+from firewatch_research_index import ReportIndex, bibliography, citation_rows, without_references, router as reports_router
 
 from firewatch_agent import AgentSettings, router as agent_router
 from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
@@ -209,6 +209,8 @@ async def imported_screening(request: Request):
         refs = await request.app.state.report_index.references(question)
         report = await asyncio.to_thread(evaluate, body, without_references(question, refs))
         report["report"] += bibliography(refs)
+        if refs:
+            report["report_citations"] = citation_rows(refs)
         return report
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
         raise HTTPException(422, "无法读取 JSON，请检查文件格式") from exc
@@ -240,7 +242,7 @@ async def ticks(ws: WebSocket):
             if not isinstance(msg, dict) or msg.get("type") != "subscribe":
                 continue
             symbols = msg.get("symbols")
-            if not isinstance(symbols, list) or len(symbols) > 64:
+            if not isinstance(symbols, list) or len(symbols) > 120:
                 continue
             try:
                 requested = DataSources.parse(msg.get("sources"))

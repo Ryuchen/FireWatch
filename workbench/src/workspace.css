@@ -148,3 +148,27 @@
     .mind-reader { max-block-size: 20dvh; }
   }
 }
+
+.mind-cited-card {
+  width: 234px; height: 156px; display: grid; grid-template-rows: 80px minmax(0, 1fr);
+  pointer-events: auto; background: var(--panel); border: 1px solid var(--lighter-border);
+  border-radius: var(--control-radius); box-shadow: var(--shadow);
+}
+.mind-cited-card:has([aria-pressed='true']) { border-color: var(--accent); }
+.mind-cited-card .mind-card {
+  width: 100%; height: 100%; min-height: 0; gap: 3px; padding: 6px 10px; overflow: hidden;
+  box-shadow: none; border: 0; border-radius: var(--control-radius) var(--control-radius) 0 0;
+}
+.mind-citations { list-style: none; margin: 0; padding: 0; }
+.mind-citations li { min-width: 0; padding-block: 7px; }
+.mind-citations li + li { border-top: 1px solid var(--border); }
+.mind-citations a { display: block; color: var(--accent); font-weight: 600; font-size: 13px; overflow-wrap: anywhere; text-underline-offset: 2px; }
+.mind-citations li > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.mind-citations small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.mind-citation-turn { flex: none; background: transparent; color: var(--accent); border: 0; padding: 3px 0; font-size: 12px; }
+.mind-citation-turn:hover { text-decoration: underline; }
+.mind-citations:not(.compact) li > div { flex-wrap: wrap; }
+.mind-citations:not(.compact) button { max-width: 100%; overflow-wrap: anywhere; text-align: start; }
+.mind-citations.compact { padding: 0 10px; border-top: 1px solid var(--border); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.mind-citations.compact a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
+.mind-citations.compact small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -13,8 +13,12 @@ UTC = timezone.utc
 QUOTE_URL = "https://qt.gtimg.cn/q="
 DAILY_URL = "https://ifzq.gtimg.cn/appstock/app/fqkline/get"
 MINUTE_URL = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
-REGIONAL_INDEXES = {"N225.JP": "^N225", "KOSPI.KR": "^KS11", "STI.SG": "^STI"}
-INDEX_SYMBOLS = frozenset({"sh000001", "sh000300", "sh000688", "sz399001", "sz399006", "sz399107", "HSI.HK", "IXIC", *REGIONAL_INDEXES})
+REGIONAL_INDEXES = {"N225.JP": "^N225", "NKVI.JP": "^NKVI.OS",
+                    "KOSPI.KR": "^KS11", "KOSPI200.KR": "^KS200", "KOSDAQ.KR": "^KQ11",
+                    "STI.SG": "^STI", "FSTM.SG": "FSTM.SI", "SGDOW.SG": "^SGDOW"}
+HK_INDEXES = {"HSI.HK": "hkHSI", "HSCEI.HK": "hkHSCEI", "HSTECH.HK": "hkHSTECH"}
+INDEX_SYMBOLS = frozenset({"sh000001", "sh000300", "sh000688", "sz399001", "sz399006", "sz399107",
+                           "IXIC", "DJI", "INX", *HK_INDEXES, *REGIONAL_INDEXES})
 MARKETS = {"CN": ("A 股", "CNY"), "US": ("美股", "USD"), "HK": ("港股", "HKD"),
            "JP": ("日本 / 日经", "JPY"), "KR": ("韩国", "KRW"), "SG": ("新加坡", "SGD")}
 MARKET_SUFFIXES = {"HK": "HK", "T": "JP", "JP": "JP", "KS": "KR", "KQ": "KR", "KN": "KR", "KR": "KR", "SI": "SG", "SG": "SG"}
@@ -99,8 +103,8 @@ def tencent_code(symbol):
     if cnkey(symbol):
         return symbol
     if symbol.endswith(".HK"):
-        if symbol == "HSI.HK":
-            return "hkHSI"
+        if symbol in HK_INDEXES:
+            return HK_INDEXES[symbol]
         return "hk" + symbol.split(".")[0].zfill(5)
     if symbol in REGIONAL_INDEXES or symbol.endswith(".SI"):
         return None

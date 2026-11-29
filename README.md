@@ -1,44 +1,56 @@
-# Firewatcher
+# FireWatch · 吹哨人
 
-[简体中文](README.zh-CN.md)
+FireWatch 是一个在本机运行的股票研究工作台。你可以从概念板块或自选池筛出股票，在 K 线上核对信号，再把问题、引用的研报和判断依据留在同一个研究账户里。模拟盘可以记录后续交易，供盘后复核。
 
-A local stock research workbench. The Python backend collects Tencent Finance evidence and calculates technical indicators.
+[English](README.en.md) · [中文功能手册](README.zh-CN.md) · [选股技能说明](docs/firewatcher-stock-screening.md)
 
-**Bring Your Own Agent + Bring Your Own Key** is the [first product design principle](PRODUCT-PRINCIPLES.md). Bring portable BROKE instructions and skills, then choose the inference endpoint and credentials you control.
+![市场观测台，左侧为研究对话，右侧按市场展示指数、自选股和盯盘状态](docs/screenshots/market-overview.png)
 
-## Start
+## 本地启动
 
-Use Node.js 22.12+ and Python 3.11–3.14.
+桌面 Web 工作台需要 Git、Node.js 22.12 或更高版本、Python 3.11–3.14。以下命令适用于 macOS 或 Linux 的 Bash 环境。
 
-```sh
+```bash
+git clone https://github.com/Ryuchen/FireWatch.git
+cd FireWatch
 ./dev.sh build
 ./dev.sh backend
 ```
 
-Open the [local workbench](http://127.0.0.1:8765/). With the backend running, use `./dev.sh web` or `./dev.sh frontend` to open the development server. Run `./dev.sh test` for the Python, web and Flutter checks. The original Flutter client runs with `./dev.sh classic` on macOS or `./dev.sh classic-web`.
+后端启动后，打开 [本机工作台](http://127.0.0.1:8765/)。首次构建会安装 Web 依赖，首次启动后端会建立 Python 虚拟环境。内置规则研究可以直接使用，获取公开行情需要联网。要进行模型对话，在「设置 → 大模型 API」选择 OpenAI、DeepSeek、Ollama 或自定义兼容接口，填写所需凭据、选择模型并保存。
 
-## Continuous integration
+## 从一个问题开始研究
 
-GitHub Actions checks every pull request and push to `master`. The workflow runs Python 3.13 unit and integration tests and byte-compiles the backend, runs the Node.js 22 tests and Vite production build, and uses Flutter 3.50.1 to analyze, test and build the Flutter client for Web and macOS. The workflow can also be started manually from the Actions tab.
+以“几只港口股同时放量，哪一只值得继续跟踪”为例。图中使用独立的港口研究示例账户。
 
-## Workbench
+1. **缩小范围。** 在「股票池」先选择市场，再打开「指标选股」。用概念名称、价格、涨跌幅、量比、换手率或估值等条件筛选列表。研究账户和股票组合可以同时保存多个市场的标的。
+2. **核对行情。** 点击证券进入详情，用时间窗口、平移和缩放查看相应区间的 K 线与资金流向。主图可叠加均线或布林带，副图可切换成交量、MACD、RSI 等指标。画线和矩形支持拖动、调整与单独删除。
+3. **留下判断依据。** 在左侧「吹哨人研究」选择范围、模型或技能。将缠论识别结果带入对话，或引用机构研报索引中的原文。内置 A 股筛选技能可逐项核对前 20 日高点、相对成交量及 15/30/60 分钟趋势。
+4. **跟踪结果。** 在「计划与复盘」保存盘前条件，再查看收盘核对结果。要检验交易想法，可先在「模拟盘」设置虚拟资金，再从个股页使用带报价和时间戳的模拟买卖单。
 
-- The Market Catalog stores listings and board memberships in local SQLite. Concept boards are browsable, while market segments, regions and industry classifications appear in each equity's profile. Tencent Finance supplies the mainland Chinese, Hong Kong and US directories. The public US lists cover technology stocks and Chinese listings. JPX, KRX and SGX supply their respective market directories.
-- Account-scoped portfolios can mix mainland Chinese, US, Hong Kong, Japanese, Korean and Singaporean stocks. Quotes retain the original currency, and a portfolio can be opened as a research scope.
-- The market watchtower brings research chat, evidence, indexes, watchlist and paper holdings together. Research shortcuts use the active watchlist, a sector sample, or held symbols. The market status animation reflects the current research stage and can be paused.
-- Buy or sell in the paper ledger from an equity's quote page. The ticket prefills an available, timestamped quote and the overview shares the paper ledger's updated positions.
-- Research threads have a configurable scope, evidence links, streamed replies, cancellation and follow-ups. Accounts, threads and settings are stored in the browser for the site.
-- The default [Agent.md](Agent.md) uses the BROKE framework. Edit its structured fields in **Settings → Agent Prompt** and export the saved configuration. Model-based research and the watchtower's model summaries use the saved prompt.
-- Import a public GitHub `SKILL.md` link or a local UTF-8 `SKILL.md` in **Settings → Open-source skills**. The skill library lets you inspect, enable, and select methods in the research pane. Imported skills supply text instructions to the configured model. Built-in skills run through the local evidence and rule workflows.
-- Tencent Finance provides quote snapshots, daily bars and mainland Chinese intraday bars. Configure each channel and the market-board push interval in Settings. Quote timestamps come from the provider.
-- The date window at the top of an equity's Market tab filters the price chart, price history and daily capital flows. Drag the chart or the date selection to pan, and drag either edge of the selection to change its dates. Use the zoom buttons or Ctrl / Command + scroll to zoom. When the chart has focus, use arrow keys to pan, + / − to zoom and End to return to the latest window.
-- Draw lines and rectangles on candlestick charts. Edit mode lets you select a shape, drag it or its handles, and delete it individually. The annotation list lets you enter endpoints directly. The browser saves annotations by research account, security, period and adjustment. The price pane supports MA, EMA and Bollinger Bands. The lower pane supports volume, MACD, RSI, KDJ, ATR, OBV, Williams %R, CCI and DMI/ADX.
-- Toggle Chan fractals, strokes, candidate segments and stroke-overlap zones individually. Attach the visible window and each enabled layer's count and five latest items to the research pane for local or model-based review.
-- The accounts and stock pool support per-account watchlists, sector recommendations based on same-session technical evidence, and trending stocks ranked by absolute percentage move. The four sector samples are PCB, chip packaging, Ascend and home improvement.
-- The workbench supports six markets. Tencent Finance supplies quotes for supported Japanese and Korean tickers, with Yahoo Finance providing supplementary quotes and unadjusted daily history for Japan, Korea and Singapore. The intraday technical rules apply to completed mainland Chinese bars.
+![个股行情的时间筛选、K 线标注、缠论图层和技术指标](docs/screenshots/stock-chart.png)
 
-- Import Markdown reports in Research Space. Edit the detected sector and stock assignments, filter the library, open the corresponding mind-map nodes and add individual stocks to the current watchlist.
+## 从结论回到证据
 
-Rules-based research runs locally without a key. In **Settings → Model API**, choose OpenAI, DeepSeek, Ollama or an OpenAI-compatible custom endpoint. Fetch the model list or enter a model ID, then save. Settings and credentials are stored on the local backend in `data/model-settings.json`, with access restricted to its owner. `OPENAI_API_KEY` and `OPENAI_MODEL` still provide the initial OpenAI defaults. Model-assisted chat sends the question, recent conversation and public market evidence to the selected endpoint.
+「选股脑图」按研究中实际出现的关联，把问答、股票、报告与研究笔记放到同一张可平移、缩放的画布上。一只股票可以连接多个问题，一份报告也可以关联多只股票。点选节点可以打开原始报告、回到相关对话，或从该处继续追问。
 
-[Institutional research index and skill API](research-index/README.md)
+![港口研究脑图，将同一份报告涉及的股票连接起来，右侧显示所选节点的研究来源](docs/screenshots/research-map.png)
+
+在「研究空间」导入 Markdown 调研报告后，可以校对板块和个股归档，并将报告中的股票加入自选。机构研报索引由 GitHub Actions 定期更新，保存标题、来源和原文链接。[机构研报索引与技能接口](research-index/README.md)
+
+## 模型、技能与数据
+
+- **自带模型与研究方法。** FireWatch 采用 Bring Your Own Agent + Bring Your Own Key。可在设置中按 BROKE 的五个区块编辑 Agent Prompt，也可以从公开 GitHub 链接或本地文件导入开源技能，并在技能库中启停。导入的技能作为模型指令使用。[默认 Agent](Agent.md) · [产品设计原则](PRODUCT-PRINCIPLES.md)
+- **六个市场。** 工作台支持 A 股、美股、港股、日本、韩国和新加坡。行情按证券原币种展示。各市场的行情来源、分钟线、财务数据和覆盖范围有差异，查看卡片上的数据时间和来源可判断时效。
+- **本地保存。** Web 账户、自选、研究会话及导入报告与当前浏览器站点关联。模拟成交、目录及计划历史保存在本地后端，模型密钥由本地后端保存。启用模型研究后，问题和选入的研究材料会发送给所选模型服务商。
+
+## 开发与验证
+
+| 操作 | 命令 |
+|---|---|
+| 启动桌面 Web 热更新（另开终端，保持后端运行） | `./dev.sh web` |
+| 构建 Web 工作台 | `./dev.sh build` |
+| 运行后端、Web 与 Flutter 检查（需 Flutter SDK） | `./dev.sh test` |
+| 打开经典 Flutter 客户端（需 Flutter SDK） | `./dev.sh classic` 或 `./dev.sh classic-web` |
+
+每次 PR 以及合并到 `main` 后，GitHub Actions 都会运行后端测试与编译、Web 测试与构建，以及 Flutter 分析、测试和 Web/macOS 构建。[CI 工作流](.github/workflows/ci.yml)

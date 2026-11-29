@@ -18,13 +18,15 @@ async function request(path = '', method = 'GET', body, signal) {
   return payload;
 }
 
-export function createModelSettings(option, onActive) {
+export function createModelSettings(option, onActive, notify) {
   const form = $('model-form');
   const fields = form.elements;
   const selector = fields.provider;
+  const dock = $('dock-model');
   const list = $('model-catalog');
   const discoverButton = $('model-discover');
   const saveButton = $('model-save');
+  let editingDraft = false;
   let configuration, loading, discovery, discoverOnLoad, discoveryPending = true;
 
   function announce(message, error = false) {
@@ -42,19 +44,43 @@ export function createModelSettings(option, onActive) {
 
   function draft() {
     return {provider: selector.value, base_url: fields.base_url.value.trim(), model: fields.model.value.trim(),
+      ...(!fields.label.disabled ? {label: fields.label.value.trim()} : {}),
       api_key: fields.api_key.value.trim(), clear_key: fields.clear_key.checked};
+  }
+
+  function updateProviders(next) {
+    configuration = next;
+    const custom = next.providers.find(({id}) => id === 'custom');
+    // Keep an independent, empty draft so adding a connection cannot inherit a saved key.
+    if (custom.saved_url) {
+      next.providers.push({id: 'custom-' + crypto.randomUUID().replaceAll('-', ''), name: '添加自定义模型…',
+        base_url: '', saved_url: '', label: '', model: '', has_key: false, requires_key: false});
+    }
+    replaceSelectOptions(selector, ...next.providers.map((item) =>
+      option(item.id, item.id === 'custom' && !item.saved_url ? '添加自定义模型…' : item.name)));
   }
 
   function activeLabel() {
     const current = configuration.providers.find(({id}) => id === configuration.active);
     $('model-active').textContent = current.model ? `当前使用 ${current.name} · ${current.model}` : `当前使用 ${current.name}`;
+    const available = configuration.providers.filter((item) => item.id === 'rules'
+      || (item.saved_url && item.model && (!item.requires_key || item.has_key)));
+    replaceSelectOptions(dock, ...available.map((item) => option(item.id,
+      item.model ? `${item.name} · ${item.model}` : item.name)));
+    dock.value = current.id;
+    dock.title = '研究模型 · ' + dock.selectedOptions[0].textContent;
+    dock.disabled = false;
     onActive(current);
   }
 
   function selectProvider(id, automatic = true) {
     const preset = configuration.providers.find((item) => item.id === id);
+    const custom = id === 'custom' || id.startsWith('custom-');
     selector.value = id;
     $('model-fields').hidden = $('model-fields').disabled = id === 'rules';
+    $('model-label-field').hidden = fields.label.disabled = !custom;
+    fields.label.required = custom;
+    fields.label.value = preset.label || (custom && preset.saved_url ? preset.model : '');
     fields.base_url.value = preset.saved_url || preset.base_url;
     fields.model.value = preset.model;
     fields.api_key.value = '';
@@ -64,7 +90,7 @@ export function createModelSettings(option, onActive) {
     $('model-key-help').textContent = preset.requires_key ? '拉取模型和生成研究需要该地址的 API 密钥。'
       : '本地 Ollama 通常直接连接。自定义接口可按需填写密钥。';
     $('model-url-help').textContent = id === 'ollama' ? '填写 Ollama 服务根地址，例如 http://127.0.0.1:11434。'
-      : id === 'custom' ? '填写 OpenAI 兼容接口的根地址，例如 https://gateway.example/v1。'
+      : custom ? '填写 OpenAI 兼容接口的根地址，例如 https://gateway.example/v1。'
         : '接口地址可编辑，保存后会跟随此服务商。';
     resetModels();
     announce('');
@@ -99,7 +125,7 @@ export function createModelSettings(option, onActive) {
     if (configuration) {
       if (automatic && discoveryPending) {
         discoveryPending = false;
-        selectProvider(configuration.active);
+        if (!editingDraft) selectProvider(configuration.active);
       }
       return;
     }
@@ -111,8 +137,7 @@ export function createModelSettings(option, onActive) {
     loading = true;
     announce('正在读取模型配置…');
     try {
-      configuration = await request();
-      replaceSelectOptions(selector, ...configuration.providers.map((item) => option(item.id, item.name)));
+      updateProviders(await request());
       activeLabel();
       selectProvider(configuration.active, discoverOnLoad);
       discoveryPending = !discoverOnLoad;
@@ -121,6 +146,25 @@ export function createModelSettings(option, onActive) {
     finally { loading = false; }
   }
 
+  dock.addEventListener('change', async () => {
+    const preset = configuration.providers.find((item) => item.id === dock.value);
+    const editing = selector.value;
+    dock.disabled = saveButton.disabled = true;
+    try {
+      updateProviders(await request('/active/' + encodeURIComponent(preset.id), 'PUT'));
+      if (editingDraft) {
+        selector.value = configuration.providers.some((item) => item.id === editing) ? editing : configuration.providers.at(-1).id;
+      } else selectProvider(configuration.active, false);
+      activeLabel();
+      notify('研究模型已切换为' + preset.name);
+    } catch (error) {
+      dock.value = configuration.active;
+      notify(error.message);
+    } finally {
+      dock.disabled = saveButton.disabled = false;
+    }
+  });
+  form.addEventListener('input', () => { editingDraft = true; });
   selector.addEventListener('change', () => selectProvider(selector.value));
   discoverButton.addEventListener('click', discover);
   for (const control of [fields.base_url, fields.api_key, fields.clear_key]) control.addEventListener('input', () => {
@@ -134,15 +178,16 @@ export function createModelSettings(option, onActive) {
     if (saveButton.disabled) return;
     const body = draft();
     resetModels();
-    fields.provider.disabled = $('model-fields').disabled = saveButton.disabled = true;
+    dock.disabled = fields.provider.disabled = $('model-fields').disabled = saveButton.disabled = true;
     try {
-      configuration = await request('', 'PUT', body);
+      updateProviders(await request('', 'PUT', body));
       activeLabel();
       selectProvider(configuration.active, false);
+      editingDraft = false;
       announce('模型设置已保存。');
     } catch (error) { announce(error.message, true); }
     finally {
-      fields.provider.disabled = saveButton.disabled = false;
+      dock.disabled = fields.provider.disabled = saveButton.disabled = false;
       $('model-fields').disabled = selector.value === 'rules';
     }
   });

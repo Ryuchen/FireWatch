@@ -300,15 +300,17 @@ class CatalogStore:
         """, args)
         return {"total": total, "rows": [dict(row) for row in rows]}
 
-    def securities(self, market, board, query, offset, limit, tag=""):
+    def securities(self, market, board, query, offset, limit, tag="", concept=""):
         try:
             exact = catalog_symbol(query) if query else ""
         except ValueError:
             exact = ""
-        args = {"market": market, "board": board, "q": query, "exact": exact, "tag": tag, "limit": limit, "offset": offset}
+        args = {"market": market, "board": board, "q": query, "exact": exact, "tag": tag, "concept": concept, "limit": limit, "offset": offset}
         predicate = """(:market='' OR s.market=:market)
             AND (:board='' OR EXISTS(SELECT 1 FROM catalog_members m JOIN catalog_boards b ON m.board=b.id
                 WHERE m.symbol=s.symbol AND m.board=:board AND b.active=1 AND b.kind='gn'))
+            AND (:concept='' OR s.symbol IN (SELECT m.symbol FROM catalog_boards b JOIN catalog_members m ON m.board=b.id
+                WHERE (:market='' OR b.market=:market) AND b.kind='gn' AND b.active=1 AND instr(lower(b.name),lower(:concept))>0))
             AND (:tag='' OR s.currency=:tag OR s.exchange=:tag OR s.instrument=:tag)
             AND (:q='' OR s.symbol=:exact OR instr(lower(s.symbol),lower(:q))>0 OR instr(lower(s.name),lower(:q))>0
                 OR instr(lower(s.source_code),lower(:q))>0)"""
@@ -508,9 +510,9 @@ async def universe_boards(request: Request, market: str = "", kind: str = "", q:
 
 @router.get("/securities")
 async def universe_securities(request: Request, market: str = "", board: str = Query("", max_length=80),
-                              tag: str = Query("", max_length=48), q: str = Query("", max_length=80),
+                              concept: str = Query("", max_length=80), tag: str = Query("", max_length=48), q: str = Query("", max_length=80),
                               offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60)):
-    return request.app.state.catalog_sync.store.securities(market, board, q.strip(), offset, limit, tag)
+    return request.app.state.catalog_sync.store.securities(market, board, q.strip(), offset, limit, tag, concept.strip())
 
 
 @router.get("/securities/{symbol}")

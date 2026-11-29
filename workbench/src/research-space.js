@@ -1,3 +1,5 @@
+import {screeningReviewRows} from './ranked-review.js';
+import {inMarket, selectedMarket, runSymbols} from './market-scope.js';
 import {displayTicker} from './state.js';
 import {matchLabels, planLabels} from './research-plan.js';
 import {createCandidateChart} from './research-chart.js';
@@ -81,10 +83,11 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     const match = $('research-match').value;
     const visible = new Set();
     for (const row of tbody.rows) {
-      row.hidden = (selected !== 'all' && row.dataset.state !== selected)
+      row.hidden = !inMarket(row.dataset.symbol) || (selected !== 'all' && row.dataset.state !== selected)
         || (match !== 'all' && row.dataset.match !== match);
       if (!row.hidden) visible.add(row.dataset.symbol);
     }
+    $('research-agent-review').disabled = ![...tbody.rows].some(row => !row.hidden && row.dataset.rank);
     const count = visible.size;
     $('research-no-rows').hidden = count > 0;
     $('research-table-status').textContent = '表内显示 ' + count + ' 只标的';
@@ -237,7 +240,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     const file = input.files[0];
     input.value = '';
     if (!file) return;
-    const account = workspace.active;
+    const account = workspace.active, market = selectedMarket;
     const control = $('research-import');
     importStatus('正在读取报告…');
     control.disabled = true;
@@ -251,7 +254,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       const {reportTitle} = await import('./markdown-view.js');
       const owner = workspace.accounts.find((entry) => entry.id === account);
       if (!owner) return;
-      const next = {id: crypto.randomUUID(), account, reportFile: file.name, title: reportTitle(content, file.name),
+      const next = {id: crypto.randomUUID(), account, market, reportFile: file.name, title: reportTitle(content, file.name),
         completedAt: new Date().toISOString(), content};
       next.archive = archiveForReport(next, owner.stocks, catalog);
       workspace.reportFiles.push(next);
@@ -288,7 +291,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       return item;
     });
     $('archive-sector-tags').replaceChildren(...boards);
-    $('archive-stock-actions').replaceChildren(...archive.symbols.map((symbol) => {
+    $('archive-stock-actions').replaceChildren(...archive.symbols.filter(inMarket).map((symbol) => {
       const entry = el('li');
       const stock = el('button', 'archive-ticker');
       stock.type = 'button';
@@ -317,15 +320,19 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
   }
 
   function refresh(runId) {
-    const runs = researchRuns(workspace.threads, workspace.active, workspace.reportFiles);
+    const allRuns = researchRuns(workspace.threads, workspace.active, workspace.reportFiles);
     const sameAccount = workspace.active === selectedAccount;
     const account = workspace.accounts.find((item) => item.id === workspace.active);
-    const archives = new Map(runs.filter(({turn}) => turn.reportFile)
+    const archives = new Map(allRuns.filter(({turn}) => turn.reportFile)
       .map(({turn}) => [turn.id, archiveForReport(turn, account.stocks, catalog)]));
-    const values = [...archives.values()];
+    const runs = allRuns.filter(({turn}) => {
+      const symbols = archives.get(turn.id)?.symbols ?? runSymbols(turn);
+      return symbols.length ? symbols.some(inMarket) : (turn.market ?? 'CN') === selectedMarket;
+    });
+    const values = runs.flatMap(({turn}) => archives.has(turn.id) ? [archives.get(turn.id)] : []);
     $('archive-filters').hidden = !values.length;
     populateFilter(sectorFilter, new Set(values.flatMap(({sectors}) => sectors)), '全部板块', sectorLabel, sameAccount);
-    populateFilter(stockFilter, new Set(values.flatMap(({symbols}) => symbols)), '全部个股', displayTicker, sameAccount);
+    populateFilter(stockFilter, new Set(values.flatMap(({symbols}) => symbols.filter(inMarket))), '全部个股', displayTicker, sameAccount);
     function matches({turn}) {
       const archive = archives.get(turn.id);
       return (!sectorFilter.value || archive?.sectors.includes(sectorFilter.value))
@@ -356,6 +363,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     }
     const {turn, question} = current;
     const result = screeningResult(turn);
+    $('research-agent-review').disabled = false;
     const currentDate = runTime(turn.completedAt);
     replaceSelectOptions($('research-run'), ...visible.map((run) => option(run.turn.id, runLabel(run))));
     $('research-run').value = turn.id;
@@ -429,8 +437,22 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
   $('research-agent-review').addEventListener('click', () => {
     if (!current) return;
     const {turn, question} = current;
-    reviewReport({title: question, text: turn.content ?? '',
-      symbols: currentArchive?.symbols ?? turn.resolvedSymbols ?? turn.records?.map(({symbol}) => symbol) ?? []});
+    const result = screeningResult(turn);
+    if (result) {
+      const visible = new Set([...tbody.rows].filter(row => !row.hidden).map(row => row.dataset.symbol));
+      const rows = screeningReviewRows(result, visible);
+      if (rows.length) reviewReport({id: turn.id, title: question, rows,
+        text: [result.provider, result.trading_date, result.eligible + '/' + result.total + ' 只可比较',
+          result.confirmed + ' 只放量确认'].filter(Boolean).join(' · ')});
+      return;
+    }
+    if (turn.pageContext?.kind === 'ranked') {
+      const rows = turn.pageContext.rows.filter(row => inMarket(row.symbol));
+      if (rows.length) reviewReport({id: turn.id, title: question, text: turn.pageContext.text, rows});
+      return;
+    }
+    reviewReport({id: turn.id, title: question, text: turn.content ?? '',
+      symbols: (currentArchive?.symbols ?? runSymbols(turn)).filter(inMarket)});
   });
   $('research-import').addEventListener('click', () => $('research-file').click());
   $('research-file').addEventListener('change', importFile);

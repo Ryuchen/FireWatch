@@ -32,3 +32,18 @@ test('stock detail includes only related research for the current account', () =
 test('moving averages start only once the entire lookback is available', () => {
   assert.deepEqual(averages([8, 10, 12, 14].map((close) => ({close})), 3), [null, null, 10, 12]);
 });
+
+test('plan signals use the target exchange date, fresh quote and the plan comparator', async () => {
+  const {conditionSignal} = await import('../src/brief-signal.js');
+  const now = Date.parse('2026-11-27T18:30:00Z');
+  const session = '2026-11-27';
+  const condition = {symbol: 'AAPL', code: 'upper', threshold: 10};
+  const q = {as_of: new Date(now).toISOString(), price: 10, volume: 10};
+  assert.equal(conditionSignal(condition, session, q, now).hit, false);
+  assert.equal(conditionSignal(condition, session, {...q, price: 11}, now).hit, true);
+  assert.equal(conditionSignal({...condition, code: 'lower'}, session, {...q, price: 8}, now).hit, true);
+  assert.equal(conditionSignal({...condition, code: 'volume'}, session, q, now).hit, true);
+  assert.equal(conditionSignal(condition, session, {...q, stale: true}, now).hit, undefined);
+  assert.equal(conditionSignal(condition, session, q, now + 16000).hit, undefined);
+  assert.equal(conditionSignal({...condition, symbol: 'sz002815'}, session, q, now).label, '非计划交易日');
+});
