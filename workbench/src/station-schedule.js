@@ -15,7 +15,7 @@ export async function stationRequest(owner, path, {method = 'GET', body, signal,
   });
   const data = await response.json();
   if (!response.ok) {
-    const error = new Error(typeof data.detail === 'string' ? data.detail : '观测台请求未完成。');
+    const error = new Error(typeof data.detail === 'string' ? data.detail : '报告请求未完成。');
     error.status = response.status;
     throw error;
   }

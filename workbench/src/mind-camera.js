@@ -61,7 +61,7 @@ export function createMindCamera(viewport, surface, onScale) {
 
   viewport.addEventListener('pointerdown', (event) => {
     if (!view || pointer || event.pointerType === 'touch' || (event.button !== 0 && event.button !== 1)
-      || (event.button === 0 && event.target.closest('button'))) return;
+      || (event.button === 0 && event.target.closest('button, a, .mind-citations'))) return;
     viewport.focus({preventScroll: true});
     viewport.setPointerCapture(event.pointerId);
     pointer = {id: event.pointerId, x: event.clientX, y: event.clientY};
@@ -86,6 +86,8 @@ export function createMindCamera(viewport, surface, onScale) {
 
   viewport.addEventListener('wheel', (event) => {
     if (!view) return;
+    const citations = event.target.closest('.mind-citations');
+    if (!event.ctrlKey && !event.metaKey && citations && citations.scrollHeight > citations.clientHeight) return;
     event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.clientHeight : 1;
     if (event.ctrlKey || event.metaKey) {
@@ -106,7 +108,7 @@ export function createMindCamera(viewport, surface, onScale) {
   });
 
   viewport.addEventListener('focusin', (event) => {
-    const target = event.target.closest('button');
+    const target = event.target.closest('button, a');
     if (target && surface.contains(target)) center(target, false);
   });
 

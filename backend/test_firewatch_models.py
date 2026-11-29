@@ -13,6 +13,22 @@ from server import app
 
 
 class ModelSettingsTests(unittest.TestCase):
+    def test_named_custom_models_survive_restart_and_isolate_keys(self):
+        with tempfile.TemporaryDirectory() as directory:
+            settings = ModelSettings(Path(directory) / "settings.json")
+            original = {"provider": "custom", "base_url": "http://192.0.2.1:8080/v1",
+                        "model": "Qwen3.8-Flash-Next", "label": "Basalt", "api_key": "test-only"}
+            settings.save(settings.draft(original, require_model=True))
+            other = {**original, "provider": "custom-" + "a" * 32, "label": "测试实例", "api_key": ""}
+            settings.save(settings.draft(other, require_model=True))
+            restored = ModelSettings(settings.path)
+            self.assertEqual(restored.current().display_name, "测试实例")
+            self.assertFalse(restored.current().key)
+            self.assertEqual(restored.profile("custom").display_name, "Basalt")
+            self.assertTrue(restored.profile("custom").key)
+            self.assertNotIn("test-only", json.dumps(restored.public()))
+            self.assertIn(other["provider"], {p["id"] for p in restored.public()["providers"]})
+
     def test_saved_profiles_are_isolated_and_credentials_are_not_returned(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "preferences.json"

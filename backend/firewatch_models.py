@@ -22,6 +22,10 @@ PRESETS = {
 LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?")
 
 
+def preset_id(provider):
+    return "custom" if re.fullmatch(r"custom-[0-9a-f]{32}", provider) else provider
+
+
 def endpoint(value):
     if not isinstance(value, str) or not 1 <= len(value) <= 500 or any(ch.isspace() for ch in value):
         raise ValueError("请输入有效的 HTTP 或 HTTPS 接口地址")
@@ -49,6 +53,11 @@ class ModelConfig:
     base_url: str = ""
     model: str = ""
     key: str = ""
+    label: str = ""
+
+    @property
+    def display_name(self):
+        return self.label or PRESETS[preset_id(self.provider)]["name"]
 
     @property
     def headers(self):
@@ -68,10 +77,11 @@ class ModelSettings:
             try:
                 data = json.loads(self.path.read_text(encoding="utf-8"))
                 for provider, record in data["profiles"].items():
-                    if provider in PRESETS:
+                    if preset_id(provider) in PRESETS:
                         base = "" if provider == "rules" else endpoint(record["base_url"])
                         self.profiles[provider] = ModelConfig(provider, base, string(record["model"], 200, "模型"),
-                                                              string(record["key"], 500, "API 密钥"))
+                                                              string(record["key"], 500, "API 密钥"),
+                                                              string(record.get("label", ""), 80, "连接名称"))
                 if data.get("active") in self.profiles:
                     self.active = data["active"]
             except (ValueError, TypeError, AttributeError, KeyError, OSError):
@@ -80,7 +90,7 @@ class ModelSettings:
     def profile(self, provider):
         if provider in self.profiles:
             return self.profiles[provider]
-        preset = PRESETS[provider]
+        preset = PRESETS[preset_id(provider)]
         key = (os.getenv("OPENAI_API_KEY") or "").strip() if provider == "openai" else ""
         model = (os.getenv("OPENAI_MODEL") or "gpt-4.1-mini") if key else ""
         return ModelConfig(provider, preset["base_url"], model, key)
@@ -89,14 +99,16 @@ class ModelSettings:
         return self.profile(self.active or ("openai" if os.getenv("OPENAI_API_KEY", "").strip() else "rules"))
 
     def public(self):
+        providers = dict.fromkeys((*PRESETS, *self.profiles))
         return {"active": self.current().provider, "providers": [
-            {"id": provider, **preset, "saved_url": config.base_url, "model": config.model, "has_key": bool(config.key)}
-            for provider, preset in PRESETS.items() for config in (self.profile(provider),)
+            {"id": provider, **PRESETS[preset_id(provider)], "name": config.display_name, "label": config.label,
+             "saved_url": config.base_url, "model": config.model, "has_key": bool(config.key)}
+            for provider in providers for config in (self.profile(provider),)
         ]}
 
     def draft(self, body, *, require_model=False):
         provider = body.get("provider")
-        if not isinstance(provider, str) or provider not in PRESETS:
+        if not isinstance(provider, str) or preset_id(provider) not in PRESETS:
             raise ValueError("请选择模型服务商")
         if provider == "rules":
             return ModelConfig(provider)
@@ -107,12 +119,15 @@ class ModelSettings:
             key = stored.key
         if key and (not key.isascii() or any(ch.isspace() for ch in key)):
             raise ValueError("API 密钥格式无效")
-        if PRESETS[provider]["requires_key"] and not key:
+        if PRESETS[preset_id(provider)]["requires_key"] and not key:
             raise ValueError("请输入此接口地址的 API 密钥")
         model = string(body.get("model", ""), 200, "模型")
         if require_model and not model:
             raise ValueError("请选择或输入模型 ID")
-        return ModelConfig(provider, base, model, key)
+        label = string(body.get("label", stored.label), 80, "连接名称") if preset_id(provider) == "custom" else ""
+        if require_model and provider.startswith("custom-") and not label:
+            raise ValueError("请输入自定义模型的连接名称")
+        return ModelConfig(provider, base, model, key, label)
 
     def save(self, config):
         profiles = {**self.profiles, config.provider: config}

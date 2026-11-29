@@ -10,7 +10,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
-from fastapi import APIRouter, Query, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Body, Query, Request, Response
+from pydantic import StringConstraints
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE = ROOT / "research-index" / "reports.json"
@@ -91,6 +94,21 @@ class ReportIndex:
         if len(ids) > 8 or any(key not in self.items for key in ids):
             raise ValueError("Unknown report reference or too many reports")
         return [self.items[key] for key in ids]
+
+
+def citation_rows(rows):
+    return [{key: row[key] for key in ("id", "institution", "title", "url")} for row in rows]
+
+
+@router.post("/api/research-index/resolve")
+async def resolve_citations(request: Request,
+                            keys: Annotated[list[Annotated[str, StringConstraints(max_length=4096)]], Body(max_length=64)]):
+    # Older chat records contain report tokens or bibliography URLs. Only look up known index entries.
+    ids = dict.fromkeys(hashlib.sha256(key.encode()).hexdigest()[:24] if key.startswith("https://") else key for key in keys)
+    index = request.app.state.report_index
+    if any(key not in index.items for key in ids):
+        await index.refresh()
+    return citation_rows(index.items[key] for key in ids if key in index.items)
 
 
 def without_references(message, refs):

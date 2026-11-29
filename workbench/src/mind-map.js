@@ -1,6 +1,7 @@
 import {branchTypes, buildMindMap, mindScope, stockNode} from './mind-state.js';
 import {displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
+import {linkedCitations, restoreReportCitations} from './report-citations.js';
 import {mindPositions} from './mind-layout.js';
 import {createMindCamera} from './mind-camera.js';
 import {replaceSelectOptions} from './select-control.js';
@@ -25,6 +26,7 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
   let tree, view, editing, positions, drag;
   const svgNS = 'http://www.w3.org/2000/svg';
   const edges = new Map();
+  const restoring = new Set();
 
   function origins(node) {
     if (node.run) return [node.run];
@@ -33,6 +35,28 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
       if (parent.run) { matches.add(parent.run); break; }
     }
     return [...matches];
+  }
+
+  function citationList(entries, compact = false) {
+    const list = el('ul', compact ? 'mind-citations compact' : 'mind-citations');
+    list.setAttribute('aria-label', '引用的机构研报');
+    for (const {row, run} of entries) {
+      const item = el('li');
+      const original = el('a', '', row.title);
+      original.href = row.url;
+      original.target = '_blank';
+      original.rel = 'noopener noreferrer';
+      original.title = row.title + ' · 打开机构原文';
+      const round = '第 ' + run.round + ' 轮问答';
+      const location = [run.thread.title, round].filter(Boolean).join(' · ');
+      const back = button(compact ? round : location, 'mind-citation-turn', null, () => openConversation(run), location);
+      back.setAttribute('aria-label', '回到引用《' + row.title + '》的问答 · ' + location);
+      const meta = el('div');
+      meta.append(el('small', '', row.institution), back);
+      item.append(original, meta);
+      list.append(item);
+    }
+    return list;
   }
 
   function openSource(run) {
@@ -90,14 +114,14 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     reader.append(actions);
 
     const sources = origins(node);
+    const citations = linkedCitations(sources);
+    if (citations.length) reader.append(el('h3', '', '引用的机构研报'), citationList(citations));
     reader.append(el('h3', '', '研究来源'));
     if (sources.length) {
       const list = el('ul', 'mind-related');
       for (const run of sources) {
         const li = el('li');
-        const turns = run.thread.turns;
-        const round = turns && turns.slice(0, turns.indexOf(run.turn) + 1).filter(turn => turn.role === 'assistant').length;
-        const title = run.turn.reportFile ? '报告原文' : '原始问答 · 第 ' + round + ' 轮';
+        const title = run.turn.reportFile ? '报告原文' : '原始问答 · 第 ' + run.round + ' 轮';
         li.append(link(title + ' · ' + run.question, () => openSource(run)));
         list.append(li);
       }
@@ -161,9 +185,17 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     if (meta) card.append(el('small', '', meta));
     const sources = origins(node);
     const preview = node.note || node.run?.turn.content || sources[0]?.question;
-    if (preview) card.append(el('span', 'mind-preview', preview.slice(0, 220)));
-    card.append(el('small', 'mind-source-count', sources.length ? sources.length + ' 条研究来源' : '尚无研究来源'));
-    pin.append(card);
+    const citations = linkedCitations(sources);
+    if (citations.length) {
+      const group = el('article', 'mind-cited-card');
+      kind.append(document.createTextNode(' · ' + citations.length + ' 条研报引用'));
+      group.append(card, citationList(citations, true));
+      pin.append(group);
+    } else {
+      if (preview) card.append(el('span', 'mind-preview', preview.slice(0, 220)));
+      card.append(el('small', 'mind-source-count', sources.length ? sources.length + ' 条研究来源' : '尚无研究来源'));
+      pin.append(card);
+    }
     const collapsed = view.collapsed.has(node.id);
     let toggle;
     if (node.children.length) {
@@ -177,7 +209,7 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
       toggle.setAttribute('aria-expanded', String(!collapsed));
       pin.append(toggle);
     }
-    controls.set(node.id, {card, item, toggle});
+    controls.set(node.id, {card, item, pin, toggle});
     item.append(pin);
     return item;
   }
@@ -191,8 +223,8 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     const parent = positions.get(tree.nodes.get(id).parent);
     const child = positions.get(id);
     const x = parent.x + controls.get(tree.nodes.get(id).parent).card.offsetWidth;
-    const y = parent.y + controls.get(tree.nodes.get(id).parent).card.offsetHeight / 2;
-    const end = child.y + controls.get(id).card.offsetHeight / 2;
+    const y = parent.y + controls.get(tree.nodes.get(id).parent).pin.offsetHeight / 2;
+    const end = child.y + controls.get(id).pin.offsetHeight / 2;
     const bend = Math.max(32, Math.abs(child.x - x) / 2);
     path.setAttribute('d', `M ${x} ${y} C ${x + bend} ${y}, ${child.x - bend} ${end}, ${child.x} ${end}`);
   }
@@ -286,6 +318,16 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
   function refresh(id, fallback) {
     const current = account();
     tree = buildMindMap(current, threads(), catalog, reportFiles());
+    if (!restoring.has(current.id)) {
+      restoring.add(current.id);
+      restoreReportCitations(threads(), current.id).then(changed => {
+        if (!changed) return;
+        persist();
+        if (account().id === current.id && !$('mind-view').hidden) renderTree();
+      }).catch(() => {
+        if (account().id === current.id) $('mind-status').textContent = '历史研报引用暂未载入，下次打开脑图时会重试。';
+      }).finally(() => restoring.delete(current.id));
+    }
     const fresh = !views.has(current.id);
     if (fresh) views.set(current.id, {selected: tree.root.id, focused: null, collapsed: new Set(), scale: 1, x: 0, y: 0});
     view = views.get(current.id);

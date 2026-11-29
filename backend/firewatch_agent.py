@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
-from firewatch_models import LOCAL_HOST, PRESETS
+from firewatch_models import LOCAL_HOST
 from firewatch_tracking import body_for
 
 router = APIRouter(prefix="/api/agent")
@@ -177,7 +177,7 @@ async def get_runtime(request: Request):
     state = local_workbench(request)
     agent, _ = state.agent_settings.snapshot()
     config = state.model_settings.current()
-    return {"agent": agent, "route": config.route(agent), "provider_name": PRESETS[config.provider]["name"]}
+    return {"agent": agent, "route": config.route(agent), "provider_name": config.display_name}
 
 
 @router.put("/prompt")

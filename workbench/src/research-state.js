@@ -20,11 +20,14 @@ export function researchRuns(threads, accountId, reportFiles = [], {includeUnfin
   const runs = [];
   for (const thread of threads) {
     if (thread.account !== accountId) continue;
+    let round = thread.turns.filter(turn => turn.role === 'assistant').length;
     for (let index = thread.turns.length - 1; index >= 0; index--) {
       const turn = thread.turns[index];
-      if (turn.role !== 'assistant' || (!includeUnfinished && (turn.status !== 'done' || !turn.content))) continue;
+      if (turn.role !== 'assistant') continue;
+      const turnRound = round--;
+      if (!includeUnfinished && (turn.status !== 'done' || !turn.content)) continue;
       const previous = thread.turns[index - 1];
-      runs.push({thread, turn, question: previous?.role === 'user' ? previous.content : thread.title});
+      runs.push({thread, turn, round: turnRound, question: previous?.role === 'user' ? previous.content : thread.title});
     }
   }
   for (const turn of reportFiles) {

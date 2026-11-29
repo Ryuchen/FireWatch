@@ -250,6 +250,7 @@ class ResearchSkillTests(unittest.TestCase):
             self.assertEqual(response.status_code, 200, response.text)
             result = response.json()
             self.assertIn(ref["url"], result["report"])
+            self.assertEqual(result["report_citations"][0]["id"], ref["id"])
             self.assertEqual(result["scope"], "指定标的 · 导入文件")
             self.assertIn(f"最近可核验日线 {days[-2]}", result["report"])
             self.assertIn("确认放量收盘突破", result["report"])

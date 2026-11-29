@@ -392,7 +392,9 @@ export function createStationBrief({workspace, account, el, button, option, pref
   }
 
   function refresh() {
-    const next = account().id;
+    const current = account();
+    $('station-brief-account').textContent = current.name;
+    const next = current.id;
     if (owner === next) return;
     owner = next;
     active?.abort();
@@ -453,7 +455,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       if (error.status === 409) void refreshRuntime();
       status.dataset.error = 'true';
       status.textContent = error.name === 'TimeoutError' ? '取数超时，请重试。'
-        : error instanceof TypeError ? '无法连接观测台服务，请检查本地后端。' : error.message;
+        : error instanceof TypeError ? '无法连接报告服务，请检查本地后端。' : error.message;
     } finally {
       if (active === task) { active = null; busy(false); }
     }
@@ -462,13 +464,18 @@ export function createStationBrief({workspace, account, el, button, option, pref
   selector.addEventListener('change', () => openSaved(selector.value));
   more.addEventListener('click', () => loadHistory(true));
   setInterval(() => {
-    if (document.hidden || $('overview-view').hidden) return;
-    void loadHistory();
-    void schedule.refresh();
+    if (document.hidden) return;
+    const plansVisible = !$('station-briefs').hidden;
+    if (plansVisible || !$('overview-view').hidden) void loadHistory();
+    if (plansVisible) void schedule.refresh();
   }, 15000);
   return {
     refresh,
-    enter() { refresh(); void loadHistory(); },
+    enter() {
+      refresh();
+      void loadHistory();
+      if (!$('station-briefs').hidden) void schedule.refresh();
+    },
     syncScope: schedule.syncScope,
     setModel(config) {
       modelAvailable = Boolean(config?.model && config.id !== 'rules');

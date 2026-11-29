@@ -44,17 +44,23 @@ class IndexTests(unittest.TestCase):
                 self.assertEqual(page["source"], "bundled")
                 first = page["items"][0]
                 self.assertNotEqual(first["id"], client.get("/api/research-index?q=AQR&offset=1").json()["items"][0]["id"])
+                resolved = client.post("/api/research-index/resolve", json=[first["id"], first["url"], "unknown"]).json()
+                citation = {key: first[key] for key in ("id", "url", "title", "institution")}
+                self.assertEqual(resolved, [citation])
                 with client.websocket_connect("/ws/chat") as ws:
                     for message in ("/reports AQR", f"《{first['title']}》[[report:{first['id']}]]"):
-                        ws.send_json({"id": "ref", "type": "ask", "message": message, "symbols": [],
+                        ws.send_json({"id": "ref", "type": "ask", "message": message, "symbols": [], "events": True,
                                       "sources": {"quotes": False, "daily": False, "intraday": False}})
                         text = ""
+                        citations = []
                         while True:
                             frame = ws.receive_json()
                             self.assertNotEqual(frame["type"], "error", frame)
+                            citations.extend(frame.get("report_citations", []))
                             text += frame.get("text", "")
                             if frame["type"] == "done":
                                 break
                         self.assertIn(first["url"], text)
+                        self.assertIn(citation, citations)
                     ws.send_json({"type": "ask", "message": "[[report:000000000000000000000000]]", "symbols": []})
                     self.assertEqual(ws.receive_json()["type"], "error")

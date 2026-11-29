@@ -18,6 +18,7 @@
     </a>
     <nav class="top-nav" aria-label="工作台">
       <button type="button" data-view="overview" aria-pressed="true"><i data-lucide="radio-tower"></i> 市场观测台</button>
+      <button type="button" data-view="briefs" aria-pressed="false"><i data-lucide="calendar-clock"></i> 计划与复盘</button>
       <button type="button" data-view="mind" aria-pressed="false"><i data-lucide="git-fork"></i> 选股脑图</button>
       <button type="button" data-view="stocks" aria-pressed="false"><i data-lucide="layers-3"></i> 股票池</button>
       <button type="button" data-view="research" aria-pressed="false"><i data-lucide="book-open"></i> 研究空间</button>
@@ -36,7 +37,6 @@
         <header class="market-workspace-heading">
           <div><h1 id="overview-title" tabindex="-1">市场观测台</h1><p id="overview-account"></p></div>
           <div class="workspace-actions overview-actions">
-            <a class="button" href="#station-briefs">计划与复盘</a>
             <form id="overview-search" class="market-search" role="search" aria-label="查找证券">
               <label class="sr-only" for="overview-symbol">股票代码或名称</label>
               <input id="overview-symbol" name="symbol" type="search" placeholder="搜索股票代码或名称" maxlength="32" required>
@@ -104,8 +104,13 @@
             </section>
           </aside>
         </div>
-        <section id="station-briefs" class="panel market-block station-briefs" aria-labelledby="station-brief-title">
-          <div class="market-section-head"><h2 id="station-brief-title">盘前计划与盘后复盘</h2></div>
+      </section>
+
+      <section id="station-briefs" class="market-overview station-briefs" aria-labelledby="station-brief-title" hidden>
+        <header class="market-workspace-heading">
+          <div><h1 id="station-brief-title" tabindex="-1">计划与复盘</h1><p id="station-brief-account"></p></div>
+        </header>
+        <div class="panel market-block">
           <form id="station-brief-form" class="brief-controls">
             <label><span>板块样本</span><select name="board" id="station-board"><option value="all">全部预置板块</option></select></label>
             <div class="workspace-actions">
@@ -134,7 +139,7 @@
             <p id="station-schedule-status" class="market-caption" role="status"></p>
           </details>
           <div id="station-brief-output" class="brief-output"></div>
-        </section>
+        </div>
       </section>
 
       <section id="detail-view" class="stock-detail" aria-labelledby="detail-title" hidden>
@@ -650,6 +655,7 @@
             <label class="field" for="model-provider">服务商<select id="model-provider" name="provider" disabled required></select></label>
             <fieldset id="model-fields" hidden disabled>
               <legend class="sr-only">连接与模型</legend>
+              <label class="field" id="model-label-field" for="model-label" hidden>连接名称<input id="model-label" name="label" type="text" maxlength="80" disabled></label>
               <label class="field" for="model-base-url">接口地址<input id="model-base-url" name="base_url" type="url" required maxlength="500" spellcheck="false" autocomplete="off" aria-describedby="model-url-help"></label>
               <p id="model-url-help" class="dialog-context">填写 API 根地址，可编辑预设地址。</p>
               <label class="field" for="model-api-key">API 密钥<input id="model-api-key" name="api_key" type="password" maxlength="500" autocomplete="new-password" aria-describedby="model-key-help"></label>

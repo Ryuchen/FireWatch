@@ -10,7 +10,7 @@ from time import monotonic
 import httpx
 from firewatch_chan_context import chan_report, chart_context
 from firewatch_workbench_context import page_context, page_report
-from firewatch_research_index import bibliography, without_references
+from firewatch_research_index import bibliography, citation_rows, without_references
 from firewatch_models import model_client, stream_model
 from fastapi import WebSocket, WebSocketDisconnect
 from firewatch_plan import apply_depth, parse_plan
@@ -485,7 +485,8 @@ def register_chat(app, quote_lookup=None):
                         query = "" if msg == skill.prompt else msg
                         rows = refs or (await index.search(query[:200], limit=12))["items"]
                         if body.get("events") is True:
-                            await send("stage", stage="writing", mode="rules", skill=skill.title(), scope="机构研报索引", symbols=[])
+                            await send("stage", stage="writing", mode="rules", skill=skill.title(), scope="机构研报索引", symbols=[],
+                                       report_citations=citation_rows(rows))
                         await send("delta", text=bibliography(rows, locale == "zh") or tr("No matching reports.", "没有匹配的研报。"))
                         await send("done")
                         continue
@@ -560,6 +561,7 @@ def register_chat(app, quote_lookup=None):
                     async def run():
                         if events:
                             await send("stage", stage="observing", symbols=symbols, scope=sample_tag,
+                                       **({"report_citations": citation_rows(refs)} if refs else {}),
                                        **({"skill": skill.title()} if skill else {}),
                                        channels=[key for key in ("quotes", "daily", "intraday")
                                                  if getattr(sources, key)])

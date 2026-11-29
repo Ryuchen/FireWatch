@@ -53,7 +53,7 @@ const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const account = () => workspace.accounts.find((item) => item.id === workspace.active);
 const thread = () => workspace.threads.find((item) => item.id === workspace.activeThreads[workspace.active]);
 const lastRun = () => thread()?.turns.findLast((turn) => turn.role === 'assistant');
-let activeView = 'overview';
+let activeView = location.hash === '#station-briefs' ? 'briefs' : 'overview';
 let detailReturn = 'overview';
 let poolView = 'watch';
 const catalogPool = () => poolView === 'catalog' || poolView === 'portfolio';
@@ -202,11 +202,18 @@ function revealEvidence() {
 
 function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = false} = {}) {
   const prior = activeView;
+  if (view === 'briefs' && location.hash !== '#station-briefs') {
+    history.replaceState({...history.state, briefReturn: prior}, '');
+    history.pushState(null, '', '#station-briefs');
+  } else if (view !== 'briefs' && location.hash === '#station-briefs') {
+    history.pushState({briefReturn: view}, '', location.pathname + location.search);
+  }
   if (prior === 'detail' && view !== 'detail') stockDetail.leave();
   if (prior === 'paper' && view !== 'paper') paper.clearLinkedFill();
   activeView = view;
   $('workspace-shell').dataset.workspaceView = view;
   $('overview-view').hidden = view !== 'overview';
+  $('station-briefs').hidden = view !== 'briefs';
   $('detail-view').hidden = view !== 'detail';
   $('stocks-view').hidden = view !== 'stocks';
   $('research-view').hidden = view !== 'research';
@@ -223,6 +230,9 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, focus = 
     if (prior !== view) paper.refresh({quiet: true});
     loadScene();
     if (focus) $('overview-title').focus();
+  } else if (view === 'briefs') {
+    stationBrief.enter();
+    if (focus) $('station-brief-title').focus();
   } else if (view === 'detail') {
     stockDetail.show(symbol ?? stockDetail.current());
     marketCatalog.detail(symbol ?? stockDetail.current());
@@ -1019,6 +1029,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
       if (run !== activeResearch) return;
       if (!result.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '研究文件处理失败。');
       response.content = data.report;
+      response.reportCitations = data.report_citations;
       response.scope = data.scope;
       response.records = data.records;
       response.artifact = data.artifact;
@@ -1057,6 +1068,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
     switch (frame.type) {
       case 'stage':
         response.stage = frame.stage;
+        if (Array.isArray(frame.report_citations)) response.reportCitations = frame.report_citations;
         response.mode = frame.mode ?? response.mode;
         if (frame.mode) {
           response.model = frame.mode === 'model' ? frame.model : undefined;
@@ -1809,11 +1821,18 @@ fetch('/api/catalog').then((response) => response.ok ? response.json() : null).t
 }).catch(() => { /* The quote stream will also deliver the board catalog. */ });
 setupStationPrompts();
 renderWorkspace();
+if (location.hash === '#station-briefs') chooseView('briefs');
+addEventListener('hashchange', () => {
+  if (location.hash === '#station-briefs') chooseView('briefs', {focus: true});
+  else if (activeView === 'briefs' && (history.state?.briefReturn || !location.hash)) {
+    chooseView(history.state?.briefReturn || 'overview', {focus: true});
+  }
+});
 paper.refresh({quiet: true});
 modelSettings.refresh({automatic: false});
 agentWorkbench.refreshSkills();
 agentWorkbench.loadEditor();
-loadScene();
+if (activeView === 'overview') loadScene();
 connectFeeds();
 setPaused(workspace.paused);
 

@@ -54,7 +54,8 @@ export function buildMindMap(account, threads, catalog, reportFiles) {
     const {turn, question} = run;
     const archive = turn.reportFile ? archiveForReport(turn, account.stocks, catalog) : null;
     const artifact = screeningResult(turn);
-    const listed = archive ? archive.symbols : Array.isArray(turn.resolvedSymbols) && turn.resolvedSymbols.length ? turn.resolvedSymbols
+    const listed = archive ? archive.symbols : turn.skill?.id === 'reports' ? []
+      : Array.isArray(turn.resolvedSymbols) && turn.resolvedSymbols.length ? turn.resolvedSymbols
       : artifact?.rows.map((row) => row.symbol) ?? turn.requestedScope?.symbols ?? [];
     const names = new Map((artifact?.rows ?? []).map((row) => [row.symbol, row.name]));
     const primaryBoard = archive?.sectors.length === 1 ? archive.sectors[0] : undefined;
@@ -63,7 +64,8 @@ export function buildMindMap(account, threads, catalog, reportFiles) {
     const sector = archive?.sectors[0] || Object.keys(sectorNames).find((id) => tag.startsWith(id + '样本') || tag.startsWith('自选池 · ' + id));
     const fallback = symbols.length === 1 ? stockNode(symbols[0]) : sector ? sectorNode(sector).id : root.id;
     const id = runNode(turn.id);
-    nodes.set(id, {id, kind: 'run', parent: turn.mindParent ?? preceding.get(turn.id) ?? fallback, fallback, title: question,
+    const title = turn.reportFile ? question : (question ?? '').replace(/\[\[report:[a-f0-9]{24}\]\]/g, '').trim() || '研报研究';
+    nodes.set(id, {id, kind: 'run', parent: turn.mindParent ?? preceding.get(turn.id) ?? fallback, fallback, title,
       symbols, sectors: archive?.sectors ?? [], run, children: []});
     for (const entry of archive?.sectors ?? []) {
       const node = sectorNode(entry);
