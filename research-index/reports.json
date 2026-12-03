@@ -2,6 +2,26 @@
   "version": 1,
   "items": [
     {
+      "id": "4f7249c2cfbb3e9485503fbc",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Foreign demand for stablecoins and the US dollar",
+      "url": "https://www.bis.org/publications/bulletin-141-foreign-demand-stablecoins-and-us-dollar",
+      "published": "2026-12-03",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-12-03"
+    },
+    {
+      "id": "44a8306e1023fa960ee084ef",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "Monetary policy in a world of high debt: the role of the central bank’s balance sheet",
+      "url": "https://www.bis.org/publications/working-paper-1403-monetary-policy-world-high-debt-role-central-banks-balance-sheet",
+      "published": "2026-12-02",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-12-03"
+    },
+    {
       "id": "f728ccd04521407c6002296e",
       "institution": "香港金融管理局",
       "region": "中国香港",
