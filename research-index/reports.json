@@ -2,6 +2,26 @@
   "version": 1,
   "items": [
     {
+      "id": "22a270b364438cbc03249740",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "The term structure of dollar funding",
+      "url": "https://www.bis.org/publications/working-paper-1404-term-structure-dollar-funding",
+      "published": "2026-12-04",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-12-04"
+    },
+    {
+      "id": "13808fac018a5abcfe421fae",
+      "institution": "Bank for International Settlements",
+      "region": "瑞士",
+      "title": "AI firms’ FX borrowing",
+      "url": "https://www.bis.org/publications/bulletin-142-ai-firms-fx-borrowing",
+      "published": "2026-12-04",
+      "listing": "https://www.bis.org/doclist/bis_fsi_publs.rss",
+      "first_seen": "2026-12-04"
+    },
+    {
       "id": "4f7249c2cfbb3e9485503fbc",
       "institution": "Bank for International Settlements",
       "region": "瑞士",
