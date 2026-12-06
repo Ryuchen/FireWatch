@@ -15,3 +15,5 @@ __pycache__/
 .DS_Store
 /workbench/node_modules/
 /workbench/dist/
+# ablation scaffolding (protocol, probes, worktrees, manifests, results, report)
+.ablation/

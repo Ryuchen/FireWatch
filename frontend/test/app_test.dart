@@ -116,4 +116,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  test('defaults the backend URL to the loopback dev server', () {
+    expect(base, 'http://127.0.0.1:8765');
+  });
 }

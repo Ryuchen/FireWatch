@@ -1,4 +1,7 @@
+import asyncio
+import contextlib
 import importlib.util
+import io
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -23,10 +26,16 @@ class IndexTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             index = Path(folder) / "reports.json"
             result = (source[0], rows, None)
-            with patch.object(collector, "INDEX", index), patch.object(collector, "collect", return_value=result):
+            # main() logs one line per source (scripts/sync_research_index.py:103,107); the mocked
+            # collect returns the same name for all 6 SOURCES, so ~12 stray lines would otherwise
+            # leak into the suite output and confuse whoever reads the baseline. The test owns it.
+            quiet = io.StringIO()
+            with patch.object(collector, "INDEX", index), patch.object(collector, "collect", return_value=result), \
+                    contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
                 self.assertEqual(collector.main(), 0)
             old = index.read_bytes()
-            with patch.object(collector, "INDEX", index), patch.object(collector, "collect", return_value=(source[0], {}, "offline")):
+            with patch.object(collector, "INDEX", index), patch.object(collector, "collect", return_value=(source[0], {}, "offline")), \
+                    contextlib.redirect_stdout(quiet), contextlib.redirect_stderr(quiet):
                 self.assertEqual(collector.main(), 1)
             self.assertEqual(index.read_bytes(), old)
             record = json.loads(old)["items"][0]
@@ -64,3 +73,26 @@ class IndexTests(unittest.TestCase):
                         self.assertIn(citation, citations)
                     ws.send_json({"type": "ask", "message": "[[report:000000000000000000000000]]", "symbols": []})
                     self.assertEqual(ws.receive_json()["type"], "error")
+
+    def test_search_endpoint_bounds_pagination(self):
+        with TestClient(app) as client:
+            index = ReportIndex()
+            index.next_check = float("inf")
+            with patch.object(app.state, "report_index", index):
+                self.assertEqual(client.get("/api/research-index", params={"limit": 51}).status_code, 422)
+                self.assertEqual(client.get("/api/research-index", params={"limit": 0}).status_code, 422)
+                self.assertEqual(client.get("/api/research-index", params={"offset": -1}).status_code, 422)
+                self.assertEqual(client.get("/api/research-index", params={"limit": 50, "offset": 90}).status_code, 200)
+
+    def test_references_cap_at_eight_and_reject_unknown_ids(self):
+        index = ReportIndex()
+        index.next_check = float("inf")
+        ids = [row["id"] for row in list(index.items.values())[:9]]
+        self.assertEqual(len(ids), 9)
+        nine = " ".join(f"[[report:{key}]]" for key in ids)
+        with self.assertRaises(ValueError):
+            asyncio.run(index.references(nine))
+        eight = " ".join(f"[[report:{key}]]" for key in ids[:8])
+        self.assertEqual(len(asyncio.run(index.references(eight))), 8)
+        with self.assertRaises(ValueError):
+            asyncio.run(index.references("[[report:000000000000000000000000]]"))

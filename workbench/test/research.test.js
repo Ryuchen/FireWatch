@@ -3,6 +3,7 @@ import test from 'node:test';
 import {comparableRuns, compareRows, researchMarkdown, researchRuns} from '../src/research-state.js';
 import {screeningDraft} from '../src/research-plan.js';
 import {candidateBars} from '../src/research-chart.js';
+import {reportMaxBytes} from '../src/research-space.js';
 
 const skill = {id: 'firewatcher-stock-screening', name: '吹哨人 A 股选股', version: '1.0'};
 const latest = {symbol: 'sz002815', name: '崇达技术', date: '2026-11-27', rank: 1, close: 12,
@@ -92,4 +93,8 @@ test('ranks chart bars only within the visible dated sample and scales historica
   assert.ok(data.at(-3) < data.at(0));
   assert.deepEqual(candidateBars(result, undefined, new Set([latest.symbol]), 'excess_5', 'high')
     .shown.map(({row}) => row.symbol), [latest.symbol]);
+});
+
+test('report import limit matches the documented 512 KiB', () => {
+  assert.equal(reportMaxBytes, 512 * 1024);
 });

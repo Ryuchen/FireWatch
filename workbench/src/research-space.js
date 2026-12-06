@@ -9,7 +9,7 @@ import {archiveDraft, archiveForReport, archiveLimit, sectorLabel} from './repor
 import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
-const reportMaxBytes = 512 * 1024;
+export const reportMaxBytes = 512 * 1024;
 
 function number(value, {signed = false, digits = 2} = {}) {
   if (!Number.isFinite(value)) return '—';

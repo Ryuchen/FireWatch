@@ -334,3 +334,11 @@ class ResearchSkillTests(unittest.TestCase):
         self.assertEqual((contract["title"], contract["context"], contract["url"]),
                          ("中标结果公告", "中标 · 项目甲", "https://issuer.example/report"))
         self.assertFalse(any(item["channel"] == "market_cap" and item["symbol"] == "sh603228" for item in records))
+
+    def test_oversized_dataset_import_returns_413(self):
+        with TestClient(app) as client:
+            body = b'{"dataset": {"as_of": "' + b"x" * (34 * 1024 * 1024) + b'"}}'
+            response = client.post("/api/research/screening", content=body,
+                                   headers={"content-type": "application/json"})
+            self.assertEqual(response.status_code, 413)
+            self.assertIn("32 MiB", response.json()["detail"])
