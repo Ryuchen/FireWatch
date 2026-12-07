@@ -1,0 +1,145 @@
+# Governance Maps — Phase 0 Baseline
+
+Baseline: `172466a` (develop, 2026-12-08). Method: AST import graph (Tarjan SCC over 80 modules), regex probes (httpx / sqlite / retry / env), route-surface scan, LOC inventory, structure walks. Re-run the probes after each batch; deviations and findings get dated.
+
+## 1. Architecture Map
+
+44 production modules, 12,961 LOC (+ 36 test files, 8,627 LOC). Domains:
+
+### A. Wiring
+
+| Module | LOC | Purpose |
+|---|---|---|
+| server.py | 371 | FastAPI app: mounts 12 domain routers; wires stores, env config, workbench dist; `/health`, `/` |
+
+### B. Market Data — Providers & Contracts (foundation)
+
+| Module | LOC | Purpose |
+|---|---|---|
+| firewatch_sources.py | 256 | Shared Tencent Finance market-data contract — **fan-in 44, most-imported module, zero deps** |
+| firewatch_data.py | 707 | Multi-provider adapters: capability registry, rate gates, fallback chains (`FIREWATCH_PRIORITY_*` ascending) |
+| firewatch_breaker.py | 126 | Per-provider circuit breakers (threshold 3 / cooldown 300 s, env-tunable) |
+| firewatch_baostock.py | — | Dependency-free CN bars client (raw TCP wire protocol, anonymous login) |
+| firewatch_regional.py | 173 | JP/KR/SG reference directories + daily bars |
+| firewatch_edgar.py | — | US disclosures straight from EDGAR |
+| firewatch_hkex.py | — | HK disclosure feed (HKEXnews title search) |
+| firewatch_feed.py | — | Tencent HK/NY live feed + cross-source sanity check |
+| firewatch_indices.py | — | Index constituent lists |
+| firewatch_catalog.py | 807 | Security master + board membership; sqlite + in-memory TTL candidate cache; **owns the `/api/universe` routes** (V7) |
+| firewatch_company.py | 365 | Eastmoney company research data, market-specific field mappings |
+
+### C. Market Read Models
+
+| Module | LOC | Purpose |
+|---|---|---|
+| firewatch_market.py | 567 | Read-only quotes, chart series, issuer disclosures (fan-out 11) |
+| firewatch_financial_series.py | — | CN quarterly numeric fundamentals |
+| firewatch_fundamentals.py | — | Point-in-time financial/contract evidence from research datasets |
+| firewatch_analytics.py | — | Deterministic read-only A-share indicators (stdlib only) |
+
+### D. History & Warehouse
+
+| Module | LOC | Purpose |
+|---|---|---|
+| firewatch_warehouse.py | 357 | Local bar warehouse: history that survives source outages + coverage/feed health (sqlite) |
+| firewatch_station_history.py | 259 | SQLite history + exchange-calendar clock for market observation reports |
+
+### E. Research Workflows
+
+| Module | LOC | Purpose |
+|---|---|---|
+| firewatch_screening.py | 458 | Screening workflow + offline evidence adapter |
+| firewatch_plan.py | 80 | Explicit screening options shared by live/imported/recurring research |
+| firewatch_pool.py | — | Limit-up/limit-down pools (session candidate lists) |
+| firewatch_universe.py | 134 | Small transparent research universes (pure library — no router) |
+| firewatch_research_index.py | — | Read-only report discovery (`/api/research-index*`) |
+| firewatch_skills.py | — | Reusable research workflows on deterministic evidence |
+| firewatch_skill_library.py | — | Instruction-only public Agent Skills library |
+| firewatch_agent.py | — | Product Agent instructions + structured config (BROKE template `backend/Agent.md` → now `apps/api/Agent.md`) |
+| firewatch_chat.py | 666 | Research chat engine: WebSocket session orchestration (fan-out 15) |
+| firewatch_models.py | — | Local model preferences + streaming provider adapters |
+| firewatch_chan_context.py | — | Browser-generated Chan structure validation/summarization |
+| firewatch_workbench_context.py | — | Bounded page snapshots attached to research requests |
+
+### F. Paper Trading & Portfolio
+
+| Module | LOC | Purpose |
+|---|---|---|
+| firewatch_paper.py | 586 | Account-scoped cash + fills ledger |
+| firewatch_paper_controls.py | — | Account-wide strategy controls alongside order journal |
+| firewatch_paper_liquidity.py | — | IOC matching against one observed Tencent top-of-book quote |
+| firewatch_paper_orders.py | — | Account-scoped strategy order history |
+| firewatch_paper_strategy.py | 983 | Forward simulation from frozen portfolio strategies |
+| firewatch_strategy_definitions.py | — | Published, immutable strategy versions |
+| firewatch_strategy_performance.py | — | Execution-receipts reconciliation + position marking |
+| firewatch_strategy_risk.py | — | Opening-buy sizing vs cash budget + CNY exposure |
+| firewatch_portfolio.py | 1081 | Deterministic account-scoped A-share portfolio comparisons (**largest module**) |
+| firewatch_backtest.py | — | Condition checks against the local warehouse |
+| firewatch_sensitivity.py | — | Single-factor experiments on frozen replays |
+| firewatch_tracking.py | 387 | Persistent account-scoped follow-up runs of saved pools |
+| firewatch_station.py | 417 | Dated market briefs with paper valuation + navigable evidence |
+
+### G. Identity
+
+| Module | LOC | Purpose |
+|---|---|---|
+| firewatch_accounts.py | 331 | Local users, revocable browser sessions, user-owned brokerage accounts |
+
+## 2. Dependency Graph
+
+- **Zero import cycles** (Tarjan SCC over all 80 modules, verified 2026-12-08). This is a baseline property — guard it in CI (G009).
+- Fan-in hubs (foundation): sources 44 · data 16 · breaker 13 · server 13 (tests) · tracking 12 · station_history 11 · accounts 9 · chat 9 · paper 9 · universe 8 · plan 8 · market 8 · warehouse 8 · regional 7 · portfolio 7.
+- Fan-out hubs (orchestrators): server 24 · chat 15 · market 11 · paper_strategy 10 · portfolio 9.
+- Direction: wiring (server) → domains → foundation. Foundation stays low fan-out (sources 0 deps, breaker 0, data 4). Tests import domains + server; hermetic via MockTransport / `_silent_baostock` stubs.
+- Frontend orchestration: web `main.js` imports 32 modules; flutter `main.dart` is a single-file orchestrator.
+
+## 3. State Ownership Map
+
+Backend persistence:
+
+| Store | Owner | Location |
+|---|---|---|
+| tracking sqlite | firewatch_tracking | `FIREWATCH_TRACKING_DB` → `data/tracking.sqlite3` (`:memory:` in tests) |
+| warehouse sqlite | firewatch_warehouse | `FIREWATCH_MARKET_DB` → `data/market.sqlite3` |
+| station history sqlite | firewatch_station_history | own DB + exchange-calendar clock |
+| catalog sqlite + TTL cache | firewatch_catalog | own DB; in-memory `candidate_cache` (monotonic TTL) |
+| model settings JSON | firewatch_models | `FIREWATCH_MODEL_CONFIG` → `data/model-settings.json` |
+| breaker states / rate gates | firewatch_breaker / firewatch_data | process memory |
+| research bundle | research-index (root) | `reports.json` — cron-synced metadata only, read-only at runtime, raw-URL remote fallback |
+| external authorities | Tencent / Eastmoney / baostock / EDGAR / HKEX / sina | network; LLM providers OpenAI-compatible |
+
+Web (`apps/web/src`): `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2176) orchestrator.
+
+Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `account_workspace` (984), `money_workspace` (809), `accounts` (447), `report_library` (292), `classic_controls` (218), `table_sort` (206). Config via `FIREWATCH_URL` dart-define (default loopback).
+
+## 4. Duplication Inventory
+
+| ID | Finding | Evidence | Disposition |
+|---|---|---|---|
+| D-httpx | 7 production `httpx.AsyncClient(...)` construction sites — no canonical factory; per-site header/proxy/timeout choices | server.py:132,133 · skill_library.py:40 · models.py:175 · research_index.py:61 · chat.py:399 | G003 |
+| D-retry | Ad-hoc attempt/retry loops in 7 modules coexisting with the breaker module | station_history(10 hits), chat(4), catalog(3), data(3), station(3), baostock(2), warehouse(1) | G004 |
+| D-godfile | Orchestrator concentration vs deep-module goal | main.js 2176 LOC · main.dart 1978 LOC | G006/G007 |
+| D-paper | fill/order/position/strategy concepts span 8 `paper*`/`strategy*` modules | paper, paper_controls, paper_liquidity, paper_orders, paper_strategy, strategy_definitions, strategy_performance, strategy_risk | G008 audit first — boundaries may be clean |
+| D-fund | `financial_series` vs `fundamentals` vs market `/fundamentals/{symbol}` vs `company` — **different semantics** (CN quarterly numbers vs point-in-time evidence vs route surface) | docstrings | Documented; do NOT merge (semantic ≠ formal) |
+| D-state | 5 web state modules | sizes above | Ownership in §3; boundary tests G010 |
+
+## 5. Tech-Solution Inventory
+
+- **Backend**: FastAPI + uvicorn; httpx (async) for all HTTP; sqlite3 stdlib for persistence; raw TCP (baostock wire protocol); hypothesis ×14 property tests; unittest + MockTransport hermetic pattern; `_silent_baostock` stubs.
+- **Web**: Vite + vanilla JS (no framework); `node --test`; happy-dom wire tests; fast-check ×6 property tests; `css_usage_lint.py`; DESIGN.md tokens (google design.md format) + drift tests ×9 (`test_design_tokens.py`).
+- **Flutter**: classic Flutter; gen-l10n (en/zh arb); `dart_usage_scan.py`; 18 tests.
+- **Tooling**: ruff E,F,W @140 (`apps/api/pyproject.toml`); actionlint; CI `gate` job (single required check); dependabot; CodeQL.
+- **Root scripts**: `sync_research_index.py` (cron), `css_usage_lint.py`, `dart_usage_scan.py`.
+
+## 6. Spec-Deviation List
+
+| ID | Deviation | Disposition |
+|---|---|---|
+| V1 | `firewatch_chat.py` + `server.py` lack module docstrings (42/44 have them) | Fix — G001 (batch 001) |
+| V2 | `firewatch_research_index.py:22` bare `APIRouter()`; prefixes declared per-route inline instead of on the router | Fix — G002 (batch 001, identical URLs) |
+| V3 | Ad-hoc retries coexist with breaker; no canonical retry policy | G004 |
+| V4 | Scattered httpx client construction | G003 |
+| V5 | God files main.js / main.dart | G006/G007 |
+| V6 | Env reads scattered (server 7, breaker 2, models 2, chat 1) + dynamic `FIREWATCH_PRIORITY_*` + `FIREWATCH_PORT`/`FIREWATCH_URL` (dev.sh/flutter side) | G005 config SSOT; `.env.example` already documents all |
+| V7 | catalog module owns `/api/universe` routes (module↔prefix naming mismatch) | Documented; rename = breaking → Q1 |
+| ✓ | Zero cycles · 42/44 docstrings · SHA-pinned actions · hermetic tests · token drift guard · ruff clean | Baseline — guard with G009 |
