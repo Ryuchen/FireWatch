@@ -12,6 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 import httpx
 
 from firewatch_config import openai_api_key, openai_model
+from firewatch_http import http_client
 
 router = APIRouter(prefix="/api/model-settings")
 PRESETS = {
@@ -174,7 +175,7 @@ async def config_body(request):
 
 
 def model_client():
-    return httpx.AsyncClient(follow_redirects=False, trust_env=False, timeout=httpx.Timeout(45, connect=5))
+    return http_client(timeout=httpx.Timeout(45, connect=5))
 
 
 async def list_models(client, config):

@@ -3,7 +3,6 @@
 import asyncio
 import inspect
 import json
-import os
 import re
 from collections import OrderedDict
 from datetime import date, datetime, time
@@ -15,6 +14,7 @@ from firewatch_chan_context import chart_context
 from firewatch_workbench_context import page_context
 from firewatch_research_index import bibliography, citation_rows, without_references
 from firewatch_models import model_client, stream_model
+from firewatch_http import research_client
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 from firewatch_plan import apply_depth, parse_plan
 from firewatch_screening import SCREENING_ID, benchmark_excess, breakout_evidence, daily_structure, screening_snapshot
@@ -398,8 +398,7 @@ def register_chat(app, quote_lookup=None):
             await ws.close(code=1008)
             return
         await ws.accept()
-        async with httpx.AsyncClient(timeout=5, follow_redirects=False, trust_env=False,
-                                     proxy=os.getenv("FIREWATCH_RESEARCH_PROXY") or None) as client:
+        async with research_client() as client:
             while True:
                 rid = None
                 locale = "en"

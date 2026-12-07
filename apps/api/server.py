@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-import os
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
@@ -20,7 +19,8 @@ from firewatch_accounts import Identity, research_preferences, router as identit
 from firewatch_agent import AgentSettings, router as agent_router
 from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
 from firewatch_chat import Research, register_chat
-from firewatch_config import catalog_auto, market_db, model_config, tracking_db
+from firewatch_config import catalog_auto, market_db, model_config, tracking_db, trust_proxy
+from firewatch_http import FIREWATCH_USER_AGENT, http_client, research_client
 from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
 from firewatch_plan import parse_plan
@@ -131,15 +131,13 @@ async def lifespan(app):
     path = tracking_db()
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-    async with httpx.AsyncClient(timeout=httpx.Timeout(2), trust_env=os.getenv("FIREWATCH_TRUST_PROXY") == "1",
-                                 headers={"User-Agent": "Mozilla/5.0 FireWatch/1.0"}) as client, httpx.AsyncClient(
-            timeout=5, follow_redirects=False, trust_env=False, proxy=os.getenv("FIREWATCH_RESEARCH_PROXY") or None
-    ) as research_client:
+    async with http_client(timeout=2, trust_env=trust_proxy(),
+                           user_agent=FIREWATCH_USER_AGENT) as client, research_client() as research_http:
         app.state.report_index = ReportIndex(None if path == ":memory:" else Path(path).parent / "research-index-cache.json")
         app.state.market = Market(client)
-        app.state.market_research = MarketResearch(research_client)
+        app.state.market_research = MarketResearch(research_http)
         market_db_path = market_db(path)
-        calendar = TradingCalendar(research_client)
+        calendar = TradingCalendar(research_http)
         warehouse = WarehouseStore(market_db_path, calendar=calendar) if market_db_path else None
         app.state.warehouse = warehouse
         app.state.market_research.warehouse = warehouse
@@ -160,14 +158,14 @@ async def lifespan(app):
             return user_preferences[owner]
 
         app.state.user_research = user_research
-        app.state.catalog_sync = CatalogSync(CatalogStore(store.db), research_client, client,
+        app.state.catalog_sync = CatalogSync(CatalogStore(store.db), research_http, client,
                                              auto=catalog_auto(path),
                                              market_research=app.state.market_research)
         app.state.paper = PaperStore(store.db)
         app.state.paper_strategies = PaperStrategies(app.state.paper)
         app.state.station_history = StationHistory(store.db, calendar)
         app.state.portfolio_runs = PortfolioRuns(store.db)
-        worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_client)
+        worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_http)
         app.state.tracking = worker
         # Live HK/New York ticks and the cross-source sanity check run on their own slower cadence;
         # the one-second loop stays on the batch feed.
