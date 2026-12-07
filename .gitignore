@@ -14,9 +14,10 @@ venv/
 .env
 __pycache__/
 *.py[cod]
+.hypothesis/
+.ruff_cache/
 .DS_Store
-/workbench/node_modules/
-/workbench/dist/
+node_modules/
 # ablation scaffolding (protocol, probes, worktrees, manifests, results, report)
 .ablation/
 # research scratch and local runtime data

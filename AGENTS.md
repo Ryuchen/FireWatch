@@ -11,4 +11,4 @@
 ## Design
 
 - UI and design work follows `DESIGN.md` — the [google-labs-code/design.md](https://github.com/google-labs-code/design.md) format: YAML tokens are the normative values, prose explains intent.
-- Token values mirror `workbench/src/theme.css` (web) and `frontend/lib/main.dart` (Flutter). When they disagree, the code wins and `DESIGN.md` gets updated.
+- Token values mirror `apps/web/src/theme.css` (web) and `apps/flutter/lib/main.dart` (Flutter). When they disagree, the code wins and `DESIGN.md` gets updated.

@@ -15,7 +15,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Query, Request, Response
 from pydantic import StringConstraints
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = ROOT / "research-index" / "reports.json"
 REMOTE = "https://raw.githubusercontent.com/Ryuchen/FireWatch/main/research-index/reports.json"
 TOKEN = re.compile(r"\[\[report:([a-f0-9]{24})\]\]")

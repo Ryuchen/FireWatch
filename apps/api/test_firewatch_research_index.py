@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from firewatch_research_index import BUNDLE, ReportIndex, decode
 from server import app
 
-spec = importlib.util.spec_from_file_location("collector", Path(__file__).resolve().parents[1] / "scripts/sync_research_index.py")
+spec = importlib.util.spec_from_file_location("collector", Path(__file__).resolve().parents[2] / "scripts/sync_research_index.py")
 collector = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(collector)
 

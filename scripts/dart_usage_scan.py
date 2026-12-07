@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Scan frontend/lib for public top-level declarations nothing references.
+"""Scan apps/flutter/lib for public top-level declarations nothing references.
 
 Counts boundary references of every top-level class/mixin/enum/typedef/
-extension/function across frontend/lib + frontend/test (generated l10n
-excluded). Two Dart semantics the naive name count gets wrong:
+extension/function across apps/flutter/lib + apps/flutter/test (generated
+l10n excluded). Two Dart semantics the naive name count gets wrong:
 
   * extensions apply implicitly — the extension name never appears at a
     call site, so an extension is judged by its member names instead;
@@ -24,7 +24,7 @@ import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "frontend"
+ROOT = Path(__file__).resolve().parents[1] / "apps" / "flutter"
 LIB = ROOT / "lib"
 HANDWRITTEN = sorted(p for p in LIB.rglob("*.dart") if "l10n" not in p.parts)
 ALL_DART = sorted(list(LIB.rglob("*.dart")) + list((ROOT / "test").rglob("*.dart")))

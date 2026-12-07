@@ -39,7 +39,7 @@ from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking
 from firewatch_warehouse import WarehouseStore, WarehouseSync
 from firewatch_universe import sector_catalog
 
-WORKBENCH = Path(__file__).resolve().parents[1] / "workbench" / "dist"
+WORKBENCH = Path(__file__).resolve().parents[1] / "web" / "dist"
 
 
 class Market:
@@ -125,7 +125,7 @@ class Market:
 
 @asynccontextmanager
 async def lifespan(app):
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     path = os.getenv("FIREWATCH_TRACKING_DB") or str(root / "data" / "tracking.sqlite3")
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)

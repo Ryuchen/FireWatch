@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 COLOR_MAP = {
     "primary": "--brand-blue",
@@ -136,7 +136,7 @@ def _block_from(text, i):
 
 def _theme_vars():
     """Merge every light :root block and every dark @media block in theme.css."""
-    text = (ROOT / "workbench/src/theme.css").read_text(encoding="utf-8")
+    text = (ROOT / "apps/web/src/theme.css").read_text(encoding="utf-8")
     var_re = re.compile(r"(--[\w-]+):\s*([^;{}]+);")
     dark_spans = []
     dark = {}
@@ -296,7 +296,7 @@ class MotionProseTests(unittest.TestCase):
 class FlutterPinTests(unittest.TestCase):
     def test_flutter_theme_pins_match_main_dart(self):
         fm, body = _design()
-        dart = (ROOT / "frontend/lib/main.dart").read_text(encoding="utf-8")
+        dart = (ROOT / "apps/flutter/lib/main.dart").read_text(encoding="utf-8")
         seed = re.search(r"seedColor: const Color\(0x([0-9a-f]{8})\)", dart)
         primary = re.search(
             r"primary: dark \? const Color\(0x([0-9a-f]{8})\) : const Color\(0x([0-9a-f]{8})\)", dart
