@@ -38,6 +38,17 @@ def largest_lot(count, accepts):
     return low
 
 
+def budget_fit_lots(price, lot, budget, fee_for):
+    """Largest share count whose gross plus fees fit within the budget; 0 when even one lot does not."""
+    quantity = min(10_000_000, int(Decimal(max(0, budget)) / 100 / price / lot) * lot)
+    while quantity:
+        gross = cents(price * quantity)
+        if gross + fee_for(gross) <= budget:
+            return quantity
+        quantity -= lot
+    return 0
+
+
 def sized_entry(symbol, price, budget, cash, positions, marks, mark_issues, memberships, rules, fee_for):
     """Amounts are cents. Mark every existing lot at its verified open; fees reduce the post-buy NAV."""
     lot = rules["lot"]

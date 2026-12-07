@@ -119,9 +119,9 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 | D-httpx | ~~7 production `httpx.AsyncClient(...)` construction sites~~ → **0**: canonical factory `firewatch_http.http_client()` / `research_client()`; server market+research, chat, skill_library, models, research-index all migrated | G003 — done (batch 002) |
 | D-retry | Ad-hoc attempt/retry loops in 7 modules coexisting with the breaker module | station_history(10 hits), chat(4), catalog(3), data(3), station(3), baostock(2), warehouse(1) | G004 |
 | D-godfile | Orchestrator concentration vs deep-module goal | main.js 2176 LOC · main.dart 1978 LOC | G006/G007 |
-| D-paper | fill/order/position/strategy concepts span 8 `paper*`/`strategy*` modules | paper, paper_controls, paper_liquidity, paper_orders, paper_strategy, strategy_definitions, strategy_performance, strategy_risk | G008 audit first — boundaries may be clean |
+| D-paper | ~~fill/order/position/strategy concepts span 8 modules~~ → **audited**: single owner per concept, no parallel state, no web-layer leaks; 2 real duplicates migrated | G008 audit (batch 003): 6 clean + performance borrow-only; sizing loop → `budget_fit_lots`; expiry → `journal.deadline` delegation |
 | D-fund | `financial_series` vs `fundamentals` vs market `/fundamentals/{symbol}` vs `company` — **different semantics** (CN quarterly numbers vs point-in-time evidence vs route surface) | docstrings | Documented; do NOT merge (semantic ≠ formal) |
-| D-state | 5 web state modules | sizes above | Ownership in §3; boundary tests G010 |
+| D-state | 5 web state modules | sizes above | **done** — ownership in §3; boundary tests G010 (batch 003: `state-boundary.test.js` ×7) |
 
 ## 5. Tech-Solution Inventory
 

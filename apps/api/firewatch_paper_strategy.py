@@ -26,7 +26,7 @@ from firewatch_sources import CN, MINUTE_URL, fetch_quotes
 from firewatch_paper_liquidity import BOOK_IOC, match_book, matching_mode
 from firewatch_station_history import CLOSE
 from firewatch_strategy_performance import performance_report
-from firewatch_strategy_risk import EXPOSURES, has_exposure_limit, matched_entry, sized_entry
+from firewatch_strategy_risk import EXPOSURES, budget_fit_lots, has_exposure_limit, matched_entry, sized_entry
 from firewatch_http import body_for
 from firewatch_tracking import local_client
 
@@ -71,7 +71,7 @@ def executable(day, at):
 
 
 def expired(day, at):
-    return str(at.date()) > day or (str(at.date()) == day and at.time() >= EXECUTION_END)
+    return at >= journal.deadline(day)
 
 
 def opening_evidence(quote, at, previous_close, symbol=None, *, book_ioc=False):
@@ -475,13 +475,9 @@ class PaperStrategies:
                     elif side == "buy":
                         budget = max(0, min(cap, cash - reserve))
                         lot = rules["lot"]
-                        quantity = min(10_000_000, int(Decimal(budget) / 100 / price / lot) * lot)
-                        while quantity:
-                            gross = cents(price * quantity)
-                            cost = self.paper.trade_fee(client, account, side, gross, sum(fee(gross, side, rules).values()))
-                            if gross + cost <= budget:
-                                break
-                            quantity -= lot
+                        def buy_budget_fee(gross):
+                            return self.paper.trade_fee(client, account, side, gross, sum(fee(gross, side, rules).values()))
+                        quantity = budget_fit_lots(price, lot, budget, buy_budget_fee)
                         if not quantity:
                             outcomes.append({**order, "state": "blocked", "blocked_reason": "可用资金不足一手或须保留现金"})
                             continue
