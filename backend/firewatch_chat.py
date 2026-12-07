@@ -147,8 +147,29 @@ class Research:
 
     async def daily(self, client, symbol, at):
         if market_for(symbol) in REGIONAL_MARKETS:
-            payload = await self.regional_data(client, symbol, "2y")
-            return closed_rows(regional_result(payload, symbol), symbol, at), "raw"
+            try:
+                payload = await self.regional_data(client, symbol, "2y")
+                rows = closed_rows(regional_result(payload, symbol), symbol, at)
+            except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+                # Yahoo is the only free regional daily source and it rate-limits; when
+                # tencent can code the symbol (jp/kr — sgD05 answers "param error"),
+                # degrade to its fqkline instead of failing or showing an empty chart.
+                if tencent_code(symbol) is None:
+                    raise
+                rows = []
+            if rows:
+                return rows, "raw"
+            tcode = tencent_code(symbol)
+            if tcode:
+                try:
+                    alt_payload = await self._get(client, ("regional-daily", symbol), DAILY_URL,
+                                                  {"param": f"{tcode},day,,,540,qfq"})
+                    alt_rows, alt_basis = parse_daily(alt_payload, symbol, at)
+                    if alt_rows:
+                        return alt_rows, alt_basis
+                except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError):
+                    pass
+            return [], "raw"
         params = {"param": f"{tencent_code(symbol)},day,,,540,qfq"}
         try:
             payload = await self._get(client, ("daily", symbol), DAILY_URL, params)

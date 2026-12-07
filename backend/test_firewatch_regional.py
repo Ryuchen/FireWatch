@@ -2,10 +2,13 @@ from datetime import datetime, timezone
 from io import BytesIO
 import unittest
 
+import httpx
 from openpyxl import Workbook
 
+from firewatch_breaker import reset_breakers
+from firewatch_chat import Research
 from firewatch_regional import closed_rows, jpx_records, krx_records, regional_quote, regional_result, sgx_records
-from firewatch_sources import market_for, normalize, parse_tencent
+from firewatch_sources import CN, market_for, normalize, parse_tencent
 from firewatch_universe import scope
 
 
@@ -71,3 +74,76 @@ class RegionalMarketsTests(unittest.TestCase):
         self.assertEqual([row["date"] for row in rows], ["2026-11-26"])
         with self.assertRaises(ValueError):
             regional_result(payload, "005930.KS")
+
+
+class RegionalDailyFallbackTests(unittest.IsolatedAsyncioTestCase):
+    """Yahoo is the only free regional daily source; tencent's fqkline codes jp/kr symbols."""
+
+    def setUp(self):
+        reset_breakers()
+
+    @staticmethod
+    def _yahoo_chart(symbol, *, timestamp=(), **fields):
+        quote = {key: list(values) for key, values in fields.items()} or \
+            {key: [] for key in ("open", "high", "low", "close", "volume")}
+        return httpx.Response(200, json={"chart": {"result": [{
+            "meta": {"symbol": symbol}, "timestamp": list(timestamp),
+            "indicators": {"quote": [quote]}}]}})
+
+    @staticmethod
+    def _tencent_day(code, day="2026-12-04"):
+        return httpx.Response(200, json={"data": {code: {"day": [
+            [day, "3000.0", "2978.0", "3019.0", "2969.0", "12345678"]]}}})
+
+    async def test_jp_daily_degrades_to_tencent_when_yahoo_has_nothing(self):
+        seen = []
+
+        def upstream(request):
+            seen.append(request.url.host)
+            if request.url.host.endswith("yahoo.com"):
+                return self._yahoo_chart("7203.T")
+            return self._tencent_day("jp7203")
+
+        research = Research(None)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            rows, basis = await research.daily(client, "7203.T", datetime(2026, 12, 7, 9, 0, tzinfo=CN))
+        self.assertEqual(basis, "raw")
+        self.assertEqual(rows[0]["date"], "2026-12-04")
+        self.assertTrue(any("ifzq" in host for host in seen), seen)
+
+    async def test_sg_stays_yahoo_only_and_reports_empty(self):
+        # tencent answers "param error" for sgD05 — no cheap second source exists.
+        def upstream(request):
+            return self._yahoo_chart("D05.SI")
+
+        research = Research(None)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            rows, basis = await research.daily(client, "D05.SI", datetime(2026, 12, 7, 9, 0, tzinfo=CN))
+        self.assertEqual((rows, basis), ([], "raw"))
+
+    async def test_sg_hard_failure_still_raises_without_a_tencent_attempt(self):
+        # SG keeps its single source: a 429 must surface (the route answers 502), not
+        # silently degrade to an empty chart.
+        def upstream(request):
+            return httpx.Response(429)
+
+        research = Research(None)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            with self.assertRaises(httpx.HTTPStatusError):
+                await research.daily(client, "D05.SI", datetime(2026, 12, 7, 9, 0, tzinfo=CN))
+
+    async def test_yahoo_success_never_touches_tencent(self):
+        stamp = int(datetime(2026, 12, 4, 12, 0, tzinfo=timezone.utc).timestamp())
+        seen = []
+
+        def upstream(request):
+            seen.append(request.url.host)
+            return self._yahoo_chart("7203.T", timestamp=[stamp], open=[3000.0], high=[3019.0],
+                                     low=[2969.0], close=[2978.0], volume=[12345678])
+
+        research = Research(None)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            rows, basis = await research.daily(client, "7203.T", datetime(2026, 12, 7, 9, 0, tzinfo=CN))
+        self.assertEqual((rows, basis), ([{"date": "2026-12-04", "open": 3000.0, "high": 3019.0,
+                                           "low": 2969.0, "close": 2978.0, "volume": 12345678}], "raw"))
+        self.assertFalse(any("ifzq" in host for host in seen), seen)

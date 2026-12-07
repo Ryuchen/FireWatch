@@ -344,6 +344,10 @@ class ChainChannelConsistencyTests(unittest.TestCase):
                     self.assertIn(provider, channels,
                                     f"{capability}/{market} fallback chains {provider} with no channel")
 
+    def test_us_intraday_chain_has_a_yahoo_fallback(self):
+        # ("intraday","US") used to be ("yahoo",) alone: minute_fallback walks [1:], so
+        # US m15/m30/m60 always came back empty. tencent's LINE_URL is the _get primary.
+        self.assertEqual(chain_for("intraday", "US"), ("tencent", "yahoo"))
 
 class CoverageMatrixTests(unittest.TestCase):
     """The capability boundary is a test, not a doc. Every chain entry must be

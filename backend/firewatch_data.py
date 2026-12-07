@@ -75,7 +75,9 @@ CAPS = {
 
 PROVIDERS = {
     "tencent": ProviderSpec("tencent", "腾讯财经", "公开接口", False, False, 6.0, 12, (
-        CAPS["quote"](ALL_MARKETS), CAPS["bars"](ALL_MARKETS, "2y"), CAPS["intraday"](frozenset({"CN", "HK"})))),
+        CAPS["quote"](ALL_MARKETS), CAPS["bars"](ALL_MARKETS, "2y"),
+        # mkline codes CN/HK; LINE_URL minute/query also codes us* symbols (probe-verified).
+        CAPS["intraday"](frozenset({"CN", "HK", "US"})))),
     "eastmoney": ProviderSpec("eastmoney", "东方财富", "公开接口", False, False, 3.0, 3, (
         CAPS["quote"](frozenset({"CN", "HK"})), CAPS["bars"](frozenset({"CN", "HK"}), "full"),
         CAPS["intraday"](frozenset({"CN"})), CAPS["fundamentals"](frozenset({"CN"})),
@@ -125,7 +127,9 @@ CHAIN = {
     ("bars", "SG"): ("tencent", "yahoo"),
     ("intraday", "CN"): ("tencent", "eastmoney"),
     ("intraday", "HK"): ("tencent", "yahoo"),
-    ("intraday", "US"): ("yahoo",),
+    # US intraday: tencent's LINE_URL is the _get primary; minute_fallback walks [1:], so
+    # a yahoo-only chain meant m15/m30/m60 always came back empty.
+    ("intraday", "US"): ("tencent", "yahoo"),
     ("fundamentals", "CN"): ("eastmoney",),
     ("pool", "CN"): ("eastmoney",),
     ("disclosures", "CN"): ("cninfo",),
