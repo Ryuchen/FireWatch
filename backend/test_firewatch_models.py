@@ -51,7 +51,7 @@ class ModelSettingsTests(unittest.TestCase):
             self.assertEqual(response.status_code, 403)
             response = client.get("/api/model-settings", headers={"Origin": "http://localhost"})
             self.assertEqual(response.status_code, 200)
-            self.assertEqual({item["id"] for item in response.json()["providers"]}, {"openai", "deepseek", "ollama", "custom", "rules"})
+            self.assertEqual({item["id"] for item in response.json()["providers"]}, {"openai", "deepseek", "ollama", "custom"})
 
     def test_configured_ollama_is_used_for_real_research_entry_point(self):
         def wire(request):

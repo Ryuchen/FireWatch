@@ -84,34 +84,3 @@ def chart_context(value):
         result[key] = {"count": length, "items": entries}
     return {"symbol": normalize(value["symbol"]), "period": value["period"], "adjustment": value["adjustment"],
             "start": start, "end": end, "candle_count": count, "last_close": price(value["last_close"]), "layers": result}
-
-
-def chan_report(context, locale):
-    zh = locale == "zh"
-    name = "缠论图表复核" if zh else "Chan chart review"
-    counts = " · ".join(f"{LABELS[key][0 if zh else 1]} {layer['count']}" for key, layer in context["layers"].items())
-    periods = {"day": "日 K", "week": "周 K", "month": "月 K", "m15": "15 分钟", "m30": "30 分钟", "m60": "60 分钟"}
-    period = periods[context["period"]] if zh else context["period"]
-    adjustment = {"raw": "不复权", "qfq": "前复权"}[context["adjustment"]] if zh else context["adjustment"]
-    lines = [f"## {name}", f"{context['symbol']} · {period} · {adjustment} · {context['start']} — {context['end']}", counts]
-    for key, layer in context["layers"].items():
-        if not layer["items"]:
-            continue
-        item = layer["items"][-1]
-        if key == "fractals":
-            kind = ({"top": "顶", "bottom": "底"}[item["kind"]] if zh else item["kind"])
-            lines.append(f"- {'最近分型' if zh else 'Latest fractal'} · {kind} · {item['time']} · {item['price']:.6g}")
-        elif key == "zones":
-            close = context["last_close"]
-            relation = ("区间上方" if close > item["high"] else "区间下方" if close < item["low"] else "区间内") if zh else (
-                "above" if close > item["high"] else "below" if close < item["low"] else "inside")
-            lines.append(f"- {'最近笔级重叠区' if zh else 'Latest stroke-overlap zone'} · {item['start']} — {item['end']} · "
-                         f"{item['low']:.6g}–{item['high']:.6g} · "
-                         f"{'窗口末根收盘' if zh else 'Window closing price'} {close:.6g} · {relation}")
-        else:
-            a, b = item["from"], item["to"]
-            direction = ("向上" if b["price"] > a["price"] else "向下") if zh else ("up" if b["price"] > a["price"] else "down")
-            lines.append(f"- {LABELS[key][0 if zh else 1]} · {direction} · {a['time']} {a['price']:.6g} → {b['time']} {b['price']:.6g}")
-    lines.append("以上为传入的图表识别快照。复核时沿用该窗口、周期和复权口径，并关注后续 K 线是否改变末笔或重叠区。"
-                 if zh else "This uses an attached chart snapshot. Recheck the same window and adjustment, then see whether later candles alter the last stroke or overlap.")
-    return "\n".join(lines) + "\n\n"

@@ -95,7 +95,7 @@ def boards_in_window(rows, trading_dates):
             "longest": longest if len(missing) < len(dates) else None}
 
 
-def stock_dataset(doc, question, *, plan=DEFAULT_PLAN):
+def stock_dataset(doc, question, *, plan=DEFAULT_PLAN, intraday_study=True):
     cutoff = datetime.fromisoformat(doc["as_of"])
     if cutoff.utcoffset() is None:
         raise ValueError("as_of 须包含时区偏移，例如 +08:00")
@@ -132,7 +132,7 @@ def stock_dataset(doc, question, *, plan=DEFAULT_PLAN):
         if calendar is not None:
             calendar = [row["date"] for row in confirmed_daily([{"date": day} for day in calendar], cutoff)]
         if plan["depth"] != "light" and "m15" in data:
-            ev["intraday"] = analyze_intraday(data["m15"], cutoff, study=True, trading_dates=calendar)
+            ev["intraday"] = analyze_intraday(data["m15"], cutoff, study=intraday_study, trading_dates=calendar)
         if "limit_rows" in data:
             limits = confirmed_daily(data["limit_rows"], cutoff)
             ev["limit_streak"] = limit_streak(limits, calendar)

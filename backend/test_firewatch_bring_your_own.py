@@ -129,11 +129,13 @@ class BringYourOwnTests(unittest.TestCase):
             self.assertEqual(response.status_code, 409)
             build.assert_not_called()
 
-    def test_native_page_context_uses_local_rules(self):
-        with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:"}), TestClient(app, base_url="http://localhost") as client:
-            self.assertEqual(client.put("/api/model-settings", json={"provider": "rules"}).status_code, 200)
+    def test_page_context_requires_a_configured_model(self):
+        with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:", "OPENAI_API_KEY": "", "OPENAI_MODEL": ""}), \
+                TestClient(app, base_url="http://localhost") as client:
             with client.websocket_connect("/ws/chat") as socket:
                 socket.send_json({"type": "ask", "locale": "zh", "message": "复核选中的报告", "symbols": [],
                                   "page_context": {"kind": "report", "title": "账户报告", "text": "复核来源", "symbols": []}})
-                self.assertIn("研究空间 · 账户报告", socket.receive_json()["text"])
-                self.assertEqual(socket.receive_json()["type"], "done")
+                frame = socket.receive_json()
+                self.assertEqual(frame["type"], "error")
+                self.assertEqual(frame["code"], "model_unavailable")
+                self.assertIn("请在设置中配置大模型 API", frame["error"])

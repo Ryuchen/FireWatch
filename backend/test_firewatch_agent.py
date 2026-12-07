@@ -69,7 +69,7 @@ class AgentTests(unittest.TestCase):
         async def evidence(*_):
             return []
 
-        with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:"}), \
+        with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:", "OPENAI_API_KEY": "", "OPENAI_MODEL": ""}), \
                 patch("firewatch_chat.model_client", provider), patch("firewatch_chat.Research.evidence", evidence), \
                 TestClient(app, base_url="http://localhost") as client:
             result = client.post("/api/agent/skills", json={"text": SKILL})
@@ -87,9 +87,8 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(client.put("/api/agent/prompt", json={"revision": config["revision"], "prompt": config["prompt"]}).status_code, 200)
             ask = {"type": "ask", "locale": "zh", "message": "比较 002815"}
             with client.websocket_connect("/ws/chat") as socket:
-                client.put("/api/model-settings", json={"provider": "rules"})
                 socket.send_json({**ask, "skill": skill["id"]})
-                self.assertIn("需要已配置的大模型", socket.receive_json()["error"])
+                self.assertEqual(socket.receive_json()["code"], "model_unavailable")
                 client.put("/api/model-settings", json={"provider": "ollama", "base_url": "http://127.0.0.1:11434",
                                                         "model": "example"})
                 for message in (ask["message"], f"/{skill['id']} {ask['message']}"):

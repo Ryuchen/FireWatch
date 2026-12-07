@@ -1,3 +1,4 @@
+from datetime import datetime
 import unittest
 from unittest.mock import patch
 from uuid import uuid4
@@ -43,6 +44,121 @@ class PaperTradingTests(unittest.TestCase):
         closed = self.post('/fills', self.trade(side='sell', quantity=150, price='13', fee='0'))
         self.assertFalse(closed['positions'])
         self.assertEqual(closed['wallets'][0]['realized'], 38800)
+
+    def test_closed_cycles_link_exact_fills_and_exclude_open_positions(self):
+        def ledger(path, **filters):
+            response = self.client.get(self.url + path, params={**self.account, "currency": "CNY", **filters},
+                                       headers=self.headers)
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        self.post('/fund', {'currency': 'CNY', 'initial': '20000'})
+        self.post('/fills', self.trade())
+        self.post('/fills', self.trade(side='sell', quantity=40, price='13', fee='2'))
+        self.post('/fills', self.trade(symbol='600018', quantity=1))
+        self.assertEqual(ledger('/closures')['closures'], [])
+        self.post('/fills', self.trade(quantity=40, price='12', fee='3'))
+        final_order = self.trade(side='sell', quantity=100, price='11', fee='1')
+        self.post('/fills', final_order)
+        self.post('/fills', final_order)
+        self.post('/fills', self.trade())
+        self.post('/fills', self.trade(side='sell', price='9'))
+        newer, older = ledger('/closures')['closures']
+        self.assertEqual((newer['profit'], older['profit']), (-11000, 12900))
+        self.assertEqual((older['cost'], older['proceeds'], older['fees'], older['quantity']), (148800,161700,1100,140))
+        details = ledger('/fills', symbol='002815.SZ', first=older['first_id'], last=older['last_id'])['fills']
+        self.assertEqual(len(details), 4)
+        self.assertEqual(sum(row['realized'] or 0 for row in details), older['profit'])
+        self.assertEqual(len(ledger('/fills', side='sell', symbol='002815.SZ')['fills']), 3)
+        self.assertEqual(ledger('/closures', before=newer['last_id'])['closures'], [older])
+        self.assertFalse(ledger('/closures', account='other')['closures'])
+        self.assertFalse(ledger('/fills', currency='USD')['fills'])
+
+    def test_snapshot_daily_activity_uses_all_fills_and_exchange_local_dates(self):
+        with patch('firewatch_paper.datetime', wraps=datetime) as clock:
+            clock.now.return_value = datetime.fromisoformat('2026-12-02T15:59:59+00:00')
+            self.post('/fund', {'currency': 'CNY', 'initial': '10000'})
+            self.post('/fund', {'currency': 'USD', 'initial': '10000'})
+            self.post('/fills', self.trade(quantity=100))
+            clock.now.return_value = datetime.fromisoformat('2026-12-03T02:00:00+00:00')
+            for _ in range(31):
+                self.post('/fills', self.trade(quantity=1, price='2', fee='0.5'))
+            self.post('/fills', self.trade(quantity=5, side='sell', price='3', fee='1'))
+            self.post('/fills', self.trade(symbol='AAPL', quantity=1, price='10', fee='1'))
+            self.post('/transfers', {'currency': 'CNY', 'direction': 'deposit', 'amount': '100', 'request_id': str(uuid4())})
+            async def imported_income():
+                db = app.state.paper.db
+                owner = self.headers['X-FireWatch-Client']
+                with db:
+                    db.execute("""INSERT INTO paper_transfers(client,account,currency,request,delta,balance,created_at)
+                        VALUES(?,?,'CNY','broker-import:gw:income:fixture',325,0,'2026-12-03')""", (owner, 'research-a'))
+                    db.execute("UPDATE paper_wallets SET cash=cash+325 WHERE client=? AND account=? AND currency='CNY'",
+                               (owner, 'research-a'))
+
+            self.client.portal.call(imported_income)
+            snapshot = self.client.get(self.url, params=self.account, headers=self.headers).json()
+            self.assertEqual(len(snapshot['fills']), 30)
+            self.assertEqual(snapshot['daily'], {
+                'CNY': {'day': '2026-12-03', 'trades': [{'symbol': 'sz002815', 'shares': 26, 'cash': -6350}], 'income': 325},
+                'USD': {'day': '2026-12-02', 'trades': [{'symbol': 'AAPL', 'shares': 1, 'cash': -1100}], 'income': 0},
+            })
+            cny = next(row for row in snapshot['wallets'] if row['currency'] == 'CNY')
+            self.assertEqual(cny['net_contributions'], 1010000)
+            clock.now.return_value = datetime.fromisoformat('2026-12-03T15:00:00+00:00')
+            snapshot = self.client.get(self.url, params=self.account, headers=self.headers).json()
+            self.assertEqual(snapshot['daily']['USD'], {'day': '2026-12-03', 'trades': [], 'income': 0})
+            other = self.client.get(self.url, params={'account': 'paper-other'}, headers=self.headers).json()
+            self.assertEqual(other['daily'], {})
+
+    def sorted_page(self, path, **filters):
+        response = self.client.get(self.url + path, params={**self.account, "currency": "CNY", **filters},
+                                   headers=self.headers)
+        self.assertEqual(response.status_code, 200, response.text)
+        return response.json()
+
+    @patch('firewatch_paper.PAGE', 2)
+    def test_sorted_fills_stay_on_snapshot_with_stable_ties_and_nulls_last(self):
+        self.post('/fund', {'currency': 'CNY', 'initial': '10000'})
+        orders = []
+        for price in ('10', '2', '2', '100', '2'):
+            orders.append(self.post('/fills', self.trade(quantity=1, price=price, fee='0'))['fills'][0])
+        first = self.sorted_page('/fills', order='price', direction='asc')
+        ids = lambda page: [row['id'] for row in page['fills']]
+        self.assertEqual(ids(first), [orders[4]['id'], orders[2]['id']])
+        fresh = self.post('/fills', self.trade(quantity=1, price='1', fee='0'))['fills'][0]
+        second = self.sorted_page('/fills', order='price', direction='asc', through=first['through'], offset=first['next'])
+        third = self.sorted_page('/fills', order='price', direction='asc', through=second['through'], offset=second['next'])
+        self.assertEqual(ids(second), [orders[1]['id'], orders[0]['id']])
+        self.assertEqual(ids(third), [orders[3]['id']])
+        self.assertIsNone(third['next'])
+        self.assertEqual(ids(self.sorted_page('/fills'))[0], fresh['id'])
+        sell = self.post('/fills', self.trade(side='sell', quantity=1, price='20'))['fills'][0]
+        for direction in ('desc', 'asc'):
+            with self.subTest(direction=direction):
+                rows = self.sorted_page('/fills', order='realized', direction=direction)['fills']
+                self.assertEqual(rows[0]['id'], sell['id'])
+                self.assertIsNone(rows[1]['realized'])
+        invalid = self.client.get(self.url + '/fills', params={**self.account, 'order': 'note', 'direction': 'asc'},
+                                  headers=self.headers)
+        self.assertEqual(invalid.status_code, 422)
+
+    @patch('firewatch_paper.PAGE', 2)
+    def test_sorting_closures_and_transfers_keeps_signed_values_and_scope(self):
+        self.post('/fund', {'currency': 'CNY', 'initial': '10000'})
+        for price in ('30', '2', '12'):
+            self.post('/fills', self.trade(quantity=1, fee='0'))
+            self.post('/fills', self.trade(quantity=1, price=price, side='sell', fee='0'))
+        first = self.sorted_page('/closures', order='profit', direction='asc')
+        second = self.sorted_page('/closures', order='profit', direction='asc', through=first['through'], offset=first['next'])
+        self.assertEqual([row['profit'] for row in first['closures'] + second['closures']], [-800, 200, 2000])
+        self.assertFalse(self.sorted_page('/closures', order='profit', direction='asc', symbol='600018.SH')['closures'])
+        for direction, amount in (('withdraw', '20'), ('deposit', '15'), ('withdraw', '100')):
+            self.post('/transfers', {'currency': 'CNY', 'direction': direction, 'amount': amount,
+                                     'request_id': str(uuid4())})
+        first = self.sorted_page('/transfers', order='delta', direction='asc')
+        second = self.sorted_page('/transfers', order='delta', direction='asc', through=first['through'], offset=first['next'])
+        self.assertEqual([row['delta'] for row in first['items'] + second['items']], [-10000, -2000, 1500])
+        self.assertEqual(self.sorted_page('/transfers')['items'][1]['delta'], 1500)
 
     def test_scope_currency_snapshot_and_account_deletion(self):
         self.post('/fund', {'currency': 'USD', 'initial': '1000'})

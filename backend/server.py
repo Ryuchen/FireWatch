@@ -5,13 +5,16 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
 import re
+from types import SimpleNamespace
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from firewatch_backtest import router as backtest_router
 from firewatch_research_index import ReportIndex, bibliography, citation_rows, without_references, router as reports_router
 
+from firewatch_accounts import Identity, research_preferences, router as identity_router
 from firewatch_agent import AgentSettings, router as agent_router
 from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
 from firewatch_chat import Research, register_chat
@@ -19,16 +22,21 @@ from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
 from firewatch_plan import parse_plan
 from firewatch_paper import PaperStore, router as paper_router
+from firewatch_paper_strategy import PaperStrategies, router as paper_strategy_router, run_paper_strategies
+from firewatch_portfolio import PortfolioRuns, router as portfolio_router
 from firewatch_regional import REGIONAL_MARKETS
 from firewatch_screening import (
     DATASET_MAX_BYTES, SCREENING_ID, dataset_records, screening_report, screening_snapshot, stock_dataset,
 )
+from firewatch_data import fetch_quotes_chain
+from firewatch_feed import FeedBus, prefer
 from firewatch_skill_library import SkillLibrary
 from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
-from firewatch_sources import DataSources, fetch_quotes, market_for, normalize, present, tencent_code
+from firewatch_sources import INDEX_SYMBOLS, DataSources, fetch_quotes, market_for, normalize, present, tencent_code
 from firewatch_station import router as station_router, run_station
 from firewatch_station_history import StationHistory, TradingCalendar
 from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router
+from firewatch_warehouse import WarehouseStore, WarehouseSync
 from firewatch_universe import sector_catalog
 
 WORKBENCH = Path(__file__).resolve().parents[1] / "workbench" / "dist"
@@ -48,8 +56,7 @@ class Market:
 
     def remember(self, symbol, quote):
         prior = self.quotes.get(symbol)
-        if prior and (quote["as_of"] < prior["as_of"] or
-                      (prior["source"] == "tencent" and quote["source"] != "tencent")):
+        if prior and not prefer(prior, quote):
             return
         self.quotes[symbol] = quote
         recent = self.quote_history.setdefault(symbol, {})
@@ -64,12 +71,11 @@ class Market:
             symbols = {symbol for symbol in self.symbols() if tencent_code(symbol)}
             if symbols and started >= self.cooldown:
                 try:
-                    data = await fetch_quotes(self.client, symbols)
+                    data = await fetch_quotes_chain(self.client, symbols, self.errors)
                     if not data:
-                        raise ValueError("Empty Tencent quote response")
+                        raise ValueError("Empty quote response from every channel")
                     for symbol, quote in data.items():
                         self.remember(symbol, quote)
-                    self.errors.clear()
                 except (httpx.HTTPError, ValueError) as exc:
                     self.errors["tencent"] = type(exc).__name__
                     self.cooldown = loop.time() + 5
@@ -79,9 +85,11 @@ class Market:
             await asyncio.sleep(max(.02, 1 - (loop.time() - started)))
 
     async def run_regional(self, research):
+        """Yahoo answers a batch every 12 seconds; a fully failed round backs off to a minute."""
         while True:
             candidates = [symbol for symbol in sorted(self.symbols()) if market_for(symbol) in REGIONAL_MARKETS
                           and self.quotes.get(symbol, {}).get("source") != "tencent"]
+            delivered = 0
             for start in range(0, len(candidates), 8):
                 batch = candidates[start:start + 8]
                 snapshots = await asyncio.gather(*(research.regional_snapshot(symbol) for symbol in batch))
@@ -89,7 +97,13 @@ class Market:
                 for symbol, snapshot in zip(batch, snapshots):
                     if symbol in active and snapshot:
                         self.remember(symbol, snapshot)
-            await asyncio.sleep(12)
+                        delivered += 1
+            if candidates and delivered == 0:
+                self.errors["yahoo"] = "Regional snapshots unavailable"
+                await asyncio.sleep(60)
+            else:
+                self.errors.pop("yahoo", None)
+                await asyncio.sleep(12)
 
     def quote_lookup(self, symbol):
         q = self.quotes.get(normalize(symbol))
@@ -102,8 +116,10 @@ class Market:
         return [present(self.quotes[symbol]) for symbol in sorted(symbols) if symbol in self.quotes]
 
     def status(self, symbols, settings):
+        bus = getattr(self, "bus", None)
         return {"provider": settings.provider, "provider_errors": dict(self.errors) if settings.quotes else {},
-                "missing": sorted(symbols - self.quotes.keys()), "interval_seconds": settings.interval}
+                "missing": sorted(symbols - self.quotes.keys()), "interval_seconds": settings.interval,
+                "feeds": bus.summary() if bus else {}}
 
 
 @asynccontextmanager
@@ -119,43 +135,82 @@ async def lifespan(app):
         app.state.report_index = ReportIndex(None if path == ":memory:" else Path(path).parent / "research-index-cache.json")
         app.state.market = Market(client)
         app.state.market_research = MarketResearch(research_client)
+        market_db = os.getenv("FIREWATCH_MARKET_DB") or (None if path == ":memory:"
+                                                         else str(Path(path).parent / "market.sqlite3"))
+        calendar = TradingCalendar(research_client)
+        warehouse = WarehouseStore(market_db, calendar=calendar) if market_db else None
+        app.state.warehouse = warehouse
+        app.state.market_research.warehouse = warehouse
         store = TrackingStore(path)
-        app.state.agent_settings = AgentSettings(store.db)
-        app.state.skill_library = SkillLibrary(store.db)
+        app.state.identity = Identity(store.db)
         model_path = os.getenv("FIREWATCH_MODEL_CONFIG") or (root / "data" / "model-settings.json" if path != ":memory:" else None)
-        app.state.model_settings = ModelSettings(model_path)
+        app.state.local_research = SimpleNamespace(agent_settings=AgentSettings(store.db),
+                                                   skill_library=SkillLibrary(store.db),
+                                                   model_settings=ModelSettings(model_path))
+        user_preferences = {}
+
+        def user_research(owner):
+            if owner not in user_preferences:
+                model_file = None if path == ":memory:" else Path(path).parent / "users" / owner / "model-settings.json"
+                user_preferences[owner] = SimpleNamespace(agent_settings=AgentSettings(store.db, owner),
+                                                          skill_library=SkillLibrary(store.db, owner),
+                                                          model_settings=ModelSettings(model_file, use_environment=False))
+            return user_preferences[owner]
+
+        app.state.user_research = user_research
         app.state.catalog_sync = CatalogSync(CatalogStore(store.db), research_client, client,
                                              auto=path != ":memory:" and os.getenv("FIREWATCH_CATALOG_AUTO") != "0",
                                              market_research=app.state.market_research)
         app.state.paper = PaperStore(store.db)
-        app.state.station_history = StationHistory(store.db, TradingCalendar(research_client))
+        app.state.paper_strategies = PaperStrategies(app.state.paper)
+        app.state.station_history = StationHistory(store.db, calendar)
+        app.state.portfolio_runs = PortfolioRuns(store.db)
         worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_client)
         app.state.tracking = worker
+        # Live HK/New York ticks and the cross-source sanity check run on their own slower cadence;
+        # the one-second loop stays on the batch feed.
+        bus = FeedBus(warehouse, client, app.state.market)
+        app.state.market.bus = bus
+        app.state.feed_bus = bus
         tasks = [asyncio.create_task(app.state.market.run()), asyncio.create_task(worker.run()),
-                 asyncio.create_task(run_station(app.state)), asyncio.create_task(app.state.catalog_sync.run()),
+                 asyncio.create_task(run_station(app.state)), asyncio.create_task(run_paper_strategies(app.state)),
+                 asyncio.create_task(app.state.catalog_sync.run()),
                  asyncio.create_task(app.state.market.run_regional(app.state.market_research))]
+        tasks.append(asyncio.create_task(bus.run()))
         # Prewarm the report index in the background so the first user search never pays the
         # remote fetch (~1s) synchronously. Tests run with :memory: and keep the bundled snapshot.
         if path != ":memory:":
             tasks.append(asyncio.create_task(app.state.report_index.refresh()))
+        if warehouse:
+            # Only what the workspace actually watches, plus the benchmark indexes the charts compare against.
+            tasks.append(asyncio.create_task(WarehouseSync(app.state.market_research, warehouse,
+                                                           lambda: set().union(app.state.market.symbols(), INDEX_SYMBOLS)).run()))
         try:
             yield
         finally:
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
+            # A cancelled backfill can leave its write transaction open, which would lock the file
+            # for the next process that opens it, so the warehouse handle is released here too.
+            if warehouse:
+                warehouse.close()
             store.close()
 
 
 app = FastAPI(title="Firewatcher", lifespan=lifespan)
+app.include_router(identity_router)
 app.include_router(tracking_router)
 app.include_router(paper_router)
+app.include_router(paper_strategy_router)
 app.include_router(models_router)
 app.include_router(market_router)
 app.include_router(station_router)
 app.include_router(universe_router)
 app.include_router(agent_router)
 app.include_router(reports_router)
+app.include_router(backtest_router)
+app.include_router(portfolio_router)
 
 
 @app.get("/health")
@@ -167,13 +222,13 @@ async def health():
 
 @app.get("/api/catalog")
 async def catalog(request: Request):
-    skills = [*skill_catalog(), *(skill.entry() for skill in request.app.state.skill_library.all() if skill.enabled)]
+    skills = [*skill_catalog(), *(skill.entry() for skill in research_preferences(request).skill_library.all() if skill.enabled)]
     return {"sectors": sector_catalog(), "sources": asdict(DataSources()), "skills": skills,
             "source_profiles": [
                 {"id": "tencent", "name": "腾讯财经", "mode": "在线行情",
                  "coverage": "A 股、美股、港股的报价与日线 · 部分日股与韩股报价 · A 股分钟线"},
                 {"id": "yahoo", "name": "Yahoo Finance", "mode": "补充行情",
-                 "coverage": "日本、韩国、新加坡的日线及补充报价"},
+                 "coverage": "日经、韩国、新加坡的日线及补充报价"},
                 {"id": "dataset", "name": "研究 JSON", "mode": "本地导入",
                  "coverage": "行情与基准 · 官方涨停价 · 分单资金流 · 带来源的财报、市值和合同公告"},
             ]}
@@ -297,6 +352,14 @@ async def ticks(ws: WebSocket):
 register_chat(app, quote_lookup=lambda symbol: app.state.market.quote_lookup(symbol))
 
 app.mount("/assets", StaticFiles(directory=WORKBENCH / "assets", check_dir=False), name="workbench_assets")
+
+
+@app.api_route("/favicon.ico", methods=["GET", "HEAD"], include_in_schema=False)
+async def favicon():
+    icon = WORKBENCH / "favicon.ico"
+    if not icon.is_file():
+        raise HTTPException(404)
+    return FileResponse(icon, media_type="image/x-icon")
 
 
 @app.get("/", include_in_schema=False)

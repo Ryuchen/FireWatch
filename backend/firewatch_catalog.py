@@ -1,8 +1,11 @@
 """Local security master and board membership from Tencent's market directories."""
 
 import asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
+from math import isfinite
+from time import monotonic
+from typing import Literal
 import json
 import logging
 import re
@@ -12,7 +15,9 @@ import httpx
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from firewatch_regional import REGIONAL_FEEDS, REGIONAL_MARKETS, regional_directory
-from firewatch_sources import INDEX_SYMBOLS, MARKETS, fetch_quotes, market_for, normalize
+from firewatch_sources import CN, INDEX_SYMBOLS, MARKETS, fetch_quotes, market_for, normalize, present
+from firewatch_station_history import CLOSE
+from firewatch_universe import BASKETS
 from firewatch_tracking import ORIGIN, body_for
 
 router = APIRouter(prefix="/api/universe")
@@ -39,8 +44,40 @@ EXCHANGES = {"sh": "上交所", "sz": "深交所", "bj": "北交所", "HK": "港
 MAX_ROWS = 30000
 
 
+# Only these expressions can enter an ORDER BY. The profile expression follows the
+# first visible label in the directory's profile/board summary.
+SECURITY_ORDER = {
+    "name": "s.name COLLATE NOCASE",
+    "code": """CASE WHEN s.market='CN' THEN substr(s.symbol,3) || '.' || substr(s.symbol,1,2)
+                    ELSE s.symbol END COLLATE NOCASE""",
+    "market": "s.currency",
+    "profile": """(SELECT b.name FROM catalog_members m JOIN catalog_boards b ON b.id=m.board
+        WHERE m.symbol=s.symbol AND b.active=1 AND b.kind IN ('market','hy','hy2','gn')
+        ORDER BY CASE b.kind WHEN 'market' THEN 0 WHEN 'hy' THEN 1 WHEN 'hy2' THEN 2 ELSE 3 END,
+            b.name,b.id LIMIT 1) COLLATE NOCASE""",
+}
+BOARD_ORDER = {"name": "name COLLATE NOCASE", "market": "b.market", "count": "CASE WHEN updated IS NOT NULL THEN count END"}
+
+
+def listing_order(allowed, key, direction, fallback, tie):
+    expression = allowed.get(key)
+    if expression is None:
+        return fallback
+    direction = "DESC" if direction == "desc" else "ASC"
+    return f"{expression} {direction} NULLS LAST,{tie}"
+
+
 def timestamp():
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def membership_cutoff(day):
+    return datetime.combine(day, CLOSE, CN).astimezone(timezone.utc).isoformat(timespec="microseconds")
+
+
+def require_closed_date(day):
+    if day is not None and datetime.combine(day, CLOSE, CN) > datetime.now(CN):
+        raise HTTPException(422, "请选择上海时间 15:00 已过的日期")
 
 
 def catalog_symbol(value):
@@ -112,6 +149,55 @@ async def ranked(client, endpoint, group):
     return result
 
 
+async def tencent_candidates(client, quote_client, market, kind, sector):
+    feeds = {"CN": "cn-all", "HK": "hk-main", "US": "us-tech"}
+    if kind not in ("recommended", "trending") or market not in feeds:
+        raise HTTPException(422, "当前市场没有接入该腾讯财经榜单")
+    _, scope, endpoint, group = STOCK_GROUPS[feeds[market]]
+    metric, sort, title = (("change_pct", "priceRatio", "涨幅") if kind == "recommended"
+                           else ("turnover_amount", "turnover", "成交额"))
+    if sector != "all":
+        if market != "CN" or sector not in BASKETS:
+            raise HTTPException(422, "请选择有效的 A 股板块样本")
+        quotes = await fetch_quotes(quote_client, BASKETS[sector])
+        latest = max((q["as_of"][:10] for q in quotes.values()), default=None)
+        valid = [q for q in quotes.values() if q["as_of"][:10] == latest and q.get(metric) is not None]
+        rows = [{"symbol": q["symbol"], "name": q["name"], "sector": sector, "currency": q["currency"],
+                 "quote": present(q)} for q in sorted(valid, key=lambda q: (-q[metric], q["symbol"]))]
+        scope = sector + "样本"
+    else:
+        params = {"board_code" if market == "CN" else "board_type": group, "sort_type": sort,
+                  "direct": "down", "offset": 0, "count": 20, "_appver": "11.17.0"}
+        response = await client.get(RANK + endpoint, params=params, headers=HEADERS)
+        response.raise_for_status()
+        payload = response.json()
+        if not isinstance(payload, dict) or payload.get("code") != 0:
+            raise ValueError("Tencent rank unavailable")
+        data = payload.get("data")
+        if not isinstance(data, dict) or not isinstance(data.get("rank_list"), list):
+            raise ValueError("Malformed Tencent rank")
+        rows = []
+        for item in data["rank_list"][:20]:
+            symbol, name, _, currency, *_ = security(item["code"], item["name"], market)
+            quote = {"currency": currency, "stale": True}
+            for key, field, factor in [
+                ("price", "zxj", 1), ("change_pct", "zdf", 1), ("turnover_pct", "hsl", 1),
+                ("turnover_amount", "turnover", 10000 if market == "CN" else 1),
+                ("volume", "volume", 100 if market == "CN" else 1), ("amplitude_pct", "zf", 1),
+                ("relative_volume", "lb", 1), ("pe", "pe_ttm", 1), ("pb", "pn", 1),
+                ("market_cap", "zsz", 1e8), ("float_cap", "ltsz", 1e8)
+            ]:
+                try:
+                    value = float(item[field]) * factor
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if isfinite(value):
+                    quote[key] = value
+            if metric in quote:
+                rows.append({"symbol": symbol, "name": name, "currency": currency, "quote": quote})
+    return {"rows": rows, "scope": scope, "ranking": title, "source": "腾讯财经", "fetched_at": timestamp()}
+
+
 async def hk_ranked(client, group):
     page, total, rows, seen = 0, None, [], set()
     while total is None or len(rows) < total:
@@ -163,7 +249,37 @@ class CatalogStore:
             CREATE TABLE IF NOT EXISTS catalog_coverage (
                 id TEXT PRIMARY KEY, total INTEGER, count INTEGER, updated TEXT, attempted TEXT, error TEXT
             );
+            CREATE TABLE IF NOT EXISTS catalog_concept_lists (
+                hash TEXT PRIMARY KEY, count INTEGER NOT NULL, symbols TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS catalog_concept_history (
+                board TEXT NOT NULL REFERENCES catalog_boards(id), observed TEXT NOT NULL,
+                name TEXT NOT NULL, list_hash TEXT REFERENCES catalog_concept_lists(hash),
+                PRIMARY KEY(board, observed)
+            );
         """)
+        # Older databases kept only the most recent membership and its successful fetch time.
+        with db:
+            for board in db.execute("""
+                SELECT b.id,b.name,b.updated FROM catalog_boards b JOIN catalog_coverage c ON c.id=b.id
+                WHERE b.market='CN' AND b.kind='gn' AND b.active=1 AND b.listed<=b.updated
+                AND b.updated=c.updated AND b.expected=c.total AND c.total=c.count
+                AND NOT EXISTS (SELECT 1 FROM catalog_concept_history h WHERE h.board=b.id)
+                AND c.count=(SELECT COUNT(*) FROM catalog_members WHERE board=b.id)
+            """).fetchall():
+                symbols = [row[0] for row in db.execute("SELECT symbol FROM catalog_members WHERE board=?", (board["id"],))]
+                self._archive_concept(board["id"], board["name"], board["updated"], symbols)
+
+    def _archive_concept(self, board, name, stamp, symbols):
+        key = None  # A null list records removal from a successfully fetched concept directory.
+        if symbols is not None:
+            payload = json.dumps(sorted(symbols), separators=(",", ":"))
+            key = sha256(payload.encode()).hexdigest()
+            self.db.execute("INSERT OR IGNORE INTO catalog_concept_lists VALUES(?,?,?)", (key, len(symbols), payload))
+        observed = datetime.fromisoformat(stamp).astimezone(timezone.utc).isoformat(timespec="microseconds")
+        self.db.execute("INSERT INTO catalog_concept_history VALUES(?,?,?,?) "
+                        "ON CONFLICT(board,observed) DO UPDATE SET name=excluded.name,list_hash=excluded.list_hash",
+                        (board, observed, name, key))
 
     def _securities(self, rows, stamp):
         self.db.executemany("""
@@ -190,6 +306,14 @@ class CatalogStore:
             prepared.append((code, name.strip()[:120], int(count[1]) if count else None))
         stamp = timestamp()
         with self.db:
+            if kind == "gn":
+                listed = {row[0] for row in prepared}
+                for previous in self.db.execute("SELECT id,name,active FROM catalog_boards WHERE market='CN' AND kind='gn'").fetchall():
+                    if previous["active"] and previous["id"] not in listed:
+                        self._archive_concept(previous["id"], previous["name"], stamp, None)
+                    elif not previous["active"] and previous["id"] in listed:
+                        self.db.execute("DELETE FROM catalog_members WHERE board=?", (previous["id"],))
+                        self.db.execute("UPDATE catalog_boards SET updated=NULL WHERE id=?", (previous["id"],))
             self.db.execute("UPDATE catalog_boards SET active=0 WHERE market='CN' AND kind=?", (kind,))
             self.db.executemany("""
                 INSERT INTO catalog_boards(id,name,market,kind,expected,listed) VALUES (?,?,'CN',?,?,?)
@@ -220,6 +344,11 @@ class CatalogStore:
             self.db.executemany("INSERT INTO catalog_members VALUES (?,?)", [(board, symbol) for symbol in rows])
             self.db.execute("UPDATE catalog_boards SET updated=?, expected=? WHERE id=?", (stamp, len(raw), board))
             self._record(board, len(raw), len(rows), stamp, "部分代码未收录" if failures or len(rows) != len(raw) else None)
+            if market == "CN" and label is None and len(rows) == len(raw):
+                concept = self.db.execute("SELECT name FROM catalog_boards WHERE id=? AND active=1 AND kind='gn' AND market='CN'",
+                                          (board,)).fetchone()
+                if concept:
+                    self._archive_concept(board, concept["name"], stamp, rows)
 
     def _record(self, key, total, count, stamp, error=None):
         self.db.execute("""
@@ -287,20 +416,109 @@ class CatalogStore:
             "SELECT market, COUNT(*) AS count FROM catalog_securities GROUP BY market")}}
         return {"feeds": coverage, "boards": dict(boards), "markets": markets}
 
-    def boards(self, market, kind, query, offset, limit):
+    def boards(self, market, kind, query, offset, limit, as_of=None, *, sort="", direction="asc"):
         args = {"market": market, "kind": kind, "q": query, "offset": offset, "limit": limit}
+        if as_of is not None:
+            history_columns = {**BOARD_ORDER, "name": "h.name COLLATE NOCASE", "count": "l.count"}
+            order = listing_order(history_columns, sort, direction, "h.name,b.id", "b.id")
+            args["cutoff"] = membership_cutoff(as_of)
+            source = """FROM catalog_boards b JOIN catalog_concept_history h ON h.board=b.id
+                AND h.observed=(SELECT observed FROM catalog_concept_history WHERE board=b.id AND observed<=:cutoff
+                                ORDER BY observed DESC LIMIT 1)
+                JOIN catalog_concept_lists l ON l.hash=h.list_hash
+                WHERE b.market='CN' AND b.kind='gn' AND (:market='' OR b.market=:market) AND (:kind='' OR b.kind=:kind)
+                AND (:q='' OR instr(lower(h.name),lower(:q))>0 OR instr(lower(b.id),lower(:q))>0)"""
+            total = self.db.execute("SELECT COUNT(*) " + source, args).fetchone()[0]
+            rows = self.db.execute("SELECT b.id,h.name,b.market,b.kind,l.count AS expected,l.count,h.observed AS updated "
+                                   + source + f" ORDER BY {order} LIMIT :limit OFFSET :offset", args)
+            result = {"total": total, "rows": [dict(row) for row in rows], "as_of": str(as_of)}
+            if not total and market in ("CN", "") and kind in ("gn", ""):
+                first = self.db.execute("""SELECT MIN(observed) FROM catalog_concept_history WHERE list_hash IS NOT NULL
+                    AND (:q='' OR instr(lower(name),lower(:q))>0 OR instr(lower(board),lower(:q))>0)""", args).fetchone()[0]
+                if first and first > args["cutoff"]:
+                    result["first_observed"] = first
+            return result
         predicate = """b.active=1 AND b.kind='gn' AND (:market='' OR b.market=:market) AND (:kind='' OR b.kind=:kind)
             AND (:q='' OR instr(lower(b.name), lower(:q))>0 OR instr(lower(b.id), lower(:q))>0)"""
+        order = listing_order(BOARD_ORDER, sort, direction, "b.name,b.id", "b.id")
         total = self.db.execute("SELECT COUNT(*) FROM catalog_boards b WHERE " + predicate, args).fetchone()[0]
         rows = self.db.execute(f"""
-            SELECT id,name,market,kind,expected,updated,
-                (SELECT COUNT(*) FROM catalog_members m WHERE m.board=b.id) AS count
-            FROM catalog_boards b WHERE {predicate}
-            ORDER BY b.name,b.id LIMIT :limit OFFSET :offset
+            SELECT * FROM (
+                SELECT id,name,market,kind,expected,updated,
+                    (SELECT COUNT(*) FROM catalog_members m WHERE m.board=b.id) AS count
+                FROM catalog_boards b WHERE {predicate}
+            ) b ORDER BY {order} LIMIT :limit OFFSET :offset
         """, args)
         return {"total": total, "rows": [dict(row) for row in rows]}
 
-    def securities(self, market, board, query, offset, limit, tag="", concept=""):
+    def _concept_observation(self, board, day):
+        row = self.db.execute("""SELECT h.name,h.observed,h.list_hash,l.count FROM catalog_concept_history h
+            LEFT JOIN catalog_concept_lists l ON l.hash=h.list_hash WHERE h.board=? AND h.observed<=?
+            ORDER BY h.observed DESC LIMIT 1""", (board, membership_cutoff(day))).fetchone()
+        if row is None:
+            first = self.db.execute("SELECT MIN(observed) FROM catalog_concept_history WHERE board=?", (board,)).fetchone()[0]
+            if first is None:
+                raise HTTPException(404, "本地尚无该 A 股概念的成分归档")
+            since = datetime.fromisoformat(first).astimezone(CN).strftime("%Y-%m-%d %H:%M")
+            raise HTTPException(409, f"{day} 收盘前没有该概念的成分记录，最早归档于 {since}（上海时间）")
+        return row
+
+    def _archived_symbols(self, row, limit):
+        if row["list_hash"] is None:
+            return []
+        if row["count"] > limit:
+            raise HTTPException(422, f"「{row['name']}」该期有 {row['count']} 只成分股，超过 {limit} 只。可手工选择固定样本。")
+        payload = self.db.execute("SELECT symbols FROM catalog_concept_lists WHERE hash=?", (row["list_hash"],)).fetchone()
+        return json.loads(payload[0])
+
+    def concept_timeline(self, board, sessions, limit):
+        changes, symbols, previous = [], set(), None
+        for day in sessions:
+            row = self._concept_observation(board, date.fromisoformat(day))
+            key = (row["name"], row["list_hash"])
+            if key == previous:
+                continue
+            members = self._archived_symbols(row, limit)
+            symbols.update(members)
+            if len(symbols) > limit:
+                raise HTTPException(422, f"「{row['name']}」区间内累计成分超过 {limit} 只。可缩短区间或手工选择固定样本。")
+            observed = datetime.fromisoformat(row["observed"]).astimezone(CN)
+            changes.append({"date": day, "name": row["name"], "observed_at": observed.isoformat(),
+                            "listed": row["list_hash"] is not None, "symbols": members})
+            previous = key
+        first = changes[0]
+        return {"catalog_board": board, "name": first["name"], "as_of": first["observed_at"][:10],
+                "symbols": sorted(symbols), "membership": changes}
+
+    def concept_members(self, board, limit, as_of=None):
+        if as_of is not None:
+            row = self._concept_observation(board, as_of)
+            if row["list_hash"] is None:
+                raise HTTPException(409, f"{as_of} 收盘时该概念已退出腾讯目录")
+            symbols = self._archived_symbols(row, limit)
+            if not symbols:
+                raise HTTPException(409, f"{as_of} 收盘时该概念没有成分股")
+            observed = datetime.fromisoformat(row["observed"]).astimezone(CN)
+            return {"name": row["name"], "as_of": str(observed.date()), "observed_at": observed.isoformat(), "symbols": symbols}
+        rows = self.db.execute("""
+            SELECT b.name,b.updated,b.expected,c.total AS fetched,c.count AS stored,m.symbol,COUNT(m.symbol) OVER () AS total
+            FROM catalog_boards b LEFT JOIN catalog_members m ON m.board=b.id
+            LEFT JOIN catalog_coverage c ON c.id=b.id AND c.updated=b.updated
+            WHERE b.id=? AND b.active=1 AND b.kind='gn' AND b.market='CN'
+            ORDER BY m.symbol LIMIT ?
+        """, (board, limit)).fetchall()
+        if not rows:
+            raise HTTPException(404, "本地目录未收录该 A 股概念板块")
+        first = rows[0]
+        if not first["total"] or not (first["total"] == first["expected"] == first["fetched"] == first["stored"]):
+            raise HTTPException(409, "板块成分尚未完整同步")
+        if first["total"] > limit:
+            raise HTTPException(422, f"该板块共有 {first['total']} 只成分股，超过 {limit} 只。可在回测页手工选择样本。")
+        observed = datetime.fromisoformat(first["updated"]).astimezone(CN)
+        return {"name": first["name"], "as_of": str(observed.date()), "observed_at": observed.isoformat(),
+                "symbols": [row["symbol"] for row in rows]}
+
+    def securities(self, market, board, query, offset, limit, tag="", concept="", *, sort="", direction="asc"):
         try:
             exact = catalog_symbol(query) if query else ""
         except ValueError:
@@ -314,10 +532,12 @@ class CatalogStore:
             AND (:tag='' OR s.currency=:tag OR s.exchange=:tag OR s.instrument=:tag)
             AND (:q='' OR s.symbol=:exact OR instr(lower(s.symbol),lower(:q))>0 OR instr(lower(s.name),lower(:q))>0
                 OR instr(lower(s.source_code),lower(:q))>0)"""
+        order = listing_order(SECURITY_ORDER, sort, direction,
+                              "CASE WHEN s.symbol=:exact THEN 0 ELSE 1 END,s.market,s.symbol", "s.market,s.symbol")
         total = self.db.execute("SELECT COUNT(*) FROM catalog_securities s WHERE " + predicate, args).fetchone()[0]
         rows = [dict(row) for row in self.db.execute(f"""
             SELECT * FROM catalog_securities s WHERE {predicate}
-            ORDER BY CASE WHEN s.symbol=:exact THEN 0 ELSE 1 END,s.market,s.symbol LIMIT :limit OFFSET :offset
+            ORDER BY {order} LIMIT :limit OFFSET :offset
         """, args)]
         self._decorate(rows)
         return {"total": total, "rows": rows}
@@ -362,6 +582,7 @@ class CatalogSync:
         self.client = client
         self.quote_client = quote_client
         self.market_research = market_research
+        self.candidate_cache = {}
         self.auto = auto
         self.event = asyncio.Event()
         self.running = False
@@ -502,17 +723,51 @@ async def universe_status(request: Request):
     return request.app.state.catalog_sync.status()
 
 
+@router.get("/candidates")
+async def universe_candidates(request: Request, market: str, kind: str, sector: str = "all"):
+    sync = request.app.state.catalog_sync
+    key = (market, kind, sector)
+    cached = sync.candidate_cache.get(key)
+    if cached and monotonic() - cached[0] < 60:
+        return cached[1]
+    try:
+        data = await tencent_candidates(sync.client, sync.quote_client, market, kind, sector)
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(502, "腾讯财经榜单暂时无法获取") from exc
+    sync.candidate_cache[key] = (monotonic(), data)
+    return data
+
+
 @router.get("/boards")
 async def universe_boards(request: Request, market: str = "", kind: str = "", q: str = Query("", max_length=80),
-                          offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60)):
-    return request.app.state.catalog_sync.store.boards(market, kind, q.strip(), offset, limit)
+                          offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60),
+                          as_of: date | None = None, session_start: date | None = None,
+                          sort: Literal["", "name", "market", "count"] = "", direction: Literal["asc", "desc"] = "asc"):
+    if session_start is not None:
+        if as_of is not None:
+            raise HTTPException(422, "请选择目录日期或回测开始日期中的一个")
+        calendar = request.app.state.station_history.calendar
+        first = calendar.upcoming(datetime.combine(session_start, CLOSE, CN), CLOSE, inclusive=True)
+        if first is None:
+            raise HTTPException(422, "指定日期缺少已核验的 A 股交易日历")
+        as_of = first.date()
+    require_closed_date(as_of)
+    return request.app.state.catalog_sync.store.boards(market, kind, q.strip(), offset, limit, as_of, sort=sort, direction=direction)
+
+
+@router.get("/boards/{board}/members")
+async def universe_concept_members(request: Request, board: str, limit: int = Query(100, ge=1, le=100), as_of: date | None = None):
+    require_closed_date(as_of)
+    return request.app.state.catalog_sync.store.concept_members(board, limit, as_of)
 
 
 @router.get("/securities")
 async def universe_securities(request: Request, market: str = "", board: str = Query("", max_length=80),
                               concept: str = Query("", max_length=80), tag: str = Query("", max_length=48), q: str = Query("", max_length=80),
-                              offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60)):
-    return request.app.state.catalog_sync.store.securities(market, board, q.strip(), offset, limit, tag, concept.strip())
+                              offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60),
+                              sort: Literal["", "name", "code", "market", "profile"] = "", direction: Literal["asc", "desc"] = "asc"):
+    return request.app.state.catalog_sync.store.securities(
+        market, board, q.strip(), offset, limit, tag, concept.strip(), sort=sort, direction=direction)
 
 
 @router.get("/securities/{symbol}")

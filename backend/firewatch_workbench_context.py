@@ -48,16 +48,3 @@ def page_context(value, symbols):
                 raise ValueError("Invalid snapshot date")
         context["rows"] = rows
     return context
-
-
-def page_report(context, locale):
-    zh = locale == "zh"
-    label = LABELS[context["kind"]][0 if zh else 1]
-    scope = "、".join(context["symbols"]) if context["symbols"] else ("仅附带材料" if zh else "Attached material only")
-    lines = [f"## {'页面研究范围' if zh else 'Attached page scope'}", f"{label} · {context['title']} · {scope}"]
-    if context["text"]:
-        excerpt = " ".join(context["text"].split())[:240]
-        lines += [("材料摘要 · " if zh else "Material excerpt · ") + excerpt,
-                  "本地规则保留材料摘录和行情核对，模型可进一步解读正文。"
-                  if zh else "Local rules record the excerpt and check available quotes. A configured model can interpret the text."]
-    return "\n\n".join(lines) + "\n\n"

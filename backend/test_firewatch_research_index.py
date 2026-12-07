@@ -49,7 +49,13 @@ class IndexTests(unittest.TestCase):
                 decode(json.dumps({"version": 1, "items": [record]}))
 
     def test_library_and_chat_use_the_same_offline_reference(self):
-        with TestClient(app) as client:
+        def wire(request):
+            return httpx.Response(200, text='data: {"type":"response.output_text.delta","delta":"模型复核"}\n\n'
+                                             'data: {"type":"response.completed"}\n\n')
+
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "OPENAI_MODEL": "fixture"}), \
+                patch("firewatch_chat.model_client", lambda: httpx.AsyncClient(transport=httpx.MockTransport(wire))), \
+                TestClient(app) as client:
             index = ReportIndex()
             index.next_check = float("inf")
             with patch.object(app.state, "report_index", index):

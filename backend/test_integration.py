@@ -1,11 +1,12 @@
 import os
 import asyncio
+import httpx
 from threading import Event
 import unittest
 from unittest.mock import patch
 from fastapi.testclient import TestClient
 from server import app
-from firewatch_chat import local_report, symbol_cn
+from firewatch_chat import symbol_cn
 from firewatch_universe import scope, sector_catalog
 
 class IntegrationTests(unittest.TestCase):
@@ -18,24 +19,17 @@ class IntegrationTests(unittest.TestCase):
                 with c.websocket_connect("/ws/ticks",headers={"Origin":"https://example.invalid"}):
                     pass
 
-    def test_chat_local_stream_and_bad_request(self):
+    def test_chat_requires_a_configured_model(self):
         async def fake(self, client, symbols, sources):
             return [{"symbol": s, "quote": {"name": "崇达技术", "price":16.79, "as_of":"2026-11-27", "source":"tencent","stale":True}} for s in symbols]
         with patch.dict(os.environ,{"OPENAI_API_KEY":""}), patch("firewatch_chat.Research.evidence",fake):
             with TestClient(app) as c, c.websocket_connect("/ws/chat") as ws:
                 ws.send_json({"type":"ask","id":"x","message":"分析崇达 002815","symbols":["sz002815"],"locale":"zh"})
-                text=[]; done=False
-                for _ in range(20):
-                    m=ws.receive_json()
-                    self.assertEqual(m['id'],'x')
-                    if m['type']=='done':
-                        done=True
-                        break
-                    self.assertEqual(m['type'],'delta')
-                    text.append(m['text'])
-                self.assertTrue(done)
-                self.assertIn("规则研究模式","".join(text))
-                self.assertIn("16.79","".join(text))
+                frame = ws.receive_json()
+                self.assertEqual(frame["type"], "error")
+                self.assertEqual(frame["code"], "model_unavailable")
+                self.assertIn("当前模型不可用", frame["error"])
+                self.assertIn("设置", frame["error"])
                 ws.send_json({"type":"x","id":"bad"})
                 self.assertEqual(ws.receive_json()["type"],"error")
 
@@ -44,14 +38,8 @@ class IntegrationTests(unittest.TestCase):
         self.assertEqual(s, ["sz002815"])
         self.assertEqual(label, "指定标的")
         self.assertIn("非全市场",scope("筛选 PCB 板块", [], symbol_cn,"zh")[1])
-        report = local_report([{"symbol":"sz002815", "intraday":{"as_of":"2026-11-27", "intervals":{"15":{"strict_multihead":True,"golden_crosses":["MA5/MA10"]}}}}],locale="zh")
-        self.assertIn("15分钟：严格多头",report)
-        self.assertIn("MA5/MA10",report)
 
     def test_english_is_default(self):
-        result = local_report([{"symbol":"sz002815"}])
-        self.assertIn("Rules-based research", result)
-        self.assertNotIn("规则研究模式", result)
         self.assertEqual(scope("Analyze Suntak", ["sh600839"], symbol_cn)[0], ["sz002815"])
         self.assertEqual(scope("Analyze WUS Printed Circuit", [], symbol_cn)[0], ["sz002463"])
         self.assertEqual(scope("比较 AAPL 和 700.HK", [], symbol_cn, "zh")[0], ["AAPL", "0700.HK"])
@@ -94,8 +82,16 @@ class IntegrationTests(unittest.TestCase):
                 "source_url": "https://qt.gtimg.cn/q=hk00700",
             }}]
 
+        def wire(request):
+            self_test.assertEqual(request.url.path, "/v1/responses")
+            return httpx.Response(200, text='data: {"type":"response.output_text.delta","delta":"研究正文"}\n\n'
+                                             'data: {"type":"response.completed"}\n\n')
+
         self_test = self
-        with patch.dict(os.environ, {"OPENAI_API_KEY": ""}), patch("firewatch_chat.Research.evidence", fake):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "OPENAI_MODEL": "fixture"}), \
+                patch("firewatch_chat.model_client", lambda: httpx.AsyncClient(
+                    transport=httpx.MockTransport(wire))), \
+                patch("firewatch_chat.Research.evidence", fake):
             with TestClient(app) as client, client.websocket_connect("/ws/chat") as ws:
                 ws.send_json({"type": "ask", "id": "research", "message": "分析 0700.HK",
                               "locale": "zh", "events": True, "symbols": ["AAPL"],
@@ -106,13 +102,14 @@ class IntegrationTests(unittest.TestCase):
                 evidence = ws.receive_json()
                 self.assertEqual(evidence["records"][0]["provider"], "tencent")
                 self.assertEqual(len(evidence["records"]), 1)
-                self.assertEqual(ws.receive_json()["mode"], "rules")
+                stage = ws.receive_json()
+                self.assertEqual(stage["mode"], "model")
+                self.assertEqual(stage["model"], {"provider": "openai", "id": "fixture"})
                 text = []
                 while (frame := ws.receive_json())["type"] == "delta":
                     text.append(frame["text"])
                 self.assertEqual(frame["type"], "done")
-                self.assertIn("352.00 HKD", "".join(text))
-                self.assertIn("日 K 线通道已停用", "".join(text))
+                self.assertEqual("".join(text), "研究正文")
 
     def test_disconnect_cancels_inflight_evidence(self):
         started, cancelled = Event(), Event()
@@ -124,7 +121,8 @@ class IntegrationTests(unittest.TestCase):
             finally:
                 cancelled.set()
 
-        with patch("firewatch_chat.Research.evidence", blocked), TestClient(app) as client:
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key", "OPENAI_MODEL": "fixture"}), \
+                patch("firewatch_chat.Research.evidence", blocked), TestClient(app) as client:
             with client.websocket_connect("/ws/chat") as ws:
                 ws.send_json({"type": "ask", "id": "cancel", "message": "分析崇达", "events": True})
                 self.assertEqual(ws.receive_json()["stage"], "observing")

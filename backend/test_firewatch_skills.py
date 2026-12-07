@@ -1,3 +1,4 @@
+import os
 import unittest
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
@@ -8,6 +9,8 @@ from firewatch_plan import parse_plan
 from firewatch_screening import SCREENING_ID, boards_in_window, screening_report, screening_snapshot
 from firewatch_skills import BY_ID, catalog, resolve_skill
 from server import app
+MODEL = {"OPENAI_API_KEY": "test-key", "OPENAI_MODEL": "fixture"}
+
 
 
 class ResearchSkillTests(unittest.TestCase):
@@ -25,7 +28,7 @@ class ResearchSkillTests(unittest.TestCase):
         async def collect(research, client, symbols, sources):
             return [{"symbol": symbol} for symbol in symbols]
 
-        with TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
+        with patch.dict(os.environ, MODEL), TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
             skill = next(item for item in client.get("/api/catalog").json()["skills"] if item["id"] == SCREENING_ID)
             self.assertEqual(len(skill["workflows"]), 6)
             with client.websocket_connect("/ws/chat") as socket:
@@ -91,7 +94,7 @@ class ResearchSkillTests(unittest.TestCase):
             calls.append((symbols, sources))
             return [{"symbol": symbol} for symbol in symbols]
 
-        with TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
+        with patch.dict(os.environ, MODEL), TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
             listing = client.get("/api/catalog").json()["skills"]
             self.assertEqual(len(listing), 6)
             with client.websocket_connect("/ws/chat") as socket:
@@ -102,7 +105,7 @@ class ResearchSkillTests(unittest.TestCase):
                 self.assertEqual(observing["channels"], ["daily"])
                 evidence = socket.receive_json()
                 self.assertEqual(evidence["records"][0]["status"], "unavailable")
-                self.assertEqual(socket.receive_json()["mode"], "rules")
+                self.assertEqual(socket.receive_json()["mode"], "skill")
                 chunks = []
                 while (frame := socket.receive_json())["type"] == "delta":
                     chunks.append(frame["text"])
@@ -128,7 +131,7 @@ class ResearchSkillTests(unittest.TestCase):
         request = {"type": "ask", "id": "replay", "locale": "zh", "events": True,
                    "skill": "sector", "message": "/sector 比较 PCB 板块",
                    "symbols": ["sz002463", "sz002815"], "replay_version": "1.0"}
-        with TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
+        with patch.dict(os.environ, MODEL), TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
             with client.websocket_connect("/ws/chat") as socket:
                 socket.send_json(request)
                 stage = socket.receive_json()
@@ -148,7 +151,7 @@ class ResearchSkillTests(unittest.TestCase):
             calls.append(symbols)
             return [{"symbol": symbol} for symbol in symbols]
 
-        with TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
+        with patch.dict(os.environ, MODEL), TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
             with client.websocket_connect("/ws/chat") as socket:
                 socket.send_json({"type": "ask", "id": "screen", "locale": "zh", "events": True,
                                   "artifacts": True,
@@ -209,7 +212,7 @@ class ResearchSkillTests(unittest.TestCase):
             return [{"symbol": symbol} for symbol in symbols]
 
         plan = {"depth": "light", "criteria": {"breakout": "confirmed"}}
-        with TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
+        with patch.dict(os.environ, MODEL), TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
             with client.websocket_connect("/ws/chat") as socket:
                 request = {"type": "ask", "id": "plan", "locale": "zh", "events": True, "artifacts": True,
                            "message": "/选股 比较 PCB 板块", "skill": SCREENING_ID, "replay_version": "1.0",
