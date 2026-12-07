@@ -160,8 +160,6 @@
 .agent-file-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 8px 12px; margin-top: 12px; }
 .agent-file-controls .field { margin: 0; min-width: 0; }
 #model-settings-title, #agent-settings-title { scroll-margin-block-start: 78px; }
-
-.agent-read-name { margin-block: 16px 12px; }
 .agent-read-block h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--text-body-strong); }
 .agent-read-block dl { margin: 0; }
 .agent-read-block dt { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--muted); }

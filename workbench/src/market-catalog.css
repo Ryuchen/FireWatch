@@ -44,8 +44,6 @@
 #portfolio-controls > :is(.catalog-actions, .catalog-controls) { justify-content: start; }
 #portfolio-controls .catalog-actions label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 #portfolio-controls .catalog-actions select { inline-size: min(220px, 100%); }
-.catalog-quote { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-variant-numeric: tabular-nums; }
-.catalog-quote strong { font-size: var(--text-heading-sm); }
 .catalog-table td > .card-meta { display: block; margin: 4px; }
 .catalog-table td > .card-meta:empty { display: none; }
 .security-catalog-detail h2 { font-size: var(--text-body-strong); margin-bottom: 8px; }

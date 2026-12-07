@@ -19,9 +19,6 @@
 .brief-output small, #station-risk-output small { color: var(--muted); font-size: var(--text-caption); line-height: var(--leading-body); overflow-wrap: anywhere; }
 .brief-section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 20px; }
 .brief-section h4 { margin: 0px 0px 12px; font-size: var(--text-lead); }
-.portfolio-risk { margin: 16px; padding: 16px; border-block-start: 1px solid var(--border); }
-.portfolio-risk > h3 { margin: 0 0 8px; font-size: var(--text-body-strong); }
-#station-risk-stamp:not(:empty) { margin-block: 0px 12px; }
 .brief-section h5, #station-risk-output h4 { margin: 0; font-size: var(--text-body); line-height: var(--leading-heading-sm); overflow-wrap: anywhere; }
 .brief-note { color: var(--muted); font-size: var(--text-body-sm); margin-block: 8px; line-height: var(--leading-body); }
 .brief-wallet-list, .brief-observation-list, .brief-risk-list, .brief-trade-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

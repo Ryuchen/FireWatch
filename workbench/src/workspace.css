@@ -1,4 +1,4 @@
-.workspace-heading, .workspace-actions, .mind-tools {
+.workspace-heading, .workspace-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -11,8 +11,6 @@
 .stock-graph-link { background: none; border: 0; color: var(--ink); padding: 0; text-align: start; font-weight: var(--weight-semibold); min-width: 0; }
 .stock-graph-link:hover, .stock-graph-link:focus-visible { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
 .mind-view, .paper-view { container-type: inline-size; min-width: 0; }
-.mind-tools { padding: 0 20px 12px; justify-content: space-between; }
-.mind-tools > select { min-width: min(210px, 100%); max-width: 100%; flex: 1 1 180px; }
 .mind-zoom { min-width: 60px; font-family: var(--typeface); font-size: var(--text-body-sm); font-variant-numeric: lining-nums tabular-nums; }
 .mind-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 26%); border-top: 1px solid var(--border); }
 .mind-viewport {
@@ -44,18 +42,11 @@
 .mind-card:hover { background: var(--hover); }
 .mind-reader-head { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .mind-reader-head h2 { margin-block: 6px; }
-.mind-card .mind-node-kind { padding-block: 1px; }
-.mind-fold {
-  position: relative; z-index: 1; display: grid; place-items: center; margin-inline-start: -1px; min-width: 28px;
-  min-height: 36px; border: 1px solid var(--lighter-border); border-radius: 0; background: var(--panel); color: var(--muted);
-}
-.mind-fold svg.lucide { width: 14px; height: 14px; }
 .mind-reader { min-width: 0; padding: 16px; border-inline-start: 1px solid var(--border); max-height: clamp(350px, 61vh, 670px); overflow: auto; }
 .mind-reader h2 { margin-top: 6px; font-size: var(--text-heading); line-height: var(--leading-heading-sm); overflow-wrap: anywhere; }
 .mind-reader h3 { margin-block: 16px 6px; font-size: var(--text-body-sm); }
-.mind-detail-line, .mind-detail-note, .mind-checks { margin-block: 12px; color: var(--muted); font-size: var(--text-body-sm); line-height: var(--leading-body); overflow-wrap: anywhere; }
+.mind-detail-note { margin-block: 12px; color: var(--muted); font-size: var(--text-body-sm); line-height: var(--leading-body); overflow-wrap: anywhere; }
 .mind-detail-note { white-space: pre-wrap; }
-.mind-checks { padding: 20px; }
 .mind-actions { margin-block: 16px; }
 .mind-related { display: grid; gap: 6px; }
 .mind-related .button { display: block; width: 100%; padding-block: 8px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
@@ -108,11 +99,8 @@
   .mind-reader { border-inline-start: 0; border-top: 1px solid var(--border); max-height: none; }
 }
 @media (max-width: 680px) {
-  .top-nav { flex-wrap: wrap; }
-  .top-nav button { min-width: 64px; }
-  .workspace-heading, .mind-tools { padding-inline: 12px; }
+  .workspace-heading { padding-inline: 12px; }
   #paper-content, .paper-status { margin-inline: 12px; }
-  .mind-fold { min-width: 44px; min-height: 44px; }
 }
 
 .mind-surface { width: 1px; height: 1px; padding: 0; }
@@ -124,7 +112,6 @@
 .mind-card:active { cursor: grabbing; }
 .mind-card strong, .mind-preview { line-height: var(--leading-heading-sm); }
 .mind-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-caption); }
-.mind-card .mind-source-count { align-self: end; color: var(--accent); }
 
 @media (min-width: 681px) {
   body:has(.shell[data-workspace-view="mind"]) {

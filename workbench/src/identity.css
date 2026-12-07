@@ -88,8 +88,6 @@ body:not([data-entry="loading"]) > .entry-status { display: none; }
   border-radius: var(--control-radius);
 }
 .password-visibility:hover { color: var(--ink); background: var(--inset); }
-.password-visibility[aria-pressed='true'] .lucide-eye,
-.password-visibility[aria-pressed='false'] .lucide-eye-off { display: none; }
 #identity-password-hint { margin: -4px 0 12px; color: var(--muted); font-size: var(--text-caption); }
 #identity-error:not(:empty) { margin: 0 0 12px; }
 #identity-submit { width: 100%; min-height: 48px; margin-top: 4px; font-size: var(--text-body-strong); }
