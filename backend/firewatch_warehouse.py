@@ -327,7 +327,9 @@ class WarehouseSync:
                 pass
             except Exception as exc:
                 self.store.health("tencent", False, type(exc).__name__)
-        for provider in ("eastmoney", "yahoo"):
+        # Baostock serves CN sh/sz daily bars (native qfq); its channel guard no-ops for
+        # HK/US/BJ symbols, so the loop order is safe for every market.
+        for provider in ("eastmoney", "baostock", "yahoo"):
             try:
                 fetched, actual, _ = await self.research.warehouse_alt(symbol, basis, start, end, provider)
             except CircuitOpenError:

@@ -22,6 +22,15 @@ def bars(days):
             for day in days]
 
 
+async def _silent_baostock(client, symbol, period, adjustment, cutoff, limit=1023):
+    """Hermetic stand-in for the baostock channel.
+
+    The real channel speaks raw TCP (not httpx), so unit tests that walk the
+    CN bars fallback chain would otherwise reach public-api.baostock.com and
+    pull live rows through empty windows (B4 forensics, 2026-12-07)."""
+    return [], None, None
+
+
 class WarehouseStoreTests(unittest.TestCase):
     def setUp(self):
         self.store = WarehouseStore(":memory:")
@@ -97,6 +106,9 @@ class WarehouseSyncTests(unittest.IsolatedAsyncioTestCase):
         # below deliberately trip provider circuits; reset between tests so
         # each one starts with every source closed.
         reset_breakers()
+        patcher = patch.dict("firewatch_data.BAR_CHANNELS", {"baostock": _silent_baostock})
+        patcher.start()
+        self.addCleanup(patcher.stop)
 
     async def test_daily_cache_distinguishes_the_window_end(self):
         requests = []
@@ -327,6 +339,30 @@ class WarehouseSyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(health["eastmoney"]["ok"], 1)
         store.close()
 
+    async def test_baostock_backfills_cn_bars_when_eastmoney_answers_empty(self):
+        def upstream(request):
+            if "gtimg.cn" in request.url.host:
+                return httpx.Response(503)
+            return httpx.Response(200, json={"data": {"klines": []}})
+
+        async def fake_baostock(client, symbol, period, adjustment, cutoff, limit=1023):
+            return bars([START]), adjustment, "baostock://sh.600519"
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            research = MarketResearch(client)
+            store = WarehouseStore(":memory:")
+            research.warehouse = store
+            with patch.dict("firewatch_data.BAR_CHANNELS", {"baostock": fake_baostock}):
+                await WarehouseSync(research, store, lambda: {"sh600519"}, years=1).refresh("sh600519")
+        rows = store.rows("sh600519", "raw")
+        self.assertEqual(rows[0]["close"], 10.0)
+        self.assertEqual(store.coverage("sh600519", "raw")["provider"], "baostock")
+        self.assertEqual(store.coverage("sh600519", "qfq")["provider"], "baostock")
+        health = {row["provider"]: row for row in store.summary()["health"]}
+        self.assertEqual(health["tencent"]["last_error"], "HTTPStatusError")
+        self.assertEqual(health["baostock"]["ok"], 1)
+        store.close()
+
 
     async def test_us_symbols_backfill_through_yahoo_because_the_primary_feed_cannot_page(self):
         asked = []
@@ -353,6 +389,11 @@ class WarehouseSyncTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SeriesDegradationTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        patcher = patch.dict("firewatch_data.BAR_CHANNELS", {"baostock": _silent_baostock})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     async def test_every_channel_failing_falls_back_to_stored_bars(self):
         store = WarehouseStore(":memory:")
         store.upsert("sh600519", "qfq", bars([START, START + timedelta(days=1)]), "tencent")

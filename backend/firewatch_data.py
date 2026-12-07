@@ -15,6 +15,7 @@ from time import monotonic
 
 import httpx
 
+from firewatch_baostock import baostock_bars
 from firewatch_breaker import CircuitOpenError, breaker_for
 from firewatch_regional import REGIONAL_MARKETS
 from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes, tencent_code
@@ -89,6 +90,11 @@ PROVIDERS = {
     "sina": ProviderSpec("sina", "新浪财经", "公开接口", False, False, 4.0, 8, (
         CAPS["quote"](frozenset({"CN", "HK"})), CAPS["bars"](frozenset({"CN"}), "full"),
         CAPS["constituents"](frozenset({"CN"}), "recent"),)),
+    # Baostock serves sh/sz daily bars over its own TCP protocol (firewatch_baostock speaks
+    # the wire format without pandas); anonymous login, share-count volumes, native qfq.
+    # BJ codes are rejected, so the channel guards sh/sz and the spec stays CN-only.
+    "baostock": ProviderSpec("baostock", "Baostock", "公开接口", False, False, 2.0, 4, (
+        CAPS["bars"](frozenset({"CN"}), "full"),)),
     # SEC answers only to a declared tool user agent; extra browser headers get a 403 block page.
     "edgar": ProviderSpec("edgar", "SEC EDGAR", "美国官方披露", True, False, 2.0, 4, (
         CAPS["disclosures"](frozenset({"US"})),)),
@@ -123,7 +129,9 @@ CHAIN = {
     ("quote", "JP"): ("tencent", "yahoo"),
     ("quote", "KR"): ("tencent", "yahoo"),
     ("quote", "SG"): ("yahoo",),
-    ("bars", "CN"): ("tencent", "eastmoney", "sina"),
+    # Baostock is the last-resort CN bars fallback: the wire protocol is the most fragile
+    # channel, but besides eastmoney it is a native qfq source.
+    ("bars", "CN"): ("tencent", "eastmoney", "sina", "baostock"),
     ("bars", "HK"): ("tencent", "eastmoney", "yahoo"),
     ("bars", "US"): ("tencent", "yahoo"),
     ("bars", "JP"): ("tencent", "yahoo"),
@@ -634,7 +642,8 @@ async def eastmoney_intraday(client, symbol, cutoff):
 
 QUOTE_CHANNELS = {"tencent": fetch_quotes, "sina": sina_quotes, "eastmoney": eastmoney_quotes,
                   "yahoo": yahoo_quotes}
-BAR_CHANNELS = {"eastmoney": eastmoney_bars, "sina": sina_bars, "yahoo": yahoo_bars}
+BAR_CHANNELS = {"eastmoney": eastmoney_bars, "sina": sina_bars, "yahoo": yahoo_bars,
+                "baostock": baostock_bars}
 INTRADAY_CHANNELS = {"eastmoney": eastmoney_intraday, "yahoo": yahoo_minutes}
 
 

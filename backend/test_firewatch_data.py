@@ -18,6 +18,15 @@ from firewatch_market import MarketResearch
 from firewatch_sources import CN
 
 
+async def _silent_baostock(client, symbol, period, adjustment, cutoff, limit=1023):
+    """Hermetic stand-in for the baostock channel.
+
+    The real channel speaks raw TCP (not httpx), so unit tests that walk the
+    CN bars fallback chain would otherwise reach public-api.baostock.com and
+    pull live rows through empty windows (B4 forensics, 2026-12-07)."""
+    return [], None, None
+
+
 class ParseTests(unittest.TestCase):
     def test_sina_quote_fields_become_share_counted_quotes(self):
         raw = ('hq_str_sh600519="贵州茅台,1470.580,1481.060,1486.070,1494.740,1462.000,1486.000,1486.060,'
@@ -279,6 +288,11 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
 
 
 class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        patcher = patch.dict("firewatch_data.BAR_CHANNELS", {"baostock": _silent_baostock})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     async def test_market_series_degrades_to_eastmoney(self):
         def upstream(request):
             if "gtimg.cn" in request.url.host:
@@ -329,7 +343,7 @@ class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
             rows, basis, source, _ = await market.series("sh600519", "day", "qfq",
                                                           datetime(2026, 11, 27, 16, tzinfo=CN))
         self.assertEqual((rows, basis, source), ([], "qfq", None))
-        self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo"})
+        self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo", "baostock"})
 
 
 class ChainPriorityTests(unittest.TestCase):
@@ -374,6 +388,14 @@ class ChainChannelConsistencyTests(unittest.TestCase):
         # ("intraday","US") used to be ("yahoo",) alone: minute_fallback walks [1:], so
         # US m15/m30/m60 always came back empty. tencent's LINE_URL is the _get primary.
         self.assertEqual(chain_for("intraday", "US"), ("tencent", "yahoo"))
+
+    def test_baostock_joins_the_cn_bars_chain_last(self):
+        # Baostock is the qfq-native third fallback after eastmoney and sina: the wire
+        # protocol is the most fragile channel, but besides eastmoney it is a native qfq
+        # source. The channel guard (sh/sz only) makes the chain entry safe everywhere.
+        self.assertEqual(chain_for("bars", "CN"), ("tencent", "eastmoney", "sina", "baostock"))
+        self.assertIn("baostock", BAR_CHANNELS)
+        self.assertIsNotNone(PROVIDERS["baostock"].supports("bars", "CN"))
 
 class CoverageMatrixTests(unittest.TestCase):
     """The capability boundary is a test, not a doc. Every chain entry must be
