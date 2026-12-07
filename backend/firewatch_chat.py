@@ -85,6 +85,21 @@ def weekly(rows, now, close_time):
     return {str(n): sum(arr[-n:])/n if len(arr) >= n else None for n in (5,10,20)}
 
 
+async def _get_with_retry(client, url, params, headers, attempts=2):
+    """push2his RSTs roughly half of fresh connections; one warm retry rides a live one through.
+
+    Mirrors firewatch_data.request_with_retry — the research fetch path keeps its own copy so the
+    two modules stay independently importable.
+    """
+    for attempt in range(attempts):
+        try:
+            return await client.get(url, params=params, headers=headers)
+        except httpx.RemoteProtocolError:
+            if attempt + 1 >= attempts:
+                raise
+            await asyncio.sleep(0.25)
+
+
 class Research:
     def __init__(self, quote_lookup=None):
         self.lookup = quote_lookup
@@ -104,7 +119,7 @@ class Research:
                     self.cache.move_to_end(tag)
                     return hit[1]
                 async with self.slots:
-                    r = await client.get(url, params=params, headers=headers)
+                    r = await _get_with_retry(client, url, params, headers)
                     r.raise_for_status()
                     value = decoder(r) if decoder else r.json()
                     self.cache[tag] = (monotonic(), value)

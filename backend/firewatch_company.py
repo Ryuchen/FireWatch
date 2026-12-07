@@ -10,6 +10,7 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import httpx
 
+from firewatch_data import EM_REFERER, EM_UA
 from firewatch_sources import CN, cnkey, exchange_timezone
 
 F10 = "https://emweb.securities.eastmoney.com"
@@ -320,10 +321,11 @@ class CompanyResearch:
             market, currency = row.get("MktNum"), "USD"
             if market not in ("105", "106", "107"):
                 return [], currency
+        # push2his fflow answers browser-like headers; the bare research client got RSTed mid-burst.
         result = await self._get(("flow", symbol), FLOW, {
             "secid": f"{market}.{code}", "klt": 101, "lmt": FLOW_HISTORY_LIMIT, "fields1": "f1,f2,f3,f7",
             "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61", "ut": "b2884a393a59ad64002292a3e90d46a5",
-        }, ttl=60)
+        }, ttl=60, headers={"Referer": EM_REFERER, "User-Agent": EM_UA})
         return parse_flow(result.get("data"), market, code, cutoff), currency
 
     async def holders(self, symbol, cutoff):

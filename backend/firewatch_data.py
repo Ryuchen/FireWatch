@@ -186,6 +186,25 @@ def classify(exc):
     return "schema"
 
 
+PROTOCOL_RETRY_DELAY = 0.25   # seconds between RST retries: long enough to leave a burst window
+
+
+async def request_with_retry(client, method, url, *, params=None, data=None, headers=None, timeout=None,
+                             attempts=2):
+    """Eastmoney's push2his RSTs roughly half of fresh connections (RemoteProtocolError).
+
+    One warm retry rides a live connection or a later sampling window through; the breaker sees
+    only the final outcome, so a flaky-but-alive channel does not open the circuit.
+    """
+    for attempt in range(attempts):
+        try:
+            return await client.request(method, url, params=params, data=data, headers=headers, timeout=timeout)
+        except httpx.RemoteProtocolError:
+            if attempt + 1 >= attempts:
+                raise
+            await asyncio.sleep(PROTOCOL_RETRY_DELAY)
+
+
 async def call(client, provider, url, params=None, *, headers=None, method="GET", data=None, timeout=None):
     breaker = breaker_for(provider)
     if breaker.is_open():
@@ -196,7 +215,8 @@ async def call(client, provider, url, params=None, *, headers=None, method="GET"
     if gate:
         await gate.acquire()
     try:
-        response = await client.request(method, url, params=params, data=data, headers=headers, timeout=timeout)
+        response = await request_with_retry(client, method, url, params=params, data=data,
+                                            headers=headers, timeout=timeout)
         response.raise_for_status()
         if "cf-mitigated" in response.headers:
             raise httpx.HTTPStatusError("Cloudflare challenge", request=response.request, response=response)
@@ -552,7 +572,8 @@ async def eastmoney_bars(client, symbol, period, adjustment, cutoff, limit=3000)
     params = {"secid": secid, "klt": klt, "fqt": {"raw": 0, "qfq": 1}.get(adjustment, 1),
               "beg": 0, "end": cutoff.strftime("%Y%m%d"), "limit": limit,
               "fields1": "f1,f2,f3,f4,f5,f6", "fields2": "f51,f52,f53,f54,f55,f56,f57,f58"}
-    response = await call(client, "eastmoney", EM_KLINE, params=params, headers={"Referer": EM_REFERER})
+    response = await call(client, "eastmoney", EM_KLINE, params=params,
+                          headers={"Referer": EM_REFERER, "User-Agent": EM_UA})
     rows = parse_em_bars(response.json(), symbol, cutoff)
     return rows, adjustment, EM_KLINE + "?secid=" + secid
 
@@ -562,7 +583,8 @@ async def eastmoney_intraday(client, symbol, cutoff):
     if not secid or not cnkey(symbol):
         return [], None, None
     params = {"secid": secid, "fields2": "f51,f52,f53,f54,f55,f56,f57,f58", "iscr": 0, "indicators": "KDJ,MACD"}
-    response = await call(client, "eastmoney", EM_TRENDS, params=params, headers={"Referer": EM_REFERER})
+    response = await call(client, "eastmoney", EM_TRENDS, params=params,
+                          headers={"Referer": EM_REFERER, "User-Agent": EM_UA})
     data = (response.json().get("data") or {})
     zone = exchange_timezone(symbol)
     rows = {}
