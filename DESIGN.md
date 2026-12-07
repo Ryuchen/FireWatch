@@ -55,7 +55,7 @@ typography:
     fontFamily: MiSans
     fontSize: 17px
     fontWeight: "650"
-    lineHeight: 1.25
+    lineHeight: 1.35
     letterSpacing: -0.01em
   heading:
     fontFamily: MiSans
