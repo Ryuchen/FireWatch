@@ -24,7 +24,7 @@ from firewatch_sensitivity import (VERSION as SENSITIVITY_VERSION, attribute, ex
 from firewatch_sources import CN, INDEX_SYMBOLS, normalize
 from firewatch_station_history import CLOSE
 from firewatch_strategy_definitions import ENTRY_DAYS, RULES, StrategyDefinitions, strategy_spec
-from firewatch_strategy_risk import has_exposure_limit, sized_entry
+from firewatch_strategy_risk import budget_fit_lots, has_exposure_limit, sized_entry
 from firewatch_http import body_for
 from firewatch_tracking import local_client
 
@@ -602,17 +602,13 @@ def replay(history, signals, raw, *, top_only, engine, schedule=None, rules=None
             else:
                 price = Decimal(str(openings[symbol]["open"]))
                 budget = min(position_cap, cash - reserve)
-                quantity = min(10_000_000, int(Decimal(max(0, budget - rules["minimum_commission"]))
-                                                / 100 / price / lot) * lot)
-                while quantity:
-                    gross = cents(price * quantity)
-                    if gross + sum(fee(gross, "buy", rules).values()) <= budget:
-                        break
-                    quantity -= lot
+                quantity = budget_fit_lots(price, lot, budget, lambda gross: sum(fee(gross, "buy", rules).values()))
                 if not quantity:
                     reason = "可用预算不足一手"
-                elif "definition" in history and sum(fee(gross, "buy", rules).values()) > gross:
-                    reason = "费用超过成交金额"
+                elif "definition" in history:
+                    gross = cents(price * quantity)
+                    if sum(fee(gross, "buy", rules).values()) > gross:
+                        reason = "费用超过成交金额"
             if reason:
                 skipped = {"date": day, "symbol": symbol, "signal_date": signal["date"],
                            "rank": signal["rank"], "state": "entry_skipped", "reason": reason}

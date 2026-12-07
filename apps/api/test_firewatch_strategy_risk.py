@@ -2,7 +2,7 @@ import unittest
 from decimal import Decimal
 
 from firewatch_strategy_definitions import execution_rules
-from firewatch_strategy_risk import EXPOSURES, sized_entry
+from firewatch_strategy_risk import EXPOSURES, budget_fit_lots, sized_entry
 
 
 class OpeningExposureTests(unittest.TestCase):
@@ -47,3 +47,23 @@ class OpeningExposureTests(unittest.TestCase):
         self.assertIsNone(missing["nav_before"])
         self.assertEqual(missing["missing_marks"], [{"symbol": "old", "reason": "停牌"}])
         self.assertIn("费用超过", size({"gross_exposure_pct": .3}, charge=70000)[1])
+
+
+class BudgetFitTests(unittest.TestCase):
+    def test_largest_affordable_lot_count_with_fees(self):
+        seen = []
+
+        def half_fee(gross):
+            seen.append(gross)
+            return gross // 2
+
+        # 2500-yuan budget, 10-yuan price, lot 100: 200 shares cost 3000 yuan with fees; 100 fit.
+        self.assertEqual(budget_fit_lots(Decimal(10), 100, 250_000, half_fee), 100)
+        self.assertEqual(seen[0], 200_000)
+
+    def test_zero_when_one_lot_plus_fees_exceeds_the_budget(self):
+        self.assertEqual(budget_fit_lots(Decimal(10), 100, 149_999, lambda gross: gross // 2), 0)
+
+    def test_negative_budget_and_ten_million_share_cap(self):
+        self.assertEqual(budget_fit_lots(Decimal(10), 100, -5_000, lambda gross: 0), 0)
+        self.assertEqual(budget_fit_lots(Decimal("0.01"), 100, 10**12, lambda gross: 0), 10_000_000)
