@@ -454,7 +454,7 @@ async def fundamentals_route(request: Request, symbol: str):
         rows = await financial_series(request.app.state.market_research.client, key, now())
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
         raise HTTPException(502, "财务数据源暂未返回可用数据") from None
-    return {"symbol": key, "source": "eastmoney" if rows else None, "rows": rows}
+    return {"symbol": key, "source": rows[0]["provider"] if rows else None, "rows": rows}
 
 
 @router.get("/pool/{kind}")

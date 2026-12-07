@@ -87,9 +87,12 @@ PROVIDERS = {
         CAPS["quote"](frozenset({"CN", "HK"})), CAPS["bars"](frozenset({"CN", "HK"}), "full"),
         CAPS["intraday"](frozenset({"CN"})), CAPS["fundamentals"](frozenset({"CN"})),
         CAPS["pool"](frozenset({"CN"})))),
+    # Sina also backs the fundamentals fallback: its financial guide line (gb18030 HTML,
+    # ratios per report period) is parsed in firewatch_financial_series.sina_series.
     "sina": ProviderSpec("sina", "新浪财经", "公开接口", False, False, 4.0, 8, (
         CAPS["quote"](frozenset({"CN", "HK"})), CAPS["bars"](frozenset({"CN"}), "full"),
-        CAPS["constituents"](frozenset({"CN"}), "recent"),)),
+        CAPS["constituents"](frozenset({"CN"}), "recent"),
+        CAPS["fundamentals"](frozenset({"CN"})),)),
     # Baostock serves sh/sz daily bars over its own TCP protocol (firewatch_baostock speaks
     # the wire format without pandas); anonymous login, share-count volumes, native qfq.
     # BJ codes are rejected, so the channel guards sh/sz and the spec stays CN-only.
@@ -142,7 +145,9 @@ CHAIN = {
     # US intraday: tencent's LINE_URL is the _get primary; minute_fallback walks [1:], so
     # a yahoo-only chain meant m15/m30/m60 always came back empty.
     ("intraday", "US"): ("tencent", "yahoo"),
-    ("fundamentals", "CN"): ("eastmoney",),
+    # The fundamentals fallback lives in financial_series (data centre → sina guide line);
+    # the chain entry keeps the registry honest about who can answer CN fundamentals.
+    ("fundamentals", "CN"): ("eastmoney", "sina"),
     ("pool", "CN"): ("eastmoney",),
     ("disclosures", "CN"): ("cninfo",),
     ("disclosures", "US"): ("edgar",),

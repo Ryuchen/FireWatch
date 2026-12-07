@@ -5,14 +5,17 @@ import json
 import tempfile
 import unittest
 from datetime import date, datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
 from fastapi import HTTPException
 
+from firewatch_breaker import reset_breakers
 from firewatch_data import GATES
 from firewatch_edgar import edgar_filings, parse_cik, parse_filings, parse_search
-from firewatch_financial_series import eastmoney_series, financial_series, parse_series, report_period
+from firewatch_financial_series import (eastmoney_series, financial_series, parse_guide_line,
+                                        parse_series, report_period, sina_series)
 from firewatch_market import MarketResearch, calendar_route, fundamentals_route, pool_route
 from firewatch_pool import eastmoney_pool, parse_pool
 from firewatch_sources import CN, now
@@ -137,6 +140,147 @@ class FinancialSeriesTests(unittest.TestCase):
         self.assertEqual(len(result["rows"]), 2)
         self.assertEqual(other, {"symbol": "AAPL", "source": None, "rows": []})
         self.assertEqual(status, 502)
+
+
+class SinaSeriesTests(unittest.TestCase):
+    """The guide-line fallback: gb18030 HTML behind the data centre, sh/sz only."""
+
+    FIXTURE = Path(__file__).resolve().parent / "test_data" / "sina_guide_line_600004_2024.html"
+
+    def setUp(self):
+        reset_breakers()
+        gate = GATES["sina"]
+        gate.tokens, gate.cooldown = float(gate.burst), 0.0
+
+    def text(self):
+        return self.FIXTURE.read_bytes().decode("gb18030")
+
+    def test_the_guide_line_maps_onto_the_series_schema(self):
+        rows = parse_guide_line(self.text(), CUTOFF)
+        self.assertEqual([row["period"] for row in rows], ["2024Q4", "2024Q3", "2024Q2", "2024Q1"])
+        first = rows[0]
+        self.assertEqual(first["report_date"], "2024-12-31")
+        self.assertEqual(first["roe"], 5.05)
+        self.assertEqual(first["net_margin"], 13.0092)
+        self.assertEqual(first["eps"], 0.39)
+        self.assertEqual(first["book_value_per_share"], 7.7519)
+        self.assertEqual(first["debt_ratio"], 31.1356)
+        self.assertEqual(first["revenue_yoy"], 15.4369)
+        self.assertEqual(first["net_profit_yoy"], 100.7787)
+        self.assertEqual(first["cash_to_revenue"], 0.4594)
+        self.assertEqual(first["deducted_profit"], 906113528.96)
+        self.assertIsNone(first["gross_margin"])      # 销售毛利率 publishes "--" on this page
+        self.assertIsNone(first["roic"])              # no invested-capital equivalent on the page
+        self.assertIsNone(first["revenue"])           # the guide line carries ratios, not absolutes
+        self.assertIsNone(first["net_profit"])
+        self.assertEqual(first["provider"], "sina")
+        self.assertEqual(first["currency"], "CNY")
+
+    def test_future_report_dates_are_dropped(self):
+        cutoff = datetime(2024, 8, 1, tzinfo=CN)
+        rows = parse_guide_line(self.text(), cutoff)
+        self.assertEqual([row["period"] for row in rows], ["2024Q2", "2024Q1"])
+
+    def test_tables_without_markers_and_all_dash_rows_answer_empty(self):
+        self.assertEqual(parse_guide_line("<table><tr><td>导航</td></tr></table>", CUTOFF), [])
+        page = ("<table><tr><td>测试(600004)  财务指标</td></tr><tr><td>报告日期</td><td>2024-12-31</td></tr>"
+                "<tr><td>每股指标</td></tr><tr><td>摊薄每股收益(元)</td><td>--</td></tr></table>")
+        self.assertEqual(parse_guide_line(page, CUTOFF), [])
+
+    def test_codes_the_guide_line_does_not_cover_never_reach_the_network(self):
+        seen = []
+
+        def upstream(request):
+            seen.append(request)
+            return httpx.Response(200, content=self.FIXTURE.read_bytes())
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+                return [await sina_series(client, symbol, CUTOFF)
+                        for symbol in ("bj920001", "0700.HK", "AAPL")]
+
+        self.assertEqual(asyncio.run(run()), [[], [], []])
+        self.assertEqual(seen, [])
+
+    def test_sina_series_walks_four_year_pages_and_dedupes(self):
+        seen = []
+
+        def upstream(request):
+            seen.append(str(request.url))
+            return httpx.Response(200, content=self.FIXTURE.read_bytes())
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+                return await sina_series(client, "sh600519", CUTOFF)
+
+        rows = asyncio.run(run())
+        self.assertEqual([row["period"] for row in rows], ["2024Q4", "2024Q3", "2024Q2", "2024Q1"])
+        self.assertEqual(len(seen), 4)
+        self.assertIn("ctrl/2026", seen[0])
+        self.assertIn("ctrl/2023", seen[3])
+        self.assertTrue(all("stockid/600519" in url and "displaytype/4" in url for url in seen))
+
+    def test_financial_series_prefers_the_data_center_when_it_answers(self):
+        seen = []
+
+        def upstream(request):
+            seen.append(str(request.url))
+            if "datacenter.eastmoney.com" in str(request.url):
+                return httpx.Response(200, json=FinancialSeriesTests().payload())
+            return httpx.Response(200, content=self.FIXTURE.read_bytes())
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+                return await financial_series(client, "sh600519", CUTOFF)
+
+        rows = asyncio.run(run())
+        self.assertEqual({row["provider"] for row in rows}, {"eastmoney"})
+        self.assertFalse(any("vFD_FinancialGuideLine" in url for url in seen))
+
+    def test_financial_series_falls_back_when_the_data_center_is_empty_or_raises(self):
+        state = {"down": False}
+
+        def upstream(request):
+            if "datacenter.eastmoney.com" in str(request.url):
+                if state["down"]:
+                    return httpx.Response(502, text="down")
+                return httpx.Response(200, json={"result": {"data": []}})
+            return httpx.Response(200, content=self.FIXTURE.read_bytes())
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+                empty = await financial_series(client, "sh600519", CUTOFF)
+            state["down"] = True
+            async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+                broken = await financial_series(client, "sh600519", CUTOFF)
+            return empty, broken
+
+        empty, broken = asyncio.run(run())
+        self.assertEqual({row["provider"] for row in empty}, {"sina"})
+        self.assertEqual({row["provider"] for row in broken}, {"sina"})
+
+    def test_financial_series_fails_only_when_both_feeds_error(self):
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(
+                    lambda request: httpx.Response(502, text="down"))) as client:
+                with self.assertRaises(httpx.HTTPStatusError):
+                    await financial_series(client, "sh600519", CUTOFF)
+
+        asyncio.run(run())
+
+    def test_route_reports_the_fallback_source(self):
+        def upstream(request):
+            if "datacenter.eastmoney.com" in str(request.url):
+                return httpx.Response(200, json={"result": {"data": []}})
+            return httpx.Response(200, content=self.FIXTURE.read_bytes())
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+                return await fundamentals_route(fake_state(client), "sh600519")
+
+        result = asyncio.run(run())
+        self.assertEqual(result["source"], "sina")
+        self.assertEqual(result["rows"][0]["period"], "2024Q4")
 
 
 class EdgarTests(unittest.TestCase):
