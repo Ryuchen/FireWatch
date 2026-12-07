@@ -16,6 +16,8 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **2026-12-08** — Branch cleanup: `master` + `codex/*` ×7 deleted (all fully merged, 0 unique commits).
 - **2026-12-08** — Phase 0: six maps + task pool (this doc set) @ `172466a`; batch 000+001.
 - **2026-12-08** — Batch 002: config SSOT + http factory + dependency guard; 2 lazy-import cycles broken; suite 437→470.
+- **2026-12-08** — Batch 003: web state-boundary tests + paper-family audit/migration (PR #16); suite 470→473, web 81→88.
+- **2026-12-08** — Batch 004: canonical retry policy (`firewatch_retry`); 5 ad-hoc loops migrated; suite 473→486.
 
 ## Batch Log
 
@@ -41,11 +43,17 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 2 (G008)**: `strategy_risk.budget_fit_lots` canonical sizing helper (fee callback) — portfolio + paper_strategy buy-sizing loops migrated (block messages and fee semantics stay per-call-site); `paper_strategy.expired` delegates to `journal.deadline`; `BudgetFitTests` ×3. Suite →473.
 - **Verify**: ruff clean, dependency guard clean (46 modules), backend 473 OK, web 88/88 + build.
 
+### Batch 004 — `feature/g004-retry-canon` (this MR)
+
+- **Scan**: retry-surface audit (subagent, 125-line report): 7 modules with ad-hoc attempt loops; helper design constrained by tier-0 purity (only allowed internal import: `firewatch_breaker`); 5 migratable sites + a not-retry list (job-schedule DB-lease loops, warehouse round-deferral, rate gates, pagination, worker cadence) that stay ad-hoc by design.
+- **Commit 1 (G004)**: `firewatch_retry.py` — `with_retry` / `with_retry_sync` (attempts, fixed/linear/exponential backoff, tuple-or-predicate `retry_on`, breaker integration that records on exhaustion/return but never calls `is_open`, injectable sleep, bare re-raise preserves exception identity). Migrated 5 sites: `data.request_with_retry`, `catalog.refresh` inner retry (linear, HTTPError+ValueError), `chat._get` (deleted the `_get_with_retry` duplicate), `chat.regional_data` (custom RequestError/5xx predicate), `baostock._fetch_records` (sync twin under lock). `test_firewatch_retry.py` (14 tests) + 2 `regional_data` site pins (4xx surfaces without retry; RequestError retries once). Guard TIER0 += `firewatch_retry`. Suite 473→486.
+- **Verify**: ruff clean, guard clean (47 production modules, tier 0 = breaker/config/http/retry/sources), backend 486 OK, web 88/88.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
-| Every core business concept has an authoritative implementation | in progress — G003/G005/G008 done (httpx/config/sizing/expiry canonical); G004 pending |
+| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); G006/G007/G011 pending |
 | Every core module has clear responsibilities + public interface | in progress — G002/G006/G007/G011 |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
 | No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |

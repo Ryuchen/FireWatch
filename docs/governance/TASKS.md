@@ -6,7 +6,6 @@ Scoring: **V** = value (1–5), **R** = risk (1–5, lower is safer), **E** = ef
 
 | ID | Task | V R E | Batch |
 |---|---|---|---|
-| G004 | Retry-policy canon: one helper + breaker integration; migrate the 7 ad-hoc loops (D-retry/V3) | 4 3 3 | 004 |
 | G011 | Big-module governance: portfolio 1081 / paper_strategy 983 / catalog 807 — split only where a cohesive sub-responsibility exists; no moves for their own sake | 3 3 4 | 005+ |
 | G006 | `main.js` decomposition: extract workspace wiring out of the orchestrator; target ≤600 LOC | 4 3 4 | 005+ |
 | G007 | `main.dart` decomposition (same pattern as G006, after Q2) | 3 3 4 | 006+ |
@@ -28,3 +27,4 @@ Scoring: **V** = value (1–5), **R** = risk (1–5, lower is safer), **E** = ef
 - **G009** dependency guard `scripts/dependency_guard.py` + CI step: AST cycles incl. function-level, tier-0 purity, docstrings, no test imports; found + broke 2 lazy-import cycles (`body_for` / `LOCAL_ORIGIN` / `LOCAL_HOST` → `firewatch_http`); `test_dependency_guard.py` (batch 002).
 - **G010** web state-module boundary tests (batch 003, PR #16): export surfaces ×5, import directions, cross-workspace leak guards, cycle-free DFS, main.js import contract, frozen constant tables, bare-node evaluation purity — suite 81→88.
 - **G008** paper-family SSOT audit + migration (batch 003, PR #16): 8-module ownership audit → 6 clean + performance borrow-only + paper_strategy needs-migration; 2 real duplicates migrated — buy-sizing loop → `strategy_risk.budget_fit_lots` (fee callback; portfolio + paper call sites), execution-expiry predicate → `paper_strategy.expired` delegates to `journal.deadline`; `BudgetFitTests` ×3. Q3 closed: no ledger-schema/data-compatibility risk materialized.
+- **G004** retry-policy canon `firewatch_retry.py` (`with_retry` / `with_retry_sync`, tier-0): attempts, fixed/linear/exponential backoff, tuple-or-predicate `retry_on`, breaker integration (record on exhaustion/return, never `is_open` — probe-ownership hazard), injectable sleep, bare re-raise preserves exception identity; 5 ad-hoc loops migrated (data / catalog / chat ×2 / baostock), the `chat._get_with_retry` duplicate deleted; `test_firewatch_retry.py` (14 tests) + 2 `regional_data` site pins; guard TIER0 += `firewatch_retry` (batch 004).

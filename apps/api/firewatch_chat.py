@@ -21,7 +21,8 @@ from firewatch_screening import SCREENING_ID, benchmark_excess, breakout_evidenc
 from firewatch_skills import CHANNELS, COMMAND, COMMANDS, resolve_skill
 from firewatch_universe import BASKETS, scope, sector_screen
 from firewatch_analytics import analyze_intraday
-from firewatch_data import BAR_CHANNELS, chain_for, fetch_quotes_chain
+from firewatch_data import BAR_CHANNELS, chain_for, fetch_quotes_chain, PROTOCOL_RETRY_DELAY
+from firewatch_retry import with_retry
 from firewatch_breaker import CircuitOpenError, breaker_for, breaker_key_for_url
 from firewatch_regional import REGIONAL_MARKETS, closed_rows, regional_quote, regional_result, regional_source
 from firewatch_sources import (CN, DAILY_URL, MINUTE_URL, DataSources, cnkey,
@@ -88,21 +89,6 @@ def weekly(rows, now, close_time):
     return {str(n): sum(arr[-n:])/n if len(arr) >= n else None for n in (5,10,20)}
 
 
-async def _get_with_retry(client, url, params, headers, attempts=2):
-    """push2his RSTs roughly half of fresh connections; one warm retry rides a live one through.
-
-    Mirrors firewatch_data.request_with_retry — the research fetch path keeps its own copy so the
-    two modules stay independently importable.
-    """
-    for attempt in range(attempts):
-        try:
-            return await client.get(url, params=params, headers=headers)
-        except httpx.RemoteProtocolError:
-            if attempt + 1 >= attempts:
-                raise
-            await asyncio.sleep(0.25)
-
-
 class Research:
     def __init__(self, quote_lookup=None):
         self.lookup = quote_lookup
@@ -128,7 +114,8 @@ class Research:
                     raise CircuitOpenError(breaker.name)
                 async with self.slots:
                     try:
-                        r = await _get_with_retry(client, url, params, headers)
+                        r = await with_retry(lambda: client.get(url, params=params, headers=headers),
+                                             delay=PROTOCOL_RETRY_DELAY)
                         r.raise_for_status()
                         value = decoder(r) if decoder else r.json()
                     except Exception:
@@ -193,15 +180,16 @@ class Research:
         return [], basis
 
     async def regional_data(self, client, symbol, window):
-        for attempt in range(2):
-            try:
-                return await self._get(client, ("regional", window, symbol), regional_source(symbol),
-                                       {"range": window, "interval": "1d"}, headers={"User-Agent": "Mozilla/5.0"},
-                                       ttl=180 if window == "2y" else 35)
-            except (httpx.RequestError, httpx.HTTPStatusError) as exc:
-                if attempt or isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code < 500:
-                    raise
-                await asyncio.sleep(0.35)
+        async def op():
+            return await self._get(client, ("regional", window, symbol), regional_source(symbol),
+                                   {"range": window, "interval": "1d"}, headers={"User-Agent": "Mozilla/5.0"},
+                                   ttl=180 if window == "2y" else 35)
+
+        def retryable(exc):
+            return isinstance(exc, httpx.RequestError) or (
+                isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code >= 500)
+
+        return await with_retry(op, delay=0.35, retry_on=retryable)
 
     async def intraday(self, client, symbol, at):
         params = {"param": f"{tencent_code(symbol)},m15,,320"}

@@ -90,7 +90,7 @@ Baseline: `172466a` (develop, 2026-12-08). Method: AST import graph (Tarjan SCC 
 - **Zero import cycles** — CI-enforced by `scripts/dependency_guard.py` (G009, batch 002). The guard walks function-level imports too; the earlier top-level-only Tarjan view missed lazy imports. It found two real cycles — `accounts → tracking → chat → accounts` and `models → accounts` — broken by moving `body_for` / `LOCAL_ORIGIN` / `LOCAL_HOST` into `firewatch_http` and promoting chat/models' lazy `research_preferences` imports to module level.
 - Fan-in hubs (foundation): sources 44 · data 16 · breaker 13 · server 13 (tests) · tracking 12 · station_history 11 · accounts 9 · chat 9 · paper 9 · universe 8 · plan 8 · market 8 · warehouse 8 · regional 7 · portfolio 7.
 - Fan-out hubs (orchestrators): server 24 · chat 15 · market 11 · paper_strategy 10 · portfolio 9.
-- Direction: wiring (server) → domains → foundation. **Tier-0 foundation** (guard-enforced purity): `firewatch_sources`, `firewatch_breaker`, `firewatch_config`, `firewatch_http` — internal imports stay inside the tier. Foundation stays low fan-out (sources 0 deps, breaker 0, data 4). Tests import domains + server; hermetic via MockTransport / `_silent_baostock` stubs.
+- Direction: wiring (server) → domains → foundation. **Tier-0 foundation** (guard-enforced purity): `firewatch_sources`, `firewatch_breaker`, `firewatch_config`, `firewatch_http`, `firewatch_retry` — internal imports stay inside the tier (`firewatch_retry` → `firewatch_breaker`). Foundation stays low fan-out (sources 0 deps, breaker 0, data 4). Tests import domains + server; hermetic via MockTransport / `_silent_baostock` stubs.
 - Frontend orchestration: web `main.js` imports 32 modules; flutter `main.dart` is a single-file orchestrator.
 
 ## 3. State Ownership Map
@@ -117,7 +117,7 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 | ID | Finding | Evidence | Disposition |
 |---|---|---|---|
 | D-httpx | ~~7 production `httpx.AsyncClient(...)` construction sites~~ → **0**: canonical factory `firewatch_http.http_client()` / `research_client()`; server market+research, chat, skill_library, models, research-index all migrated | G003 — done (batch 002) |
-| D-retry | Ad-hoc attempt/retry loops in 7 modules coexisting with the breaker module | station_history(10 hits), chat(4), catalog(3), data(3), station(3), baostock(2), warehouse(1) | G004 |
+| D-retry | ~~Ad-hoc attempt/retry loops in 7 modules coexisting with the breaker~~ → **5 sites migrated**: canonical `firewatch_retry.with_retry` / `with_retry_sync` + breaker integration | data.request_with_retry, catalog.refresh, chat._get (+ deleted the `_get_with_retry` duplicate), chat.regional_data, baostock._fetch_records | G004 — done (batch 004); job-schedule / warehouse loops stay ad-hoc by design (DB lease, round deferral) — not retry-policy sites |
 | D-godfile | Orchestrator concentration vs deep-module goal | main.js 2176 LOC · main.dart 1978 LOC | G006/G007 |
 | D-paper | ~~fill/order/position/strategy concepts span 8 modules~~ → **audited**: single owner per concept, no parallel state, no web-layer leaks; 2 real duplicates migrated | G008 audit (batch 003): 6 clean + performance borrow-only; sizing loop → `budget_fit_lots`; expiry → `journal.deadline` delegation |
 | D-fund | `financial_series` vs `fundamentals` vs market `/fundamentals/{symbol}` vs `company` — **different semantics** (CN quarterly numbers vs point-in-time evidence vs route surface) | docstrings | Documented; do NOT merge (semantic ≠ formal) |
@@ -125,7 +125,7 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 
 ## 5. Tech-Solution Inventory
 
-- **Backend**: FastAPI + uvicorn; httpx (async) for all HTTP; sqlite3 stdlib for persistence; raw TCP (baostock wire protocol); hypothesis ×14 property tests; unittest + MockTransport hermetic pattern; `_silent_baostock` stubs.
+- **Backend**: FastAPI + uvicorn; httpx (async) for all HTTP; sqlite3 stdlib for persistence; raw TCP (baostock wire protocol); canonical retry policy (`firewatch_retry` — `with_retry` / `with_retry_sync`, breaker-integrated); hypothesis ×14 property tests; unittest + MockTransport hermetic pattern; `_silent_baostock` stubs.
 - **Web**: Vite + vanilla JS (no framework); `node --test`; happy-dom wire tests; fast-check ×6 property tests; `css_usage_lint.py`; DESIGN.md tokens (google design.md format) + drift tests ×9 (`test_design_tokens.py`).
 - **Flutter**: classic Flutter; gen-l10n (en/zh arb); `dart_usage_scan.py`; 18 tests.
 - **Tooling**: ruff E,F,W @140 (`apps/api/pyproject.toml`); actionlint; CI `gate` job (single required check); dependabot; CodeQL.
@@ -137,7 +137,7 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 |---|---|---|
 | V1 | `firewatch_chat.py` + `server.py` lack module docstrings (42/44 have them) | Fix — G001 (batch 001) |
 | V2 | `firewatch_research_index.py:22` bare `APIRouter()`; prefixes declared per-route inline instead of on the router | Fix — G002 (batch 001, identical URLs) |
-| V3 | Ad-hoc retries coexist with breaker; no canonical retry policy | G004 |
+| V3 | Ad-hoc retries coexist with breaker; no canonical retry policy | **done** — batch 004: `firewatch_retry` canonical policy (G004) |
 | V4 | Scattered httpx client construction | **done** — batch 002: `firewatch_http` factory (G003) |
 | V5 | God files main.js / main.dart | G006/G007 |
 | V6 | Env reads scattered (server 7, breaker 2, models 2, chat 1) + dynamic `FIREWATCH_PRIORITY_*` | **done** — batch 002: `firewatch_config` SSOT with call-time readers (G005); `FIREWATCH_PORT`/`FIREWATCH_URL` stay dev.sh/flutter-side by design |

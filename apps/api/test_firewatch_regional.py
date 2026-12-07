@@ -147,3 +147,40 @@ class RegionalDailyFallbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((rows, basis), ([{"date": "2026-12-04", "open": 3000.0, "high": 3019.0,
                                            "low": 2969.0, "close": 2978.0, "volume": 12345678}], "raw"))
         self.assertFalse(any("ifzq" in host for host in seen), seen)
+
+
+class RegionalDataRetryTests(unittest.IsolatedAsyncioTestCase):
+    """regional_data wraps _get in a predicate retry: a RequestError or 5xx retries once, a 4xx surfaces."""
+
+    def setUp(self):
+        reset_breakers()
+
+    async def test_4xx_status_surfaces_without_retry(self):
+        calls = []
+
+        def upstream(request):
+            calls.append(request.url.host)
+            return httpx.Response(429)
+
+        research = Research(None)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            with self.assertRaises(httpx.HTTPStatusError):
+                await research.regional_data(client, "7203.T", "2y")
+        self.assertEqual(len(calls), 1)
+
+    async def test_request_error_retries_once_then_succeeds(self):
+        calls = []
+
+        def upstream(request):
+            calls.append(request.url.host)
+            if len(calls) == 1:
+                raise httpx.ConnectError("connection reset")
+            return httpx.Response(200, json={"chart": {"result": [{
+                "meta": {"symbol": "7203.T"}, "timestamp": [],
+                "indicators": {"quote": [{"open": [], "high": [], "low": [], "close": [], "volume": []}]}}]}})
+
+        research = Research(None)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            payload = await research.regional_data(client, "7203.T", "2y")
+        self.assertEqual(len(calls), 2)
+        self.assertIn("chart", payload)

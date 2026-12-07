@@ -20,7 +20,7 @@ import ast
 import sys
 from pathlib import Path
 
-TIER0 = {"firewatch_sources", "firewatch_breaker", "firewatch_config", "firewatch_http"}
+TIER0 = {"firewatch_sources", "firewatch_breaker", "firewatch_config", "firewatch_http", "firewatch_retry"}
 
 
 def production_files(api_dir):

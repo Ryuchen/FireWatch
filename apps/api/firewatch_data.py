@@ -18,6 +18,7 @@ from firewatch_baostock import baostock_bars
 from firewatch_breaker import CircuitOpenError, breaker_for
 from firewatch_config import provider_priority
 from firewatch_regional import REGIONAL_MARKETS
+from firewatch_retry import with_retry
 from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes
 
 SINA_QUOTE = "https://hq.sinajs.cn/list="
@@ -227,13 +228,10 @@ async def request_with_retry(client, method, url, *, params=None, data=None, hea
     One warm retry rides a live connection or a later sampling window through; the breaker sees
     only the final outcome, so a flaky-but-alive channel does not open the circuit.
     """
-    for attempt in range(attempts):
-        try:
-            return await client.request(method, url, params=params, data=data, headers=headers, timeout=timeout)
-        except httpx.RemoteProtocolError:
-            if attempt + 1 >= attempts:
-                raise
-            await asyncio.sleep(PROTOCOL_RETRY_DELAY)
+    async def op():
+        return await client.request(method, url, params=params, data=data, headers=headers, timeout=timeout)
+
+    return await with_retry(op, attempts=attempts, delay=PROTOCOL_RETRY_DELAY)
 
 
 async def call(client, provider, url, params=None, *, headers=None, method="GET", data=None, timeout=None):

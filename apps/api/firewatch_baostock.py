@@ -31,6 +31,7 @@ from datetime import datetime, timedelta
 from math import isfinite
 
 from firewatch_breaker import breaker_for
+from firewatch_retry import with_retry_sync
 from firewatch_sources import cnkey, exchange_timezone
 
 HOST = "public-api.baostock.com"
@@ -120,24 +121,19 @@ _lock = threading.Lock()
 
 def _fetch_records(code, start, end, frequency, adjustflag):
     """Blocking query with one reconnect; runs in a worker thread under the module lock."""
-    breaker = breaker_for("baostock")
     with _lock:
-        for attempt in (0, 1):
+        def op():
+            if _session.socket is None or not _session.logged_in:
+                _session.connect()
             try:
-                if _session.socket is None or not _session.logged_in:
-                    _session.connect()
-                records = _session.query_kdata(code, start, end, frequency, adjustflag)
-                breaker.record_success()
-                return records
-            except ValueError:
-                # Protocol-level answer (unknown code, rejected frequency): the server is
-                # alive, so the breaker must not count it as a feed failure.
-                raise
+                return _session.query_kdata(code, start, end, frequency, adjustflag)
             except (OSError, ConnectionError):
+                # Close the dead socket so the retry reconnects; ValueError (protocol answer)
+                # propagates uncaught — the server is alive, so the breaker must not count it.
                 _session.close()
-                if attempt:
-                    breaker.record_failure()
-                    raise
+                raise
+
+        return with_retry_sync(op, attempts=2, delay=0.0, breaker="baostock")
 
 
 def ba_symbol(symbol):
