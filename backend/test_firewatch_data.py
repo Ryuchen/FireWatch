@@ -8,8 +8,8 @@ from unittest.mock import patch
 
 import httpx
 
-from firewatch_data import (BAR_CHANNELS, CHAIN, GATES, INTRADAY_CHANNELS, QUOTE_CHANNELS,
-                            RateGate, call, chain_for, classify,
+from firewatch_data import (ALL_MARKETS, BAR_CHANNELS, CHAIN, GATES, INTRADAY_CHANNELS, PROVIDERS,
+                            QUOTE_CHANNELS, RateGate, call, chain_for, classify,
                             eastmoney_bars, eastmoney_intraday, fetch_quotes_chain,
                             parse_em_bars, parse_em_quotes, parse_sina, parse_sina_bars, parse_yahoo_bars,
                             sina_bars, sina_code, yahoo_bars, yahoo_minutes, yahoo_symbol)
@@ -318,3 +318,38 @@ class ChainChannelConsistencyTests(unittest.TestCase):
                 for provider in providers[1:]:
                     self.assertIn(provider, channels,
                                     f"{capability}/{market} fallback chains {provider} with no channel")
+
+
+class CoverageMatrixTests(unittest.TestCase):
+    """The capability boundary is a test, not a doc. Every chain entry must be
+    registered in PROVIDERS and support its capability×market; every registered
+    provider must earn a chain slot; and the covered matrix is pinned here —
+    today's gaps (intraday JP/KR/SG, fundamentals outside CN, disclosures and
+    constituents outside CN/US/HK, pool outside CN) are deliberate, so adding
+    or dropping a chain forces a deliberate matrix edit."""
+
+    EXPECTED_COVERAGE = (
+        {("quote", market) for market in ALL_MARKETS}
+        | {("bars", market) for market in ALL_MARKETS}
+        | {("intraday", "CN"), ("intraday", "HK"), ("intraday", "US")}
+        | {("fundamentals", "CN")}
+        | {("disclosures", "CN"), ("disclosures", "US"), ("disclosures", "HK")}
+        | {("pool", "CN")}
+        | {("constituents", "CN"), ("constituents", "US"), ("constituents", "HK")}
+    )
+
+    def test_coverage_matrix_is_pinned(self):
+        self.assertEqual(set(CHAIN), self.EXPECTED_COVERAGE)
+
+    def test_every_chained_provider_supports_the_capability_and_market(self):
+        for (capability, market), providers in CHAIN.items():
+            for provider in providers:
+                self.assertIn(provider, PROVIDERS,
+                              f"{capability}/{market} chains unregistered {provider}")
+                self.assertIsNotNone(PROVIDERS[provider].supports(capability, market),
+                                     f"{provider} does not support {capability}/{market}")
+
+    def test_every_registered_provider_appears_in_a_chain(self):
+        chained = {provider for chain in CHAIN.values() for provider in chain}
+        self.assertEqual(set(PROVIDERS) - chained, set(),
+                         "registered providers never chained: " + str(set(PROVIDERS) - chained))

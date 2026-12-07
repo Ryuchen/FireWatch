@@ -64,6 +64,64 @@ def valid_rows(rows, symbol):
     return [result[key] for key in sorted(result)]
 
 
+LIMITS = {"main": 0.10, "star": 0.20, "chinext": 0.20, "bse": 0.30}
+
+
+def board_of(symbol):
+    """The price-limit board of a mainland stock, or None when there is no band:
+    indices (sh000xxx, sz399xxx), B-shares (sh900xxx) and every non-CN symbol."""
+    if not cnkey(symbol):
+        return None
+    market, code = symbol[:2], symbol[2:]
+    if market == "sh":
+        if code.startswith("60"):
+            return "main"
+        if code.startswith("68"):
+            return "star"
+        return None
+    if market == "sz":
+        if code.startswith("00"):
+            return "main"
+        if code.startswith("30"):
+            return "chinext"
+        return None
+    if market == "bj" and code[:2] in ("43", "83", "87", "88", "92"):
+        return "bse"
+    return None
+
+
+def limit_violations(rows, symbol):
+    """Board-aware daily-close price-limit QC, borrowed from ashare-data-immunity.
+
+    Walks date-sorted raw daily bars and flags closes outside the exchange band
+    around the previous close (main ±10%, STAR/ChiNext ±20%, BSE ±30%). The
+    first bar has no in-window predecessor and is skipped. Known blind spots,
+    all conservative: ST names trade under ±5%, so an ST limit break inside a
+    10% board is not caught; and the first session after a listing or a long
+    suspension can legitimately exceed the band and will be flagged.
+    """
+    board = board_of(symbol)
+    if board is None:
+        return []
+    limit = LIMITS[board]
+    out = []
+    previous = None
+    for row in rows:
+        close = row.get("close")
+        if isinstance(close, bool) or not isinstance(close, (int, float)):
+            previous = None  # a broken close breaks the chain; stay quiet rather than guess
+            continue
+        close = float(close)
+        if previous is not None:
+            # Exchanges round limit prices to the 0.01 tick; half a tick of slack
+            # (plus float fuzz) keeps at-limit closes clean and one-tick-over closes flagged.
+            if close > previous * (1 + limit) + 0.005 + 1e-9 or close < previous * (1 - limit) - 0.005 - 1e-9:
+                out.append({"time": row.get("time"), "close": close, "previous_close": previous,
+                            "limit": limit, "board": board})
+        previous = close
+    return out
+
+
 def rollup(rows, period):
     groups = OrderedDict()
     for row in rows:
@@ -350,8 +408,11 @@ async def series(request: Request, symbol: str, period: str = "day", adjustment:
         rows, actual, source, previous = await request.app.state.market_research.series(key, period, adjustment, now())
     except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError, RuntimeError, OverflowError):
         raise HTTPException(502, "行情源暂未返回可用数据") from None
+    # Price-limit QC only makes sense on raw daily closes: qfq rows rescale around
+    # ex-dates and rolled week/month bars have no daily band.
+    qc = limit_violations(rows, key) if period == "day" and actual == "raw" else []
     return {"symbol": key, "period": period, "adjustment": actual, "source": source, "previous_close": previous,
-            "stale": source == "warehouse", "rows": rows}
+            "stale": source == "warehouse", "rows": rows, "qc_violations": qc}
 
 
 @router.get("/warehouse")

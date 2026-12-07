@@ -1,6 +1,7 @@
 """The local bar warehouse: coverage, gaps, factors and offline degradation."""
 
 from datetime import date, datetime, time, timedelta
+import random
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, patch
@@ -366,3 +367,66 @@ class SeriesDegradationTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("+warehouse", source)
         self.assertEqual(rows[-1]["volume"], 30000.0)
         store.close()
+
+
+class RecomputeFactorsPitTests(unittest.TestCase):
+    """recompute_factors derives exactly one factor per date, from that date's
+    raw and qfq closes. The point-in-time property is pinned here: the factor
+    at date d — and therefore the adjusted series at d — must not depend on
+    anything that happens after d. A refactor to cumulative or vendor-vintage
+    factors would break these tests."""
+
+    def setUp(self):
+        self.store = WarehouseStore(":memory:")
+        self.sync = WarehouseSync(None, self.store, lambda: [])
+
+    @staticmethod
+    def rows_for(days, closes):
+        return [dict(time=str(day), open=close, high=close, low=close,
+                     close=close, volume=1000.0, amount=None)
+                for day, close in zip(days, closes)]
+
+    def test_factors_are_the_pointwise_raw_to_qfq_ratios(self):
+        days = [START, START + timedelta(days=1), START + timedelta(days=2)]
+        raws = [10.0, 11.0, 12.0]
+        qfqs = [5.0, 6.0, 6.0]
+        self.store.upsert("sh600519", "raw", self.rows_for(days, raws), "tencent")
+        self.store.upsert("sh600519", "qfq", self.rows_for(days, qfqs), "tencent")
+        self.sync.recompute_factors("sh600519")
+        self.assertEqual(self.store.factors("sh600519"),
+                         {str(d): q / r for d, r, q in zip(days, raws, qfqs)})
+
+    def test_a_later_date_change_never_moves_an_earlier_factor(self):
+        rng = random.Random(20261207)
+        days = [START + timedelta(days=i) for i in range(12)]
+        raws = [round(8 + rng.random() * 6, 2) for _ in days]
+        qfqs = [round(r * (0.4 + rng.random() * 0.5), 2) for r in raws]
+        self.store.upsert("sh600519", "raw", self.rows_for(days, raws), "tencent")
+        self.store.upsert("sh600519", "qfq", self.rows_for(days, qfqs), "tencent")
+        self.sync.recompute_factors("sh600519")
+        before = dict(self.store.factors("sh600519"))
+        cut = str(days[6])
+        # a corporate action after the cut must not reach back before it
+        new_qfqs = [q if str(d) < cut else round(q * 0.7, 2) for d, q in zip(days, qfqs)]
+        self.store.upsert("sh600519", "qfq", self.rows_for(days, new_qfqs), "tencent")
+        self.sync.recompute_factors("sh600519")
+        after = self.store.factors("sh600519")
+        self.assertEqual({k: v for k, v in before.items() if k < cut},
+                         {k: v for k, v in after.items() if k < cut})
+        self.assertNotEqual(after[cut], before[cut])
+
+    def test_stamps_missing_one_side_or_with_nonpositive_raw_are_skipped(self):
+        days = [START + timedelta(days=i) for i in range(4)]
+        self.store.upsert("sh600519", "raw", self.rows_for(days[:3], [10.0, 0.0, 12.0]), "tencent")
+        self.store.upsert("sh600519", "qfq", self.rows_for(days[1:], [5.0, 6.0, 7.0]), "tencent")
+        self.sync.recompute_factors("sh600519")
+        # day 0 has no qfq, day 1 raw close is 0, day 3 has no raw: only day 2 survives
+        self.assertEqual(self.store.factors("sh600519"), {str(days[2]): 0.5})
+
+    def test_non_cn_symbols_never_get_factors(self):
+        days = [START]
+        for symbol in ("AAPL", "0700.HK"):
+            self.store.upsert(symbol, "raw", self.rows_for(days, [10.0]), "tencent")
+            self.store.upsert(symbol, "qfq", self.rows_for(days, [5.0]), "tencent")
+            self.sync.recompute_factors(symbol)
+            self.assertEqual(self.store.factors(symbol), {})
