@@ -1,5 +1,6 @@
 from datetime import datetime
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs
 
 import httpx
@@ -83,3 +84,61 @@ class MarketWorkspaceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item["title"] for item in result["items"]], ["进展公告"])
         self.assertEqual(result["financials"], [{"title": "三季度报告", "date": "2026-11-27",
                                                "url": "https://static.cninfo.com.cn/finalpage/2026-11-27/annual.PDF"}])
+
+
+class DailyFallbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_qfq_degrades_to_raw_when_alt_channels_only_serve_raw(self):
+        calls = []
+
+        async def eastmoney(client, symbol, period, basis, cutoff):
+            calls.append(("eastmoney", basis))
+            raise httpx.ConnectError("server disconnected")
+
+        async def sina(client, symbol, period, basis, cutoff):
+            calls.append(("sina", basis))
+            if basis != "raw":
+                return [], None, None
+            row = dict(time="2026-12-04T00:00:00", open=9.0, high=11.0, low=8.0, close=10.0, volume=1000.0)
+            return [row], "raw", "https://sina.test/day"
+
+        async with httpx.AsyncClient() as client:
+            market = MarketResearch(client)
+            with patch("firewatch_market.BAR_CHANNELS", {"eastmoney": eastmoney, "sina": sina}):
+                rows, basis, source, _ = await market.daily_fallback(
+                    "sh600519", "day", "qfq", datetime(2026, 12, 5, tzinfo=CN))
+        self.assertEqual(basis, "raw")
+        self.assertEqual(rows[0]["close"], 10.0)
+        self.assertEqual(source, "https://sina.test/day")
+        self.assertEqual(calls, [("eastmoney", "qfq"), ("sina", "qfq"),
+                                 ("eastmoney", "raw"), ("sina", "raw")])
+
+    async def test_a_raw_request_tries_the_chain_once(self):
+        calls = []
+
+        async def eastmoney(client, symbol, period, basis, cutoff):
+            calls.append(("eastmoney", basis))
+            raise httpx.ConnectError("server disconnected")
+
+        async def sina(client, symbol, period, basis, cutoff):
+            calls.append(("sina", basis))
+            row = dict(time="2026-12-04T00:00:00", open=9.0, high=11.0, low=8.0, close=10.0, volume=1000.0)
+            return [row], "raw", "https://sina.test/day"
+
+        async with httpx.AsyncClient() as client:
+            market = MarketResearch(client)
+            with patch("firewatch_market.BAR_CHANNELS", {"eastmoney": eastmoney, "sina": sina}):
+                rows, basis, source, _ = await market.daily_fallback(
+                    "sh600519", "day", "raw", datetime(2026, 12, 5, tzinfo=CN))
+        self.assertEqual(basis, "raw")
+        self.assertEqual(calls, [("eastmoney", "raw"), ("sina", "raw")])
+
+    async def test_nothing_available_still_falls_back_to_the_warehouse(self):
+        async def empty(client, symbol, period, basis, cutoff):
+            return [], None, None
+
+        async with httpx.AsyncClient() as client:
+            market = MarketResearch(client)
+            with patch("firewatch_market.BAR_CHANNELS", {"eastmoney": empty, "sina": empty}):
+                rows, basis, source, _ = await market.daily_fallback(
+                    "sh600519", "day", "qfq", datetime(2026, 12, 5, tzinfo=CN))
+        self.assertEqual((rows, basis, source), ([], "qfq", None))

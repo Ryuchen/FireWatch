@@ -224,16 +224,21 @@ class MarketResearch(Research):
 
     async def daily_fallback(self, symbol, period, adjustment, cutoff):
         """Alt channels when the primary daily feed returns nothing; rows arrive already normalised."""
-        for provider in chain_for("bars", market_for(symbol))[1:]:
-            fetch = BAR_CHANNELS.get(provider)
-            if fetch is None:
-                continue
-            try:
-                rows, basis, url = await fetch(self.client, symbol, period, adjustment, cutoff)
-            except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError):
-                continue
-            if rows:
-                return rows if period == "day" else rollup(rows, period), basis, url, None
+        chain = chain_for("bars", market_for(symbol))[1:]
+        # Sina serves raw CN bars only, so a qfq request that finds nothing on the first pass
+        # degrades to raw instead of handing the UI an empty series.
+        passes = (adjustment, "raw") if adjustment == "qfq" else (adjustment,)
+        for basis in passes:
+            for provider in chain:
+                fetch = BAR_CHANNELS.get(provider)
+                if fetch is None:
+                    continue
+                try:
+                    rows, got, url = await fetch(self.client, symbol, period, basis, cutoff)
+                except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError):
+                    continue
+                if rows:
+                    return rows if period == "day" else rollup(rows, period), got, url, None
         return self.warehouse_daily(symbol, adjustment, period)
 
     async def minute_fallback(self, symbol, cutoff):
