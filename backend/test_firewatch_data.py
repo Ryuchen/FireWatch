@@ -9,10 +9,11 @@ from unittest.mock import patch
 import httpx
 
 from firewatch_data import (ALL_MARKETS, BAR_CHANNELS, CHAIN, GATES, INTRADAY_CHANNELS, PROVIDERS,
-                            QUOTE_CHANNELS, RateGate, call, chain_for, classify,
+                            QUOTE_CHANNELS, RateGate, YAHOO_UA, call, chain_for, classify,
                             eastmoney_bars, eastmoney_intraday, eastmoney_quotes, fetch_quotes_chain,
                             parse_em_bars, parse_em_quotes, parse_sina, parse_sina_bars, parse_yahoo_bars,
-                            sina_bars, sina_code, yahoo_bars, yahoo_minutes, yahoo_symbol)
+                            sina_bars, sina_code, yahoo_bars, yahoo_minutes, yahoo_quotes, yahoo_symbol)
+from firewatch_breaker import reset_breakers
 from firewatch_market import MarketResearch
 from firewatch_sources import CN
 
@@ -198,6 +199,31 @@ class FetchTests(unittest.IsolatedAsyncioTestCase):
                              ([], None, None))
             self.assertEqual(await eastmoney_bars(client, "AAPL", "day", "qfq", datetime(2026, 11, 27, tzinfo=CN)),
                              ([], None, None))
+
+    async def test_yahoo_channels_send_a_declared_user_agent(self):
+        """Yahoo's edge 429s the python-httpx default UA (verified live 2026-12-07), so every
+        yahoo channel declares a tool UA — otherwise the warehouse alt loop and the US minute
+        fallback keep failing and trip the yahoo breaker."""
+        seen = []
+
+        def upstream(request):
+            seen.append(request.headers.get("user-agent"))
+            return httpx.Response(200, json={"chart": {"result": [{
+                "meta": {"regularMarketPrice": 10.0, "regularMarketPreviousClose": 9.0,
+                         "regularMarketTime": 1764259200},
+                "timestamp": [1764259200],
+                "indicators": {"quote": [{"open": [9.0], "high": [11.0], "low": [8.0],
+                                          "close": [10.0], "volume": [3000]}]},
+            }]}})
+
+        reset_breakers()
+        async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+            await yahoo_minutes(client, "AAPL", datetime(2026, 11, 28, 20, tzinfo=timezone.utc))
+            await yahoo_bars(client, "AAPL", "day", "raw", datetime(2026, 11, 28, 20, tzinfo=timezone.utc))
+            await yahoo_quotes(client, ["AAPL"])
+        self.assertEqual(len(seen), 3)
+        for ua in seen:
+            self.assertEqual(ua, YAHOO_UA)
 
     async def test_eastmoney_intraday_returns_minutes_and_previous_close(self):
         def upstream(request):

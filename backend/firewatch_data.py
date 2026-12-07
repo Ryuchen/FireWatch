@@ -28,6 +28,10 @@ EM_TRENDS = "https://push2his.eastmoney.com/api/qt/stock/trends2/get"
 EM_REFERER = "https://quote.eastmoney.com/"
 EM_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
 YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart/"
+# Yahoo's edge 429s the python-httpx default UA and browser-claiming Chrome strings from this
+# network but serves declared-tool UAs beginning "Mozilla/5.0" (verified 2026-12-07: the
+# FireWatch UA answered 200 on 20 rapid hits; python-httpx 429 even after 60s of quiet).
+YAHOO_UA = "Mozilla/5.0 FireWatch/1.0"
 
 RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
 BLOCKED_STATUS = frozenset({401, 403, 408})
@@ -451,7 +455,8 @@ async def yahoo_minutes(client, symbol, cutoff):
         return [], None, None
     url = YAHOO_CHART + yahoo_symbol(symbol)
     response = await call(client, "yahoo", url,
-                          params={"range": "1month", "interval": "1m", "includePrePost": "false"})
+                          params={"range": "1month", "interval": "1m", "includePrePost": "false"},
+                          headers={"User-Agent": YAHOO_UA})
     rows, previous = parse_yahoo_bars(response.json(), symbol, cutoff)
     return [dict(time=datetime.fromisoformat(row["time"]).isoformat(timespec="minutes"),
                  close=row["close"], volume=row["volume"]) for row in rows], previous, url
@@ -461,7 +466,8 @@ async def yahoo_bars(client, symbol, period, adjustment, cutoff, range_name="5y"
     if adjustment != "raw":
         return [], None, None
     response = await call(client, "yahoo", YAHOO_CHART + yahoo_symbol(symbol),
-                          params={"range": range_name, "interval": interval, "includePrePost": "false"})
+                          params={"range": range_name, "interval": interval, "includePrePost": "false"},
+                          headers={"User-Agent": YAHOO_UA})
     rows, price = parse_yahoo_bars(response.json(), symbol, cutoff)
     return rows, "raw", YAHOO_CHART + yahoo_symbol(symbol)
 
@@ -507,7 +513,8 @@ async def yahoo_quotes(client, symbols):
         ticker = yahoo_symbol(symbol)
         if not ticker:
             continue
-        response = await call(client, "yahoo", YAHOO_CHART + ticker, params={"range": "1d", "interval": "1m"})
+        response = await call(client, "yahoo", YAHOO_CHART + ticker, params={"range": "1d", "interval": "1m"},
+                              headers={"User-Agent": YAHOO_UA})
         row = parse_yahoo_quote(response.json(), symbol)
         if row is not None:
             out[symbol] = row
