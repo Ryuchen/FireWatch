@@ -104,6 +104,17 @@ class FinancialSeriesTests(unittest.TestCase):
         self.assertEqual(us, [])
         self.assertEqual(index, [])
 
+    def test_bare_mainland_code_is_normalized_before_fetch(self):
+        """financial_series normalizes its entry symbol; the B3 forensics passed a bare code to
+        eastmoney_series directly and read the cnkey early return as a parse bug."""
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(
+                    lambda request: httpx.Response(200, json=self.payload()))) as client:
+                return await financial_series(client, "600519", CUTOFF)
+
+        rows = asyncio.run(run())
+        self.assertEqual([row["period"] for row in rows], ["2026Q3", "2026Q2"])
+
     def test_route_reports_the_source_and_refuses_a_broken_feed(self):
         async def run():
             async with httpx.AsyncClient(transport=httpx.MockTransport(

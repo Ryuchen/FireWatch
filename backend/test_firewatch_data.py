@@ -10,7 +10,7 @@ import httpx
 
 from firewatch_data import (ALL_MARKETS, BAR_CHANNELS, CHAIN, GATES, INTRADAY_CHANNELS, PROVIDERS,
                             QUOTE_CHANNELS, RateGate, call, chain_for, classify,
-                            eastmoney_bars, eastmoney_intraday, fetch_quotes_chain,
+                            eastmoney_bars, eastmoney_intraday, eastmoney_quotes, fetch_quotes_chain,
                             parse_em_bars, parse_em_quotes, parse_sina, parse_sina_bars, parse_yahoo_bars,
                             sina_bars, sina_code, yahoo_bars, yahoo_minutes, yahoo_symbol)
 from firewatch_market import MarketResearch
@@ -72,6 +72,31 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(found["0700.HK"]["volume"], 10526845)
         self.assertEqual(found["0700.HK"]["currency"], "HKD")
         self.assertEqual(found["0700.HK"]["confidence"], "medium")
+
+    def test_bare_symbols_drop_out_of_secids_without_touching_the_network(self):
+        """em_secid needs a market prefix; a bare code is skipped, a mixed list still fetches the valid one.
+
+        The B3 forensics read this early empty return as a parse bug — the live ulist payload shape
+        (f13 as int, f12 as str) is pinned by the test above and verified against push2 on 2026-12-07.
+        """
+        seen = []
+
+        def upstream(request):
+            seen.append(str(request.url.params.get("secids")))
+            return httpx.Response(200, json={"data": {"diff": [
+                {"f13": 1, "f12": "600519", "f14": "贵州茅台", "f2": 1529.78, "f3": 1.11,
+                 "f5": 35573, "f18": 1513.0}]}})
+
+        async def run():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(upstream)) as client:
+                bare = await eastmoney_quotes(client, ["600519"])
+                mixed = await eastmoney_quotes(client, ["sh600519", "600519"])
+                return bare, mixed
+
+        bare, mixed = asyncio.run(run())
+        self.assertEqual(bare, {})
+        self.assertEqual(seen, ["1.600519"])
+        self.assertEqual(list(mixed), ["sh600519"])
 
     def test_eastmoney_kline_rows_validate_and_drop_future_dates(self):
         payload = {"data": {"klines": [
