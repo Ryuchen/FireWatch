@@ -19,6 +19,7 @@ from firewatch_sources import CN, INDEX_SYMBOLS, MARKETS, fetch_quotes, market_f
 from firewatch_station_history import CLOSE
 from firewatch_universe import BASKETS
 from firewatch_http import LOCAL_ORIGIN, body_for
+from firewatch_retry import with_retry
 
 router = APIRouter(prefix="/api/universe")
 log = logging.getLogger(__name__)
@@ -598,13 +599,11 @@ class CatalogSync:
 
     async def refresh(self):
         async def retry(loader, *args):
-            for attempt in range(3):
-                try:
-                    return await loader(self.client, *args)
-                except (httpx.HTTPError, ValueError):
-                    if attempt == 2:
-                        raise
-                    await asyncio.sleep(0.5 * (attempt + 1))
+            async def op():
+                return await loader(self.client, *args)
+
+            return await with_retry(op, attempts=3, delay=0.5, backoff="linear",
+                                    retry_on=(httpx.HTTPError, ValueError))
 
         for feed, (market, _, _) in REGIONAL_FEEDS.items():
             try:
