@@ -10,6 +10,7 @@ import sqlite3
 from datetime import date, datetime, timedelta
 from time import sleep
 
+from firewatch_breaker import CircuitOpenError
 from firewatch_chat import closing_time
 from firewatch_data import PROVIDERS
 from firewatch_market import rollup
@@ -294,6 +295,10 @@ class WarehouseSync:
         for provider in ("eastmoney", "yahoo"):
             try:
                 fetched, actual, _ = await self.research.warehouse_alt(symbol, basis, start, end, provider)
+            except CircuitOpenError:
+                # A breaker skip is a deliberate decision, not a feed failure; the breaker logs its
+                # own transitions. Recording it here polluted the ledger (yahoo: 723 "errors").
+                continue
             except Exception as exc:
                 self.store.health(provider, False, type(exc).__name__)
                 continue

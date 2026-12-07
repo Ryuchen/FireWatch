@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 
 import httpx
 
-from firewatch_breaker import reset_breakers
+from firewatch_breaker import CircuitOpenError, reset_breakers
 from firewatch_market import MarketResearch
 from firewatch_sources import CN
 from firewatch_station_history import TradingCalendar
@@ -126,6 +126,22 @@ class WarehouseSyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await sync.fetch_window("sh600519", "qfq", START, START), [])
         self.assertEqual(store.rows("sh600519", "qfq")[0]["close"], 10)
         self.assertEqual(await sync.fetch_window("sh600519", "raw", START, START), raw)
+
+    async def test_circuit_open_skip_is_not_recorded_as_a_feed_failure(self):
+        store = WarehouseStore(":memory:")
+        self.addCleanup(store.close)
+        research = SimpleNamespace(
+            warehouse_page=AsyncMock(side_effect=ValueError("primary down")),
+            warehouse_alt=AsyncMock(side_effect=CircuitOpenError("yahoo")),
+        )
+        sync = WarehouseSync(research, store, lambda: {"sh600519"})
+        rows, provider = await sync.page("sh600519", "raw", START, START)
+        self.assertEqual((rows, provider), ([], None))
+        health = {row["provider"]: row for row in store.summary()["health"]}
+        # The primary failure is recorded; breaker skips are deliberate decisions, not failures.
+        self.assertEqual(health.get("tencent", {}).get("last_error"), "ValueError")
+        self.assertNotIn("eastmoney", health)
+        self.assertNotIn("yahoo", health)
 
     async def test_backfill_pages_backwards_until_the_feed_runs_out(self):
         asked = []
