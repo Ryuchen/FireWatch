@@ -95,10 +95,16 @@ def limit_violations(rows, symbol):
 
     Walks date-sorted raw daily bars and flags closes outside the exchange band
     around the previous close (main ±10%, STAR/ChiNext ±20%, BSE ±30%). The
-    first bar has no in-window predecessor and is skipped. Known blind spots,
-    all conservative: ST names trade under ±5%, so an ST limit break inside a
-    10% board is not caught; and the first session after a listing or a long
-    suspension can legitimately exceed the band and will be flagged.
+    first bar has no in-window predecessor and is skipped. Known false-positive
+    families on unadjusted (raw/bfq) series, all conservative: ST names trade
+    under ±5%, so an ST limit break inside a 10% board is not caught; the first
+    session after a listing or a long suspension can legitimately exceed the
+    band; and ex-dividend/ex-rights days drop the raw close by the
+    distribution while the exchange measures the band from the adjusted
+    reference price — full-history raw requests surface these (verified on
+    600519: every flag in the full history was a corporate action or a
+    resumption day, cross-checked against the qfq chain), recent-window
+    requests stay clean.
     """
     board = board_of(symbol)
     if board is None:
