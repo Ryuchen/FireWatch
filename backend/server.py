@@ -134,6 +134,10 @@ async def lifespan(app):
         tasks = [asyncio.create_task(app.state.market.run()), asyncio.create_task(worker.run()),
                  asyncio.create_task(run_station(app.state)), asyncio.create_task(app.state.catalog_sync.run()),
                  asyncio.create_task(app.state.market.run_regional(app.state.market_research))]
+        # Prewarm the report index in the background so the first user search never pays the
+        # remote fetch (~1s) synchronously. Tests run with :memory: and keep the bundled snapshot.
+        if path != ":memory:":
+            tasks.append(asyncio.create_task(app.state.report_index.refresh()))
         try:
             yield
         finally:
