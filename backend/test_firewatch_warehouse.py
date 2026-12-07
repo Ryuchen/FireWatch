@@ -123,9 +123,11 @@ class WarehouseSyncTests(unittest.IsolatedAsyncioTestCase):
         research = SimpleNamespace(warehouse_page=AsyncMock(return_value=(raw, "raw")),
                                    warehouse_alt=AsyncMock(return_value=(raw, "raw", "test")))
         sync = WarehouseSync(research, store, lambda: {"sh600519"})
-        self.assertEqual(await sync.fetch_window("sh600519", "qfq", START, START), [])
+        rows, _ = await sync.fetch_window("sh600519", "qfq", START, START)
+        self.assertEqual(rows, [])
         self.assertEqual(store.rows("sh600519", "qfq")[0]["close"], 10)
-        self.assertEqual(await sync.fetch_window("sh600519", "raw", START, START), raw)
+        rows, _ = await sync.fetch_window("sh600519", "raw", START, START)
+        self.assertEqual(rows, raw)
 
     async def test_circuit_open_skip_is_not_recorded_as_a_feed_failure(self):
         store = WarehouseStore(":memory:")
@@ -193,6 +195,33 @@ class WarehouseSyncTests(unittest.IsolatedAsyncioTestCase):
             await sync.refresh("sh600519")
         ends = [call.args[3] for call in research.warehouse_page.call_args_list]
         self.assertIn(date(2026, 12, 7), ends)
+
+    async def test_empty_gap_windows_are_not_refetched_every_round(self):
+        class FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 7, 9, 13, tzinfo=tz or CN)
+
+        store = WarehouseStore(":memory:")
+        self.addCleanup(store.close)
+        seeded = [date(2024, 6, 3), date(2026, 12, 4)]
+        for basis in ("raw", "qfq"):
+            store.upsert("sh600519", basis, bars(seeded), "tencent")
+        research = SimpleNamespace(warehouse_page=AsyncMock(return_value=([], "raw")),
+                                   warehouse_alt=AsyncMock(return_value=([], None, "test")))
+        sync = WarehouseSync(research, store, lambda: {"sh600519"})
+        with patch("firewatch_warehouse.datetime", FrozenDatetime):
+            sync._round = 1
+            await sync.refresh("sh600519")
+            first = research.warehouse_page.call_count
+            self.assertGreater(first, 0)
+            sync._round = 2
+            await sync.refresh("sh600519")
+            # Both gap windows came back empty last round: no re-fetch until the cooldown expires.
+            self.assertEqual(research.warehouse_page.call_count, first)
+            sync._round = 1 + WarehouseSync.EMPTY_GAP_ROUNDS
+            await sync.refresh("sh600519")
+            self.assertEqual(research.warehouse_page.call_count, 2 * first)
 
     async def test_backfill_pages_backwards_until_the_feed_runs_out(self):
         asked = []

@@ -233,6 +233,7 @@ class WarehouseSync:
     WINDOW_DAYS = 640
     PAGE_DAYS = 700
     PAGE_PAUSE = 0.6  # dated paging is cheap, but a cold backfill must not hammer the primary feed
+    EMPTY_GAP_ROUNDS = 6  # a window every channel answered empty for is retried this many rounds later
 
     def __init__(self, research, store, symbols, years=3, cadence=240):
         self.research = research
@@ -240,9 +241,12 @@ class WarehouseSync:
         self.symbols = symbols
         self.years = years
         self.cadence = cadence
+        self._round = 0
+        self._empty_gaps = {}  # (symbol, basis, start, end) -> round it last came back empty
 
     async def run(self):
         while True:
+            self._round += 1
             for symbol in sorted(self.symbols()):
                 try:
                     await self.refresh(symbol)
@@ -272,7 +276,18 @@ class WarehouseSync:
                 await self.backfill(symbol, basis, oldest, today)
             gaps = self.store.gaps(symbol, basis, oldest, today)
             for start, end in gaps[-8:]:
-                await self.fetch_window(symbol, basis, start, end)
+                key = (symbol, basis, str(start), str(end))
+                seen = self._empty_gaps.get(key)
+                if seen is not None and self._round - seen < self.EMPTY_GAP_ROUNDS:
+                    # Every channel answered empty here recently — usually history before the
+                    # feed's availability start. Re-fetching it every round is wasted pressure
+                    # on a feed that is often already down or WAF-blocked.
+                    continue
+                rows, provider = await self.fetch_window(symbol, basis, start, end)
+                if provider is None:
+                    self._empty_gaps[key] = self._round
+                else:
+                    self._empty_gaps.pop(key, None)
         self.store.health("warehouse", True)
         self.recompute_factors(symbol)
 
@@ -280,7 +295,7 @@ class WarehouseSync:
         end = today
         while end > oldest:
             start = max(oldest, end - timedelta(days=self.PAGE_DAYS))
-            rows = await self.fetch_window(symbol, basis, start, end)
+            rows, _ = await self.fetch_window(symbol, basis, start, end)
             if not rows:
                 break
             oldest_seen = min(str(row["time"])[:10] for row in rows)
@@ -289,13 +304,14 @@ class WarehouseSync:
                 break
 
     async def fetch_window(self, symbol, basis, start, end):
+        """Returns (rows, provider); provider is None when every channel came back empty."""
         rows, provider = await self.page(symbol, basis, date.fromisoformat(str(start)[:10]),
                                          date.fromisoformat(str(end)[:10]))
         rows = [row for row in rows if str(start) <= str(row["time"])[:10] <= str(end)]
         await asyncio.sleep(self.PAGE_PAUSE)
         if rows:
             self.store.upsert(symbol, basis, rows, provider)
-        return rows
+        return rows, provider
 
     async def page(self, symbol, basis, start, end):
         """One dated window from the primary feed; alt channels answer when it is down."""
