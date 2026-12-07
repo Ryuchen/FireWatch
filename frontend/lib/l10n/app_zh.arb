@@ -14,7 +14,7 @@
   "unknownTime": "时间未知",
   "cached": "缓存或延迟",
   "researchTitle": "用自然语言研究股票",
-  "researchDescription": "行情与计算证据分开展示。不连接券商，不执行交易。",
+  "researchDescription": "发送问题前可查看行情、研究范围与引用材料。",
   "askTrend": "分析当前股 15／30／60 分钟趋势",
   "askCompare": "比较自选股的量价突破",
   "askFlows": "分析连板与资金风险",
@@ -95,14 +95,6 @@
       }
     }
   },
-  "sampleCount": "{count} 只样本",
-  "@sampleCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "marketDate": "交易日 {date}",
   "@marketDate": {
     "placeholders": {
@@ -116,6 +108,125 @@
     "placeholders": {
       "ratio": {
         "type": "String"
+      }
+    }
+  },
+  "moneyTab": "模拟盘",
+  "chainTitle": "模拟盘",
+  "chainAnonymousHint": "模拟余额和成交归属于当前本机账户。",
+  "chainBoundHint": "{user} 已登录。模拟余额和成交保存在此账户。",
+  "@chainBoundHint": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "stepWallet": "钱包",
+  "stepTrade": "模拟买卖",
+  "signInAction": "登录",
+  "registerAction": "注册账户",
+  "signOutAction": "退出登录",
+  "usernameLabel": "用户名",
+  "passwordLabel": "密码",
+  "brokerLabel": "证券公司",
+  "accountNameLabel": "账户名称",
+  "authHint": "密码长度须为 8 至 128 个字符。",
+  "amountLabel": "金额",
+  "amountInvalid": "请输入最多两位小数的金额。",
+  "quantityLabel": "数量",
+  "quantityInvalid": "请输入 1 至 10000000 股。",
+  "priceLabel": "价格",
+  "buySide": "买入",
+  "sellSide": "卖出",
+  "orderTitle": "模拟委托",
+  "placeOrder": "记录模拟成交",
+  "availableLabel": "可用",
+  "feeLocal": "不收佣金",
+  "feeRateLabel": "佣金",
+  "shortBuy": "可用资金不足，请先从钱包划转。",
+  "shortSell": "可卖数量不足。",
+  "walletTopup": "钱包注资",
+  "walletWithdraw": "钱包提现",
+  "moveToAccount": "钱包 → 证券账户",
+  "moveToWallet": "证券账户 → 钱包",
+  "walletEmpty": "钱包还没有余额。",
+  "accountCashTitle": "证券账户资金",
+  "positionsTitle": "持仓",
+  "noPositions": "还没有持仓。",
+  "fillsTitle": "成交记录",
+  "noFills": "还没有模拟成交。",
+  "averageCost": "成本价",
+  "realizedLabel": "已实现盈亏",
+  "feeLabel": "费用",
+  "refreshChain": "刷新",
+  "chainUnavailable": "资金链路接口暂时不可用。",
+  "confirm": "确认",
+  "citeReport": "引用研报",
+  "rankingMethod": "查看排序口径",
+  "openWebWorkbench": "配置研究模型",
+  "openWebFailed": "无法打开网页工作台。",
+  "currencyLabel": "币种",
+  "manualOrderPrice": "暂无行情快照，请输入模拟价格。",
+  "quoteReference": "行情快照",
+  "orderEstimate": "预估成交",
+  "orderNotional": "金额",
+  "walletActivity": "近期钱包流水",
+  "researchScope": "研究范围：{count} 个标的",
+  "availableShares": "可卖 {count} 股",
+  "@researchScope": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@availableShares": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sortLabel": "排序",
+  "sortAscending": "升序",
+  "sortDescending": "降序",
+  "sortOriginal": "恢复原顺序",
+  "stockNameColumn": "证券名称",
+  "tickerColumn": "证券代码",
+  "volumeColumn": "量比",
+  "rankColumn": "排名",
+  "balanceColumn": "余额",
+  "contributedColumn": "净注资",
+  "cashChangeColumn": "变动金额",
+  "transferTypeColumn": "资金去向",
+  "localTimeColumn": "本地时间",
+  "orderSideColumn": "方向",
+  "sortReapply": "按最新报价重新排序",
+  "sortLedger": "{table}排序",
+  "recentFillCount": "近期成交（{count} 笔）",
+  "@sortLedger": {
+    "placeholders": {
+      "table": {
+        "type": "String"
+      }
+    }
+  },
+  "@recentFillCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stopResearch": "停止回复",
+  "researchStopped": "回复已停止。",
+  "researchDrawerLabel": "研究助手",
+  "draftReports": "研报 {count} 篇",
+  "@draftReports": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }

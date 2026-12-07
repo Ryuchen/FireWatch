@@ -2,6 +2,12 @@ part of 'main.dart';
 
 enum WatchView { watchlist, recommended, trending }
 
+typedef _StockTableRow = ({WatchStock stock, int? rank, SectorSignal? signal});
+typedef _StockQuoteOrder = ({
+  Map<String, num?> values,
+  Map<String, int> positions,
+});
+
 String tickerLabel(String symbol) {
   if (RegExp(r'^(sh|sz|bj)[0-9]{6}$').hasMatch(symbol)) {
     return '${symbol.substring(2)}.${symbol.substring(0, 2).toUpperCase()}';
@@ -18,30 +24,30 @@ String sectorLabel(AppLocalizations l, String? id) => switch (id) {
       _ => l.unclassified,
     };
 
-IconData sectorIcon(String sector) => switch (sector) {
-      'PCB' => Icons.developer_board_outlined,
-      '封测' => Icons.memory_outlined,
-      '昇腾' => Icons.cloud_queue,
-      '家装' => Icons.home_work_outlined,
-      _ => Icons.folder_outlined,
-    };
+Color _quoteColor(ColorScheme colors, num? change) {
+  if (change == null || change == 0) return colors.onSurfaceVariant;
+  final dark = colors.brightness == Brightness.dark;
+  return change > 0
+      ? (dark ? const Color(0xffffa4ae) : const Color(0xffaa2747))
+      : (dark ? const Color(0xff86dbc2) : const Color(0xff08775b));
+}
 
-const _up = Color(0xffffa899);
-const _down = Color(0xff86dbc2);
 const _numbers = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
 
 class _DeskLink extends StatelessWidget {
   const _DeskLink({
     required this.selected,
-    required this.icon,
+    this.icon,
     required this.text,
     required this.onPressed,
+    this.focusNode,
   });
 
   final bool selected;
-  final IconData icon;
+  final IconData? icon;
   final String text;
   final VoidCallback onPressed;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -50,13 +56,15 @@ class _DeskLink extends StatelessWidget {
       selected: selected,
       child: TextButton.icon(
         style: TextButton.styleFrom(
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           backgroundColor: selected ? colors.primaryContainer : null,
           foregroundColor:
               selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
         ),
         onPressed: onPressed,
-        icon: Icon(icon, size: 18),
+        focusNode: focusNode,
+        icon: icon == null ? null : Icon(icon, size: 18),
         label: Text(text),
       ),
     );
@@ -105,7 +113,6 @@ class _AccountNameDialogState extends State<_AccountNameDialog> {
             decoration: InputDecoration(
               labelText: l.accountName,
               hintText: l.accountNameHint,
-              border: const OutlineInputBorder(),
             ),
             validator: (value) {
               final name = value?.trim() ?? '';
@@ -202,7 +209,6 @@ class _StockDialogState extends State<_StockDialog> {
                   decoration: InputDecoration(
                     labelText: l.symbolField,
                     hintText: l.symbolHint,
-                    border: const OutlineInputBorder(),
                     errorMaxLines: 3,
                   ),
                   validator: (value) {
@@ -217,7 +223,6 @@ class _StockDialogState extends State<_StockDialog> {
               InputDecorator(
                 decoration: InputDecoration(
                     labelText: l.sector,
-                    border: const OutlineInputBorder(),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12)),
                 child: DropdownButtonHideUnderline(
                   child: DropdownButton<String>(
@@ -265,7 +270,7 @@ extension _Workspace on _Desk {
       if (!desktop) return content;
       return Row(
         children: [
-          SizedBox(width: 256, child: _accountRail(current)),
+          SizedBox(width: 228, child: _accountRail(current)),
           VerticalDivider(width: 1, color: colors.outlineVariant),
           Expanded(child: content),
         ],
@@ -295,7 +300,7 @@ extension _Workspace on _Desk {
         ],
       );
 
-  Widget _newAccount() => IconButton.outlined(
+  Widget _newAccount() => IconButton(
         tooltip: l.newAccount,
         onPressed: savingAccount ? null : () => unawaited(changeAccountName()),
         icon: const Icon(Icons.add, size: 20),
@@ -303,7 +308,7 @@ extension _Workspace on _Desk {
       );
 
   Widget _accountRail(ResearchAccount current) => ColoredBox(
-        color: colors.surface,
+        color: colors.surfaceContainerLow,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
           children: [
@@ -320,7 +325,7 @@ extension _Workspace on _Desk {
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Material(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(6),
                   color: item.id == current.id
                       ? colors.primaryContainer
                       : colors.surfaceContainerLow,
@@ -334,11 +339,12 @@ extension _Workspace on _Desk {
                           contentPadding:
                               const EdgeInsets.symmetric(horizontal: 12),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                          leading: const Icon(Icons.folder_outlined, size: 21),
+                              borderRadius: BorderRadius.circular(6)),
+                          minLeadingWidth: 20,
+                          horizontalTitleGap: 8,
+                          leading: const Icon(Icons.folder_outlined, size: 20),
                           title: Text(accountLabel(item),
                               maxLines: 2, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(l.stockCount(item.stocks.length)),
                           onTap: () => selectAccount(item.id),
                         ),
                       ),
@@ -360,7 +366,6 @@ extension _Workspace on _Desk {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: l.accounts,
-                border: const OutlineInputBorder(),
                 contentPadding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               ),
@@ -399,48 +404,55 @@ extension _Workspace on _Desk {
         child: ListView(
           key: const PageStorageKey('account-workspace'),
           padding:
-              EdgeInsets.fromLTRB(desktop ? 32 : 16, 24, desktop ? 32 : 16, 32),
+              EdgeInsets.fromLTRB(desktop ? 28 : 16, 20, desktop ? 28 : 16, 24),
           children: [
             if (!desktop) ...[
               _compactAccounts(current),
-              const SizedBox(height: 20)
+              const SizedBox(height: 16),
             ],
             _workspaceHeading(current, desktop),
             if (savingAccount) const LinearProgressIndicator(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: SizedBox(
+                width: 430,
+                child: _SlidingSegments(
+                  items: {
+                    WatchView.watchlist: l.watchlist,
+                    WatchView.recommended: l.recommendations,
+                    WatchView.trending: l.trending,
+                  },
+                  selected: watchView,
+                  onChanged: setWatchView,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
             Wrap(
-              spacing: 8,
+              spacing: 12,
               runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                _viewLink(
-                    WatchView.watchlist, l.watchlist, Icons.bookmark_border),
-                _viewLink(
-                    WatchView.recommended, l.recommendations, Icons.auto_graph),
-                _viewLink(WatchView.trending, l.trending,
-                    Icons.local_fire_department_outlined),
+                _sectorPicker(),
+                if (watchView != WatchView.watchlist) _discoveryDetails(),
               ],
             ),
-            const SizedBox(height: 20),
-            Semantics(
-                header: true,
-                child: Text(l.sector,
-                    style: Theme.of(context).textTheme.titleMedium)),
-            const SizedBox(height: 10),
-            _sectorCards(),
-            const SizedBox(height: 16),
-            if (watchView == WatchView.watchlist)
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final filter in [null, unclassified])
-                  ChoiceChip(
-                    label: Text(sectorLabel(l, filter)),
-                    selected: sectorFilter == filter,
-                    onSelected: (_) => selectSector(filter),
-                  ),
-              ])
-            else
-              _discoveryDetails(),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             _stockBoard(),
+            if (watchView != WatchView.watchlist)
+              _Disclosure(
+                key: PageStorageKey(watchView),
+                tilePadding: EdgeInsets.zero,
+                childrenPadding: const EdgeInsets.only(bottom: 12),
+                title: Text(l.rankingMethod),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(watchView == WatchView.recommended
+                      ? l.recommendationMethod
+                      : l.trendingMethod),
+                ),
+              ),
           ],
         ),
       ),
@@ -448,127 +460,68 @@ extension _Workspace on _Desk {
   }
 
   Widget _workspaceHeading(ResearchAccount current, bool desktop) {
-    final headline = Semantics(
-      header: true,
-      child: Text(
-        desktop ? accountLabel(current) : l.accountDesk,
-        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.5,
-            ),
-      ),
-    );
-    return Container(
-      padding: EdgeInsets.all(desktop ? 24 : 16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
-        border: Border.all(color: colors.outlineVariant),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Wrap(
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        runSpacing: 12,
-        spacing: 16,
-        children: [
-          Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                headline,
-                const SizedBox(height: 6),
-                Text(l.stockCount(current.stocks.length),
-                    style: TextStyle(color: colors.onSurfaceVariant)),
-              ]),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 48),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: savingAccount ? null : add,
-            icon: const Icon(Icons.add, size: 20),
-            label: Text(l.addSymbol),
-          ),
-        ],
-      ),
+    final heading = Theme.of(context).textTheme.titleLarge;
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      runSpacing: 8,
+      spacing: 16,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (desktop) ...[
+              Semantics(
+                header: true,
+                child: Text(accountLabel(current),
+                    style: heading?.copyWith(fontWeight: FontWeight.w700)),
+              ),
+              const SizedBox(height: 4),
+            ],
+            Text(l.stockCount(watch.length),
+                style: TextStyle(color: colors.onSurfaceVariant)),
+          ],
+        ),
+        FilledButton.icon(
+          onPressed: savingAccount ? null : add,
+          icon: const Icon(Icons.add, size: 18),
+          label: Text(l.addSymbol),
+        ),
+      ],
     );
   }
 
-  Widget _viewLink(WatchView view, String label, IconData icon) => _DeskLink(
-        selected: watchView == view,
-        icon: icon,
-        text: label,
-        onPressed: () => setWatchView(view),
-      );
-
-  Widget _sectorCards() => LayoutBuilder(
-        builder: (context, box) {
-          final scaled = MediaQuery.textScalerOf(context).scale(16);
-          final columns = box.maxWidth >= 690 && scaled <= 21
-              ? 4
-              : box.maxWidth >= 280 && scaled <= 25
-                  ? 2
-                  : 1;
-          final width = (box.maxWidth - (columns - 1) * 8) / columns;
-          return Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final sector in sectorIds)
-                SizedBox(width: width, child: _sectorCard(sector)),
-            ],
-          );
-        },
-      );
-
-  Widget _sectorCard(String sector) {
+  Widget _sectorPicker() {
     final watchlist = watchView == WatchView.watchlist;
-    final selected = (watchlist ? sectorFilter : discoverySector) == sector;
-    final count = watchlist
-        ? watch.where((stock) => stock.sector == sector).length
-        : catalog[sector]?.length;
-    final radius = BorderRadius.circular(12);
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: Material(
-        color: selected ? colors.primaryContainer : colors.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-              color: selected ? colors.primary : colors.outlineVariant),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: () => selectSector(sector),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                Icon(sectorIcon(sector), size: 23, color: colors.primary),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(sectorLabel(l, sector),
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
-                        if (count != null)
-                          Text(
-                              watchlist
-                                  ? l.stockCount(count)
-                                  : l.sampleCount(count),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: colors.onSurfaceVariant)),
-                      ]),
-                ),
-              ],
-            ),
+    final selected = watchlist ? sectorFilter : discoverySector;
+    final sectors = [
+      if (watchlist) null,
+      ...sectorIds,
+      if (watchlist) unclassified,
+    ];
+    return PopupMenuButton<String>(
+      initialValue: selected ?? '',
+      tooltip: l.sector,
+      onSelected: (sector) => selectSector(sector.isEmpty ? null : sector),
+      itemBuilder: (_) => [
+        for (final sector in sectors)
+          PopupMenuItem(
+            value: sector ?? '',
+            child: Text(sectorLabel(l, sector)),
           ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.filter_list, size: 18, color: colors.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Flexible(child: Text(sectorLabel(l, selected))),
+            const SizedBox(width: 4),
+            Icon(Icons.expand_more, size: 16, color: colors.onSurfaceVariant),
+          ],
         ),
       ),
     );
@@ -613,22 +566,19 @@ extension _Workspace on _Desk {
             ? null
             : _quoteDay(ranked.first.symbol);
     return Wrap(
-      spacing: 12,
-      runSpacing: 8,
+      spacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(recommended ? l.recommendationMethod : l.trendingMethod,
-            style: TextStyle(color: colors.onSurfaceVariant)),
         if (date != null)
           Text(l.marketDate(date),
-              style: _numbers.copyWith(color: colors.primary)),
+              style: _numbers.copyWith(color: colors.onSurfaceVariant)),
         if (recommended && widget.connectOnStart)
           IconButton(
             tooltip: l.refresh,
             onPressed: screening.contains(discoverySector)
                 ? null
                 : () => unawaited(screenSector(discoverySector)),
-            icon: const Icon(Icons.refresh, size: 20),
+            icon: const Icon(Icons.refresh, size: 18),
           ),
       ],
     );
@@ -654,16 +604,17 @@ extension _Workspace on _Desk {
     final recommended = watchView == WatchView.recommended;
     final screen = signals[discoverySector];
     Widget? state;
-    final rows = <Widget Function(bool)>[];
+    final rows = <_StockTableRow>[];
     if (watchlist) {
       for (final stock in watch) {
         if (sectorFilter == null || stock.sector == sectorFilter) {
-          rows.add((compact) => _stockRow(stock, compact));
+          rows.add((stock: stock, rank: null, signal: null));
         }
       }
-      if (rows.isEmpty)
+      if (rows.isEmpty) {
         state = _empty(Icons.bookmark_border,
             sectorFilter == null ? l.watchEmpty : l.sectorEmpty);
+      }
     } else if (recommended) {
       if (screening.contains(discoverySector) && screen == null) {
         state = _empty(Icons.auto_graph, l.waitingRanking,
@@ -676,33 +627,116 @@ extension _Workspace on _Desk {
         state = _empty(Icons.auto_graph, l.rankUnavailable);
       } else {
         for (final (index, signal) in screen.indexed) {
-          rows.add((compact) => _stockRow(
-                WatchStock(signal.symbol, discoverySector),
-                compact,
-                rank: index + 1,
-                signal: signal,
-              ));
+          rows.add((
+            stock: WatchStock(signal.symbol, discoverySector),
+            rank: index + 1,
+            signal: signal,
+          ));
         }
       }
     } else {
       for (final (index, stock) in _trending.indexed) {
-        rows.add((compact) => _stockRow(
-              WatchStock(stock.symbol, discoverySector, name: stock.name),
-              compact,
-              rank: index + 1,
-            ));
+        rows.add((
+          stock: WatchStock(stock.symbol, discoverySector, name: stock.name),
+          rank: index + 1,
+          signal: null,
+        ));
       }
-      if (rows.isEmpty)
+      if (rows.isEmpty) {
         state = _empty(Icons.local_fire_department_outlined,
             catalog.isEmpty ? l.sampleWaiting : l.trendingUnavailable);
+      }
     }
+    final order = stockOrders[watchView];
+    final frozen = stockQuoteOrders[watchView];
+    num? quoteValue(_StockTableRow row, String key, int index) {
+      final symbol = row.stock.symbol;
+      if (order?.column == index && frozen != null) {
+        return frozen.values[symbol];
+      }
+      return _sortNumber(quotes[symbol]?[key]);
+    }
+
+    final fields = <_SortField<_StockTableRow>>[
+      _SortField(
+          l.stockNameColumn,
+          (row) =>
+              label(row.stock.symbol, savedName: row.stock.name).toLowerCase()),
+      if (watchlist)
+        _SortField(
+            l.sector,
+            (row) => row.stock.sector == unclassified
+                ? null
+                : sectorLabel(l, row.stock.sector).toLowerCase())
+      else if (recommended)
+        _SortField(
+            l.volumeColumn, (row) => _sortNumber(row.signal?.relativeVolume),
+            descending: true)
+      else
+        _SortField(l.rankColumn, (row) => row.rank),
+      _SortField(l.priceColumn, (row) => quoteValue(row, 'price', 2),
+          descending: true),
+      _SortField(l.changeColumn, (row) => quoteValue(row, 'change_pct', 3),
+          descending: true),
+      _SortField(l.tickerColumn, (row) => tickerLabel(row.stock.symbol)),
+      if (recommended) ...[
+        _SortField(l.rankColumn, (row) => row.rank),
+        _SortField(l.signalColumn, (row) {
+          final signal = row.signal;
+          if (signal == null) return null;
+          if (signal.volumeConfirmed) return 3;
+          if (signal.closeBreakout) return 2;
+          if (signal.strictIntervals >= 2) return 1;
+          return null;
+        }, descending: true),
+      ],
+    ];
+    void changeOrder(_SortChoice? next) {
+      final column = next?.column;
+      final key = column == 2
+          ? 'price'
+          : column == 3
+              ? 'change_pct'
+              : null;
+      // Use the quote snapshot the user sorted, so later ticks cannot move
+      // the row being read or operated on underneath the user.
+      _changeStockOrder(
+          next,
+          key == null
+              ? null
+              : (
+                  values: {
+                    for (final row in rows)
+                      row.stock.symbol:
+                          _sortNumber(quotes[row.stock.symbol]?[key]),
+                  },
+                  positions: {
+                    for (final (index, row) in rows.indexed)
+                      row.stock.symbol: index,
+                  },
+                ));
+    }
+
+    final presented = _orderedRows<_StockTableRow>(
+      rows,
+      fields,
+      order,
+      sourceIndex:
+          frozen == null ? null : (row) => frozen.positions[row.stock.symbol],
+    );
+    final sortMenu = _SortMenu(
+      fields: fields,
+      current: order,
+      onChanged: changeOrder,
+      canReapply: frozen != null,
+    );
     return LayoutBuilder(builder: (context, box) {
       final compact =
           box.maxWidth < 620 || MediaQuery.textScalerOf(context).scale(16) > 23;
       return Material(
-        color: colors.surfaceContainerLow,
+        color: colors.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(10),
           side: BorderSide(color: colors.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
@@ -722,31 +756,80 @@ extension _Workspace on _Desk {
                     Text(l.screenFailed, style: TextStyle(color: colors.error)),
               ),
             if (state != null) state,
-            if (rows.isNotEmpty && !compact) ...[
+            if (rows.length > 1 && compact) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 64, 12),
-                child: _stockColumns(
-                  Text(l.stockColumn),
-                  Text(watchlist
-                      ? l.sector
-                      : recommended
-                          ? l.signalColumn
-                          : ''),
-                  Text(l.priceColumn, textAlign: TextAlign.end),
-                  Text(l.changeColumn, textAlign: TextAlign.end),
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Align(
+                    alignment: AlignmentDirectional.centerEnd, child: sortMenu),
               ),
               Divider(height: 1, color: colors.outlineVariant),
             ],
-            for (final (index, row) in rows.indexed) ...[
+            if (rows.isNotEmpty && !compact) ...[
+              Row(children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
+                    child: _stockColumns(
+                      _stockHeader(
+                          0, fields, order, changeOrder, rows.length > 1),
+                      _stockHeader(
+                          1, fields, order, changeOrder, rows.length > 1),
+                      _stockHeader(
+                          2, fields, order, changeOrder, rows.length > 1,
+                          end: true),
+                      _stockHeader(
+                          3, fields, order, changeOrder, rows.length > 1,
+                          end: true),
+                    ),
+                  ),
+                ),
+                if (rows.length > 1)
+                  SizedBox.square(
+                    dimension: 48,
+                    child: _SortMenu(
+                      fields: fields,
+                      current: order,
+                      onChanged: changeOrder,
+                      iconOnly: true,
+                      canReapply: frozen != null,
+                    ),
+                  )
+                else
+                  const SizedBox(width: 48),
+                const SizedBox(width: 8),
+              ]),
+              Divider(height: 1, color: colors.outlineVariant),
+            ],
+            for (final (index, row) in presented.indexed) ...[
               if (index > 0) Divider(height: 1, color: colors.outlineVariant),
-              row(compact),
+              KeyedSubtree(
+                key: ValueKey(row.stock.symbol),
+                child: _stockRow(row.stock, compact,
+                    rank: row.rank, signal: row.signal),
+              ),
             ],
           ],
         ),
       );
     });
   }
+
+  Widget _stockHeader(
+    int index,
+    List<_SortField<_StockTableRow>> fields,
+    _SortChoice? order,
+    ValueChanged<_SortChoice?> onChanged,
+    bool enabled, {
+    bool end = false,
+  }) =>
+      _SortHeader(
+        field: fields[index],
+        index: index,
+        current: order,
+        onChanged: onChanged,
+        enabled: enabled,
+        end: end,
+      );
 
   Widget _stockColumns(
           Widget stock, Widget sector, Widget price, Widget change) =>
@@ -790,11 +873,11 @@ extension _Workspace on _Desk {
     final detail = signal == null
         ? (rank == null
             ? Text(sectorLabel(l, stock.sector), style: muted)
-            : const SizedBox.shrink())
+            : Text('$rank', style: _numbers.copyWith(color: colors.primary)))
         : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(l.volumeRatio(numText(signal.relativeVolume)), style: muted),
             if (signalLabel != null)
               Text(signalLabel, style: TextStyle(color: colors.primary)),
-            Text(l.volumeRatio(numText(signal.relativeVolume)), style: muted),
           ]);
     final cached = quote != null && (quote['stale'] == true || !connected);
     final price = Column(
@@ -802,8 +885,8 @@ extension _Workspace on _Desk {
       children: [
         Text(numText(quote?['price']),
             textAlign: TextAlign.end, style: _numbers),
-        if (cached)
-          Text(l.cached,
+        if (quote?['price'] is num)
+          Text([currencyOf(stock.symbol), if (cached) l.cached].join(' · '),
               textAlign: TextAlign.end,
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
       ],
@@ -812,12 +895,10 @@ extension _Workspace on _Desk {
       change is num ? '${change > 0 ? '+' : ''}${numText(change)}%' : '—',
       textAlign: TextAlign.end,
       style: _numbers.copyWith(
-        color: change is num && change != 0
-            ? (change > 0 ? _up : _down)
-            : colors.onSurfaceVariant,
+        color: _quoteColor(colors, change is num ? change : null),
       ),
     );
-    final name = rank == null
+    final name = rank == null || (!compact && signal == null)
         ? identity
         : Row(
             children: [
@@ -830,31 +911,35 @@ extension _Workspace on _Desk {
               Expanded(child: identity),
             ],
           );
+    FocusNode? stockAction;
     return Row(
       children: [
         Expanded(
           child: InkWell(
-            onTap: () => openStock(stock.symbol),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-              child: compact
-                  ? Row(children: [
-                      Expanded(
-                          flex: 3,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [name, if (signal != null) detail],
-                          )),
-                      const SizedBox(width: 8),
-                      Expanded(
-                          flex: 2,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            children: [price, priceChange],
-                          )),
-                    ])
-                  : _stockColumns(name, detail, price, priceChange),
-            ),
+            onTap: () => openStock(stock.symbol, trigger: stockAction),
+            child: Builder(builder: (context) {
+              stockAction = Focus.maybeOf(context);
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+                child: compact
+                    ? Row(children: [
+                        Expanded(
+                            flex: 3,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [name, if (signal != null) detail],
+                            )),
+                        const SizedBox(width: 8),
+                        Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [price, priceChange],
+                            )),
+                      ])
+                    : _stockColumns(name, detail, price, priceChange),
+              );
+            }),
           ),
         ),
         if (rank == null)
