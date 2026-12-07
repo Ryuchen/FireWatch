@@ -6,6 +6,7 @@ import {parseSources} from '../src/state.js';
 import {currencies} from '../src/paper-state.js';
 import {archiveLimit} from '../src/report-archive.js';
 import {latestWindow, panWindow, zoomWindow, resizeWindow} from '../src/chart-window.js';
+import {compareSortValues, nextTableSort} from '../src/table-sort.js';
 
 const CONTROL = /[\u0000-\u001f\u007f]/;
 const NULLISH = [null, undefined, '', '—', '–', '--'];
@@ -103,4 +104,79 @@ test('documented constants stay pinned', () => {
   for (const bad of [0, 2, 7, 11, '3', null, undefined]) assert.equal(parseSources({interval: bad}).interval, 1);
   assert.equal(parseSources({}).interval, 1);
   assert.equal(parseSources({quotes: false}).interval, 1);
+});
+
+// Restored from .ablation/round2/table-sort-properties.deferred.js (round-2 audit deferral):
+// table-sort.js is tracked as of eb5929d; these property tests pin it.
+test('compareSortValues: nulls last, antisymmetric, direction reverses, transitive', () => {
+  const numValue = fc.oneof(fc.integer({min: -1e6, max: 1e6}),
+    fc.double({min: -1e6, max: 1e6, noNaN: true}));
+  fc.assert(fc.property(numValue, fc.constantFrom(...NULLISH), (v, n) => {
+    for (const dir of ['asc', 'desc']) {
+      assert.ok(compareSortValues(n, v, 'number', dir) > 0, 'null sorts last in asc');
+      assert.ok(compareSortValues(v, n, 'number', dir) < 0, 'null sorts last in desc');
+    }
+    assert.equal(compareSortValues(n, n, 'number', 'asc'), 0);
+  }), {numRuns: 300});
+
+  fc.assert(fc.property(numValue, numValue, fc.constantFrom('asc', 'desc'), (a, b, dir) => {
+    // === treats -0 and 0 as equal; strictEqual (Object.is) would not.
+    assert.ok(Math.sign(compareSortValues(a, b, 'number', dir)) === -Math.sign(compareSortValues(b, a, 'number', dir)));
+    assert.ok(compareSortValues(a, b, 'number', 'desc') === -compareSortValues(a, b, 'number', 'asc'));
+  }), {numRuns: 300});
+
+  fc.assert(fc.property(numValue, numValue, numValue, (a, b, c) => {
+    const le = (x, y) => compareSortValues(x, y, 'number', 'asc') <= 0;
+    if (le(a, b) && le(b, c)) assert.ok(le(a, c), 'numeric order is transitive');
+  }), {numRuns: 300});
+
+  const textNonNull = fc.string({minLength: 1, maxLength: 6})
+    .map(s => s.trim())
+    .filter(s => s !== '' && s !== '—' && s !== '–' && s !== '--');
+  fc.assert(fc.property(textNonNull, textNonNull, (a, b) => {
+    assert.ok(Math.sign(compareSortValues(a, b, 'text', 'asc')) === -Math.sign(compareSortValues(b, a, 'text', 'asc')));
+  }), {numRuns: 200});
+
+  // fc.date() can emit Invalid Date in fast-check 4.x (~0.3% of draws, even with
+  // min/max); map integers to ISO strings so the generator is total.
+  const isoDate = fc.integer({min: Date.UTC(2000, 0, 1), max: Date.UTC(2030, 0, 1)})
+    .map(ms => new Date(ms).toISOString());
+  fc.assert(fc.property(isoDate, (iso) => {
+    const other = new Date(Date.parse(iso) + 86400000).toISOString();
+    assert.equal(compareSortValues(iso, iso, 'date', 'asc'), 0);
+    assert.ok(compareSortValues(iso, other, 'date', 'asc') < 0, 'date compares as epoch');
+  }), {numRuns: 100});
+  // Counterexample found by property testing (2026-12-07, seed -361955475):
+  // Invalid Date must sink like any nullish value — Date.parse("Invalid Date")
+  // is NaN → comparable() null, and the null path precedes direction negation.
+  const invalid = new Date(NaN);
+  for (const dir of ['asc', 'desc']) {
+    assert.ok(compareSortValues(invalid, 5, 'date', dir) > 0, 'Invalid Date sorts last');
+    assert.ok(compareSortValues(5, invalid, 'date', dir) < 0);
+    assert.equal(compareSortValues(invalid, invalid, 'date', dir), 0);
+    assert.ok(compareSortValues('Invalid Date', 5, 'date', dir) > 0, 'unparseable string sorts last');
+  }
+});
+
+test('nextTableSort: three-click cycle, first-direction defaults, column switch', () => {
+  const column = fc.record({
+    key: fc.array(fc.constantFrom('a', 'b', 'c'), {minLength: 1, maxLength: 2}).map(parts => parts.join('')),
+    type: fc.constantFrom('text', 'number', 'date'),
+    first: fc.option(fc.constantFrom('asc', 'desc'), {nil: undefined}),
+  });
+  fc.assert(fc.property(column, (col) => {
+    const first = col.first || (col.type === 'text' ? 'asc' : 'desc');
+    let state = {key: '', direction: ''};
+    const seen = [state];
+    for (let i = 0; i < 3; i += 1) {
+      state = nextTableSort(state, col);
+      seen.push(state);
+    }
+    assert.deepEqual(seen[3], {key: '', direction: ''}, 'three clicks return to default order');
+    for (const s of seen) assert.ok(['asc', 'desc', ''].includes(s.direction));
+    assert.equal(seen[1].direction, first);
+    assert.equal(seen[2].direction, first === 'asc' ? 'desc' : 'asc');
+    const other = nextTableSort({key: 'zzz', direction: 'desc'}, col);
+    assert.deepEqual(other, {key: col.key, direction: first}, 'switching columns restarts the cycle');
+  }), {numRuns: 200});
 });
