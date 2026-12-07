@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: FireWatch 吹哨人
-description: 桌面 Web 研究工作台与经典 Flutter 客户端的视觉身份——瓷白画布、海军蓝墨色、单一琥珀信号，A 股红涨绿跌口径。token 值以 workbench/src/theme.css 与 frontend/lib/main.dart 为真源。
+description: 桌面 Web 研究工作台与经典 Flutter 客户端的视觉身份——瓷白画布、海军蓝墨色、单一琥珀信号，A 股红涨绿跌口径。token 值以 apps/web/src/theme.css 与 apps/flutter/lib/main.dart 为真源。
 colors:
   primary: "#0062c7"
   primary-hover: "#004fa6"
@@ -193,11 +193,11 @@ components:
 
 ## Overview
 
-FireWatch 吹哨人是一个桌面 Web 研究工作台（附经典 Flutter 客户端）：安静 research desk，供个人投资者做行情研究——瓷白画布、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[标志母版](workbench/public/assets/brand/firewatcher.svg) · [组合字标](workbench/public/assets/brand/firewatcher-lockup.svg)
+FireWatch 吹哨人是一个桌面 Web 研究工作台（附经典 Flutter 客户端）：安静 research desk，供个人投资者做行情研究——瓷白画布、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[标志母版](apps/web/public/assets/brand/firewatcher.svg) · [组合字标](apps/web/public/assets/brand/firewatcher-lockup.svg)
 
 设计意图是「研究台，不是交易大厅」：行情、表格与正文用实色底面，悬浮工具栏用轻透材质；密度服务扫读，首屏先说清标的、状态与下一步，再谈装饰。通用设计原则（层级、动效、组件用法、验收纪律）承自 XA 项目——迁移的是原则，不是它的页面布局、颜色或俱乐部业务规则。
 
-开工先打开一个最接近的真实页面：Web 查 [主题变量](workbench/src/theme.css)、[布局变量](workbench/src/layout.css) 与目标页面实现；Flutter 查 [应用入口与主题](frontend/lib/main.dart) 及同类组件。截图辅助定位，不能代替当前运行结果。
+开工先打开一个最接近的真实页面：Web 查 [主题变量](apps/web/src/theme.css)、[布局变量](apps/web/src/layout.css) 与目标页面实现；Flutter 查 [应用入口与主题](apps/flutter/lib/main.dart) 及同类组件。截图辅助定位，不能代替当前运行结果。
 
 ## Colors
 

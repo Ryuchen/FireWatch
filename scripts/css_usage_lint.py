@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Lint workbench CSS for selectors nothing references at runtime.
+"""Lint the web workbench CSS for selectors nothing references at runtime.
 
 Extracts classes, ids, @keyframes names, custom properties and attribute
-selectors from workbench/src/*.css and checks each against the runtime
-corpus (workbench/index.html + workbench/src/*.js). Usage tiers:
+selectors from apps/web/src/*.css and checks each against the runtime
+corpus (apps/web/index.html + apps/web/src/*.js). Usage tiers:
 
   dead        0 boundary hits in the runtime corpus and no dynamic-usage
               signal — the selector matches nothing ever rendered
@@ -26,7 +26,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1] / "workbench"
+ROOT = Path(__file__).resolve().parents[1] / "apps" / "web"
 CSS_FILES = sorted((ROOT / "src").glob("*.css"))
 HTML = (ROOT / "index.html").read_text(encoding="utf-8")
 JS = "\n".join(p.read_text(encoding="utf-8") for p in sorted((ROOT / "src").glob("*.js")))

@@ -1,2 +1,0 @@
--r requirements.txt
-hypothesis==6.170.32
