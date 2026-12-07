@@ -84,7 +84,8 @@ class AgentTests(unittest.TestCase):
             self.assertIn(skill["id"], [item["id"] for item in client.get("/api/catalog").json()["skills"]])
             config = client.get("/api/agent/prompt").json()
             config["prompt"]["evolve"]["follow_up"] = "保存后使用的验证标准。"
-            self.assertEqual(client.put("/api/agent/prompt", json={"revision": config["revision"], "prompt": config["prompt"]}).status_code, 200)
+            resp = client.put("/api/agent/prompt", json={"revision": config["revision"], "prompt": config["prompt"]})
+            self.assertEqual(resp.status_code, 200)
             ask = {"type": "ask", "locale": "zh", "message": "比较 002815"}
             with client.websocket_connect("/ws/chat") as socket:
                 socket.send_json({**ask, "skill": skill["id"]})

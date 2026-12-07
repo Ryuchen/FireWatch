@@ -20,7 +20,8 @@ from firewatch_hkex import hkex_announcements
 from firewatch_indices import HKEX_INDEXES, constituent_source, constituents
 from firewatch_pool import POOL_KINDS, eastmoney_pool
 from firewatch_regional import REGIONAL_MARKETS, regional_quote, regional_source
-from firewatch_sources import DAILY_URL, HK_INDEXES, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone, market_for, normalize, now, tencent_code
+from firewatch_sources import (DAILY_URL, HK_INDEXES, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone,
+                               market_for, normalize, now, tencent_code)
 
 router = APIRouter(prefix="/api/market")
 LINE_URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query"

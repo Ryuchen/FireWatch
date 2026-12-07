@@ -21,7 +21,8 @@ class AnalyticsTests(TestCase):
         self.assertIsNone(analyze_intraday(a,"2026-11-28T08:00")['consensus'])
         b=[]
         for j,row in enumerate(a):
-            r=row.copy();r['time']=(datetime.fromisoformat(row['time'])-timedelta(days=7)).isoformat()
+            r=row.copy()
+            r['time']=(datetime.fromisoformat(row['time'])-timedelta(days=7)).isoformat()
             r.update({k:v-8 for k,v in row.items() if k in ('open','high','low','close')})
             b.append(r)
         z=analyze_intraday(b+a,"2026-11-28T08:00")
@@ -98,7 +99,8 @@ class AnalyticsTests(TestCase):
         self.assertEqual(daily_breakout(a[:4],3)['latest']['relative_volume'],2)
 
     def test_cumulative_flows_and_lunch(self):
-        keys=lambda t,p:dict(time='2026-11-27T'+t,super_large=p,large=-p/2,medium=0,small=-p/2)
+        def keys(t,p):
+            return dict(time='2026-11-27T'+t,super_large=p,large=-p/2,medium=0,small=-p/2)
         a=[keys('09:15',1000),keys('09:45',8),keys('11:30',20),keys('13:15',26),keys('14:00',23),
            keys('15:00',10),keys('15:05',-999)]
         x=aggregate_flows(a,'2026-11-27T15:30')['intervals']

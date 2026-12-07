@@ -129,7 +129,8 @@ def bibliography(rows, zh=True):
 
 
 @router.get("/api/research-index")
-async def report_index(request: Request, response: Response, q: str = Query("", max_length=200), institution: str = Query("", max_length=120),
+async def report_index(request: Request, response: Response, q: str = Query("", max_length=200),
+                       institution: str = Query("", max_length=120),
                        limit: int = Query(15, ge=1, le=50), offset: int = Query(0, ge=0)):
     response.headers["Access-Control-Allow-Origin"] = "*"
     return await request.app.state.report_index.search(q, institution, limit, offset)

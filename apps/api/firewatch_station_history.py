@@ -188,7 +188,8 @@ class StationHistory:
         return {"id": report_id, **json.loads(row["report"])} if row else None
 
     def _insert_report(self, client, account, report):
-        return self.db.execute("INSERT INTO station_reports(client,account,kind,session_day,origin,created_at,report) VALUES(?,?,?,?,?,?,?)",
+        return self.db.execute("INSERT INTO station_reports(client,account,kind,session_day,origin,created_at,report) "
+                               "VALUES(?,?,?,?,?,?,?)",
                                (client, account, report["kind"], report["session_day"], report["origin"], report["generated_at"],
                                 json.dumps(report, ensure_ascii=False))).lastrowid
 

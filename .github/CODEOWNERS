@@ -1,0 +1,5 @@
+# Single-maintainer repo: everything routes to the owner.
+# Add per-app lines when collaborators join, e.g.:
+#   /apps/api/     @someone
+#   /apps/flutter/ @someone-else
+* @Ryuchen

@@ -189,7 +189,8 @@ def parse_tencent(raw, wanted):
                 continue
             currency = market_currency(symbol)
             quoted_currency = fields[75] if market_for(symbol) == "HK" and len(fields) > 75 else currency
-            details = {name: field_number(fields, index) for name, index in (("open", 5), ("high", 33), ("low", 34))} if regional else quote_details(fields, symbol)
+            details = ({name: field_number(fields, index) for name, index in (("open", 5), ("high", 33), ("low", 34))}
+                       if regional else quote_details(fields, symbol))
             out[symbol] = {
                 "symbol": symbol, "name": fields[1] or symbol,
                 "price": price, "previous_close": previous,

@@ -233,7 +233,9 @@ class WarehouseSync:
     WINDOW_DAYS = 640
     PAGE_DAYS = 700
     PAGE_PAUSE = 0.6  # dated paging is cheap, but a cold backfill must not hammer the primary feed
-    EMPTY_GAP_ROUNDS = 12  # a window every channel answered empty for is retried this many rounds later; 12 rounds ≈ 48 min leaves a long quiet window so the Tencent WAF can clear between retry bursts
+    # A window every channel answered empty for is retried this many rounds later;
+    # 12 rounds ≈ 48 min leaves a long quiet window so the Tencent WAF can clear between retry bursts.
+    EMPTY_GAP_ROUNDS = 12
 
     def __init__(self, research, store, symbols, years=3, cadence=240):
         self.research = research

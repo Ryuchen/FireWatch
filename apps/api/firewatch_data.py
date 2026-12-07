@@ -7,7 +7,7 @@ records the provider that produced it so the workbench can show provenance and d
 
 import asyncio
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from math import isfinite
 import os
 import re
@@ -18,7 +18,7 @@ import httpx
 from firewatch_baostock import baostock_bars
 from firewatch_breaker import CircuitOpenError, breaker_for
 from firewatch_regional import REGIONAL_MARKETS
-from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes, tencent_code
+from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes
 
 SINA_QUOTE = "https://hq.sinajs.cn/list="
 SINA_REFERER = "https://finance.sina.com.cn/"

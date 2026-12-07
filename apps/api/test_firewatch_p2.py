@@ -1,7 +1,6 @@
 """P2 capabilities: numeric fundamentals, US disclosures, limit pools, and the trading calendar."""
 
 import asyncio
-import json
 import tempfile
 import unittest
 from datetime import date, datetime
@@ -17,8 +16,8 @@ from firewatch_edgar import edgar_filings, parse_cik, parse_filings, parse_searc
 from firewatch_financial_series import (eastmoney_series, financial_series, parse_guide_line,
                                         parse_series, report_period, sina_series)
 from firewatch_market import MarketResearch, calendar_route, fundamentals_route, pool_route
-from firewatch_pool import eastmoney_pool, parse_pool
-from firewatch_sources import CN, now
+from firewatch_pool import parse_pool
+from firewatch_sources import CN
 from firewatch_warehouse import WarehouseStore
 
 CUTOFF = datetime(2026, 12, 2, 12, 0, tzinfo=CN)
@@ -286,7 +285,8 @@ class SinaSeriesTests(unittest.TestCase):
 class EdgarTests(unittest.TestCase):
     LISTING = """<tr><td nowrap="nowrap">10-K</td>
       <td><a href="/Archives/edgar/data/320193/000032019326000026/0000320193-26-000026-index.htm">Documents</a></td>
-      <td class="small">Annual report [Section 13 and 15(d], not all 15(d] items in exhibit] Acc-no: 0000320193-26-000026 (34 Act)  Size: 10 MB</td>
+      <td class="small">Annual report [Section 13 and 15(d], not all 15(d] items in exhibit]
+      Acc-no: 0000320193-26-000026 (34 Act)  Size: 10 MB</td>
       <td>2026-11-03</td><td>0320193-26-000026</td></tr>
       <tr><td nowrap="nowrap">8-K</td>
       <td><a href="/Archives/edgar/data/320193/000032019326000011/0000320193-26-000011-index.htm">Documents</a></td>

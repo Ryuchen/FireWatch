@@ -253,9 +253,11 @@ def _followup_lines(ev, question, *, depth="standard"):
         window = ev.get("board_window")
         streak = ev.get("limit_streak") or {}
         if window:
-            lines.append(f"涨停收盘 · 已核验 {len(window['boards'])} 板 / 覆盖 {len(window['dates']) - len(window['missing'])}/{len(window['dates'])} 日"
+            streak_boards = streak.get('verified_consecutive_boards')
+            lines.append(f"涨停收盘 · 已核验 {len(window['boards'])} 板"
+                         f" / 覆盖 {len(window['dates']) - len(window['missing'])}/{len(window['dates'])} 日"
                          f" · 窗口内已核验最长 {window['longest'] if window['longest'] is not None else '未知'} 板"
-                         f" · 连续后缀 {streak.get('verified_consecutive_boards') if streak.get('verified_consecutive_boards') is not None else '未知'} 板")
+                         f" · 连续后缀 {streak_boards if streak_boards is not None else '未知'} 板")
             lines.append("核验日期 · " + ("、".join(window["boards"]) or "无")
                          + " · 无涨跌幅限制 " + str(len(window["no_limit"])) + " 日")
             if not window["calendar"]:
@@ -298,7 +300,8 @@ def _followup_lines(ev, question, *, depth="standard"):
                          f" · 已退出 {len(study['episodes'])} / 未结束 {opened} / 缺口截尾 {len(study['censored']) - opened}")
             for event in study["episodes"][-3:]:
                 lines.append(f"  {event['start'][:16]} → {event['end'][:16]} · {event['bars']} 根 / 覆盖 {event['sessions']} 日"
-                             f" · 收盘变化 {_percent(event['close_return'])} / 最大有利 {_percent(event['mfe'])} / 最大不利 {_percent(event['mae'])}")
+                             f" · 收盘变化 {_percent(event['close_return'])} / 最大有利 {_percent(event['mfe'])}"
+                             f" / 最大不利 {_percent(event['mae'])}")
     if depth == "deep" or re.search(r"回测|复盘|历史|跨年|龙头|breakout history", question, re.I):
         stats = (ev.get("breakout") or {}).get("historical_summary") or {}
         if stats.get("count"):

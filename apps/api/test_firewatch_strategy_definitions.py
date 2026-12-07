@@ -4,7 +4,7 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
-from firewatch_portfolio import PortfolioRuns, backtest_input, compare, freeze_history, router, symbols_for
+from firewatch_portfolio import PortfolioRuns, backtest_input, compare, freeze_history, symbols_for
 from firewatch_strategy_definitions import strategy_spec
 from test_firewatch_portfolio import CALENDAR, FIRST, NOW, SYMBOLS, bar, sample
 

@@ -32,7 +32,7 @@ from firewatch_data import fetch_quotes_chain, stamp_quote_quality
 from firewatch_feed import FeedBus, prefer
 from firewatch_skill_library import SkillLibrary
 from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
-from firewatch_sources import INDEX_SYMBOLS, DataSources, fetch_quotes, market_for, normalize, present, tencent_code
+from firewatch_sources import INDEX_SYMBOLS, DataSources, market_for, normalize, present, tencent_code
 from firewatch_station import router as station_router, run_station
 from firewatch_station_history import StationHistory, TradingCalendar
 from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router

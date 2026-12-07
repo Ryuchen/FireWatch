@@ -5,10 +5,8 @@ a feed condition, not an error.  Field names are read from several spellings bec
 has changed them before.
 """
 
-from datetime import datetime
 
 from firewatch_data import call, number
-from firewatch_sources import CN, normalize
 
 POOL_URLS = {"zt": "https://push2ex.eastmoney.com/getTopicZTPool", "dt": "https://push2ex.eastmoney.com/getTopicDTPool"}
 POOL_UT = "7eea3edcaed734bea9cbfc24409ed989"

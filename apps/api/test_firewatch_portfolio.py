@@ -230,7 +230,8 @@ class PortfolioTests(unittest.TestCase):
             backtest_input(body, CALENDAR, datetime(2026, 11, 24, 16, tzinfo=CN))
 
     def test_api_persists_and_verifies_a_frozen_run_under_its_owner(self):
-        with closing(sqlite3.connect(":memory:", check_same_thread=False)) as db, patch("firewatch_portfolio.datetime", wraps=datetime) as clock:
+        with (closing(sqlite3.connect(":memory:", check_same_thread=False)) as db,
+              patch("firewatch_portfolio.datetime", wraps=datetime) as clock):
             clock.now.return_value = datetime(2026, 11, 24, 16, tzinfo=CN)
             db.row_factory = sqlite3.Row
             app = FastAPI()

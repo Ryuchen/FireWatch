@@ -99,7 +99,8 @@ class StrategyDefinitions:
             (client, account))]
 
     def get(self, client, account, ref):
-        if not isinstance(ref, dict) or set(ref) != {"id", "revision"} or type(ref["revision"]) is not int or not 1 <= ref["revision"] <= 2**31:
+        if (not isinstance(ref, dict) or set(ref) != {"id", "revision"}
+                or type(ref["revision"]) is not int or not 1 <= ref["revision"] <= 2**31):
             raise ValueError("请选择已保存的策略版本")
         row = self.db.execute("SELECT document FROM strategy_definitions WHERE client=? AND account=? AND id=? AND revision=?",
                               (client, account, definition_id(ref["id"]), ref["revision"])).fetchone()

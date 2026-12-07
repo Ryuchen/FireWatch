@@ -1136,7 +1136,8 @@ class PaperStrategyTests(unittest.TestCase):
         self.assertFalse(asyncio.run(run_due_plan(self.app.state, self.now.return_value)))
         status = self.strategies.job_data(self.strategies.job(strategy), self.now.return_value)
         self.assertEqual((status["status"], status["partial_plan"]), ("expired", True))
-        with patch("firewatch_paper_strategy.fetch_quotes", new=AsyncMock(return_value={SYMBOLS[0]: self.quote(SYMBOLS[0], previous=10.05)})):
+        with patch("firewatch_paper_strategy.fetch_quotes",
+                   new=AsyncMock(return_value={SYMBOLS[0]: self.quote(SYMBOLS[0], previous=10.05)})):
             done = self.ok(self.post(f"/{strategy}/plans/{partial['id']}/execute", {"revision": partial["revision"]}))
         self.assertEqual([(r["side"], r["state"]) for r in done["outcome"]], [("sell", "filled")])
         self.assertIsNone(self.strategies.job(strategy))
@@ -1168,7 +1169,8 @@ class PaperStrategyTests(unittest.TestCase):
         self.paper.fill(self.owner, self.account, {"request_id": str(uuid4()), "symbol": SYMBOLS[0],
                         "side": "sell", "quantity": 100, "price": "10.2"}, None)
         self.at(13, 9, 31)
-        with patch("firewatch_paper_strategy.fetch_quotes", new=AsyncMock(return_value={SYMBOLS[0]: self.quote(SYMBOLS[0], previous=10.05)})):
+        with patch("firewatch_paper_strategy.fetch_quotes",
+                   new=AsyncMock(return_value={SYMBOLS[0]: self.quote(SYMBOLS[0], previous=10.05)})):
             outcome = self.ok(self.post(f"/{strategy}/plans/{exit_plan['id']}/execute"))["outcome"][0]
         self.assertEqual(outcome["state"], "blocked")
         self.assertIn("其他成交", outcome["blocked_reason"])
@@ -1192,7 +1194,8 @@ class PaperStrategyTests(unittest.TestCase):
             self.strategies.execute(strategy, plan["id"], quotes, self.now.return_value)
         self.assertFalse(self.paper.snapshot(self.owner, self.account)["fills"])
         self.assertIsNone(self.strategies.plan(strategy_id, plan["id"])["outcome"])
-        with patch("firewatch_paper_orders.record_receipts", side_effect=RuntimeError("journal interrupted")), self.assertRaises(RuntimeError):
+        with (patch("firewatch_paper_orders.record_receipts", side_effect=RuntimeError("journal interrupted")),
+              self.assertRaises(RuntimeError)):
             self.strategies.execute(strategy, plan["id"], quotes, self.now.return_value)
         self.assertFalse(self.paper.snapshot(self.owner, self.account)["fills"])
         self.assertEqual([r["state"] for r in self.orders(strategy_id)["items"]], ["pending", "pending"])

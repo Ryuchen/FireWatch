@@ -123,7 +123,8 @@ class PaperTradingTests(unittest.TestCase):
         for price in ('10', '2', '2', '100', '2'):
             orders.append(self.post('/fills', self.trade(quantity=1, price=price, fee='0'))['fills'][0])
         first = self.sorted_page('/fills', order='price', direction='asc')
-        ids = lambda page: [row['id'] for row in page['fills']]
+        def ids(page):
+            return [row['id'] for row in page['fills']]
         self.assertEqual(ids(first), [orders[4]['id'], orders[2]['id']])
         fresh = self.post('/fills', self.trade(quantity=1, price='1', fee='0'))['fills'][0]
         second = self.sorted_page('/fills', order='price', direction='asc', through=first['through'], offset=first['next'])

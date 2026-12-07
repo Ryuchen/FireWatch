@@ -140,7 +140,8 @@ def closed_rows(result, symbol, cutoff, *, completed=True):
         values = {key: (fields.get(key) or [])[index] for key in ("open", "high", "low", "close", "volume")}
         if not all(isinstance(value, (float, int)) and math.isfinite(value) for value in values.values()):
             continue
-        if values["volume"] >= 0 and 0 < values["low"] <= min(values["open"], values["close"]) <= max(values["open"], values["close"]) <= values["high"]:
+        if (values["volume"] >= 0
+                and 0 < values["low"] <= min(values["open"], values["close"]) <= max(values["open"], values["close"]) <= values["high"]):
             rows.append({"date": day.isoformat(), **values})
     return sorted(rows, key=lambda row: row["date"])
 

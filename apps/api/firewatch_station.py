@@ -2,7 +2,7 @@
 
 import asyncio
 from collections import defaultdict
-from datetime import date, time
+from datetime import date
 from decimal import Decimal
 import json
 import logging

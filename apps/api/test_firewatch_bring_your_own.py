@@ -18,7 +18,9 @@ class BringYourOwnTests(unittest.TestCase):
             prompt["role"]["identity"] = "用用户的研究方法核查证据。"
             self.assertEqual(client.put("/api/model-settings", json={"provider": "custom", "base_url": "https://example.invalid/v1",
                                                                    "model": "fixture", "api_key": secret}).status_code, 200)
-            saved = client.put("/api/agent/prompt", json={"revision": initial["revision"], "name": "我的研究 Agent", "prompt": prompt}).json()
+            resp = client.put("/api/agent/prompt",
+                              json={"revision": initial["revision"], "name": "我的研究 Agent", "prompt": prompt})
+            saved = resp.json()
             self.assertEqual(saved["name"], "我的研究 Agent")
             for path in ("/api/agent/Agent.json", "/api/agent/Agent.md"):
                 artifact = client.get(path)

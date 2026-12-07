@@ -141,7 +141,8 @@ class AgentSettings:
 
     def save(self, payload):
         revision = payload.get("revision")
-        if payload.keys() not in ({"revision", "prompt"}, {"revision", "prompt", "name"}) or type(revision) is not int or not 0 <= revision < 2 ** 63 - 1:
+        if (payload.keys() not in ({"revision", "prompt"}, {"revision", "prompt", "name"})
+                or type(revision) is not int or not 0 <= revision < 2 ** 63 - 1):
             raise AgentValidation("配置版本无效，请重新加载编辑器。")
         prompt = validate_prompt(payload["prompt"])
         name = agent_name(payload["name"]) if "name" in payload else self.saved()[2]

@@ -523,7 +523,8 @@ class CatalogStore:
             exact = catalog_symbol(query) if query else ""
         except ValueError:
             exact = ""
-        args = {"market": market, "board": board, "q": query, "exact": exact, "tag": tag, "concept": concept, "limit": limit, "offset": offset}
+        args = {"market": market, "board": board, "q": query, "exact": exact, "tag": tag,
+                "concept": concept, "limit": limit, "offset": offset}
         predicate = """(:market='' OR s.market=:market)
             AND (:board='' OR EXISTS(SELECT 1 FROM catalog_members m JOIN catalog_boards b ON m.board=b.id
                 WHERE m.symbol=s.symbol AND m.board=:board AND b.active=1 AND b.kind='gn'))
@@ -763,7 +764,8 @@ async def universe_concept_members(request: Request, board: str, limit: int = Qu
 
 @router.get("/securities")
 async def universe_securities(request: Request, market: str = "", board: str = Query("", max_length=80),
-                              concept: str = Query("", max_length=80), tag: str = Query("", max_length=48), q: str = Query("", max_length=80),
+                              concept: str = Query("", max_length=80), tag: str = Query("", max_length=48),
+                              q: str = Query("", max_length=80),
                               offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60),
                               sort: Literal["", "name", "code", "market", "profile"] = "", direction: Literal["asc", "desc"] = "asc"):
     return request.app.state.catalog_sync.store.securities(

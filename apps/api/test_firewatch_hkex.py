@@ -1,7 +1,7 @@
 """HKEXnews disclosures and index constituent lists."""
 import asyncio
 import json
-from datetime import datetime, timezone
+from datetime import datetime
 from types import SimpleNamespace
 from unittest import TestCase
 from zoneinfo import ZoneInfo
@@ -143,7 +143,8 @@ class ConstituentsTests(TestCase):
             return await constituents(client, index, CUTOFF)
 
     def test_an_index_the_official_page_has_no_list_for_is_not_invented(self):
-        handler = lambda request: httpx.Response(200, json={"code": "200", "data": {"weightList": None}})
+        def handler(request):
+            return httpx.Response(200, json={"code": "200", "data": {"weightList": None}})
         self.assertEqual(asyncio.run(self.run_constituents(handler, "sh000001")), None)
 
     def test_sina_board_rows_are_normalised_without_weights(self):

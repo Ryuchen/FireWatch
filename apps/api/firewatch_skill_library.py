@@ -157,7 +157,9 @@ class SkillLibrary:
 
     def set_enabled(self, skill_id, enabled):
         with self.db:
-            if not self.db.execute("UPDATE scoped_community_skills SET enabled=? WHERE owner=? AND id=?", (enabled, self.owner, skill_id)).rowcount:
+            cursor = self.db.execute("UPDATE scoped_community_skills SET enabled=? WHERE owner=? AND id=?",
+                                     (enabled, self.owner, skill_id))
+            if not cursor.rowcount:
                 raise HTTPException(404, "技能不存在。")
             return self.get(skill_id).entry(detail=True)
 

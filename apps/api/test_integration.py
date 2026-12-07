@@ -21,7 +21,8 @@ class IntegrationTests(unittest.TestCase):
 
     def test_chat_requires_a_configured_model(self):
         async def fake(self, client, symbols, sources):
-            return [{"symbol": s, "quote": {"name": "崇达技术", "price":16.79, "as_of":"2026-11-27", "source":"tencent","stale":True}} for s in symbols]
+            return [{"symbol": s, "quote": {"name": "崇达技术", "price":16.79, "as_of":"2026-11-27", "source":"tencent",
+                                            "stale":True}} for s in symbols]
         with patch.dict(os.environ,{"OPENAI_API_KEY":""}), patch("firewatch_chat.Research.evidence",fake):
             with TestClient(app) as c, c.websocket_connect("/ws/chat") as ws:
                 ws.send_json({"type":"ask","id":"x","message":"分析崇达 002815","symbols":["sz002815"],"locale":"zh"})

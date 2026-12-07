@@ -242,7 +242,8 @@ def backtest_input(body, calendar, now, catalog=None, *, definition=None):
         source = "本地仓库 · 腾讯财经前复权和不复权日线"
         records = None
 
-    if definition and "require_complete_ranking" in body and body["require_complete_ranking"] is not definition["spec"]["require_complete_ranking"]:
+    if (definition and "require_complete_ranking" in body
+            and body["require_complete_ranking"] is not definition["spec"]["require_complete_ranking"]):
         raise ValueError("排名口径须与选择的策略版本一致")
     complete_ranking = definition["spec"]["require_complete_ranking"] if definition else body.get("require_complete_ranking", False)
     if type(complete_ranking) is not bool:

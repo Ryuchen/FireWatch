@@ -101,15 +101,20 @@ def scope(message, selected, symbol_cn, locale="en", preferred_sector=None, foll
 def shortlist(evidence):
     """Only compare the latest common session; no estimate when evidence is missing."""
     days = {ev.get("daily_date") for ev in evidence if ev.get("daily_date")}
-    if not days: return []
+    if not days:
+        return []
     latest_day = max(days)
     ranks=[]
     for ev in evidence:
-        if ev.get("daily_date") != latest_day: continue
+        if ev.get("daily_date") != latest_day:
+            continue
         b=(ev.get("breakout") or {}).get("latest") or {}
         mm=(ev.get("intraday") or {}).get("intervals",{})
-        if not b or b.get("relative_volume") is None: continue
-        count=sum(v.get("strict_multihead") is True and str((v.get("last_bar") or {}).get("time","")).startswith(latest_day) for v in mm.values())
+        if not b or b.get("relative_volume") is None:
+            continue
+        count=sum(v.get("strict_multihead") is True
+                  and str((v.get("last_bar") or {}).get("time","")).startswith(latest_day)
+                  for v in mm.values())
         excess=(ev.get("excess_return_vs_399107") or {}).get("5")
         ranks.append((bool(b.get("volume_confirmed")),bool(b.get("close_breakout")),count,excess,float(b["relative_volume"]),ev["symbol"]))
     return sorted(ranks,key=lambda x:(x[0],x[1],x[2], x[3] if x[3] is not None else float("-inf"),x[4]),reverse=True)
