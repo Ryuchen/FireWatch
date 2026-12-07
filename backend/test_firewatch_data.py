@@ -12,7 +12,8 @@ from firewatch_data import (ALL_MARKETS, BAR_CHANNELS, CHAIN, GATES, INTRADAY_CH
                             QUOTE_CHANNELS, RateGate, YAHOO_UA, call, chain_for, classify,
                             eastmoney_bars, eastmoney_intraday, eastmoney_quotes, fetch_quotes_chain,
                             parse_em_bars, parse_em_quotes, parse_sina, parse_sina_bars, parse_yahoo_bars,
-                            sina_bars, sina_code, yahoo_bars, yahoo_minutes, yahoo_quotes, yahoo_symbol)
+                            sina_bars, sina_code, stamp_quote_quality, yahoo_bars, yahoo_minutes,
+                            yahoo_quotes, yahoo_symbol)
 from firewatch_breaker import reset_breakers
 from firewatch_market import MarketResearch
 from firewatch_sources import CN
@@ -430,3 +431,51 @@ class CoverageMatrixTests(unittest.TestCase):
         chained = {provider for chain in CHAIN.values() for provider in chain}
         self.assertEqual(set(PROVIDERS) - chained, set(),
                          "registered providers never chained: " + str(set(PROVIDERS) - chained))
+
+
+class QualityMetadataTests(unittest.TestCase):
+    """dsa-style quote quality pair: additive keys stamped at the single store entrance."""
+
+    def complete(self, source="tencent", symbol="sh600519", **overrides):
+        row = {"source": source, "symbol": symbol, "price": 10.0, "previous_close": 9.5,
+               "open": 9.6, "high": 10.2, "low": 9.5, "volume": 1000,
+               "as_of": "2026-12-07T07:00:00+00:00"}
+        row.update(overrides)
+        return row
+
+    def test_complete_row_from_an_undeclared_delay_source_is_live(self):
+        row = stamp_quote_quality(self.complete(), "sh600519")
+        self.assertEqual(row["data_quality"], "live")
+        self.assertEqual(row["missing_fields"], [])
+
+    def test_declared_delay_outranks_missing_fields(self):
+        row = self.complete(source="yahoo", symbol="AAPL")
+        row.pop("high")
+        stamp_quote_quality(row, "AAPL")   # Yahoo declares a 15-second lag for US quotes
+        self.assertEqual(row["data_quality"], "delayed")
+        self.assertEqual(row["missing_fields"], ["high"])
+
+    def test_missing_fields_follow_canonical_order(self):
+        row = self.complete()
+        for name in ("open", "high", "low"):
+            row.pop(name)
+        stamp_quote_quality(row, "sh600519")
+        self.assertEqual(row["data_quality"], "partial")
+        self.assertEqual(row["missing_fields"], ["open", "high", "low"])
+
+    def test_remember_stamps_every_row_entering_the_store(self):
+        from server import Market
+        market = Market(client=None)
+        market.remember("sh600519", self.complete())
+        stored = market.quotes["sh600519"]
+        self.assertEqual(stored["data_quality"], "live")
+        self.assertEqual(stored["missing_fields"], [])
+
+    def test_prefer_rejected_rows_are_neither_stored_nor_stamped(self):
+        from server import Market
+        market = Market(client=None)
+        market.remember("sh600519", self.complete())
+        older = self.complete(price=9.0, as_of="2026-12-07T06:00:00+00:00")
+        market.remember("sh600519", older)
+        self.assertNotIn("data_quality", older)
+        self.assertEqual(market.quotes["sh600519"]["price"], 10.0)

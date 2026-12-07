@@ -28,7 +28,7 @@ from firewatch_regional import REGIONAL_MARKETS
 from firewatch_screening import (
     DATASET_MAX_BYTES, SCREENING_ID, dataset_records, screening_report, screening_snapshot, stock_dataset,
 )
-from firewatch_data import fetch_quotes_chain
+from firewatch_data import fetch_quotes_chain, stamp_quote_quality
 from firewatch_feed import FeedBus, prefer
 from firewatch_skill_library import SkillLibrary
 from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
@@ -58,6 +58,7 @@ class Market:
         prior = self.quotes.get(symbol)
         if prior and not prefer(prior, quote):
             return
+        stamp_quote_quality(quote, symbol)
         self.quotes[symbol] = quote
         recent = self.quote_history.setdefault(symbol, {})
         recent[quote["as_of"]] = quote

@@ -654,6 +654,23 @@ def feed_delay(provider, market="CN", capability="quote"):
     return item.delay_seconds if item else 0
 
 
+QUALITY_FIELDS = ("price", "previous_close", "open", "high", "low", "volume")
+
+
+def stamp_quote_quality(quote, symbol):
+    """The dsa-style quality pair, additive: what the row is missing and how fresh its source declares itself.
+
+    ``Market.remember`` stamps every row entering the store — worker chain, regional snapshots and
+    the bus's ``r_`` ticks — so the workbench always sees the same shape. ``delayed`` outranks
+    ``partial``: a declared lag is a property of the source, missing fields a property of the row.
+    """
+    missing = [name for name in QUALITY_FIELDS if quote.get(name) is None]
+    delay = feed_delay(quote.get("source", ""), market_for(symbol))
+    quote["missing_fields"] = missing
+    quote["data_quality"] = "delayed" if delay > 0 else ("partial" if missing else "live")
+    return quote
+
+
 async def fetch_quotes_chain(client, symbols, report=None):
     """Quotes with provider fallback: the primary channel first, then alternates, merged by freshness.
 
