@@ -87,10 +87,10 @@ Baseline: `172466a` (develop, 2026-12-08). Method: AST import graph (Tarjan SCC 
 
 ## 2. Dependency Graph
 
-- **Zero import cycles** (Tarjan SCC over all 80 modules, verified 2026-12-08). This is a baseline property — guard it in CI (G009).
+- **Zero import cycles** — CI-enforced by `scripts/dependency_guard.py` (G009, batch 002). The guard walks function-level imports too; the earlier top-level-only Tarjan view missed lazy imports. It found two real cycles — `accounts → tracking → chat → accounts` and `models → accounts` — broken by moving `body_for` / `LOCAL_ORIGIN` / `LOCAL_HOST` into `firewatch_http` and promoting chat/models' lazy `research_preferences` imports to module level.
 - Fan-in hubs (foundation): sources 44 · data 16 · breaker 13 · server 13 (tests) · tracking 12 · station_history 11 · accounts 9 · chat 9 · paper 9 · universe 8 · plan 8 · market 8 · warehouse 8 · regional 7 · portfolio 7.
 - Fan-out hubs (orchestrators): server 24 · chat 15 · market 11 · paper_strategy 10 · portfolio 9.
-- Direction: wiring (server) → domains → foundation. Foundation stays low fan-out (sources 0 deps, breaker 0, data 4). Tests import domains + server; hermetic via MockTransport / `_silent_baostock` stubs.
+- Direction: wiring (server) → domains → foundation. **Tier-0 foundation** (guard-enforced purity): `firewatch_sources`, `firewatch_breaker`, `firewatch_config`, `firewatch_http` — internal imports stay inside the tier. Foundation stays low fan-out (sources 0 deps, breaker 0, data 4). Tests import domains + server; hermetic via MockTransport / `_silent_baostock` stubs.
 - Frontend orchestration: web `main.js` imports 32 modules; flutter `main.dart` is a single-file orchestrator.
 
 ## 3. State Ownership Map
@@ -116,7 +116,7 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 
 | ID | Finding | Evidence | Disposition |
 |---|---|---|---|
-| D-httpx | 7 production `httpx.AsyncClient(...)` construction sites — no canonical factory; per-site header/proxy/timeout choices | server.py:132,133 · skill_library.py:40 · models.py:175 · research_index.py:61 · chat.py:399 | G003 |
+| D-httpx | ~~7 production `httpx.AsyncClient(...)` construction sites~~ → **0**: canonical factory `firewatch_http.http_client()` / `research_client()`; server market+research, chat, skill_library, models, research-index all migrated | G003 — done (batch 002) |
 | D-retry | Ad-hoc attempt/retry loops in 7 modules coexisting with the breaker module | station_history(10 hits), chat(4), catalog(3), data(3), station(3), baostock(2), warehouse(1) | G004 |
 | D-godfile | Orchestrator concentration vs deep-module goal | main.js 2176 LOC · main.dart 1978 LOC | G006/G007 |
 | D-paper | fill/order/position/strategy concepts span 8 `paper*`/`strategy*` modules | paper, paper_controls, paper_liquidity, paper_orders, paper_strategy, strategy_definitions, strategy_performance, strategy_risk | G008 audit first — boundaries may be clean |
@@ -138,8 +138,8 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 | V1 | `firewatch_chat.py` + `server.py` lack module docstrings (42/44 have them) | Fix — G001 (batch 001) |
 | V2 | `firewatch_research_index.py:22` bare `APIRouter()`; prefixes declared per-route inline instead of on the router | Fix — G002 (batch 001, identical URLs) |
 | V3 | Ad-hoc retries coexist with breaker; no canonical retry policy | G004 |
-| V4 | Scattered httpx client construction | G003 |
+| V4 | Scattered httpx client construction | **done** — batch 002: `firewatch_http` factory (G003) |
 | V5 | God files main.js / main.dart | G006/G007 |
-| V6 | Env reads scattered (server 7, breaker 2, models 2, chat 1) + dynamic `FIREWATCH_PRIORITY_*` + `FIREWATCH_PORT`/`FIREWATCH_URL` (dev.sh/flutter side) | G005 config SSOT; `.env.example` already documents all |
+| V6 | Env reads scattered (server 7, breaker 2, models 2, chat 1) + dynamic `FIREWATCH_PRIORITY_*` | **done** — batch 002: `firewatch_config` SSOT with call-time readers (G005); `FIREWATCH_PORT`/`FIREWATCH_URL` stay dev.sh/flutter-side by design |
 | V7 | catalog module owns `/api/universe` routes (module↔prefix naming mismatch) | Documented; rename = breaking → Q1 |
-| ✓ | Zero cycles · 42/44 docstrings · SHA-pinned actions · hermetic tests · token drift guard · ruff clean | Baseline — guard with G009 |
+| ✓ | Zero cycles (CI-guarded) · 46/46 docstrings (CI-guarded) · SHA-pinned actions · hermetic tests · token drift guard · ruff clean · dependency guard in CI | G009 done (batch 002) |
