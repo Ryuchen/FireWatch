@@ -1,9 +1,9 @@
 """The local bar warehouse: coverage, gaps, factors and offline degradation."""
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from types import SimpleNamespace
 import unittest
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import httpx
 
@@ -11,7 +11,7 @@ from firewatch_breaker import CircuitOpenError, reset_breakers
 from firewatch_market import MarketResearch
 from firewatch_sources import CN
 from firewatch_station_history import TradingCalendar
-from firewatch_warehouse import WarehouseStore, WarehouseSync
+from firewatch_warehouse import WarehouseStore, WarehouseSync, last_completed_session
 
 START = date(2026, 11, 20)
 
@@ -142,6 +142,57 @@ class WarehouseSyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(health.get("tencent", {}).get("last_error"), "ValueError")
         self.assertNotIn("eastmoney", health)
         self.assertNotIn("yahoo", health)
+
+    def test_last_completed_session_skips_weekends_and_open_sessions(self):
+        closing = time(15, 0)
+        self.assertEqual(last_completed_session(datetime(2026, 12, 7, 9, 13, tzinfo=CN), closing),
+                         date(2026, 12, 4))
+        self.assertEqual(last_completed_session(datetime(2026, 12, 7, 15, 30, tzinfo=CN), closing),
+                         date(2026, 12, 7))
+        self.assertEqual(last_completed_session(datetime(2026, 12, 5, 20, 0, tzinfo=CN), closing),
+                         date(2026, 12, 4))
+        self.assertEqual(last_completed_session(datetime(2026, 12, 9, 10, 0, tzinfo=CN), closing),
+                         date(2026, 12, 8))
+
+    async def test_a_current_warehouse_skips_the_latest_window_round_trip(self):
+        # Frozen at Monday 2026-12-07 09:13 Beijing time, before the close: the newest completed
+        # session is Friday 2026-12-04 and the warehouse already holds it, so only the historical
+        # gap window may be fetched — the newest-window round-trip is skipped.
+        class FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 7, 9, 13, tzinfo=tz or CN)
+
+        store = WarehouseStore(":memory:")
+        self.addCleanup(store.close)
+        for basis in ("raw", "qfq"):
+            store.upsert("sh600519", basis, bars([date(2026, 12, 4)]), "tencent")
+        research = SimpleNamespace(warehouse_page=AsyncMock(return_value=([], "raw")),
+                                   warehouse_alt=AsyncMock(return_value=([], None, "test")))
+        sync = WarehouseSync(research, store, lambda: {"sh600519"})
+        with patch("firewatch_warehouse.datetime", FrozenDatetime):
+            await sync.refresh("sh600519")
+        ends = [call.args[3] for call in research.warehouse_page.call_args_list]
+        self.assertEqual(len(ends), 2)
+        self.assertTrue(all(end < date(2026, 12, 4) for end in ends))
+
+    async def test_a_behind_warehouse_still_fetches_the_latest_window(self):
+        class FrozenDatetime(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime(2026, 12, 7, 9, 13, tzinfo=tz or CN)
+
+        store = WarehouseStore(":memory:")
+        self.addCleanup(store.close)
+        for basis in ("raw", "qfq"):
+            store.upsert("sh600519", basis, bars([START]), "tencent")
+        research = SimpleNamespace(warehouse_page=AsyncMock(return_value=([], "raw")),
+                                   warehouse_alt=AsyncMock(return_value=([], None, "test")))
+        sync = WarehouseSync(research, store, lambda: {"sh600519"})
+        with patch("firewatch_warehouse.datetime", FrozenDatetime):
+            await sync.refresh("sh600519")
+        ends = [call.args[3] for call in research.warehouse_page.call_args_list]
+        self.assertIn(date(2026, 12, 7), ends)
 
     async def test_backfill_pages_backwards_until_the_feed_runs_out(self):
         asked = []

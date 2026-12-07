@@ -217,6 +217,16 @@ class WarehouseStore:
                 "health": health, "agreements": self.agreements()}
 
 
+def last_completed_session(now, closing):
+    """The newest weekday whose session has closed — the latest date a finished bar can carry."""
+    day = now.date()
+    if now.time() < closing or day.weekday() >= 5:
+        day -= timedelta(days=1)
+        while day.weekday() >= 5:
+            day -= timedelta(days=1)
+    return day
+
+
 class WarehouseSync:
     """Backfills three years of day bars, then tops up the newest window each cycle."""
 
@@ -245,14 +255,19 @@ class WarehouseSync:
         now = datetime.now(zone)
         today = now.date()
         oldest = today - timedelta(days=365 * self.years)
-        unfinished = now.time() < closing_time(symbol)
+        closing = closing_time(symbol)
+        unfinished = now.time() < closing
+        expected = last_completed_session(now, closing)
         for basis in ("raw", "qfq"):
             if unfinished:
                 # A bar written by an earlier cycle for the still-open session is not a closing price.
                 self.store.prune(symbol, basis, today)
             coverage = self.store.coverage(symbol, basis)
             if coverage and coverage["last"]:
-                await self.fetch_window(symbol, basis, coverage["last"], today)
+                # A finished session never changes; skip the round-trip until a newer one exists,
+                # so nights and weekends stop hammering the primary feed into a WAF block.
+                if str(coverage["last"])[:10] < str(expected):
+                    await self.fetch_window(symbol, basis, coverage["last"], today)
             else:
                 await self.backfill(symbol, basis, oldest, today)
             gaps = self.store.gaps(symbol, basis, oldest, today)
