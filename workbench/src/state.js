@@ -1,4 +1,4 @@
-export const defaultSources = Object.freeze({provider: 'tencent', quotes: true, daily: true, intraday: true, interval: 1});
+const defaultSources = Object.freeze({provider: 'tencent', quotes: true, daily: true, intraday: true, interval: 1});
 export const sectorNames = Object.freeze({PCB: 'PCB', '封测': '半导体封测', '昇腾': '昇腾生态', '家装': '家装建材'});
 export const watchlistLimit = 80;
 export function watchSectorLabels(stocks) {
@@ -141,7 +141,7 @@ export function resolveScope(value, account, thread, catalog) {
   return {symbols: account.stocks.map((stock) => stock.symbol)};
 }
 
-export function quoteDate(quote) {
+function quoteDate(quote) {
   if (!quote?.as_of) return null;
   const stamp = new Date(quote.as_of);
   if (Number.isNaN(stamp.valueOf())) return null;

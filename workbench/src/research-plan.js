@@ -1,6 +1,6 @@
 export const screeningId = 'firewatcher-stock-screening';
 export const defaultPlan = Object.freeze({depth: 'standard', criteria: Object.freeze({})});
-export const depthLabels = Object.freeze({light: '轻量', standard: '标准', deep: '深度'});
+const depthLabels = Object.freeze({light: '轻量', standard: '标准', deep: '深度'});
 export const matchLabels = Object.freeze({pass: '满足条件', fail: '不符条件', unknown: '待验证'});
 const criteriaFields = ['breakout', 'min_rvol', 'min_excess_5', 'min_bullish'];
 

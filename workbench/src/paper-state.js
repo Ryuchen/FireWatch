@@ -5,7 +5,7 @@ export const currencies = Object.freeze({CNY: '人民币', HKD: '港币', USD: '
 // The wallet sits one layer above the brokerage account: money enters the
 // wallet from outside, then moves between wallet and account, and only then
 // into positions. These labels mirror the backend's `wallet_transfers.route`.
-export const walletRoutes = Object.freeze({
+const walletRoutes = Object.freeze({
   topup: '外部注资',
   withdraw: '提现到外部',
   to_account: '钱包 → 证券账户',

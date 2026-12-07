@@ -4,7 +4,7 @@ const sectorAliases = new Map(Object.entries(sectorNames).flatMap(([id, name]) =
 const separators = /[\n,，、;；]+/;
 export const archiveLimit = 50;
 
-export function archiveSector(value) {
+function archiveSector(value) {
   const clean = value.trim().replace(/^['"“”]+|['"“”]+$/g, '').trim();
   return clean.length <= 32 ? sectorAliases.get(clean.toLowerCase()) ?? clean : '';
 }

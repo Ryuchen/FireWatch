@@ -8,13 +8,13 @@ const $ = (id) => document.getElementById(id);
 const calendarMarkets = ['CN', 'HK', 'US'];
 const requestTimeout = 12000;
 
-export const providerNames = Object.freeze({
+const providerNames = Object.freeze({
   tencent: '腾讯财经', sina: '新浪', eastmoney: '东方财富', yahoo: 'Yahoo Finance',
   edgar: 'SEC EDGAR', cninfo: '巨潮资讯', warehouse: '本机仓库',
   hkex: '披露易 HKEXnews', csindex: '中证指数', nasdaq: 'Nasdaq',
 });
 
-export const feedStates = Object.freeze({
+const feedStates = Object.freeze({
   agree: '一致', diverge: '不一致', single_channel: '只有单通道', unavailable: '备源不可用',
 });
 
