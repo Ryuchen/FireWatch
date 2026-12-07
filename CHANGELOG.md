@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `firewatch_config` — single source of truth for environment reads: typed call-time readers, defaults, and docs for every `FIREWATCH_*` / `OPENAI_*` variable.
 - `firewatch_http` — canonical outbound HTTP client factory (`http_client` / `research_client`), shared local-origin/host patterns (`LOCAL_ORIGIN` / `LOCAL_HOST`), and a bounded JSON body reader (`body_for`) with per-endpoint labels.
 - Dependency guard (`scripts/dependency_guard.py`): AST checks for import cycles (including function-level imports), tier-0 foundation purity, module docstrings, and no test imports in production — wired into the backend CI job.
+- `firewatch_strategy_risk.budget_fit_lots` — canonical largest-affordable-lot loop (budget with a fee callback); the portfolio backtest and paper-strategy execution buy-sizing loops now share one implementation.
 
 ### Changed
 
@@ -25,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - All environment reads go through `firewatch_config` (server, breaker, models, chat, data provider priorities); no module reads `os.getenv` directly anymore.
 - All production HTTP clients are built through `firewatch_http`; direct `httpx.AsyncClient(...)` construction is gone. The report-index bundle client now honors `FIREWATCH_RESEARCH_PROXY` and no longer reads system proxy env vars (converged with the other research-side clients).
 - Local-origin/host regex patterns consolidated from 5 copies to 2 constants; `body_for` requires an explicit feature label, so 415/413/422 errors on account and paper endpoints now name the right operation instead of 跟踪设置.
+- Execution-expiry unified: `paper_strategy.expired` now delegates to `paper_orders.deadline` — one rule, one owner; strategy simulation and account controls agree by construction.
 
 ### Fixed
 

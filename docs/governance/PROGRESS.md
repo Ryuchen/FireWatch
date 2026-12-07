@@ -34,11 +34,18 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 3 (G009 + cycle break)**: `scripts/dependency_guard.py` (AST, function-level imports) + `test_dependency_guard.py` (9 tests); guard found 2 lazy-import cycles → broke the `accounts→tracking` edge by moving `body_for` / `LOCAL_ORIGIN` / `LOCAL_HOST` into `firewatch_http` (origin pattern 5 copies → 2 constants; `body_for` feature label now required — fixes mislabeled 跟踪设置 errors on accounts/paper endpoints); chat/models lazy imports promoted to module level; CI step + gate summary updated. Suite →470.
 - **Verify**: guard clean (46 production modules), ruff clean, 470 tests OK, actionlint.
 
+### Batch 003 — `feature/gov-003-web-state-boundary` (this MR)
+
+- **Scan**: paper-family audit (subagent, 8 modules / 2,393 LOC): ownership matrix per concept, 2 real duplicates (buy-sizing loop ×2 with drifted fee sources/messages; execution-expiry predicate ×2), 4 formally-similar-but-semantically-distinct pairs left unmerged (trade_fee vs fee; transfer vs wallet_transfer; opening_evidence vs trade_fields; ledger_sort vs order_page), no parallel state, no web-layer leaks; web state-module survey (5 modules, import directions, main.js 32-import contract).
+- **Commit 1 (G010)**: `apps/web/test/state-boundary.test.js` ×7 — export surfaces, import directions, cross-workspace leak guards, cycle-free DFS, main.js import contract, frozen constant tables, bare-node purity. Suite 81→88.
+- **Commit 2 (G008)**: `strategy_risk.budget_fit_lots` canonical sizing helper (fee callback) — portfolio + paper_strategy buy-sizing loops migrated (block messages and fee semantics stay per-call-site); `paper_strategy.expired` delegates to `journal.deadline`; `BudgetFitTests` ×3. Suite →473.
+- **Verify**: ruff clean, dependency guard clean (46 modules), backend 473 OK, web 88/88 + build.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
-| Every core business concept has an authoritative implementation | in progress — G003/G005 done (batch 002); G004/G008 pending |
+| Every core business concept has an authoritative implementation | in progress — G003/G005/G008 done (httpx/config/sizing/expiry canonical); G004 pending |
 | Every core module has clear responsibilities + public interface | in progress — G002/G006/G007/G011 |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
 | No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |
