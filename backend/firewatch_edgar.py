@@ -15,7 +15,6 @@ SEC_UA = "FireWatch research firewatch@example.com"
 EDGAR = "https://www.sec.gov"
 TICKER_MAP = EDGAR + "/files/company_tickers.json"
 BROWSE = EDGAR + "/cgi-bin/browse-edgar"
-EFTS = "https://efts.sec.gov/LATEST/search-index"
 PAGE_COUNTS = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
 
 
@@ -111,15 +110,3 @@ async def edgar_filings(client, symbol, cutoff, form=None, count=20):
                            "owner": "include", "count": page_count(count)},
                           headers={"User-Agent": SEC_UA})
     return parse_filings(response.text, cik, cutoff)
-
-
-async def edgar_search(client, symbol, query, cutoff, form=None, size=20):
-    """Full-text search inside filings.  EDGAR needs a query term; a cik alone is ignored."""
-    cik = await edgar_cik(client, symbol)
-    if not cik:
-        return []
-    response = await call(client, "edgar", EFTS,
-                          {"q": f'"{query}"' if query else '"annual report"', "cics": cik,
-                           **({"forms": form} if form else {}), "size": size},
-                          headers={"User-Agent": SEC_UA})
-    return parse_search(response.json(), cutoff, cik)
