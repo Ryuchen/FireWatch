@@ -17,6 +17,7 @@
     "vite": "8.4.0"
   },
   "devDependencies": {
-    "fast-check": "^4.11.0"
+    "fast-check": "^4.11.0",
+    "happy-dom": "^21.0.4"
   }
 }
