@@ -1,11 +1,34 @@
+import {mountMarketSegments} from './market-segments.js';
 import {inMarket, marketRows, selectedMarket} from './market-scope.js';
 import {displayTicker, marketFor, markets, normalizeTicker} from './state.js';
 import {runTime} from './research-state.js';
 import {replaceSelectOptions} from './select-control.js';
+import {marketStamp} from './market-state.js';
+import {compareSortValues, makeSortable, setSortHeaders, setSortValues} from './table-sort.js';
 
 const $ = (id) => document.getElementById(id);
 const profileKinds = {market: '市场分组', dy: '地域分组', hy: '一级行业', hy2: '二级行业'};
 const pageSize = 30;
+const securityColumns = [
+  {key: 'name', type: 'text', label: '证券'},
+  {key: 'code', type: 'text', label: '代码'},
+  {key: 'market', type: 'text', label: '市场 / 币种'},
+  {key: 'profile', type: 'text', label: '画像与概念首项'},
+  null,
+];
+const boardColumns = [
+  {key: 'name', type: 'text', label: '概念'},
+  {key: 'market', type: 'text', label: '市场'},
+  {key: 'count', type: 'number', label: '已同步成分股'},
+  null,
+];
+const portfolioColumns = [
+  ...securityColumns.slice(0, 3),
+  {key: 'price', type: 'number'},
+  {key: 'change', type: 'number'},
+  {key: 'quote_time', type: 'date'},
+  null,
+];
 
 async function request(path, {params, body, signal} = {}) {
   const response = await fetch('/api/universe/' + path + (params ? '?' + new URLSearchParams(params) : ''), {
@@ -17,19 +40,41 @@ async function request(path, {params, body, signal} = {}) {
   return result;
 }
 
-export function createMarketCatalog({account, el, option, button, persist, openStock, openPool, research, researchCatalog, changed, quotes, priceText, changeText, changeSign}) {
+export function createMarketCatalog({account, el, option, button, persist, openStock, openPool, research, researchCatalog, addBacktestGroup, changed, quotes, priceText, changeText, changeSign}) {
   const filters = $('universe-filters').elements;
   const catalog = $('universe-view'), portfolio = $('portfolio-view');
+  mountMarketSegments($('stocks-view').querySelector('.pool-controls .pool-tabs'));
+  mountMarketSegments(catalog.querySelector('.pool-tabs'));
   const selected = new Map(), quoteCells = new Map();
-  let active, owner, mode = 'securities', board, offset = 0, search, requestId = 0, refreshId = 0, statusRequest, detailId = 0, pending = false;
-  let lastCoverage, displayed, previousMarket;
+  const catalogHeader = $('universe-columns');
+  const portfolioBody = $('portfolio-rows'), portfolioHeader = portfolioBody.parentElement.tHead;
+  const portfolioOrder = {}, portfolioReorder = $('portfolio-reorder');
+  const refreshPortfolioSort = makeSortable(portfolioBody.parentElement, portfolioColumns, portfolioOrder);
+  let active, owner, mode = 'securities', board, query = '', offset = 0, search, requestId = 0, refreshId = 0, statusRequest, detailId = 0, pending = false;
+  let lastCoverage, displayed, previousMarket, headerMode, order = {};
   const researchButton = $('universe-research');
+  const backtestButton = $('universe-backtest');
+  let loadingBacktestGroup = false;
   researchButton.addEventListener('click', () => { if (displayed) researchCatalog(displayed); });
+  backtestButton.addEventListener('click', async () => {
+    if (!board || selectedMarket !== 'CN' || loadingBacktestGroup) return;
+    const from = {board: board.id, owner: account().id};
+    const stillHere = () => active === 'catalog' && selectedMarket === 'CN' && owner === from.owner && board?.id === from.board;
+    loadingBacktestGroup = backtestButton.disabled = true;
+    try {
+      const group = await request('boards/' + encodeURIComponent(from.board) + '/members');
+      if (stillHere()) addBacktestGroup(group);
+    } catch (error) {
+      if (stillHere()) $('universe-feedback').textContent = error.message;
+    } finally {
+      loadingBacktestGroup = backtestButton.disabled = false;
+    }
+  });
   const groups = () => account().portfolios ?? [];
   const current = () => groups().find((item) => item.id === selected.get(account().id)) ?? groups()[0];
 
   function stockLink(stock) {
-    return button(`${stock.name} · ${displayTicker(stock.symbol)}`, 'stock-graph-link', null, () => openStock(stock.symbol));
+    return button(stock.name, 'stock-graph-link', null, () => openStock(stock.symbol), `${stock.name} · ${displayTicker(stock.symbol)}`);
   }
 
   function cell(content, tag = 'td') {
@@ -80,16 +125,19 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     $('portfolio-research').disabled = !(group && marketRows(group.stocks).length);
     $('portfolio-delete').hidden = Boolean(group?.stocks.length);
     quoteCells.clear();
-    if (!group) return;
+    if (!group) {
+      portfolioReorder.hidden = true;
+      return;
+    }
     const rows = [];
     const counts = new Map();
     for (const stock of marketRows(group.stocks)) {
       const row = el('tr'), market = marketFor(stock.symbol);
+      row.dataset.symbol = stock.symbol;
       counts.set(market, (counts.get(market) ?? 0) + 1);
-      const quote = el('div', 'catalog-quote');
-      const value = el('strong', 'market-number'), change = el('span', 'market-number stock-change-badge');
-      const freshness = el('small', 'card-meta');
-      quote.append(value, change, freshness);
+      const value = el('span', 'market-number');
+      const change = el('span', 'market-number stock-change-badge');
+      const stamp = el('span', 'card-meta');
       const remove = button('移出', 'button', null, () => {
         const index = group.stocks.indexOf(stock);
         group.stocks.splice(index, 1);
@@ -100,26 +148,51 @@ export function createMarketCatalog({account, el, option, button, persist, openS
       const marketCell = cell(el('span', 'card-chip', markets[market][0]));
       const currency = el('small', 'card-meta');
       marketCell.append(currency);
-      row.append(cell(stockLink(stock), 'th'), marketCell, cell(quote), cell(remove));
-      quoteCells.set(stock.symbol, {value, change, freshness, currency, market});
+      row.append(cell(stockLink(stock), 'th'), cell(el('span', 'market-number', displayTicker(stock.symbol))),
+        marketCell, cell(value), cell(change), cell(stamp), cell(remove));
+      quoteCells.set(stock.symbol, {row, stock, value, change, stamp, currency, market});
       rows.push(row);
     }
-    $('portfolio-rows').replaceChildren(...rows);
+    portfolioBody.replaceChildren(...rows);
     $('portfolio-markets').textContent = Array.from(counts, ([market, count]) => markets[market][0] + ' ' + count + ' 只').join(' · ')
       || '组合暂无证券。可以输入代码或从市场目录挑选。';
-    updateQuotes();
+    updateQuotes(true);
   }
 
-  function updateQuotes() {
+  function updatePortfolioReorder() {
+    const index = portfolioColumns.findIndex(column => column && column.key === portfolioOrder.key);
+    const values = index < 0 ? [] : [...portfolioBody.rows].map(row => quoteCells.get(row.dataset.symbol)?.sortValues?.[index]);
+    const needsReorder = values.some((value, i) => i > 0
+      && compareSortValues(values[i - 1], value, portfolioColumns[index].type, portfolioOrder.direction) > 0);
+    portfolioReorder.hidden = !needsReorder && document.activeElement !== portfolioReorder;
+  }
+
+  portfolioHeader.addEventListener('click', event => {
+    if (event.target.closest('button[data-sort-key]')) updatePortfolioReorder();
+  });
+  portfolioReorder.addEventListener('click', () => {
+    refreshPortfolioSort();
+    portfolioHeader.querySelector('th[aria-sort] button')?.focus({preventScroll: true});
+    updatePortfolioReorder();
+  });
+  portfolioReorder.addEventListener('focusout', () => queueMicrotask(updatePortfolioReorder));
+
+  function updateQuotes(reorder = false) {
     if (active !== 'portfolio') return;
-    for (const [symbol, {value, change, freshness, currency, market}] of quoteCells) {
+    for (const [symbol, refs] of quoteCells) {
+      const {row, stock, value, change, stamp, currency, market} = refs;
       const data = quotes.get(symbol);
       value.textContent = priceText(data);
       change.textContent = changeText(data);
       change.dataset.sign = changeSign(data);
-      freshness.textContent = data?.stale ? '快照' : data ? '' : '暂无报价';
-      currency.textContent = data ? data.quote_currency ?? data.currency ?? markets[market][1] : '';
+      const time = marketStamp(data);
+      stamp.textContent = time ? time + (data.stale ? ' · 快照' : '') : data ? '时间未提供' : '暂无报价';
+      currency.textContent = data?.quote_currency ?? data?.currency ?? markets[market][1];
+      refs.sortValues = [stock.name, displayTicker(symbol), currency.textContent, data?.price, data?.change_pct, data?.as_of];
+      setSortValues(row, refs.sortValues);
     }
+    if (reorder) refreshPortfolioSort();
+    updatePortfolioReorder();
   }
 
   async function readStatus() {
@@ -156,11 +229,12 @@ export function createMarketCatalog({account, el, option, button, persist, openS
   function showBoard(item) {
     board = item;
     filters.market.value = item.market ?? '';
-    filters.q.value = '';
+    filters.q.value = query = '';
     showMode('securities', {keepBoard: true});
   }
 
   function showMode(next, {keepBoard = false} = {}) {
+    if (mode !== next) order = {};
     mode = next;
     if (!keepBoard) board = null;
     offset = 0;
@@ -173,24 +247,40 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     loadRows();
   }
 
+  function changeOrder(next) {
+    order = next;
+    offset = 0;
+    loadRows();
+  }
+
+  function updateCatalogHeaders() {
+    const columns = mode === 'boards' ? boardColumns : securityColumns;
+    if (headerMode !== mode) {
+      headerMode = mode;
+      catalogHeader.replaceChildren(...columns.map(column => {
+        const header = el('th', '', column?.label ?? '操作');
+        header.scope = 'col';
+        return header;
+      }));
+      $('universe-caption').textContent = mode === 'boards' ? '概念目录' : '证券目录';
+    }
+    setSortHeaders(catalogHeader, columns, order, changeOrder);
+  }
+
   async function loadRows() {
     displayed = null;
     researchButton.disabled = true;
     search?.abort();
     search = new AbortController();
-    const id = ++requestId, listingBoards = mode === 'boards', market = selectedMarket, q = filters.q.value.trim();
+    const id = ++requestId, listingBoards = mode === 'boards', market = selectedMarket, q = query;
     const params = {market, q, offset, limit: pageSize};
+    if (order.key) Object.assign(params, {sort: order.key, direction: order.direction});
     if (!listingBoards && board) params.board = board.id;
+    backtestButton.hidden = listingBoards || !board || market !== 'CN';
     const badge = $('universe-board-clear');
     badge.hidden = !board;
     badge.textContent = board ? '清除概念筛选 · ' + board.name : '';
-    const labels = listingBoards ? ['概念', '市场', '已同步成分股', '操作'] : ['证券', '市场 / 币种', '画像与概念', '操作'];
-    $('universe-caption').textContent = listingBoards ? '概念目录' : '证券目录';
-    $('universe-columns').replaceChildren(...labels.map((label) => {
-      const header = el('th', '', label);
-      header.scope = 'col';
-      return header;
-    }));
+    updateCatalogHeaders();
     $('universe-prev').disabled = $('universe-next').disabled = true;
     $('universe-lookup').hidden = true;
     $('universe-feedback').textContent = '正在读取目录…';
@@ -222,7 +312,8 @@ export function createMarketCatalog({account, el, option, button, persist, openS
             }
             features.append(concepts);
           }
-          row.append(cell(stockLink(item), 'th'), cell(markets[item.market][0] + ' · ' + item.currency),
+          row.append(cell(stockLink(item), 'th'), cell(el('span', 'market-number', displayTicker(item.symbol))),
+            cell(markets[item.market][0] + ' · ' + item.currency),
             cell(features), cell(add));
         }
         return row;
@@ -292,6 +383,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
 
   $('universe-filters').addEventListener('submit', (event) => {
     event.preventDefault();
+    query = filters.q.value.trim();
     offset = 0;
     loadRows();
   });
@@ -302,7 +394,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     loadRows();
   });
   document.querySelectorAll('[data-catalog-mode]').forEach((tab) => tab.addEventListener('click', () => {
-    filters.q.value = '';
+    filters.q.value = query = '';
     showMode(tab.dataset.catalogMode);
   }));
   $('universe-prev').addEventListener('click', () => { offset -= pageSize; loadRows(); });
@@ -322,7 +414,7 @@ export function createMarketCatalog({account, el, option, button, persist, openS
   });
   $('universe-lookup').addEventListener('click', async () => {
     try {
-      await request('lookup', {body: {symbol: filters.q.value.trim()}});
+      await request('lookup', {body: {symbol: query}});
       if (active === 'catalog') loadRows();
     } catch (error) {
       $('universe-feedback').textContent = error.message;
@@ -381,7 +473,10 @@ export function createMarketCatalog({account, el, option, button, persist, openS
     }
   });
   $('portfolio-browse').addEventListener('click', () => openPool('catalog'));
-  $('portfolio-research').addEventListener('click', () => { const group = current(); if (group) research({...group, stocks: marketRows(group.stocks)}); });
+  $('portfolio-research').addEventListener('click', () => {
+    const group = current();
+    if (group) research({...group, stocks: [...portfolioBody.rows].map(row => quoteCells.get(row.dataset.symbol).stock)});
+  });
   $('portfolio-delete').addEventListener('click', () => {
     const group = current(), owner = account(), prior = groups();
     if (!group || group.stocks.length) return;

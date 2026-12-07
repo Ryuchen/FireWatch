@@ -10,6 +10,9 @@ function label(time) {
   return time.length === 10 ? time : time.slice(0, 16).replace('T', ' ');
 }
 
+const hasVolume = row => Number.isFinite(row.volume) && row.volume >= 0;
+const seriesTime = time => time.length > 10 ? label(time).slice(5) : label(time);
+
 function prepare(canvas, ctx) {
   const width = canvas.clientWidth, height = canvas.clientHeight;
   if (!ctx || !width || !height) return null;
@@ -25,6 +28,10 @@ function prepare(canvas, ctx) {
 export function createMarketChart(canvas, range, readout, onWindow, onChanResearch) {
   const ctx = canvas.getContext('2d');
   const overview = $('detail-overview-canvas'), overviewCtx = overview.getContext('2d');
+  const volumeCanvas = $('detail-volume-canvas'), volumeCtx = volumeCanvas.getContext('2d');
+  const priceTip = $('detail-price-tip'), tipTime = priceTip.querySelector('time'), tipValue = priceTip.querySelector('strong');
+  const volumeSelection = $('detail-volume-selection'), volumeTime = $('detail-volume-time'), volumeValue = $('detail-volume-value');
+  const volumeStatus = $('detail-volume-status'), volumeAxis = $('detail-volume-axis'), volumeCoverage = $('detail-volume-coverage');
   const controls = $('detail-window-controls'), inspectControls = $('detail-chart-inspect');
   const navigator = $('detail-navigator'), brush = $('detail-brush');
   const preset = $('detail-window'), zoomIn = $('detail-zoom-in'), zoomOut = $('detail-zoom-out');
@@ -37,7 +44,7 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
   let overlays = [], lower = {lines: []}, chan, chartData, chanContext, layers = new Set(), barIndexes = new Map(), legendNodes = [];
   let view = latestWindow(0, 0), presetSize = Number(preset.value), dimensions, drag;
   let wheelDistance = 0, zoomDistance = 0;
-  let colors, accent;
+  let colors, accent, volumePeak = 0, volumeBeforePreview = null;
   const annotations = createChartAnnotations(canvas, draw);
 
   function readPalette() {
@@ -123,8 +130,8 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
     const size = prepare(canvas, ctx);
     if (!size || !rows.length) return;
     const {width, height} = size;
-    const volume = line || lowerSelect.value === 'vol';
-    const left = 12, right = width - 73, top = 13, bottom = height - (volume ? 113 : 158);
+    const study = !line && lowerSelect.value !== 'none';
+    const left = 12, right = width - 73, top = 13, bottom = height - (study ? 158 : 32);
     const paneTop = bottom + 25, paneBottom = height - 29;
     if (right <= left || bottom <= top) return;
     const step = (right - left) / rows.length;
@@ -139,7 +146,6 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
     const xAt = (time) => x(barIndexes.get(time) - view.start);
     dimensions = {left, right, top, bottom, min, max, step, rows,
       project: (time, price) => ({x: xAt(time), y: y(price)})};
-    const peak = Math.max(1, ...rows.map((row) => row.volume ?? 0));
     const candle = Math.min(12, Math.max(1, step * .63));
 
     ctx.font = font;
@@ -172,7 +178,17 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
       ctx.stroke();
     }
     ctx.lineWidth = 1.3;
-    if (line) trace(rows.map((row) => row.close), accent[0], y);
+    // Lucian UX/UI Prompt #096 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/
+    if (line) {
+      const values = rows.map(row => row.close);
+      trace(values, colors.text, y);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, top, x(selected) - left, bottom - top);
+      ctx.clip();
+      trace(values, accent[0], y);
+      ctx.restore();
+    }
     ctx.lineWidth = 1;
     rows.forEach((row, index) => {
       const prior = full[view.start + index - 1]?.close ?? reference ?? row.close;
@@ -181,20 +197,9 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
         ctx.beginPath(); ctx.moveTo(x(index), y(row.high)); ctx.lineTo(x(index), y(row.low)); ctx.stroke();
         ctx.fillRect(x(index) - candle / 2, Math.min(y(row.open), y(row.close)), candle, Math.max(1, Math.abs(y(row.open) - y(row.close))));
       }
-      if (volume && row.volume > 0) {
-        const barHeight = (paneBottom - paneTop) * row.volume / peak;
-        ctx.globalAlpha = .62;
-        ctx.fillRect(x(index) - candle / 2, paneBottom - barHeight, candle, barHeight);
-        ctx.globalAlpha = 1;
-      }
     });
     overlays.forEach(({values}, index) => trace(values, accent[index], y, view.start));
-    if (volume) {
-      ctx.strokeStyle = colors.grid;
-      stroke(left, paneBottom, right, paneBottom);
-      ctx.fillStyle = colors.text;
-      ctx.fillText(quantity(peak), right + 7, paneTop + 4);
-    } else drawStudyPane(left, right, paneTop, paneBottom, x, candle, trace);
+    if (study) drawStudyPane(left, right, paneTop, paneBottom, x, candle, trace);
     ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
     if (chan && layers.size) showChan(x, y);
     annotations.draw(ctx, xAt, y, dimensions, colors.annotation, colors.fill);
@@ -209,11 +214,72 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
     if (chosen && !annotations.active()) {
       ctx.setLineDash([3, 3]);
       ctx.strokeStyle = colors.text;
-      stroke(x(selected), top, x(selected), paneBottom);
+      stroke(x(selected), top, x(selected), study ? paneBottom : bottom);
       ctx.setLineDash([]);
       ctx.fillStyle = accent[0];
       ctx.beginPath(); ctx.arc(x(selected), y(chosen.close), 3, 0, Math.PI * 2); ctx.fill();
     }
+  }
+
+  function drawVolume() {
+    const size = prepare(volumeCanvas, volumeCtx);
+    if (!size || !rows.length) return;
+    const {width, height} = size;
+    const left = 5, right = width - 5, top = 8, bottom = height - 8;
+    const step = (right - left) / rows.length;
+    const barWidth = Math.min(7, step * .7);
+    volumeCtx.strokeStyle = colors.grid;
+    for (const y of [top, (top + bottom) / 2, bottom]) {
+      volumeCtx.beginPath();
+      volumeCtx.moveTo(left, y);
+      volumeCtx.lineTo(right, y);
+      volumeCtx.stroke();
+    }
+    const selectedX = left + (selected + .5) * step;
+    volumeCtx.fillStyle = colors.fill;
+    volumeCtx.fillRect(selectedX - step / 2, top, Math.max(step, 2), bottom - top);
+    rows.forEach((row, i) => {
+      if (!hasVolume(row) || !volumePeak) return;
+      const height = row.volume / volumePeak * (bottom - top);
+      volumeCtx.fillStyle = colors.annotation;
+      volumeCtx.globalAlpha = i === selected ? 1 : .45;
+      volumeCtx.fillRect(left + (i + .5) * step - barWidth / 2, bottom - height, barWidth, height);
+    });
+    volumeCtx.globalAlpha = 1;
+    volumeCtx.strokeStyle = colors.annotation;
+    volumeCtx.beginPath();
+    volumeCtx.moveTo(selectedX, top);
+    volumeCtx.lineTo(selectedX, bottom);
+    volumeCtx.stroke();
+  }
+
+  function updateVolumeWindow() {
+    const known = rows.filter(hasVolume);
+    volumePeak = Math.max(0, ...known.map(row => row.volume));
+    volumeCanvas.hidden = volumeAxis.hidden = !known.length;
+    volumeSelection.hidden = !rows.length;
+    volumeStatus.hidden = Boolean(known.length);
+    volumeStatus.textContent = rows.length ? '当前窗口未提供成交量。' : '暂无所选周期的成交量。';
+    volumeCoverage.textContent = known.length && known.length < rows.length ? `有量数据 ${known.length}/${rows.length}` : '';
+    if (!rows.length) return;
+    $('detail-volume-start').textContent = seriesTime(rows[0].time);
+    $('detail-volume-end').textContent = rows.length > 1 ? seriesTime(rows.at(-1).time) : '';
+  }
+
+  // Lucian UX/UI Prompt #159 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/
+  function showPriceTip() {
+    const row = rows[selected];
+    if (!row || !dimensions || annotations.active()) {
+      priceTip.hidden = true;
+      return;
+    }
+    tipTime.dateTime = row.time;
+    tipTime.textContent = label(row.time);
+    tipValue.textContent = price(row.close);
+    priceTip.hidden = false;
+    const width = priceTip.offsetWidth;
+    const x = dimensions.left + (selected + .5) * dimensions.step;
+    priceTip.style.left = Math.max(6, Math.min(canvas.clientWidth - width - 6, x - width / 2)) + 'px';
   }
 
   function inspect(index) {
@@ -221,15 +287,21 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
     selected = Math.min(rows.length - 1, Math.max(0, index));
     const row = rows[selected];
     range.value = selected;
-    range.setAttribute('aria-valuetext', `${label(row.time)}，价格 ${price(row.close)}`);
+    const volume = hasVolume(row) ? quantity(row.volume) + (chartData.volumeUnit ? ' ' + chartData.volumeUnit : '') : '暂无数据';
+    range.setAttribute('aria-valuetext', `${label(row.time)}，价格 ${price(row.close)}，成交量 ${volume}`);
+    volumeTime.dateTime = row.time;
+    volumeTime.textContent = seriesTime(row.time);
+    volumeValue.textContent = volume;
+    volumeValue.classList.toggle('market-placeholder', !hasVolume(row));
     const delta = line && reference ? (row.close / reference - 1) * 100 : null;
     const summary = [label(row.time), line ? '价格 ' + price(row.close) :
       `开 ${price(row.open)} · 高 ${price(row.high)} · 低 ${price(row.low)} · 收 ${price(row.close)}`];
     if (delta !== null) summary.push(percent(delta));
-    summary.push('量 ' + quantity(row.volume));
     readout.textContent = summary.join('　');
     for (const {item, study, format} of legendNodes) item.textContent = study.label + ' ' + format(study.values[view.start + selected]);
     draw();
+    drawVolume();
+    if (!priceTip.hidden) showPriceTip();
   }
 
   function summarizeChan() {
@@ -246,7 +318,7 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
     layers = new Set(chanControls.filter((control) => control.checked).map((control) => control.dataset.chanLayer));
     if (enabled && layers.size && !chan) chan = chanStructure(full);
     chanNotes.hidden = !enabled || !layers.size;
-    canvas.dataset.technical = String(enabled && lowerSelect.value !== 'vol');
+    canvas.dataset.technical = String(enabled && lowerSelect.value !== 'none');
     legendNodes = [];
     const add = (study, index, format, prefix = '') => {
       const item = document.createElement('li');
@@ -281,7 +353,7 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
 
   function refreshWindow(next, custom = true, selectLast = false) {
     if (!full.length) return;
-    if (custom && view.start === next.start && view.end === next.end) return;
+    if (custom && rows.length && view.start === next.start && view.end === next.end) return;
     const previous = view.start + selected;
     view = next;
     rows = full.slice(view.start, view.end);
@@ -304,6 +376,7 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
     $('detail-window-summary').textContent = label(rows[0].time) + ' — ' + label(rows.at(-1).time)
       + ' · ' + rows.length + (line ? ' 个分时点' : ' 根 K 线');
     summarizeChan();
+    updateVolumeWindow();
     inspect(selectLast ? rows.length - 1 : previous - view.start);
     onWindow(rows);
   }
@@ -344,8 +417,12 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
     } else if (event.pointerType !== 'touch') {
       const index = Math.max(0, Math.min(rows.length - 1, Math.floor((event.offsetX - dimensions.left) / dimensions.step)));
       if (index !== selected) inspect(index);
+      showPriceTip();
     }
   });
+  canvas.addEventListener('pointerleave', () => { if (document.activeElement !== canvas) priceTip.hidden = true; });
+  canvas.addEventListener('focus', showPriceTip);
+  canvas.addEventListener('blur', () => { priceTip.hidden = true; });
 
   navigator.addEventListener('pointerdown', (event) => {
     if (event.button !== 0 || !event.isPrimary || full.length <= 5) return;
@@ -438,17 +515,57 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
   $('detail-latest').addEventListener('click', latest);
   zoomIn.addEventListener('click', () => refreshWindow(zoomWindow(full.length, view, .8)));
   zoomOut.addEventListener('click', () => refreshWindow(zoomWindow(full.length, view, 1.25)));
-  range.addEventListener('input', () => inspect(Number(range.value)));
+  // Lucian UX/UI Prompt #095 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/
+  function volumeIndex(event) {
+    return Math.max(0, Math.min(rows.length - 1, Math.floor((event.offsetX - 5) * rows.length / (volumeCanvas.clientWidth - 10))));
+  }
+  volumeCanvas.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || !rows.length || volumeCanvas.clientWidth <= 10) return;
+    if (volumeBeforePreview === null) volumeBeforePreview = rows[selected].time;
+    const index = volumeIndex(event);
+    if (index !== selected) inspect(index);
+  });
+  volumeCanvas.addEventListener('pointerleave', () => {
+    if (volumeBeforePreview === null) return;
+    const index = barIndexes.get(volumeBeforePreview);
+    if (index !== undefined) inspect(index - view.start);
+    volumeBeforePreview = null;
+  });
+  volumeCanvas.addEventListener('click', event => {
+    if (volumeCanvas.clientWidth <= 10) return;
+    volumeBeforePreview = null;
+    inspect(volumeIndex(event));
+  });
+  range.addEventListener('input', () => {
+    volumeBeforePreview = null;
+    inspect(Number(range.value));
+  });
   for (const control of [mainStudy, lowerSelect, ...chanControls]) control.addEventListener('change', refreshStudies);
   chanResearch.addEventListener('click', () => { if (chanContext) onChanResearch(chanContext); });
+  for (const disclosure of [controls, studyControls]) {
+    disclosure.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || !disclosure.open) return;
+      event.preventDefault();
+      disclosure.open = false;
+      disclosure.querySelector('summary').focus();
+    });
+  }
   new ResizeObserver(draw).observe(canvas);
   new ResizeObserver(drawOverview).observe(overview);
+  new ResizeObserver(drawVolume).observe(volumeCanvas);
   readPalette();
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readPalette(); draw(); drawOverview(); });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readPalette(); draw(); drawOverview(); drawVolume(); });
   document.fonts.load(font, '0123456789.,-%:').then(draw, () => {});
 
   return {update(data) {
+    const keep = data?.keepWindow && rows.length && chartData?.symbol === data.symbol && chartData?.period === data.period;
+    const previous = keep && {size: rows.length, start: rows[0].time, point: rows[selected]?.time,
+      latest: view.end === full.length, follow: view.end === full.length && selected === rows.length - 1};
     chartData = data;
+    if (!keep) {
+      volumeBeforePreview = null;
+      priceTip.hidden = true;
+    }
     full = data?.rows ?? [];
     line = data?.period === 'line';
     reference = data?.previous_close;
@@ -457,18 +574,26 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
     chan = null;
     barIndexes = new Map(full.map(({time}, i) => [time, i]));
     selected = wheelDistance = zoomDistance = 0;
-    controls.hidden = inspectControls.hidden = !full.length;
+    canvas.hidden = controls.hidden = inspectControls.hidden = $('detail-chart-support').hidden = !full.length;
     studyControls.hidden = !full.length || line;
     annotations.reset(full.length ? data : undefined, barIndexes);
     refreshStudies();
     canvas.tabIndex = full.length ? 0 : -1;
     if (full.length) {
       $('detail-window-wrap').hidden = line;
-      latest();
+      if (previous) {
+        const anchored = latestWindow(full.length, previous.size);
+        const first = previous.latest ? anchored.start : barIndexes.get(previous.start) ?? view.start;
+        const next = panWindow(full.length, anchored, first - anchored.start);
+        selected = (barIndexes.get(previous.point) ?? next.end - 1) - view.start;
+        refreshWindow(next, preset.value === 'custom', previous.follow);
+      } else {
+        latest();
+      }
       drawOverview();
     } else {
       readout.textContent = '';
-      draw();
+      updateVolumeWindow();
     }
   }};
 }

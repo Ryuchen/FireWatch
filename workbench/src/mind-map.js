@@ -20,6 +20,26 @@ export function createMindMap({account, threads, reportFiles, catalog, persist, 
     $('mind-zoom-out').disabled = min;
     $('mind-zoom-in').disabled = max;
   });
+  // Lucian UX/UI Prompt #475 · MIT © 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/
+  const menu = $('mind-options-panel'), menuToggle = $('mind-options-toggle');
+  function placeOptions() {
+    const bounds = menuToggle.getBoundingClientRect();
+    const width = Math.min(244, window.innerWidth - 24);
+    const left = Math.max(12, Math.min(bounds.right - width, window.innerWidth - width - 12));
+    menu.style.setProperty('--mind-menu-x', left + 'px');
+    const below = window.innerHeight - bounds.bottom;
+    const above = bounds.top;
+    const opensAbove = below < 180 && above > below;
+    menu.style.setProperty('--mind-menu-top', opensAbove ? 'auto' : bounds.bottom + 5 + 'px');
+    menu.style.setProperty('--mind-menu-bottom', opensAbove ? window.innerHeight - bounds.top + 5 + 'px' : 'auto');
+    menu.style.setProperty('--mind-menu-height', Math.max(0, (opensAbove ? above : below) - 16) + 'px');
+  }
+  menu.addEventListener('beforetoggle', event => { if (event.newState === 'open') placeOptions(); });
+  menu.addEventListener('toggle', event => {
+    const listen = event.newState === 'open' ? 'addEventListener' : 'removeEventListener';
+    window[listen]('resize', placeOptions);
+    window[listen]('scroll', placeOptions, true);
+  });
   const reader = $('mind-reader');
   const dialog = $('mind-dialog');
   const form = $('mind-form');

@@ -1,5 +1,6 @@
 import MarkdownIt from 'markdown-it';
 import {safeReportLink} from './report-format.js';
+import {makeSortable, setSortValues} from './table-sort.js';
 
 export const markdown = new MarkdownIt({html: false, linkify: true});
 markdown.validateLink = (url) => Boolean(safeReportLink(url));
@@ -35,7 +36,62 @@ function slug(value) {
   return value.normalize('NFC').toLowerCase().trim().replace(/[^\p{L}\p{N}\p{M}_-]+/gu, '-').replace(/^-+|-+$/g, '') || 'section';
 }
 
-function addNavigation(target, prefix, {stripTitle, headerLevel, title}) {
+const emptyCell = /^(?:[-–—]+|N\/?A|缺失|暂无|未知|不适用)?$/i;
+const explicitAmount = /^([+-]?)([¥￥$€£]?)([+-]?)\s*((?:0|[1-9]\d*)(?:\.\d+)?|[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?)\s*(%|‰|CNY|RMB|USD|HKD|JPY|KRW|SGD|EUR|GBP|元|万元|亿元|万亿|万|亿|股|只|手|天|日|倍|点|百分点)?$/i;
+const explicitDate = /^(\d{4})([-/])(\d{2})\2(\d{2})(?:[T ]((?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d{1,3})?)?)(Z|[+-]\d{2}:\d{2})?)?$/i;
+
+function amountSortValue(text) {
+  const match = explicitAmount.exec(text);
+  if (!match) return null;
+  const [, sign, currency, trailingSign, digits, unit = ''] = match;
+  if ((sign && trailingSign) || (currency && unit)) return null;
+  const value = Number((sign || trailingSign) + digits.replaceAll(',', ''));
+  return Number.isFinite(value) ? {value, unit: (currency === '￥' ? '¥' : currency) + unit.toUpperCase()} : null;
+}
+
+function dateSortValue(text) {
+  const match = explicitDate.exec(text);
+  if (!match) return null;
+  const [, year, , month, day, time, zone] = match;
+  const date = `${year}-${month}-${day}`;
+  const midnight = new Date(`${date}T00:00:00Z`);
+  if (!Number.isFinite(midnight.valueOf()) || !midnight.toISOString().startsWith(date)) return null;
+  const value = Date.parse(`${date}T${time || '00:00'}${zone || 'Z'}`);
+  return Number.isFinite(value) ? {value, unit: zone ? 'zoned' : 'calendar'} : null;
+}
+
+export function inferMarkdownColumn(cells) {
+  const values = cells.map(cell => {
+    const text = cell.trim().replaceAll('−', '-');
+    return emptyCell.test(text) ? null : text;
+  });
+  const present = values.filter(value => value !== null);
+  if (new Set(present).size < 2) return null;
+  for (const [type, parse] of [['date', dateSortValue], ['number', amountSortValue]]) {
+    const parsed = values.map(value => value === null ? null : parse(value));
+    const known = parsed.filter(value => value !== null);
+    if (known.length !== present.length) continue;
+    // Keep an ambiguous column in source order. No currency/unit conversion or local time assumption.
+    if (!known.every(({unit}) => unit === known[0].unit)) return null;
+    return {type, values: parsed.map(item => item?.value ?? null)};
+  }
+  return {type: 'text', values};
+}
+
+function sortMarkdownTable(table, order) {
+  const headers = table.tHead?.rows;
+  const rows = [...(table.tBodies[0]?.rows ?? [])];
+  if (headers?.length !== 1 || table.tBodies.length !== 1 || rows.length < 2) return;
+  const columns = [...headers[0].cells];
+  if (rows.some(row => row.cells.length !== columns.length)) return;
+  const inferred = columns.map((cell, index) => cell.textContent.trim()
+    ? inferMarkdownColumn(rows.map(row => row.cells[index].textContent)) : null);
+  if (!inferred.some(Boolean)) return;
+  for (const [index, row] of rows.entries()) setSortValues(row, inferred.map(column => column?.values[index]));
+  makeSortable(table, inferred.map((column, index) => column && {key: String(index), type: column.type}), order);
+}
+
+function addNavigation(target, prefix, {stripTitle, headerLevel, title}, sortStates) {
   if (target.firstElementChild?.matches('h1') && (stripTitle || target.firstElementChild.textContent.trim() === title)) {
     target.firstElementChild.remove();
   }
@@ -83,6 +139,8 @@ function addNavigation(target, prefix, {stripTitle, headerLevel, title}) {
     for (const header of grid.querySelectorAll('thead th')) header.scope = 'col';
     grid.before(wrapper);
     wrapper.append(grid);
+    if (!sortStates[index]) sortStates[index] = {};
+    sortMarkdownTable(grid, sortStates[index]);
   }
   for (const item of target.querySelectorAll('li')) {
     const leading = [...item.childNodes].find((child) => child.nodeType !== 3 || child.textContent.trim());
@@ -103,7 +161,10 @@ function addNavigation(target, prefix, {stripTitle, headerLevel, title}) {
 }
 
 export async function renderMarkdown(target, source, {prefix, headerLevel = 3, title, stripTitle = false} = {}) {
-  const render = {};
+  const cache = renders.get(target)?.cache ?? new Map();
+  let document = cache.get(prefix);
+  if (!document || document.source !== source) cache.set(prefix, document = {source, sortStates: []});
+  const render = {cache};
   renders.set(target, render);
   const html = markdown.render(source);
   if (typeof target.setHTML === 'function') {
@@ -117,5 +178,5 @@ export async function renderMarkdown(target, source, {prefix, headerLevel = 3, t
       KEEP_CONTENT: false, RETURN_DOM_FRAGMENT: true,
     }));
   }
-  return addNavigation(target, prefix, {stripTitle, headerLevel, title});
+  return addNavigation(target, prefix, {stripTitle, headerLevel, title}, document.sortStates);
 }

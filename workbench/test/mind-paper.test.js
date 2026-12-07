@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {buildMindMap} from '../src/mind-state.js';
 import {mindPositions} from '../src/mind-layout.js';
-import {markedPortfolio, paperQuoteInput} from '../src/paper-state.js';
+import {accountPnl, markedPortfolio, paperFillEstimate, paperQuoteInput} from '../src/paper-state.js';
+
+test('previews virtual fills in cents, rounding gross before fees', () => {
+  assert.deepEqual(paperFillEstimate('18.81', '100', '5', 'buy', {}), {gross: 188100, fees: 500, net: 188600});
+  assert.deepEqual(paperFillEstimate('18.81', '100', '5', 'sell', {}), {gross: 188100, fees: 500, net: 187600});
+  assert.deepEqual(paperFillEstimate('1.0050', '1', '', 'buy', {}), {gross: 101, fees: 0, net: 101});
+  const broker = {buy_bps: 2.5, sell_bps: 10, minimum: 100};
+  assert.deepEqual(paperFillEstimate('18.81', '100', '', 'buy', broker), {gross: 188100, fees: 100, net: 188200});
+  assert.deepEqual(paperFillEstimate('18.81', '100', '', 'sell', broker), {gross: 188100, fees: 188, net: 187912});
+  assert.equal(paperFillEstimate('', '100', '0', 'buy', {}), null);
+});
 
 test('uses account-scoped original runs, preserves branches, and keeps the real follow-up parent', () => {
   const stock = 'sz002815';
@@ -136,4 +146,85 @@ test('reads historical text-only stock references and keeps nested manual notes 
   assert.ok(graph.nodes.has('stock:sz002815'));
   assert.deepEqual(graph.nodes.get('branch:b').symbols, ['sz002815']);
   assert.equal(graph.nodes.get('run:old').summary, '仍待量能确认。');
+});
+
+test('market-day P&L values pre-existing shares at the previous close and accounts for fees, exits and income', () => {
+  const wallet = {currency: 'CNY', cash: 900000, initial: 950000, net_contributions: 1000000, realized: -25250};
+  const holdings = [
+    {symbol: 'sh600018', currency: 'CNY', quantity: 70, basis: 70000},
+    {symbol: 'sz002815', currency: 'CNY', quantity: 5, basis: 5250},
+    {symbol: 'AAPL', currency: 'USD', quantity: 10, basis: 100000},
+  ];
+  const ledger = {day: '2026-12-03', income: 500, trades: [
+    {symbol: 'sh600018', shares: -30, cash: 44300},
+    {symbol: 'sz000001', shares: -10, cash: 21000},
+    {symbol: 'sz002815', shares: 5, cash: -5250},
+    {symbol: 'sz000158', shares: 0, cash: -300},
+  ]};
+  const quotes = new Map([
+    ['sh600018', {currency: 'CNY', price: 14.5, previous_close: 10, as_of: '2026-12-03T03:00:00Z'}],
+    ['sz000001', {currency: 'CNY', price: 19, previous_close: 20, as_of: '2026-12-03T02:45:00Z', stale: true}],
+    ['sz002815', {currency: 'CNY', price: 12, as_of: '2026-12-03T03:00:00Z'}],
+    ['AAPL', {currency: 'USD', price: 400, as_of: '2026-12-03T03:00:00Z'}],
+  ]);
+  const result = accountPnl(wallet, holdings, ledger, quotes, new Date('2026-12-03T03:01:00Z'));
+  assert.equal(result.positions, 2);
+  assert.equal(result.equity, 1007500);
+  assert.equal(result.unrealized, 32250);
+  assert.equal(result.total, 7500);
+  assert.equal(result.today, 47750);
+  assert.equal(result.todayQuote.as_of, '2026-12-03T02:45:00Z');
+});
+
+test('missing previous closes and aged marks leave current-day P&L unavailable', () => {
+  const wallet = {currency: 'USD', cash: 250000, initial: 250000, net_contributions: 250000};
+  const holdings = [{symbol: 'AAPL', currency: 'USD', quantity: 2, basis: 50000}];
+  const clock = new Date('2026-12-03T02:00:00Z');
+  const ledger = {day: '2026-12-02', income: 0, trades: []};
+  const old = {currency: 'USD', price: 260, previous_close: 250, as_of: '2026-12-01T21:00:00Z'};
+  const snapshot = accountPnl(wallet, holdings, ledger, new Map([['AAPL', old]]), clock);
+  assert.equal(snapshot.day, '2026-12-02');
+  assert.equal(snapshot.unrealized, 2000);
+  assert.equal(snapshot.total, 52000);
+  assert.equal(snapshot.today, null);
+  assert.equal(snapshot.quoteAt, old);
+  assert.equal(accountPnl(wallet, holdings, ledger, new Map(), clock).total, null);
+  const closeMissing = {...old, previous_close: null, as_of: '2026-12-02T21:00:00Z'};
+  const current = accountPnl(wallet, holdings, ledger, new Map([['AAPL', closeMissing]]), clock);
+  assert.equal(current.valued, 1);
+  assert.equal(current.missing, 1);
+  assert.equal(current.today, null);
+  assert.equal(accountPnl(wallet, holdings, {...ledger, day: '2026-12-01'}, new Map(), clock).dailyReady, false);
+});
+
+test('closed intraday round trip relies on actual fill cash and needs no quote', () => {
+  const wallet = {currency: 'CNY', cash: 99900, initial: 100000, net_contributions: 100000};
+  const day = {day: '2026-12-03', income: 0, trades: [{symbol: 'sz002815', shares: 0, cash: -100}]};
+  const result = accountPnl(wallet, [], day, new Map(), new Date('2026-12-03T03:00:00Z'));
+  assert.equal(result.unrealized, 0);
+  assert.equal(result.total, -100);
+  assert.equal(result.today, -100);
+  const oldSnapshot = accountPnl({...wallet, cash: 149900, net_contributions: undefined}, [], day, new Map(), new Date('2026-12-03T03:00:00Z'));
+  assert.equal(oldSnapshot.total, null);
+  assert.equal(oldSnapshot.today, -100);
+});
+
+test('position marks and previous closes use the same whole-value half-up cents as fills', () => {
+  const now = new Date('2026-12-03T03:00:00Z');
+  const quote = {currency: 'CNY', price: 1.005, previous_close: 1.005, as_of: now.toISOString()};
+  const holdings = [{symbol: 'sz002815', currency: 'CNY', quantity: 1, basis: 101}];
+  const day = {day: '2026-12-03', income: 0, trades: [{symbol: 'sz002815', shares: 1, cash: -101}]};
+  const wallet = {currency: 'CNY', cash: 99899, initial: 100000, net_contributions: 100000};
+  const result = accountPnl(wallet, holdings, day, new Map([['sz002815', quote]]), now);
+  assert.deepEqual([result.unrealized, result.total, result.today], [0, 0, 0]);
+  const higherPrecision = accountPnl(wallet, holdings, day,
+    new Map([['sz002815', {...quote, price: 1.004999}]]), now);
+  assert.deepEqual([higherPrecision.unrealized, higherPrecision.total, higherPrecision.today], [-1, -1, -1]);
+
+  // Two shares at 1.005 are worth 201 cents together. Selling one at this price
+  // leaves one worth 101, and the ledger rounds the sale proceeds to 101.
+  const sold = {...day, trades: [{symbol: 'sz002815', shares: -1, cash: 101}]};
+  const partial = accountPnl({...wallet, cash: 99900}, [{...holdings[0], basis: 100}], sold,
+    new Map([['sz002815', quote]]), now);
+  assert.deepEqual([partial.unrealized, partial.total, partial.today], [1, 1, 1]);
 });

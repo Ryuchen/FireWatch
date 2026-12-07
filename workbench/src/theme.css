@@ -1,77 +1,166 @@
+/* Shared surfaces, typography and state colors for the workbench. */
 :root {
-  --canvas: #f5f7fb;
+  --brand-ink: #153d64;
+  --brand-blue: #0062c7;
+  --brand-signal: #ffbf5d;
+  --canvas: #f3f5f8;
   --panel: #fff;
-  --inset: #f2f5f9;
-  --hover: #e9eef7;
-  --border: #e1e6ee;
-  --lighter-border: #ccd5e2;
-  --ink: #171e2c;
-  --muted: #505e73;
-  --quiet: #627087;
-  --accent: #2159bf;
-  --accent-hover: #184caa;
+  --inset: #f3f5f8;
+  --hover: #e9edf3;
+  --border: #dce1e8;
+  --lighter-border: #bac3cf;
+  --ink: #191e26;
+  --muted: #4e5867;
+  --quiet: #737f90;
+  --accent: var(--brand-blue);
+  --accent-hover: #004fa6;
   --accent-ink: #fff;
-  --accent-dim: #eaf1ff;
-  --green: #197558;
-  --up: #b42f49;
-  --up-bg: #fff0f3;
-  --down: #087357;
-  --down-bg: #e6f6ef;
-  --warning: #95571a;
-  --chart-1: #2665d5;
-  --chart-2: #7946bb;
-  --chart-3: #88580d;
-  --chart-selection: #225acf22;
-  --chrome: #ffffffde;
-  --card-radius: 16px;
-  --control-radius: 9px;
-  --shadow: 0 1px 2px #16254407, 0 6px 22px -15px #142f583a;
-  --shadow-floating: 0 16px 44px -14px #12264651, 0 3px 12px #18264112;
+  --accent-dim: #e5effc;
+  --track: #e4e8ee;
+  --nav-surface: #e9edf3;
+  --nav-raised: #f7f9fc;
+  --nav-hover: #dfe5ec;
+  --nav-selected: #d4e2f5;
+  --nav-ink: #202b39;
+  --nav-muted: #465466;
+  --nav-line: #cbd3dd;
+  --nav-mark: #005cb8;
+  --nav-connected: #187856;
+  --green: #119c72;
+  --up: #d93a55;
+  --up-bg: rgba(217, 58, 85, .1);
+  --down: #119c72;
+  --down-bg: rgba(17, 156, 114, .12);
+  --warning: #d6731e;
+  --chart-1: #2775ca;
+  --chart-2: #8660aa;
+  --chart-3: #d6731e;
+  --chart-selection: rgba(34, 114, 198, .13);
+  --chrome: rgba(244, 246, 249, .91);
+  --chrome-line: rgba(29, 48, 73, .13);
+  --grad: linear-gradient(105deg, var(--accent), var(--chart-1));
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --spring: cubic-bezier(.34, 1.45, .64, 1);
+/* Round 604: 行高档——微标签 1.5 / 正文 1.6 / 标题 1.25（小标题 1.35）/ 数值 1.3。
+   散值 1.35(标签)、1.4、1.55、1.65、1.7 全部并入这四档。 */
+  --leading-micro: 1.5;
+  --leading-body: 1.6;
+  --leading-heading: 1.25;
+  --leading-heading-sm: 1.35;
+  --leading-value: 1.3;
+/* Round 632: 字重档——500 次级、650 半粗（标签/表头/强调）、700 粗（标题）。
+   此前 500/600/650/700 混用，且 <strong> 继承 bolder 会在粗体容器里变成 900。 */
+  --weight-medium: 500;
+  --weight-semibold: 650;
+  --weight-bold: 700;
+/* Round 759: 时长档——.16s 控件微反馈 / .2s 面板与状态 / .22s 弹出与 spring 入场 /
+   1.9s 状态点呼吸。toast 此前用 .24s（与 dialog-in 的 .22s 只差 2ms），已并入 .22s。 */
+  --dur-micro: .16s;
+  --dur-panel: .2s;
+  --dur-enter: .22s;
+  --dur-pulse: 1.9s;
+/* Round 613: 标题字距档——展示级 -.035em / 20–27px 标题 -.02em / 18–19px -.015em / ≤17px -.01em / 眉标 +.02em。 */
+  --tracking-display: -.035em;
+  --tracking-title: -.02em;
+  --tracking-heading: -.015em;
+  --tracking-subhead: -.01em;
+  --tracking-eyebrow: .02em;
+/* Round 742: 字号档。clamp 的端点必须落在这些档上（此前端点是 22/23/25/27/30/33/34/35/43/50
+   这类散值，1440 下算出 33.1 / 29 / 26 / 23 等不在档上的值）。流式插值允许落在两档之间，
+   但端点必须是个档。展示级行高另见 --leading-display。 */
+  --text-nano: 10px;
+  --text-micro: 11px;
+  --text-caption: 12px;
+  --text-body-sm: 13px;
+  --text-body: 14px;
+  --text-body-strong: 15px;
+  --text-lead: 16px;
+  --text-heading-sm: 17px;
+  --text-heading-md: 18px;
+  --text-heading: 19px;
+  --text-display-sm: 22px;
+  --text-display: 24px;
+  --text-display-lg: 32px;
+  --text-display-xl: 40px;
+  --leading-display: 1.15;
+  --card-radius: 10px;
+  --sheet-radius: 12px;
+  --control-radius: 6px;
+  --pill-radius: 4px;
+  --shadow: 0 1px 3px rgba(30, 48, 70, .12);
+  --shadow-floating: 0 16px 38px -12px rgba(24, 42, 64, .25), 0 3px 8px rgba(24, 42, 64, .08);
+  --scrim: rgba(21, 33, 49, .30);
+  --code-radius: 6px;
+  /* Round 674: 留白档（spacing scale）。散值全部并到这些档上。 */
+  --space-1: 4px;
+  --space-2: 6px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 20px;
+  --space-7: 24px;
+  /* Base spacing rhythm. Desktop overrides these on .shell (see the min-width
+     media block); narrow screens need values too, otherwise rules outside that
+     media — #pool-alert/#detail-alert, .observation-market > h3 — resolve to nothing. */
+  --section-space: var(--space-4);
+  --card-space: var(--space-4);
+  --control-gap: var(--space-2);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #11141a;
-    --panel: #191d25;
-    --inset: #202633;
-    --hover: #293242;
-    --border: #303746;
-    --lighter-border: #445065;
-    --ink: #eef2f8;
-    --muted: #b5c0d1;
-    --quiet: #9ba8bc;
-    --accent: #8bb6ff;
-    --accent-hover: #a9c9ff;
-    --accent-ink: #0d2347;
-    --accent-dim: #223653;
-    --green: #75d7b0;
-    --up: #ffa5b6;
-    --up-bg: #432834;
-    --down: #78deba;
-    --down-bg: #19382f;
-    --warning: #f0ba76;
-    --chart-1: #80b5ff;
-    --chart-2: #c7a4ff;
-    --chart-3: #efbd72;
-    --chart-selection: #83b5ff32;
-    --chrome: #191d25e8;
-    --shadow: 0 1px 2px #0003, 0 6px 22px -15px #000b;
-    --shadow-floating: 0 20px 55px -12px #000b;
+    --canvas: #15181d;
+    --panel: #20242a;
+    --inset: #282d34;
+    --hover: #303740;
+    --border: #353d47;
+    --lighter-border: #505c69;
+    --ink: #f0f3f7;
+    --muted: #acb6c3;
+    --quiet: #919ca9;
+    --accent: #68aaff;
+    --accent-hover: #91c1ff;
+    --accent-ink: #101d2e;
+    --accent-dim: #253c57;
+    --track: #30363f;
+    --nav-surface: #1c2128;
+    --nav-raised: #2a3039;
+    --nav-line: #353d47;
+    --nav-hover: #303842;
+    --nav-selected: #2b425e;
+    --nav-ink: #edf2f7;
+    --nav-muted: #b0bdcb;
+    --nav-mark: #84b9ff;
+    --nav-connected: #73cfad;
+    --green: #7ee8c0;
+    --up: #ff7d8c;
+    --up-bg: rgba(255, 125, 140, .14);
+    --down: #7ee8c0;
+    --down-bg: rgba(126, 232, 192, .14);
+    --warning: #ffb26b;
+    --chart-1: #82b5ef;
+    --chart-2: #c1a6dd;
+    --chart-3: var(--brand-signal);
+    --chart-selection: rgba(104, 170, 255, .16);
+    --chrome: rgba(25, 30, 37, .92);
+    --chrome-line: rgba(196, 209, 224, .15);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 26px -16px rgba(0, 0, 0, .75);
+    --shadow-floating: 0 22px 58px -14px rgba(0, 0, 0, .75), 0 3px 12px rgba(0, 0, 0, .5);
   }
 }
 
 .topbar { background: var(--chrome); backdrop-filter: blur(18px) saturate(1.35); }
-.brand-mark { border: 0; border-radius: 11px; background: var(--accent); color: var(--accent-ink); }
-.brand-word { font-size: 18px; letter-spacing: -.01em; }
+.brand-mark { border: 0; border-radius: var(--control-radius); background: var(--accent); color: var(--accent-ink); }
+.brand-word { font-size: var(--text-heading-md); letter-spacing: -.01em; }
 .brand-word small { font-size: 9px; letter-spacing: .13em; }
 .top-nav, .pool-tabs { align-items: center; }
 .top-nav button, .pool-tabs button { min-height: 38px; border-radius: var(--control-radius); }
-.top-nav button[aria-pressed='true'], .pool-tabs button[aria-pressed='true'] { border-color: transparent; font-weight: 650; }
+.top-nav button[aria-pressed='true'], .pool-tabs button[aria-pressed='true'] { border-color: transparent; font-weight: var(--weight-semibold); }
 .state-dot { border-radius: 50%; }
-.panel { border-radius: var(--card-radius); box-shadow: var(--shadow); }
+.panel { border-radius: var(--card-radius); box-shadow: none; }
 .research-dock { border-top: 1px solid var(--border); overflow: clip; }
 .dock-view button { border-radius: 0; }
-.market-workspace-heading h1, .stock-detail-quote h1 { font-size: clamp(27px, 3vw, 40px); letter-spacing: -.035em; }
-:where(.workspace-heading, .pool-heading, .research-space-heading) h1 { letter-spacing: -.025em; }
+.market-workspace-heading h1, .stock-detail-quote h1 { font-size: clamp(var(--text-display), 3vw, var(--text-display-xl)); letter-spacing: var(--tracking-display); }
+:where(.workspace-heading, .pool-heading, .research-space-heading) h1 { letter-spacing: var(--tracking-display); }
 input:not([type='checkbox'],[type='radio'],[type='range']), textarea,
 .market-search input, .composer, .thread-group, .dock-market, .thread-button,
 .button, .icon-button, .suggestion, .mind-card, .mind-fold, .skill-option, .archive-tag, .archive-ticker,
@@ -87,92 +176,78 @@ input:not([type='checkbox'],[type='radio'],[type='range']), textarea,
 .observation-grid { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 16px; align-items: start; }
 .observation-main, .observation-context { display: grid; min-width: 0; gap: 16px; grid-template-columns: minmax(0, 1fr); }
 .observation-context .overview-sectors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.observation-context .market-block { padding: 14px; }
+.observation-context .market-block { padding: 16px; }
 @container (max-width: 710px) { .observation-grid { grid-template-columns: minmax(0, 1fr); } }
-.scene { position: relative; isolation: isolate; height: 151px; overflow: hidden; background: var(--panel); }
-.scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.scene-overlay, .scene-caption { position: absolute; inset-inline: 0; display: flex; justify-content: space-between; align-items: start; pointer-events: none; }
-.scene-overlay { top: 0; padding: 16px; gap: 8px; }
-.scene-title { max-width: 64%; }
-.scene-title h2 { font-size: 19px; line-height: 1.25; margin-bottom: 6px; }
-.scene-title p { font-size: 12px; line-height: 1.5; color: var(--muted); }
-.scene-toolbar { pointer-events: auto; }
-.scene-button { min-height: 33px; min-width: 33px; background: var(--panel); padding: 0; }
-.scene-caption { bottom: 0; align-items: center; gap: 8px; background: var(--chrome); border-top: 1px solid var(--border); padding: 9px 13px; color: var(--ink); font-size: 12px; }
-.scene-caption > span { display: flex; align-items: center; gap: 7px; }
-.scene-provider { color: var(--muted); }
-.scene-provider svg.lucide { width: 14px; height: 14px; }
 
 .market-index, .overview-sector {
   container-type: inline-size;
-  border-radius: 12px;
+  border-radius: var(--control-radius);
   background: var(--inset);
   padding: 12px;
   gap: 8px;
 }
 .market-index:hover, .overview-sector:hover, .overview-stock-card:hover { border-color: var(--lighter-border); background: var(--hover); }
-.market-index-head, .market-report-meta {
-  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 7px; min-width: 0;
+.market-report-meta {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0;
 }
-.market-index-head { justify-content: space-between; align-content: start; min-block-size: 21px; }
-.market-index strong { font-size: clamp(20px, 17.5cqi, 29px); letter-spacing: -.035em; line-height: 1.05; }
-.card-meta { color: var(--muted); font-size: 12px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.market-index strong { font-size: clamp(var(--text-heading-md), 17.5cqi, var(--text-display)); letter-spacing: -.035em; line-height: 1.05; }
+.card-meta { color: var(--muted); font-size: var(--text-caption); font-weight: var(--weight-medium); line-height: var(--leading-micro); overflow-wrap: anywhere; }
 .card-meta:empty { display: none; }
 .card-chip {
-  display: inline-flex; align-items: center; width: fit-content; max-width: 100%; padding: 2px 7px; border-radius: 6px;
-  background: var(--hover); color: var(--muted); font-size: 11px; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere;
+  display: inline-flex; align-items: center; width: fit-content; max-width: 100%; padding: 2px 8px; border-radius: var(--pill-radius);
+  background: var(--hover); color: var(--muted); font-size: var(--text-micro); font-weight: var(--weight-semibold); line-height: var(--leading-micro); overflow-wrap: anywhere;
 }
 .card-chip[data-tone='accent'], .card-chip[data-condition='triggered'] { background: var(--accent-dim); color: var(--accent); }
 .card-chip[data-tone='done'] { background: var(--down-bg); color: var(--green); }
 .card-chip[data-tone='warning'], .card-chip[data-condition='unverified'] {
   background: color-mix(in srgb, var(--warning) 13%, var(--panel)); color: var(--warning);
 }
-.market-index > time { padding-block-start: 7px; border-top: 1px solid var(--border); font-size: 11px; }
 .overview-sector-name { overflow-wrap: anywhere; }
-.overview-sector > strong { font-size: 23px; letter-spacing: -.025em; line-height: 1.1; }
+.overview-sector > strong { font-size: var(--text-display-sm); letter-spacing: var(--tracking-title); line-height: var(--leading-display); }
 .sector-breadth { display: flex; overflow: hidden; height: 5px; border-radius: 5px; background: var(--border); }
 .sector-breadth > span { flex-basis: 0; background: var(--quiet); }
 .sector-breadth > [data-direction='up'] { background: var(--up); }
 .sector-breadth > [data-direction='down'] { background: var(--down); }
 .sector-distribution:empty { display: none; }
-.market-report-list { display: grid; gap: 7px; }
-.market-report-list li { gap: 6px; padding: 9px 10px; border: 1px solid var(--border); background: var(--inset); }
+.market-report-list { display: grid; gap: 8px; }
+.market-report-list li { gap: 6px; padding: 8px 12px; border: 1px solid var(--border); background: var(--inset); }
 .market-report-list li:last-child { border-bottom: 1px solid var(--border); }
-.market-report-list .market-text-link { font-weight: 650; }
-.overview-wallets dd { font-size: 21px; letter-spacing: -.025em; }
-.overview-wallets small { display: block; line-height: 1.5; }
+.market-report-list .market-text-link { font-weight: var(--weight-semibold); }
+.overview-wallets dd { font-size: var(--text-display-sm); letter-spacing: var(--tracking-title); }
+.overview-wallets small { display: block; line-height: var(--leading-micro); }
 .overview-wallets small:empty { display: none; }
-.overview-wallet-performance { font-weight: 650; }
+.overview-wallet-performance { font-weight: var(--weight-semibold); }
 .stock-change-badge, #detail-change {
   display: inline-flex;
   justify-self: start;
   align-items: center;
   width: fit-content;
-  border-radius: 99px;
-  padding: 2px 7px;
+  border-radius: var(--pill-radius);
+  padding: 2px 8px;
   background: var(--inset);
   color: var(--muted);
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  letter-spacing: .02em;
   white-space: nowrap;
 }
 .stock-change-badge[data-sign='up'], #detail-change[data-sign='up'] { background: var(--up-bg); color: var(--up); }
 .stock-change-badge[data-sign='down'], #detail-change[data-sign='down'] { background: var(--down-bg); color: var(--down); }
 .overview-stock-cards { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
 .overview-stock-card {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; gap: 7px 8px;
-  width: 100%; padding: 10px; color: var(--ink); background: var(--inset); text-align: start;
-  border: 1px solid var(--border); border-radius: 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; gap: 8px 8px;
+  width: 100%; padding: 12px; color: var(--ink); background: var(--inset); text-align: start;
+  border: 1px solid var(--border); border-radius: var(--control-radius);
 }
-.overview-stock-identity, .overview-stock-numbers { display: grid; gap: 3px; min-width: 0; }
-.overview-stock-identity strong { overflow-wrap: anywhere; font-size: 14px; }
-.overview-stock-identity small, .overview-stock-meta { font-size: 11px; color: var(--muted); }
+.overview-stock-identity, .overview-stock-numbers { display: grid; gap: 4px; min-width: 0; }
+.overview-stock-identity strong { overflow-wrap: anywhere; font-size: var(--text-body); }
+.overview-stock-identity small, .overview-stock-meta { font-size: var(--text-micro); color: var(--muted); }
 .overview-stock-numbers { justify-items: end; }
 .overview-stock-numbers .stock-change-badge { justify-self: end; }
-.overview-stock-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 3px 6px; border-top: 1px solid var(--border); padding-top: 6px; }
+.overview-stock-meta { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 6px; border-top: 1px solid var(--border); padding-top: 6px; }
 .overview-stock-meta > :empty { display: none; }
-.stock-card-price { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: end; gap: 2px 5px; }
-.stock-card-price strong { color: var(--ink); font-size: 18px; line-height: 1.05; overflow-wrap: anywhere; text-align: end; }
+.stock-card-price { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: end; gap: 2px 6px; }
+.stock-card-price strong { color: var(--ink); font-size: var(--text-heading-md); line-height: 1.05; overflow-wrap: anywhere; text-align: end; }
 
 .stock-list:not([hidden]) {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 272px), 1fr));
@@ -181,20 +256,21 @@ input:not([type='checkbox'],[type='radio'],[type='range']), textarea,
 .stock-list > :not(.stock-row) { grid-column: 1 / -1; justify-self: start; }
 .stock-row {
   display: grid; grid-template-rows: auto 1fr auto; container-type: inline-size;
-  gap: 12px; align-items: start; min-width: 0; padding: 14px;
-  border: 1px solid var(--border); border-radius: 12px; background: var(--panel);
+  /* Round 572: 股票行卡片与其余卡片同留白档（--card-space）与同圆角档（--control-radius）。 */
+  gap: 12px; align-items: start; min-width: 0; padding: var(--card-space);
+  border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--panel);
   box-shadow: var(--shadow);
 }
 .stock-row:focus-within, .stock-row:hover { border-color: var(--lighter-border); }
-.stock-row-head, .stock-row-footer { display: flex; align-items: start; justify-content: space-between; gap: 5px 10px; min-width: 0; }
-.stock-row-title { font-size: 16px; line-height: 1.25; }
-.stock-row-head small { color: var(--muted); font-size: 12px; }
+.stock-row-head, .stock-row-footer { display: flex; align-items: start; justify-content: space-between; gap: 6px 12px; min-width: 0; }
+.stock-row-title { font-size: var(--text-lead); line-height: var(--leading-heading); }
+.stock-row-head small { color: var(--muted); font-size: var(--text-caption); }
 .stock-row-quote { display: grid; gap: 6px; }
-.stock-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 6px; }
-.stock-price strong { font-size: clamp(23px, 12cqi, 32px); font-weight: 650; line-height: 1; letter-spacing: -.025em; overflow-wrap: anywhere; }
+.stock-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 6px; }
+.stock-price strong { font-size: clamp(var(--text-display), 12cqi, var(--text-display-lg)); font-weight: var(--weight-semibold); line-height: 1; letter-spacing: -.025em; overflow-wrap: anywhere; }
 .stock-price .stock-change-badge { margin-inline-start: auto; }
 .stock-row-footer { align-items: center; border-top: 1px solid var(--border); padding-top: 8px; }
-.stock-signal { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px; min-width: 0; }
+.stock-signal { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
 .stock-rank { white-space: nowrap; }
 .stock-row .stock-actions .icon-button { min-width: 36px; min-height: 36px; }
 @container (max-width: 205px) {
@@ -202,43 +278,44 @@ input:not([type='checkbox'],[type='radio'],[type='range']), textarea,
   .stock-row-footer .stock-actions { margin-inline-start: auto; }
 }
 
-#detail-price { font-size: clamp(32px, 5vw, 50px); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
+#detail-price { font-size: clamp(var(--text-display-lg), 5vw, var(--text-display-xl)); letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
 .stock-detail-quote { justify-content: space-between; align-items: baseline; }
 .stock-detail-quote > div:last-child { text-align: end; }
 .stock-detail-quote > div:last-child #detail-change { margin-inline-start: auto; }
-.stock-detail-head #detail-as-of { margin-block: 11px 0; }
-.detail-trade { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px 12px;
-  margin-top: 13px; padding-top: 12px; border-top: 1px solid var(--border); }
-.detail-trade p { color: var(--muted); font-size: 13px; }
+.stock-detail-head #detail-as-of { margin-block: 12px 0px; }
+.detail-trade { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.detail-trade p { color: var(--muted); font-size: var(--text-body-sm); letter-spacing: .02em; }
 .paper-buy { color: var(--accent); border-color: var(--border); background: var(--accent-dim); }
 .paper-sell { color: var(--ink); border-color: var(--border); background: var(--inset); }
-#paper-fill-position { color: var(--accent); margin-block-end: 13px; }
+#paper-fill-position { color: var(--accent); margin: 12px; }
 #paper-symbol[readonly] { color: var(--muted); }
-.detail-tabs { border-radius: 12px; }
-.detail-tabs [role='tab'] { border-radius: 8px; }
+.detail-tabs { border-radius: var(--card-radius); }
+.detail-tabs [role='tab'] { border-radius: var(--control-radius); }
 .detail-columns > :is(.stock-chart-block, #detail-capital, [aria-labelledby='detail-book-title']) { grid-column: 1 / -1; }
 .detail-metrics div, .detail-flow-figure, .market-table-scroll { border-radius: var(--control-radius); }
-.detail-metrics div { padding: 10px; }
-.detail-metrics dt { font-size: 12px; line-height: 1.35; }
-.detail-metrics dd { font-size: 16px; font-weight: 650; line-height: 1.2; }
-.detail-flow-coverage { font-weight: 600; margin-bottom: 5px; }
+.detail-metrics div { padding: 12px; }
+.detail-metrics dt { font-size: var(--text-caption); line-height: var(--leading-micro); }
+.detail-metrics dd { font-size: var(--text-lead); font-weight: var(--weight-semibold); line-height: var(--leading-value); }
+.detail-flow-coverage { font-weight: var(--weight-semibold); margin-bottom: 6px; }
 .detail-flow-bars { gap: 1px; }
 .detail-canvas {
-  height: clamp(305px, 46vh, 490px); border-color: var(--border); border-radius: 12px;
+  height: clamp(305px, 46vh, 490px); border-color: var(--border); border-radius: var(--control-radius);
   background: var(--panel); cursor: grab; touch-action: pan-y;
 }
 .detail-canvas[data-dragging], .detail-navigator[data-dragging] .detail-brush { cursor: grabbing; }
-.detail-window-controls { display: grid; gap: 10px; min-width: 0; }
-.detail-window-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px; }
-.detail-window-toolbar h2 { margin-inline-end: auto; }
-.detail-window-toolbar label, .detail-point { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
-.detail-window-controls output { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.detail-chart-inspect { display: grid; gap: 7px; padding-block: 7px 2px; }
+.detail-window-controls { display: grid; gap: 12px; min-width: 0; }
+.detail-window-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+/* Round 625: 24px 窗口标题自声明标题档字距（继承父级 16px 的 -.01em 会变成 -.16px，对 24px 太松）。 */
+.detail-window-toolbar h2 { margin-inline-end: auto; letter-spacing: var(--tracking-title); }
+.detail-window-toolbar label, .detail-point { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); font-size: var(--text-caption); letter-spacing: .02em; }
+.detail-window-controls output { color: var(--muted); font-size: var(--text-caption); font-variant-numeric: tabular-nums; letter-spacing: .02em; overflow-wrap: anywhere; }
+.detail-chart-inspect { display: grid; gap: 8px; padding-block: 8px 2px; }
 .detail-window-toolbar :is(.button, .icon-button) { min-height: 44px; }
-.detail-window-toolbar .icon-button { min-width: 36px; padding: 0 7px; }
-.detail-zoom { display: flex; gap: 5px; }
+.detail-window-toolbar .icon-button { min-width: 36px; padding: 0px 8px; }
+.detail-zoom { display: flex; gap: 6px; }
 .detail-navigator {
-  min-height: 44px; position: relative; isolation: isolate; border-radius: 9px;
+  min-height: 44px; position: relative; isolation: isolate; border-radius: var(--control-radius);
   border: 1px solid var(--border); background: var(--inset); touch-action: pan-y;
 }
 .detail-navigator canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -258,19 +335,19 @@ input:not([type='checkbox'],[type='radio'],[type='range']), textarea,
 #detail-chart-help { margin: 0; }
 .brief-observation, .brief-wallet-list > *, .brief-risk-list li, .brief-trade-list li, .station-schedule, .catalog-coverage,
 .overview-wallets > *, .paper-wallet, .catalog-tags li, .market-tag, .ledger-count, .mode { border-radius: var(--control-radius); }
-.turn[data-role='user'] { border-radius: 13px; border-color: var(--border); }
-dialog { border-radius: var(--card-radius); box-shadow: var(--shadow-floating); }
-dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
-.notice { border-radius: 12px; box-shadow: var(--shadow-floating); }
+.turn[data-role='user'] { border-radius: var(--card-radius); border-color: var(--border); }
+dialog { border-radius: var(--sheet-radius); box-shadow: var(--shadow-floating); }
+.notice { box-shadow: var(--shadow-floating); }
 
 /* Desktop workspace: section, card and control spacing. */
 @media (min-width: 681px) {
   .shell {
-    --section-space: clamp(16px, 1.5vw, 24px);
-    --card-space: 16px;
-    --control-gap: 8px;
+    /* Round 674: 流体 clamp 会让计算值落在档外（1440 下 1.5vw = 21.6），改成断点阶梯。 */
+    --section-space: var(--space-5);
+    --card-space: var(--space-5);
+    --control-gap: var(--space-3);
     column-gap: var(--section-space);
-    grid-template-columns: clamp(332px, 28vw, 420px) minmax(0, 1fr);
+    grid-template-columns: var(--dock-width) minmax(0, 1fr);
   }
   .main { container: desk / inline-size; }
   .market-overview, .stock-detail, .detail-columns,
@@ -278,8 +355,8 @@ dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
   .workspace-heading, .research-space-heading, .stock-pool, .stock-detail-head,
   .market-block, .observation-context .market-block { padding: var(--section-space); }
   .workspace-heading h1, .pool-heading h1, .market-workspace-heading h1, .research-space-heading h1 {
-    font-size: clamp(26px, 3.4cqi, 34px);
-    line-height: 1.2;
+    font-size: clamp(var(--text-display), 3.4cqi, var(--text-display-lg));
+    line-height: var(--leading-heading);
   }
   .workspace-heading h1, .pool-heading h1 { margin: 0; }
   .workspace-actions, .market-search, .research-record-actions { gap: var(--control-gap); }
@@ -289,7 +366,7 @@ dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
   .overview-actions a { text-decoration: none; }
   .overview-actions .market-search { width: 100%; }
   .market-section-head { margin-block-end: var(--card-space); }
-  .overview-stock-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+  .overview-stock-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
   .overview-stock-card { height: 100%; padding: 12px; }
   .overview-sectors { grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); }
   .market-section-head .workspace-actions .button { min-height: 36px; }
@@ -306,7 +383,7 @@ dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
   .pool-tabs { flex-wrap: wrap; }
   .detail-chart-tools { padding: 12px; border-radius: var(--control-radius); background: var(--inset); }
   .detail-drawing-tools, .detail-study-tools, .detail-chan-tools { gap: var(--control-gap); }
-  .detail-drawing-tools .button { min-height: 40px; }
+  .detail-drawing-tools .button { min-height: 36px; }
   .detail-metrics > div { padding: 12px; }
 
   .research-record-bar, .archive-filters, .report-tabs, .mind-tools, .mind-canvas-help,
@@ -316,6 +393,9 @@ dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
   .paper-wallets { grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); }
   .paper-wallet, .stock-row { padding: var(--card-space); }
   .paper-section-title { margin-block: var(--section-space) 12px; }
+  .paper-wallet-chain { margin-block: var(--section-space); padding: var(--card-space);
+    border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--inset); }
+  .paper-wallet-chain .paper-wallet-foot { display: flex; flex-wrap: wrap; gap: var(--control-gap); margin-block: 12px; }
   .mind-reader { padding: var(--card-space); }
   .mind-tools .workspace-actions { gap: var(--control-gap); }
   .library-skills { grid-template-columns: repeat(auto-fill, minmax(min(100%, 285px), 1fr)); }
@@ -347,19 +427,19 @@ dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
   .chat-caption, .conversation, .evidence-pane, .research-dock .composer-area { padding-inline: var(--card-space); }
 }
 
-.scene { height: 168px; background: linear-gradient(105deg, var(--panel) 35%, var(--inset)); }
-.scene canvas {
-  inset: 3px 40px auto auto; width: min(128px, 42%); height: auto; aspect-ratio: 1;
+/* Round 674: 更宽的屏升到更松一档，仍然只在留白档上（原来是 clamp(16px,1.5vw,24px) 流体值，
+   1440 下会得到 21.6 这种档外值）。 */
+@media (min-width: 1100px) {
+  .shell { --section-space: var(--space-6); }
 }
-.scene-title { max-width: 50%; }
-.scene:has(#scene-fallback:not([hidden])) canvas {
-  background: repeating-radial-gradient(circle, transparent 0 13%, var(--lighter-border) 14% 15%, transparent 16% 23%);
-  border-radius: 50%;
+@media (min-width: 1440px) {
+  .shell { --section-space: var(--space-7); }
 }
+
 
 #overview-view > .market-workspace-heading {
   align-items: center;
-  padding-block: 6px 14px;
+  padding-block: 6px 16px;
   border-bottom: 1px solid var(--border);
 }
 #overview-search {
@@ -372,137 +452,1338 @@ dialog::backdrop { background: #16213975; backdrop-filter: blur(3px); }
 #overview-search .button:hover { background: var(--inset); }
 
 .workspace-market, .brief-command, .candidate-caption, .mind-panel-controls {
-  display: flex; align-items: center; flex-wrap: wrap; gap: 10px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
 }
-.workspace-market { margin-bottom: 12px; border-bottom: 1px solid var(--border); padding: 0 0 10px; }
-.workspace-market > strong { font-size: 13px; color: var(--muted); }
+.workspace-market { margin-bottom: 12px; border-bottom: 1px solid var(--border); padding: 0px 0px 12px; }
+.workspace-market > strong { font-size: var(--text-body-sm); color: var(--muted); }
 .workspace-market .index-markets { margin: 0; }
-.brief-command { display: grid; align-items: start; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 18px; }
-.brief-command > section { min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; }
-.brief-command h2 { margin-bottom: 12px; font-size: 16px; }
+.brief-command { display: grid; align-items: start; grid-template-columns: repeat(auto-fit,minmax(min(100%,300px),1fr)); gap: 20px; }
+.brief-command > section { min-width: 0; padding: var(--card-space); border: 1px solid var(--border); border-radius: var(--card-radius); }
+.brief-command h2 { margin-bottom: 12px; font-size: var(--text-lead); }
 .brief-command .brief-controls { gap: 12px; }
 .brief-command .brief-controls .workspace-actions { margin-left: auto; }
 #station-signal:not(:empty) { margin-top: 12px; padding: 12px; border-inline-start: 3px solid var(--accent); background: var(--accent-dim); }
 
 .candidate-screen { min-width: 0; padding-block: 8px 0; }
 #candidate-filters { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px;
-  padding: 14px 16px; background: var(--inset); border: 1px solid var(--border); border-radius: 12px; }
-.pool-filter-main { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit,minmax(126px,1fr)); align-items: end; gap: 10px; }
-#candidate-filters :is(label,.pool-range-field) { display: grid; gap: 5px; color: var(--muted); min-width: 0; font-size: 12px; }
+  padding: 16px 16px; background: var(--inset); border: 1px solid var(--border); border-radius: var(--control-radius); }
+.pool-filter-main { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit,minmax(126px,1fr)); align-items: end; gap: 12px; }
+#candidate-filters :is(label,.pool-range-field) { display: grid; gap: 6px; color: var(--muted); min-width: 0; font-size: var(--text-caption); }
 #candidate-filters :is(input,select) { width: 100%; min-width: 0; height: 36px; padding-block: 4px; }
 .pool-range { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); align-items: center; gap: 4px; }
-.pool-range input { padding-inline: 7px; }
+.pool-range input { padding-inline: 8px; }
 .pool-extra { min-width: 0; }
-.pool-extra summary { width: fit-content; padding: 5px 0; color: var(--accent); font-size: 13px; cursor: pointer; }
+.pool-extra summary { width: fit-content; padding: 6px 0px; color: var(--accent); font-size: var(--text-body-sm); cursor: pointer; min-height: 32px; }
 .pool-extra[open] { grid-column: 1 / -1; }
 .pool-filter-extra { display: grid; grid-template-columns: 1fr 1.2fr .7fr; gap: 16px; margin-top: 8px; border-block: 1px solid var(--border); padding-block: 12px; }
 .pool-filter-extra fieldset { min-width: 0; margin: 0; padding: 0; border: 0; display: grid;
   grid-template-columns: repeat(auto-fit,minmax(min(100%,116px),1fr)); align-content: start; gap: 8px; }
-.pool-filter-extra legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 650; }
+.pool-filter-extra legend { padding: 0; margin-bottom: 8px; font-size: var(--text-body-sm); font-weight: var(--weight-semibold); }
 .pool-filter-actions, .pool-result-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .pool-filter-actions { justify-self: end; grid-column: 2; }
 .pool-shortcuts, #candidate-active { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.pool-shortcuts > span { margin-inline-end: 4px; color: var(--muted); font-size: 12px; }
-.pool-shortcuts .button { min-height: 28px; padding: 3px 10px; }
+.pool-shortcuts > span { margin-inline-end: 4px; color: var(--muted); font-size: var(--text-caption); }
+.pool-shortcuts .button { min-height: 32px; padding-inline: 8px; }
 #candidate-active:empty { display: none; }
-#candidate-active span { border-radius: 5px; padding: 3px 8px; background: var(--panel); color: var(--ink); font-size: 12px; }
+#candidate-active span { border-radius: var(--pill-radius); padding: 4px 8px; background: var(--panel); color: var(--ink); font-size: var(--text-caption); }
 #pool-valuation, #pool-activity { grid-template-columns: repeat(auto-fit,minmax(min(100%,155px),1fr)); }
-.candidate-caption { justify-content: space-between; margin: 16px 0 8px; font-size: 13px; color: var(--muted); }
+.candidate-caption { justify-content: space-between; margin: 16px 0 8px; font-size: var(--text-body-sm); color: var(--muted); }
 .candidate-caption button, .pool-filter-actions button, .pool-result-actions button { min-height: 32px; }
-#pool-details { margin: 4px 0 10px; font-size: 12px; color: var(--muted); }
-.pool-table-scroll { width: 100%; max-height: 66vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
-.pool-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; white-space: nowrap; }
-.pool-table :is(th,td) { padding: 10px 9px; border-bottom: 1px solid var(--border); text-align: end; }
+#pool-details { margin: 4px 0px 12px; font-size: var(--text-caption); color: var(--muted); }
+.pool-table-scroll { width: 100%; max-height: 66vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--control-radius); }
+.pool-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--text-body-sm); white-space: nowrap; }
+.pool-table :is(th,td) { padding: 12px 8px; border-bottom: 1px solid var(--border); text-align: end; }
 .pool-table th:first-child, .pool-table td:last-child { text-align: start; }
 .pool-table thead { position: sticky; inset-block-start: 0; z-index: 3; }
-.pool-table thead th { background: var(--inset); color: var(--muted); font-weight: 600; }
+.pool-table thead th { background: var(--inset); color: var(--muted); font-weight: var(--weight-semibold); }
 .pool-table tr > th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; }
 .pool-table tbody th { background: var(--panel); min-width: 9rem; }
 .pool-table tbody tr:hover > * { background: var(--hover); }
 .pool-table tbody tr:last-child > * { border-bottom: 0; }
 .pool-table th .market-text-link { max-width: 22ch; display: block; overflow: hidden; text-overflow: ellipsis; }
-.pool-table th small { display: block; margin-top: 3px; font-size: 11px; font-weight: 450; color: var(--muted); }
-.pool-table .pool-row-stamp { color: var(--muted); font-size: 12px; }
+.pool-table th small { display: block; margin: 4px; font-size: var(--text-micro); font-weight: 450; color: var(--muted); }
+.pool-table .pool-row-stamp { color: var(--muted); font-size: var(--text-caption); }
 .pool-table [data-sign=up] { color: var(--up); }
 .pool-table [data-sign=down] { color: var(--down); }
-.pool-table .pool-row-actions :is(.button,.icon-button) { min-height: 28px; height: 28px; padding-inline: 6px; }
+/* Round 450: 行内动作按钮的高度档位由下方 Round 11 的 34px 决定（同特异性、更靠后），
+   旧的 28px 是永远生效不到的死规则；只保留紧凑的横向内距。 */
+.pool-table .pool-row-actions .button { padding-inline: 8px; }
+.pool-table .pool-row-actions .icon-button { padding-inline: 6px; }
+
 .pool-row-actions button + button { margin-inline-start: 4px; }
 .pool-table td.pool-table-empty { padding: 24px; text-align: center; color: var(--muted); white-space: normal; }
 @media (min-width:681px) {
-  .shell[data-workspace-view="mind"] {
-    --dock-width: clamp(270px, 22vw, 370px);
-    position: relative; max-width: none; width: 100%; display: block; padding: 0; overflow: hidden;
-  }
-  .shell[data-workspace-view="mind"] > .main { display: block; height: 100%; container-type: normal; }
-  .shell[data-workspace-view="mind"] > .research-dock {
-    position: absolute; inset: 12px auto 12px 12px; width: var(--dock-width); z-index: 2;
-    box-shadow: var(--shadow-floating);
-  }
-  .shell[data-workspace-view="mind"] .workspace-market,
   .mind-floating-tools, .mind-reader {
-    border: 1px solid var(--border); background: var(--panel); border-radius: 12px; box-shadow: var(--shadow-floating);
-  }
-  .shell[data-workspace-view="mind"] .workspace-market {
-    position: absolute; z-index: 2; inset: 12px 12px auto calc(var(--dock-width) + 24px);
-    padding: 8px 12px; margin: 0;
+    border: 1px solid var(--border); background: var(--panel); border-radius: var(--control-radius);
   }
   .shell .mind-view:not([hidden]) { display: block; position: relative; height: 100%; border: 0; border-radius: 0; container-type: normal; }
   .mind-workspace { display: block; position: absolute; inset: 0; }
   .mind-workspace .mind-viewport { height: 100%; width: 100%; }
   .mind-floating-tools {
     position: absolute; z-index: 1; top: 65px; left: calc(var(--dock-width) + 24px); right: 12px;
-    padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 7px 12px;
+    padding: 8px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
   }
   .mind-floating-tools .workspace-heading, .mind-floating-tools .mind-tools { padding: 0; border: 0; margin: 0; }
   .mind-floating-tools .workspace-heading { display: flex; gap: 12px; }
-  .mind-floating-tools h1 { font-size: 16px; }
+  .mind-floating-tools h1 { font-size: var(--text-lead); }
   .mind-floating-tools .mind-tools { display: flex; flex-wrap: wrap; }
   .mind-floating-tools #mind-locate { width: 10rem; }
-  .mind-floating-tools :is(.button,.icon-button,select) { min-height: 32px; }
+  /* Round 450: 浮动工具条控件高度档位统一在 Round 11（36px），此处不再重复一个被覆盖的值。 */
+
   .mind-floating-tools .mind-canvas-help { display:none; }
   .mind-workspace .mind-reader {
     position: absolute; inset: auto 12px 12px auto; width: clamp(230px,20vw,320px); max-height: 52%; overflow: auto;
   }
-  .shell[data-workspace-view="mind"].mind-hide-dock { --dock-width: 0px; }
-  .shell[data-workspace-view="mind"].mind-hide-dock > .research-dock, .mind-hide-reader .mind-reader { display: none; }
+
 }
+
+.mind-hide-reader .mind-reader { display: none; }
 
 /* Research canvas: separate navigation, reading and camera controls. */
 .mind-view .mind-floating-tools {
   width: fit-content; max-width: calc(100% - var(--dock-width) - 40px);
-  gap: 10px; padding: 7px 10px; z-index: 3;
+  gap: 12px; padding: 8px 12px; z-index: 3;
 }
-.mind-heading { display: flex; align-items: baseline; gap: 9px; padding-inline: 4px 12px; border-inline-end: 1px solid var(--border); }
+.mind-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding-inline: 4px 12px; border-inline-end: 1px solid var(--border); }
 .mind-heading h1 { margin: 0; white-space: nowrap; }
-.mind-heading span, .mind-options-menu p { color: var(--muted); font-size: 12px; }
+.mind-heading span, .mind-options-menu p { color: var(--muted); font-size: var(--text-caption); }
 .mind-options { position: relative; }
-.mind-options summary { padding: 7px; font-size: 13px; cursor: pointer; }
-.mind-options-menu { position: absolute; z-index: 3; top: 100%; right: 0; display: grid; gap: 5px; width: 180px; padding: 10px;
-  background: var(--panel); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow-floating); }
-.mind-options-menu p { margin: 4px; line-height: 1.6; }
+.mind-options summary { padding: 8px; font-size: var(--text-body-sm); cursor: pointer; white-space: nowrap; }
+/* Narrow phones: the dock is stacked above the canvas, so the overlay offsets
+   that subtract --dock-width must not apply (they collapse the tool row to min-content). */
+@media (max-width: 680px) {
+  .mind-view .mind-floating-tools { width: auto; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .mind-heading { padding-inline: 4px 8px; border-inline-end: 0; }
+  .mind-heading span { white-space: nowrap; }
+  .mind-floating-tools :is(.button, select) { white-space: nowrap; }
+  .mind-view .mind-camera-tools { position: static; margin: 12px; box-shadow: none; }
+  .mind-view .mind-empty { position: static; margin: 12px auto; max-width: calc(100% - 24px); }
+}
+.mind-options-menu { position: absolute; z-index: 3; top: 100%; right: 0; display: grid; gap: 6px; width: 180px; padding: 12px;
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--control-radius); box-shadow: var(--shadow-floating); }
+.mind-options-menu p { margin: 4px; line-height: var(--leading-body); }
 .mind-camera-tools { position: absolute; z-index: 1; bottom: 14px; left: calc(var(--dock-width) + 24px); display: flex; align-items: center;
-  gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); box-shadow: var(--shadow); }
-.mind-camera-tools :is(.button,.icon-button) { min-height: 32px; border: 0; }
+  gap: 2px; padding: 4px; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--panel); box-shadow: var(--shadow); }
+.mind-camera-tools :is(.button,.icon-button) { border: 0; }
 .mind-empty { position: absolute; z-index: 1; inset: 42% 18px auto calc(var(--dock-width) + 24px); margin: auto; width: fit-content; max-width: 340px;
-  padding: 20px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); text-align: center; box-shadow: var(--shadow); }
-.mind-empty h2 { font-size: 18px; margin: 0; }
-.mind-empty p { font-size: 13px; color: var(--muted); }
-.mind-empty button { margin: 3px; }
+  padding: var(--card-space); border-radius: var(--control-radius); border: 1px solid var(--border); background: var(--panel); text-align: center; box-shadow: var(--shadow); }
+.mind-empty h2 { font-size: var(--text-heading-md); margin: 0; }
+.mind-empty p { font-size: var(--text-body-sm); color: var(--muted); }
+.mind-empty button { margin: 4px; }
 .mind-workspace .mind-reader[hidden], .mind-empty[hidden] { display: none; }
 .mind-workspace .mind-reader { z-index: 1; }
-.mind-card, .mind-cited-card { width: 236px; height: auto; border-radius: 12px; }
-.mind-card { padding: 14px; gap: 7px; align-content: start; min-height: 74px; }
+.mind-card, .mind-cited-card { width: 236px; height: auto; border-radius: var(--control-radius); }
+.mind-card { padding: 16px; gap: 8px; align-content: start; min-height: 74px; }
 .mind-card[data-kind='run'] { border-top: 2px solid var(--accent); box-shadow: var(--shadow); }
-.mind-card-line { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-width: 0; }
-.mind-kind { color: var(--muted); font-size: 11px; font-weight: 600; }
+.mind-card-line { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-width: 0; }
+.mind-kind { color: var(--muted); font-size: var(--text-micro); font-weight: var(--weight-semibold); }
 .mind-card[data-kind='run'] .mind-kind, .mind-card[data-kind='citation'] .mind-kind { color: var(--accent); }
 .mind-card[data-kind='risk'] .mind-kind { color: var(--warning); }
-.mind-card strong { font-size: 15px; line-height: 1.5; }
-.mind-preview { line-height: 1.55; }
+.mind-card strong { font-size: var(--text-body-strong); line-height: var(--leading-micro); }
+.mind-preview { line-height: var(--leading-body); }
 .mind-cited-card { grid-template-rows: auto auto; }
-.mind-cited-card .mind-card { padding: 11px 13px; gap: 5px; border-radius: 12px 12px 0 0; }
+.mind-cited-card .mind-card { padding: 12px 12px; gap: 6px; border-radius: var(--control-radius) var(--control-radius) 0 0; }
 .mind-citations.compact a { -webkit-line-clamp: 1; }
 .mind-wires path.selected { stroke: var(--accent); stroke-width: 2.5; }
 .mind-related .button { text-align: left; }
 
-.mind-wires text { text-anchor: middle; fill: var(--muted); stroke: var(--inset); stroke-width: 5px; paint-order: stroke; font: 11px var(--typeface); }
+.mind-wires text { text-anchor: middle; fill: var(--muted); stroke: var(--inset); stroke-width: 5px; paint-order: stroke; font-family: var(--typeface); font-size: var(--text-micro); font-variant-numeric: lining-nums tabular-nums; }
+
+/* Shared controls and interaction states. */
+
+html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+body { letter-spacing: -.01em; }
+::selection { background: var(--accent-dim); color: var(--ink); }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: var(--control-radius); }
+.quote-row:focus-visible { outline-offset: -3px; }
+
+.topbar { border-bottom: 1px solid var(--chrome-line); }
+.brand-mark { background: var(--accent); }
+.brand-word small { color: var(--quiet); }
+
+/* Active sections remain legible on a tinted surface. */
+.top-nav button, .pool-tabs button, .detail-tabs button, .report-tabs button {
+  border-radius: var(--pill-radius);
+  transition: background-color var(--dur-panel) var(--ease), color var(--dur-panel) var(--ease), box-shadow var(--dur-panel) var(--ease);
+}
+.top-nav button[aria-pressed='true'], .pool-tabs button[aria-pressed='true'] {
+  background: var(--accent-dim); color: var(--accent-text);
+}
+.top-nav button:hover:not([aria-pressed='true']), .pool-tabs button:hover:not([aria-pressed='true']) {
+  background: var(--accent-dim); color: var(--accent);
+}
+.detail-tabs { background: var(--inset); }
+.detail-tabs button[aria-pressed='true'] {
+  background: var(--panel); color: var(--accent);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--accent-dim);
+}
+
+/* Button feedback stays local to the pressed control. */
+.button, .icon-button, .suggestion {
+  transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease), transform var(--dur-micro) var(--ease);
+}
+.button:hover:not(:disabled), .icon-button:hover:not(:disabled) {
+  background: var(--hover); color: var(--ink); box-shadow: none;
+}
+.button:active:not(:disabled), .icon-button:active:not(:disabled), .suggestion:active:not(:disabled) { transform: translateY(1px); }
+/* Round 661: .55 与 muted 颜色叠加后禁用按钮只有 2.17（浅）/2.33（深），读不到。
+   提到 .75：实测浅 3.0 / 深 3.2，仍比可用态明显更淡。 */
+/* Round 695: .75 时浅主题禁用按钮文字只有 3.99（muted 叠在 panel 上），不够读；.85 → 浅 4.87 / 深 5.6。 */
+.button:disabled, .icon-button:disabled { opacity: .85; }
+.button-accent, .submit-button {
+  border: 1px solid transparent; background: var(--accent); color: var(--accent-ink);
+  box-shadow: none;
+}
+.button-accent:hover:not(:disabled), .submit-button:hover:not(:disabled) {
+  background: var(--accent-hover); color: var(--accent-ink); box-shadow: none;
+}
+.button-accent:active:not(:disabled), .submit-button:active:not(:disabled) { transform: translateY(1px); }
+.suggestion { border-color: var(--border); background: var(--panel); }
+.suggestion:hover { background: var(--accent-dim); color: var(--accent); border-color: transparent; }
+
+/* Cards pick up a hairline of accent on hover; no translate, so tables and
+   quote rows never reflow. */
+.panel { transition: box-shadow var(--dur-panel) var(--ease), border-color var(--dur-panel) var(--ease); }
+.market-index:hover, .overview-sector:hover, .overview-stock-card:hover, .stock-row:hover,
+.library-skill:hover, .brief-command > section:hover, .paper-wallet:hover, .mind-card:hover {
+  border-color: var(--lighter-border); box-shadow: none;
+}
+.market-index, .overview-sector, .overview-stock-card, .stock-row, .library-skill {
+  transition: box-shadow var(--dur-panel) var(--ease), border-color var(--dur-panel) var(--ease);
+}
+.panel-header { border-bottom-color: var(--border); }
+.card-chip { border-radius: var(--pill-radius); }
+.stock-change-badge, #detail-change, #candidate-active span { border-radius: var(--pill-radius); }
+
+/* Inputs: focus glow instead of a hard border swap. */
+.field input, .market-search input, input:not([type='checkbox'],[type='radio'],[type='range']), select, textarea {
+  transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease);
+}
+.field input:focus, .market-search input:focus, select:focus, textarea:focus {
+  border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); background: var(--panel);
+}
+.composer { background: var(--panel); }
+.composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+#overview-search:focus-within { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+#overview-search .button { border-inline-start-color: var(--border); border-radius: var(--control-radius); }
+#overview-search .button:hover { background: var(--accent-dim); color: var(--accent); }
+
+/* Selected rows read as a rail, not a slab. */
+.quote-row:hover { background: var(--accent-dim); }
+.quote-row[aria-pressed='true'] { background: var(--accent-dim); box-shadow: inset 3px 0 var(--accent); }
+.pool-table tbody tr:hover > * { background: var(--accent-dim); }
+.pool-table thead th { background: var(--inset); letter-spacing: .02em; }
+.thread-button:hover { background: var(--accent-dim); color: var(--accent); }
+.thread-group[aria-current='true'] { background: var(--accent-dim); box-shadow: inset 2px 0 var(--accent); }
+
+/* Dialogs arrive with a spring; backdrop dims and blurs. */
+dialog { border-radius: var(--sheet-radius); }
+dialog::backdrop { background: var(--scrim); }
+@supports (selector(:has(*))) {
+  dialog[open] { animation: fw-dialog-in var(--dur-micro) var(--ease); }
+}
+@keyframes fw-dialog-in {
+  from { opacity: 0; transform: translateY(8px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Toast: rises from the corner with the spring curve.
+   Round 758: 时长档 = .16s（控件微反馈）/ .2s（面板与状态）/ .22s（弹出与 spring 入场）/
+   1.9s（状态点呼吸）；此前 toast 用 .24s，与 dialog-in 的 .22s 只差 2ms，并入 .22s。 */
+.notice {
+  border-radius: var(--pill-radius); border-color: var(--accent-dim);
+  background: var(--panel); box-shadow: var(--shadow-floating);
+  transition: transform var(--dur-enter) var(--spring), opacity var(--dur-enter) var(--ease);
+}
+.notice[data-role='error'] { border-color: var(--up); color: var(--up-text); }
+
+/* Progress and status carry the gradient. */
+.chart-fill { background: var(--grad); }
+.state-dot[data-active='true'] { box-shadow: 0 0 0 3px var(--down-bg); }
+.state-dot[data-phase='observing'], .state-dot[data-phase='writing'] {
+  background: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim);
+}
+
+/* Empty states get a soft card instead of bare text. */
+.pool-table td.pool-table-empty, .mind-empty, .paper-wallet-strip p {
+  color: var(--muted); background: var(--inset);
+}
+.mind-empty { border-color: var(--lighter-border); box-shadow: var(--shadow); }
+.mind-empty h2 { letter-spacing: var(--tracking-title); }
+
+/* Scrollbars stay out of the way. */
+* { scrollbar-color: var(--lighter-border) transparent; scrollbar-width: thin; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important; scroll-behavior: auto !important;
+  }
+}
+
+/* ── Lucian layer: page-level refinements ──────────────────────────────── */
+
+/* Market switcher: chips instead of bare text. */
+.index-markets { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Round 450: 微型胶囊/文字控件统一 32px 档（原 30px，与同一行的 candidate-caption 32px
+   与 disclosure 32px 只有 2px 抖动）。 */
+.index-markets button {
+  min-height: 32px; padding: 4px 12px; border: 1px solid var(--border);
+  border-radius: var(--pill-radius); background: var(--panel); color: var(--muted);
+  font-size: var(--text-caption); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease);
+}
+.index-markets button:hover { border-color: var(--accent-dim); color: var(--accent); }
+.index-markets button[aria-pressed='true'] {
+  background: var(--accent-dim); border-color: transparent; color: var(--accent); font-weight: var(--weight-semibold);
+}
+.workspace-market { border-bottom-color: var(--border); }
+
+/* Top-right tools read as ghost pills. */
+.top-tools { gap: 8px; }
+.top-tools :is(.button, .icon-button) { border: 1px solid transparent; background: transparent; color: var(--muted); }
+.top-tools :is(.button, .icon-button):hover { background: var(--accent-dim); color: var(--accent); border-color: transparent; }
+.connection { gap: 8px; color: var(--quiet); font-size: var(--text-caption); }
+
+/* Empty states: soft inset card, no dashed slabs. */
+.empty, .market-list .empty, #ledger .empty, .stock-list > .empty,
+.research-space-empty, .tracking-empty, .paper-wallet-strip p {
+  border: 1px solid var(--border); border-radius: var(--control-radius);
+  background: var(--inset); color: var(--muted);
+}
+.research-space-empty { border-radius: var(--card-radius); }
+.research-space-empty h2 { letter-spacing: var(--tracking-title); }
+.thread-group .empty { background: transparent; border: 0; }
+
+/* Bars: gradient fill with a hairline prior reference. */
+.chart-fill { border-radius: var(--pill-radius); }
+.chart-row[data-direction='negative'] .chart-fill { background: var(--down); }
+.chart-prior { background: var(--lighter-border); }
+.chart-track { background: var(--inset); }
+
+/* Research dock: pill view switcher and rounded conversation turns. */
+.dock-view button { border-radius: var(--pill-radius); border-bottom: 0; }
+.dock-view button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent); }
+.dock-view button:hover { background: var(--hover); }
+.thread-group { border-radius: var(--control-radius); }
+.thread-group[aria-current='true'] { background: var(--accent-dim); }
+.turn[data-role='user'] { border-radius: var(--control-radius); }
+.turn { border-radius: var(--control-radius); }
+.evidence-pane .panel-header { border-bottom-color: var(--border); }
+
+/* Dialogs: heading, fields and error share the token rhythm. */
+dialog h2 { letter-spacing: var(--tracking-title); }
+dialog .field { color: var(--muted); }
+dialog .error, .error { color: var(--up); }
+dialog footer :is(.button, .button-accent) { min-height: 38px; }
+
+/* Settings: sections get a hairline on hover, labels stay quiet. */
+.settings-section { transition: border-color var(--dur-panel) var(--ease), box-shadow var(--dur-panel) var(--ease); }
+.settings-section:hover { border-color: var(--accent-dim); }
+.settings-section h2 { letter-spacing: var(--tracking-heading); }
+.field, .settings-section label { color: var(--muted); }
+input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
+input[type='range'] { accent-color: var(--accent); }
+
+/* Skill library and archive chips. */
+.library-skill { border-radius: var(--card-radius); }
+.skill-option, .archive-tag, .archive-ticker { border-radius: var(--pill-radius); }
+.skill-option:hover, .archive-tag:hover { background: var(--accent-dim); color: var(--accent); }
+.library-actions { border-top-color: var(--border); }
+
+/* Mind canvas: floating chrome as glass cards. */
+.mind-card { box-shadow: var(--shadow); }
+.mind-card[data-kind='run'] { border-top: 2px solid transparent; background-image: linear-gradient(var(--panel), var(--panel)), var(--grad); border-top-color: var(--accent); }
+.mind-floating-tools, .mind-camera-tools, .mind-options-menu { border-color: var(--border); backdrop-filter: blur(12px) saturate(1.25); }
+.mind-camera-tools { border-radius: var(--pill-radius); }
+.mind-camera-tools :is(.button, .icon-button) { border-radius: var(--pill-radius); }
+.mind-options-menu { border-radius: var(--card-radius); }
+.mind-wires path.selected { stroke: var(--accent); }
+
+/* Market detail: quote hierarchy and pill controls. */
+#detail-price { letter-spacing: -.035em; }
+.detail-metrics > div { border-radius: var(--control-radius); background: var(--inset); }
+.detail-navigator { border-radius: var(--pill-radius); }
+.brush-handle { border-radius: var(--pill-radius); }
+.detail-canvas { border-radius: var(--card-radius); }
+.stock-detail-head { border-bottom-color: var(--border); }
+
+/* Station brief cards. */
+.brief-command > section { border-radius: var(--card-radius); }
+#station-signal:not(:empty) { border-radius: var(--control-radius); border-inline-start: 3px solid var(--accent); }
+.brief-observation { border-radius: var(--control-radius); }
+
+/* Identity entry. */
+.identity-links button { border-radius: var(--pill-radius); padding: 6px 12px; transition: background-color var(--dur-micro) var(--ease); }
+.identity-links button:hover { background: var(--accent-dim); }
+.skip-link { border-radius: var(--pill-radius); }
+
+/* Settings jump links and paper empty states. */
+[data-settings-jump] { border-radius: var(--pill-radius); padding: 6px 12px; color: var(--muted); }
+[data-settings-jump]:hover { background: var(--accent-dim); color: var(--accent); border-color: transparent; }
+.paper-empty { border: 1px solid var(--border); background: var(--inset); }
+
+/* Segmented controls: raised pill inside an inset track (period, detail tabs, report tabs). */
+.detail-tabs, .report-tabs { gap: 4px; border-block-end: 1px solid var(--border); background: var(--inset); }
+.detail-tabs :is(button,[role='tab']), .report-tabs :is(button,[role='tab']) { border-radius: var(--pill-radius); background: transparent; }
+.detail-tabs button:hover, .report-tabs button:hover { background: var(--accent-dim); color: var(--accent); }
+.detail-tabs button[aria-selected='true'], .report-tabs button[aria-selected='true'] {
+  background: var(--panel); color: var(--accent); font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow), inset 0 0 0 1px var(--accent-dim);
+}
+.detail-tabs button[aria-selected='true']::after { display: none; }
+.report-tabs button[aria-selected='true'] { border-block-end-color: transparent; }
+.detail-periods .button { border-radius: var(--pill-radius); }
+.detail-periods .button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent); border-color: transparent; }
+.market-text-link { border-radius: var(--pill-radius); }
+
+/* ── Lucian layer: label rhythm and live status ──────────────────────────
+   Treatments ported from the lucianLabs UI Prompt (MIT,
+   https://github.com/Seokwoooo/lucian-uxui-prompt): sliding pill tabs, glass
+   chrome, gradient buttons, dialog spring, inset empty cards, segmented track. */
+
+/* Round 619: 标题字距按档位分派——页面主标题走展示级 -.035em（与行情工作台标题一致），
+   区块标题 -.015em，面板小标题 -.01em。此前这些共用 -.02em，导致同为页面标题的
+   #settings-page-title（33px/-.02em）与 #overview-title（-.035em）不一致。 */
+.panel-title h2 { letter-spacing: var(--tracking-subhead); }
+.workspace-heading h1, .pool-heading h1, .research-space-heading h1 { letter-spacing: var(--tracking-display); }
+.settings-section h2 { letter-spacing: var(--tracking-heading); }
+.card-chip, .workspace-market > strong, .mind-kind, .dock-account > label,
+.thread-group > summary, .dock-market > summary {
+  letter-spacing: .06em;
+  text-transform: none;
+}
+/* Round 382: .06em 属于 11–12px 微型标签档；.field 的标签是 14px（layout.css:228），
+   0.84px 字距让对话框里的「划转金额」读起来像全大写排版。 */
+.field { letter-spacing: .02em; }
+/* layout.css:27 的 `font: inherit` 把 input 的 letter-spacing 重置为 normal；显式给回同一档。 */
+.field input, .field textarea { letter-spacing: .02em; }
+.dialog-context { letter-spacing: .02em; }
+.state-dot { transition: box-shadow var(--dur-panel) var(--ease); }
+@media (prefers-reduced-motion: no-preference) {
+  .state-dot[data-phase='observing'], .state-dot[data-phase='writing'] {
+    animation: fw-status-pulse var(--dur-pulse) var(--ease) infinite;
+  }
+}
+@keyframes fw-status-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px var(--accent-dim); }
+  50% { box-shadow: 0 0 0 6px var(--accent-dim); }
+}
+
+/* ── Lucian layer: reading surfaces, inner cards and tables ───────────── */
+
+.research-dock { border-top: 0; }
+
+.dock-resizer { border-color: var(--border); }
+.thread-group, .dock-market { border-radius: var(--control-radius); }
+.thread-group > summary, .dock-market > summary {
+  border-radius: calc(var(--control-radius) - 3px);
+  transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease);
+}
+.thread-group > summary:hover, .dock-market > summary:hover { background: var(--accent-dim); color: var(--accent); }
+.dock-view button { border-bottom: 0; border-radius: var(--pill-radius); }
+.dock-view button:hover { background: var(--accent-dim); }
+.dock-view button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent); }
+#run-mode { padding: 4px 8px; border-radius: var(--pill-radius); }
+.conversation .turn { border-radius: var(--control-radius); }
+.conversation .turn[data-role='user'] { border: 1px solid var(--accent-dim); border-end-end-radius: calc(var(--control-radius) / 2); }
+.conversation .turn[data-role='assistant'] { border-end-start-radius: calc(var(--control-radius) / 2); }
+.evidence-list .evidence-row {
+  border-radius: var(--control-radius);
+  transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease);
+}
+.evidence-list .evidence-row:hover { border-color: var(--accent-dim); background: var(--hover); }
+.turn-secondary summary { padding: 6px 8px; border-radius: var(--pill-radius); }
+.turn-secondary summary:hover { background: var(--accent-dim); color: var(--accent); }
+
+.report-panel { border-radius: var(--control-radius); }
+.report-outline, .report-source { border-radius: var(--control-radius); transition: border-color var(--dur-micro) var(--ease); }
+.report-outline:hover, .report-source:hover { border-color: var(--accent-dim); }
+.report-outline summary, .report-source summary { border-radius: var(--pill-radius); }
+.report-outline a { border-radius: var(--pill-radius); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.report-outline a:hover, .report-outline a:focus-visible { background: var(--accent-dim); color: var(--accent); }
+.report-source pre { border-radius: var(--control-radius); }
+.report-related .button { border-radius: var(--pill-radius); }
+.markdown-content blockquote { border-inline-start-width: 3px; border-radius: var(--control-radius); }
+.markdown-content :not(pre) > code { border-radius: 6px; }
+.markdown-table { border-radius: var(--control-radius); }
+.markdown-table thead th { background: var(--inset); }
+.markdown-table tbody tr:hover { background: var(--accent-dim); }
+
+.mind-card, .mind-fold { border-radius: var(--control-radius); }
+.mind-fold { transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.mind-fold:hover { background: var(--accent-dim); border-color: var(--accent-dim); color: var(--accent); }
+.mind-reader { background: var(--inset); border-radius: var(--control-radius); }
+.mind-citation-turn { transition: background-color var(--dur-micro) var(--ease); }
+.mind-citation-turn:hover { background: var(--accent-dim); border-radius: var(--pill-radius); padding: 4px 8px; text-decoration: none; }
+.mind-related .button { border-radius: var(--control-radius); }
+
+.catalog-coverage, .catalog-tags li { border-radius: var(--control-radius); }
+.catalog-coverage summary { border-radius: var(--pill-radius); }
+.catalog-tags li { padding: 4px 8px; }
+.catalog-tag { border-radius: var(--pill-radius); padding: 2px 6px; }
+.catalog-tag:hover { background: var(--accent-dim); text-decoration: none; }
+.catalog-table tbody tr:hover, .paper-table tbody tr:hover { background: var(--accent-dim); }
+
+.brief-report-head, .brief-observation, .brief-wallet-list > *, .brief-risk-list li,
+.brief-trade-list li, .paper-linked-fill, .station-schedule { border-radius: var(--control-radius); }
+.brief-observation { transition: border-color var(--dur-panel) var(--ease), box-shadow var(--dur-panel) var(--ease); }
+.brief-observation:hover { border-color: var(--accent-dim); box-shadow: var(--shadow-floating); }
+.brief-observation > .brief-metrics, .brief-comparison-metrics > div { border-radius: var(--control-radius); }
+.brief-links .button, .brief-more summary, .station-schedule summary { border-radius: var(--pill-radius); }
+.brief-more summary:hover { background: var(--accent-dim); }
+
+.settings-section { border-radius: var(--card-radius); }
+.report-archive { border-radius: var(--control-radius); }
+.agent-block, .skill-import-forms form, .data-source-block, .library-skill {
+  transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease);
+}
+.agent-block:hover, .skill-import-forms form:hover, .data-source-block:hover { border-color: var(--accent-dim); }
+.skill-state { padding: 2px 8px; border-radius: var(--pill-radius); }
+.library-preview summary { padding: 4px 8px; border-radius: var(--pill-radius); }
+.library-preview summary:hover { background: var(--accent-dim); }
+.data-source-list li { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.data-source-list li:hover { border-color: var(--accent-dim); background: var(--hover); }
+
+/* Chart bars animate their value change only. No view-level entrance animation:
+   motion is limited to press, expand/collapse and state changes, and quote
+   updates must not reflow tables or flash the screen. */
+.chart-fill { transition: width var(--dur-panel) var(--ease), background-color var(--dur-micro) var(--ease); }
+/* ── Round 4: candidate tables, tracking panel and evidence links ──────────── */
+/* Sort headers get the same hover affordance as other controls; hovered rows use the
+   accent tint instead of a zebra stripe so the pointer target is unambiguous. */
+.candidate-chart { border-radius: var(--control-radius); }
+.candidate-chart summary { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.candidate-chart summary:hover { background: var(--accent-dim); }
+.candidate-table tbody tr:hover { background: var(--accent-dim); }
+.candidate-table tbody tr:hover th { background: var(--accent-dim); }
+/* State is text plus a tinted pill, never colour alone. */
+.candidate-state span, .tracking-state {
+  display: inline-block; padding: 4px 8px; border-radius: var(--pill-radius);
+  background: var(--inset); font-weight: var(--weight-semibold);
+}
+.tracking-panel > summary { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.tracking-panel > summary:hover { background: var(--accent-dim); }
+.tracking-task { border-radius: var(--control-radius); transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease); }
+.tracking-task:hover { border-color: var(--accent-dim); box-shadow: var(--shadow-floating); }
+.tracking-criteria { border-radius: var(--control-radius); }
+.tracking-history, .tracking-frequency { border-radius: var(--control-radius); }
+.evidence-row a:hover { text-decoration: underline; }
+.evidence-list .evidence-row:hover strong { color: var(--accent); }
+
+/* ── Round 5: mind graph, skill library internals, scroll regions ────────── */
+/* A selected node keeps its kind rail and gains a lift, so selection reads as
+   state rather than colour alone. */
+.mind-card { transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease); }
+.mind-card[data-kind='run'][aria-pressed='true'] { box-shadow: inset 3px 0 var(--accent), var(--shadow-floating); }
+.mind-card[data-kind='risk'][aria-pressed='true'] { box-shadow: inset 3px 0 var(--warning), var(--shadow-floating); }
+.mind-card .mind-kind { padding: 2px 8px; border-radius: var(--pill-radius); background: var(--inset); }
+.mind-card[data-kind='run'] .mind-kind, .mind-card[data-kind='citation'] .mind-kind { background: var(--accent-dim); }
+.mind-card[data-kind='risk'] .mind-kind { background: color-mix(in srgb, var(--warning) 14%, transparent); }
+.mind-card .mind-preview { border-radius: var(--control-radius); }
+/* Connector lines are structural, not decorative: thinner and lighter so cards stay dominant. */
+.mind-wires { stroke: var(--lighter-border); stroke-width: 1.5; }
+.mind-cited-card { border-radius: var(--card-radius); transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease); }
+.mind-cited-card:hover { border-color: var(--accent-dim); box-shadow: var(--shadow-floating); }
+.mind-cited-card:has([aria-pressed='true']) { box-shadow: var(--shadow-floating); }
+.mind-citations a { padding: 2px 6px; border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.mind-citations a:hover { background: var(--accent-dim); }
+.mind-related .button:hover { border-color: var(--accent-dim); background: var(--accent-dim); }
+
+/* Skill library cards: metadata reads as chips, the preview body sits on the inset layer. */
+.library-metadata > * { padding: 2px 8px; border-radius: var(--pill-radius); background: var(--inset); font-size: var(--text-micro); }
+.library-metadata a { background: var(--accent-dim); color: var(--accent); }
+.skill-state { border: 1px solid var(--border); background: var(--inset); color: var(--muted); }
+.library-preview { border-radius: var(--control-radius); }
+.library-preview-content { padding: 8px 12px; border-radius: var(--control-radius); background: var(--inset); }
+.skill-import-result { padding: 8px 12px; border-radius: var(--control-radius); background: var(--inset); }
+
+/* Scrollable tables and evidence lists share one radius token with other surfaces. */
+.research-table-scroll { border-radius: var(--control-radius); background: var(--panel); }
+.evidence-list .evidence-row { border-radius: var(--control-radius); }
+.evidence-list { scrollbar-gutter: stable; }
+
+/* ── Round 6: persistent failure surfaces ────────────────────────────────── */
+/* A failure stays visible in the area it belongs to and names
+   the next step; the toast is only a supplementary confirmation. */
+.top-tools { flex-wrap: wrap; }
+.storage-alert {
+  max-width: min(360px, 100%); padding: 4px 12px; border: 1px solid var(--up);
+  border-radius: var(--pill-radius); background: var(--up-bg); color: var(--up-text);
+  font-size: var(--text-caption); line-height: var(--leading-micro); overflow-wrap: anywhere;
+}
+#pool-alert, #detail-alert { margin-top: 8px; line-height: var(--leading-body); overflow-wrap: anywhere; }
+#pool-alert, #detail-alert { padding-inline: var(--card-space); }
+
+
+/* Round 9: in-place panels inside the account dialog — nested modals are forbidden,
+   so 手续费/密码 expand inside 管理账户 and keep the account context visible. */
+.dialog-panel {
+  margin-top: 12px; padding: 12px; border: 1px solid var(--border);
+  border-radius: var(--control-radius); background: var(--inset);
+}
+.dialog-panel h2 { margin: 0 0 8px; font-size: var(--text-body-strong); }
+.dialog-panel .dialog-context { margin: 0 0 8px; }
+.dialog-panel .dialog-actions { margin-top: 12px; }
+.dialog-panel .error[data-ok="true"] { color: var(--green); }
+
+/* Round 10: detail chart surface, capital-flow bars, brush feedback. */
+.detail-canvas { border-radius: var(--control-radius); }
+.detail-flow-bars > span > span {
+  border-radius: 3px;
+  transition: opacity var(--dur-micro) var(--ease);
+}
+.detail-flow-bars > span:hover > span { opacity: .82; }
+.detail-flow-axis { font-variant-numeric: tabular-nums; }
+.detail-brush:hover { background: color-mix(in srgb, var(--chart-selection) 70%, var(--accent-dim)); }
+
+/* Round 11: touch targets for compact icon controls, brush handles. */
+.stock-row .stock-actions .icon-button { min-width: 44px; min-height: 44px; }
+.pool-table .pool-row-actions :is(.button, .icon-button) { min-height: 34px; height: 34px; }
+.mind-floating-tools :is(.button, .icon-button, select) { min-height: 36px; block-size: 36px; }
+.mind-camera-tools :is(.button, .icon-button) { min-height: 36px; }
+.detail-window-toolbar .icon-button { min-width: 40px; }
+.brush-handle { width: 22px; }
+.brush-handle::after { height: 18px; width: 6px; }
+.market-indices-arrows .icon-button { min-inline-size: 44px; min-block-size: 44px; padding: 0; }
+.market-indices-arrows { gap: 6px; }
+.brush-handle[data-edge='start'] { transform: translateX(-6px); }
+.brush-handle[data-edge='end'] { transform: translateX(6px); }
+
+/* Round 12: report prose surfaces — tables, inline code, quotes, code blocks. */
+.markdown-table { border-radius: var(--control-radius); }
+.markdown-content :not(pre) > code { border-radius: 6px; }
+.markdown-content pre, .report-source pre {
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+}
+.markdown-content blockquote { border-radius: var(--control-radius); }
+.report-outline summary { border-radius: var(--control-radius); }
+.report-related .button, .report-archive-heading .button { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.report-related .button:hover { border-color: var(--accent-dim); background: var(--hover); }
+
+/* Round 13: disabled carousel arrows (identity-entry rhythm lives in identity.css,
+   which loads after theme.css and would otherwise win). */
+.market-indices-arrows .icon-button[aria-disabled='true'] {
+  color: var(--quiet);
+  background: transparent;
+  border-color: var(--lighter-border);
+}
+.market-indices-arrows .icon-button:not([aria-disabled='true']):hover {
+  border-color: var(--accent-dim);
+  background: var(--hover);
+}
+
+/* Round 14: heading rhythm for table/tracking summaries, dock resizer feedback. */
+.research-table-heading h3 { letter-spacing: var(--tracking-subhead); }
+.tracking-panel > summary span:first-child { letter-spacing: -.015em; }
+.tracking-panel > summary span:last-child { font-variant-numeric: tabular-nums; }
+.tracking-panel > summary::after { transition: transform var(--dur-micro) var(--ease); }
+.dock-resizer { transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease); }
+.dock-resizer:hover { border-color: var(--accent-dim); box-shadow: var(--shadow-floating); }
+
+/* Round 15: AA-safe text colors. Vivid --up/--down/--warning stay for bars, rails and fills;
+   text-bearing surfaces use the -text variants (light needs the darker hue, dark keeps the vivid one). */
+:root {
+  --up-text: #b02a40;
+  --down-text: #0a7355;
+  --warning-text: #9d5312;
+  --quiet-text: #596575;
+  /* Round 498: same rule for the chart series hues — indicator legend text (11px) reads the
+     series colour, so it needs a text-safe hue; --chart-* stay for the plotted lines. */
+  --chart-1-text: #18699f;
+  --chart-2-text: var(--accent-text);
+  --chart-3-text: var(--warning-text);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --up-text: #ff7d8c;
+    --down-text: #7ee8c0;
+    --warning-text: #ffb26b;
+    --quiet-text: #a1adbb;
+    --chart-1-text: #7db4ff;
+  }
+}
+.change[data-sign='up'], .pool-table [data-sign=up], .paper-number[data-sign='up'],
+.market-overview [data-sign='up'], .stock-detail [data-sign='up'] { color: var(--up-text); }
+.change[data-sign='down'], .pool-table [data-sign=down], .paper-number[data-sign='down'],
+.market-overview [data-sign='down'], .stock-detail [data-sign='down'] { color: var(--down-text); }
+.stock-change-badge[data-sign='up'], #detail-change[data-sign='up'] { color: var(--up-text); }
+.stock-change-badge[data-sign='down'], #detail-change[data-sign='down'] { color: var(--down-text); }
+dialog .error, .error, .storage-alert { color: var(--up-text); }
+.card-chip[data-tone='warning'], .card-chip[data-condition='unverified'],
+.mind-card[data-kind='risk'] .mind-kind { color: var(--warning-text); }
+.quote-row small, .evidence-row > span, .ledger-data .disabled, .brand-word small, .connection { color: var(--quiet-text); }
+.composer textarea::placeholder { color: var(--quiet-text); }
+select:not([multiple], [size]):disabled, select option:disabled { color: var(--quiet-text); }
+:root { --green-text: #0a7355; }
+@media (prefers-color-scheme: dark) { :root { --green-text: #7ee8c0; } }
+.card-chip[data-tone='done'], .dialog-panel .error[data-ok="true"] { color: var(--green-text); }
+/* Round 16: accent text on tinted chips and inline failure text in the composer. */
+:root { --accent-text: #0054ab; }
+@media (prefers-color-scheme: dark) { :root { --accent-text: #86bbff; } }
+.card-chip[data-tone='accent'], .card-chip[data-condition='triggered'],
+.mind-card[data-kind='run'] .mind-kind, .mind-card[data-kind='citation'] .mind-kind,
+.library-metadata a { color: var(--accent-text); }
+.composer-alert, .brief-feedback p[data-error='true'] { color: var(--up-text); }
+
+/* Round 17: token compliance — page CSS carries raw radii/shadows; route them through tokens. */
+@media (prefers-color-scheme: dark) { :root { --scrim: rgba(5, 9, 16, .58); } }
+.markdown-content :not(pre) > code { border-radius: var(--code-radius); }
+
+.tracking-panel { border-radius: var(--card-radius); }
+
+/* Round 18: pointer feedback for the controls the interactive scan found bare. */
+.market-source, .market-disclosures a { transition: color var(--dur-micro) var(--ease), text-decoration-thickness var(--dur-micro) var(--ease); }
+.market-source:hover, .market-disclosures a:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
+.mind-options-menu button { transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.mind-options-menu button:hover { background: var(--hover); color: var(--ink); }
+.catalog-tag:hover, .archive-tag:hover, .archive-ticker:hover { color: var(--ink); }
+.detail-chan-tools label, .brief-model-control, .station-schedule-enable, .model-clear-key { cursor: pointer; }
+.detail-chan-tools label { min-height: 32px; padding: 4px 6px; border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.detail-chan-tools label:hover { background: var(--hover); }
+.detail-chan-tools input[type='checkbox'], .brief-model-control input[type='checkbox'],
+.station-schedule-enable input[type='checkbox'], .model-clear-key input[type='checkbox'] { width: 18px; height: 18px; }
+
+/* Round 19: hit areas for the compact text controls the tab-order scan found under 24px.
+   Round 450: 统一进 32px 微型控件档。 */
+.market-text-link { padding: 6px 8px; min-height: 32px; }
+.market-source { display: inline-block; padding: 4px 6px; min-height: 32px; }
+.archive-tag, .archive-ticker { min-height: 32px; padding: 6px 12px; }
+.brief-model-control { min-height: 32px; padding: 4px 6px; }
+
+/* Round 20: brief cards get the same radius, hover and numeric rhythm as the rest. */
+/* Round 269: 嵌在面板里的 inset 瓦片归入 control 圆角档（与自选卡、钱包卡一致）；
+   只有报告头本身留在 card 档。 */
+.brief-report-head { border-radius: var(--card-radius); }
+.brief-wallet-list > *, .brief-observation { border-radius: var(--control-radius); }
+.brief-risk-list li, .brief-trade-list li, .paper-linked-fill { border-radius: var(--control-radius); }
+.brief-observation { transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease); }
+.brief-observation:hover { border-color: var(--accent-dim); box-shadow: var(--shadow-floating); }
+.brief-headline h3, .brief-report-head strong { letter-spacing: var(--tracking-title); }
+.brief-metrics dd { letter-spacing: -.01em; }
+.brief-section h4 { letter-spacing: var(--tracking-subhead); }
+.brief-more summary { padding-inline: 8px; border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.brief-more summary:hover { color: var(--accent-hover); background: var(--hover); }
+.brief-feedback progress { height: 6px; border-radius: 999px; }
+
+/* Round 21: 个股详情 / 观测台的列表行与区块标题跟随同一套节奏。 */
+.market-report-list li, .market-disclosures li { border-radius: var(--control-radius); transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.market-report-list li:hover, .market-disclosures li:hover { border-color: var(--lighter-border); background: var(--hover); }
+.market-section-head h2 { letter-spacing: var(--tracking-subhead); }
+.detail-metrics dd, .overview-wallets dd, .brief-metrics dd { letter-spacing: -.01em; }
+
+/* Round 22: remaining framed groups and tables get the control radius. */
+.channel-fields, .tracking-history, .tracking-frequency, .plan-depths, .plan-criteria,
+.research-table-scroll, .candidate-chart, .chart-track, .source-profiles li {
+  border-radius: var(--control-radius);
+}
+.dataset-control input::file-selector-button { border-radius: var(--control-radius); }
+.source-profiles li { transition: background-color var(--dur-micro) var(--ease); }
+.source-profiles li:hover { background: var(--hover); }
+
+/* Round 737: 全站滚动条统一在 theme.css:711 的 `*` 规则里（thin + lighter-border），
+   下面这些逐控件重复的 scrollbar-width 是死重复，已删。 */
+
+/* Round 23: every text that carried a graphic token now uses the AA text token. */
+.turn-status[data-error='true'], .error, .market-feedback, .tracking-feedback[data-error='true'],
+.tracking-state[data-state='failed'], .tracking-state[data-state='interrupted'],
+.report-import-status[data-error='true'], .settings-feedback[data-error='true'],
+.data-source-warning[data-warning='true'], .data-source-list li[data-warning='true'] small,
+.paper-status[data-error='true'] { color: var(--up-text); }
+.stock-row .stock-added, .tracking-feedback, .tracking-state[data-state='done'],
+.report-import-status, .paper-status,
+tr[data-state='confirmed'] .candidate-state span, tr[data-match='pass'] .candidate-match { color: var(--green-text); }
+
+/* Round 23: framed tables, report surfaces and outline links use the control radius. */
+.market-table-scroll, .detail-flow-figure, .report-outline, .report-source, .report-archive { border-radius: var(--control-radius); }
+.report-outline a { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.report-outline a:hover { background: var(--accent-dim); color: var(--accent-text); }
+.report-archive-heading h3 { letter-spacing: -.01em; }
+
+/* Round 24: mind map fold, options and reader finish the same surface language. */
+.mind-fold { border-radius: 0 var(--control-radius) var(--control-radius) 0; transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.mind-fold:hover { background: var(--accent-dim); color: var(--accent-text); }
+.mind-options summary { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.mind-options summary:hover { background: var(--hover); }
+.mind-options-menu { box-shadow: var(--shadow-floating); }
+.mind-view .mind-reader { border-radius: var(--card-radius); box-shadow: var(--shadow-floating); }
+.mind-card strong { letter-spacing: -.01em; }
+.mind-card .mind-preview { color: var(--muted); }
+.mind-empty { box-shadow: var(--shadow-floating); }
+.mind-empty button { margin-inline: 4px; }
+.mind-related .button { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease); }
+.mind-related .button:hover { background: var(--hover); border-color: var(--accent-dim); }
+
+/* Round 33: 设置页各面板统一卡片圆角，强调色改用可读文本色。 */
+.agent-block, .skill-import-forms form, .library-skill, .data-source-block { border-radius: var(--card-radius); }
+.agent-letter, .skill-state[data-active='true'], .library-filters .button[aria-pressed='true'],
+.library-preview summary, .archive-tag, .archive-ticker strong { color: var(--accent-text); }
+.archive-tag, .archive-ticker { border-radius: var(--pill-radius); }
+.archive-tag:hover, .archive-ticker:hover { border-color: var(--accent-dim); }
+.library-skill h2, .data-source-block h3, .agent-read-block h3 { letter-spacing: -.01em; }
+.library-preview summary { border-radius: var(--pill-radius); padding-inline: 8px; transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.library-preview summary:hover { background: var(--hover); color: var(--accent-hover); }
+.library-skill { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.library-skill:hover { border-color: var(--accent-dim); }
+.data-source-block { transition: border-color var(--dur-micro) var(--ease); }
+.data-source-block:hover { border-color: var(--accent-dim); }
+
+/* Round 37: report tabs, outline and source surfaces follow the same chip language. */
+.report-tabs button[aria-selected='true'] { color: var(--accent-text); }
+.report-outline summary, .report-source summary { color: var(--quiet-text); border-radius: var(--control-radius); }
+.report-outline summary:hover, .report-source summary:hover { color: var(--accent-hover); background: var(--hover); }
+.report-panel { border-radius: var(--control-radius); }
+.report-source pre { border-top: 0; }
+.markdown-content :is(h2,h3) { letter-spacing: var(--tracking-heading); }
+
+/* Round 40: observation headings and the self-select rail read as one hierarchy. */
+.observation-context h2, .observation-market h3 { letter-spacing: -.01em; }
+.observation-market > h3 { margin-block: var(--section-space) 10px; }
+.stock-list li { border-radius: var(--control-radius); }
+.stock-row strong { letter-spacing: -.01em; }
+.observation-wallets > *, .overview-wallets > div { transition: border-color var(--dur-micro) var(--ease); }
+.observation-wallets > *:hover, .overview-wallets > div:hover { border-color: var(--accent-dim); }
+
+/* Round 55: dialog option rows and dialog icons share the card/chip language. */
+.skill-grid > * { border-radius: var(--control-radius); transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.skill-grid > *:hover { border-color: var(--accent-dim); background: var(--hover); }
+.skill-grid h3, .screening-workflows li strong { letter-spacing: -.01em; }
+.screening-method summary { border-radius: var(--control-radius); color: var(--quiet-text); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.screening-method summary:hover { background: var(--hover); color: var(--accent-hover); }
+.dialog-head .icon-button { border-radius: var(--control-radius); }
+.tracking-frequency label { border-radius: var(--control-radius); padding: 6px 8px; transition: background-color var(--dur-micro) var(--ease); }
+.tracking-frequency label:hover { background: var(--hover); }
+.traking-time-fields, .tracking-time-fields { gap: 12px; }
+
+/* Round 59: 简报视图的钱包卡、条件卡与对比卡统一成同一套可交互面。 */
+.brief-wallet-list > *, .brief-comparison-metrics > div, .brief-condition-list li {
+  transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease);
+}
+.brief-wallet-list > *:hover, .brief-comparison-metrics > div:hover, .brief-condition-list li:hover {
+  border-color: var(--lighter-border); box-shadow: none;
+}
+.brief-condition-list li { border-radius: var(--control-radius); }
+.portfolio-risk > h3 { letter-spacing: -.01em; }
+.brief-trade-list strong { letter-spacing: -.01em; }
+.brief-narrative { letter-spacing: .005em; }
+.brief-history-controls .button { border-radius: var(--pill-radius); }
+
+/* Round 62: 个股详情图表工具条与读数统一 chip/quiet 语言。 */
+.detail-chart-tools .button, .detail-drawing-tools .button, .detail-study-tools .button {
+  border-radius: var(--pill-radius); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease);
+}
+.detail-chart-tools .button:hover, .detail-drawing-tools .button:hover, .detail-study-tools .button:hover {
+  background: var(--accent-dim); color: var(--accent-text);
+}
+.chart-adjust label { padding: 4px 6px; border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.chart-adjust label:hover { background: var(--hover); }
+.detail-chart-readout { color: var(--quiet-text); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.detail-flow-figure figcaption { color: var(--quiet-text); }
+.detail-flow-bars > span > span { border-radius: 2px; }
+
+/* Round 66: accent-tint 上的强调文字统一改用可读文本色（浅 6.44 / 深 8.53）。 */
+.detail-drawing-tools [aria-pressed='true'], .detail-drawing-records [aria-pressed='true'],
+.detail-periods .button[aria-pressed='true'], .dock-view button[aria-pressed='true'],
+.detail-tabs button:hover, .report-tabs button:hover, .index-markets button[aria-pressed='true'] {
+  color: var(--accent-text);
+}
+
+/* Round 72: 脑图读卡器只在桌面浮层态用卡片语言；窄屏是堆叠面板，保持平贴。 */
+@media (max-width: 680px) {
+  .mind-view .mind-reader { border-radius: 0; box-shadow: none; }
+  .mind-view .mind-fold { border-radius: 0; }
+  .mind-view .mind-options-menu { box-shadow: var(--shadow-floating); }
+  .mind-camera-tools { justify-content: flex-start; }
+}
+
+/* Round 73: 交易台账行与筛选条按表格/chip 统一语言。 */
+.paper-table tbody tr:hover { background: var(--hover); }
+.paper-table small { color: var(--quiet-text); }
+.paper-history h2, .paper-history h3 { letter-spacing: -.01em; }
+.paper-history-filter .button, #paper-history-more { border-radius: var(--pill-radius); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.paper-history-filter .button:hover, #paper-history-more:hover { background: var(--accent-dim); color: var(--accent-text); }
+
+/* Round 75: 研究频道/深度选择/指数市场行统一为可交互 chip 组。 */
+.channel-fields small, .channel-fields legend, .plan-depths legend, .plan-criteria legend { color: var(--quiet-text); }
+.channel-fields label { padding-inline: 6px; border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.channel-fields label:hover { background: var(--hover); }
+.plan-depths label { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease); }
+.plan-depths label:hover { background: var(--hover); }
+.plan-depths label:has(:checked) { background: var(--accent-dim); border-color: var(--accent-dim); }
+.index-markets button { border-radius: var(--pill-radius); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.index-markets button:hover { background: var(--accent-dim); color: var(--accent-text); }
+
+/* Round 78: 技能卡是卡片不是 chip；tint 上的强调文字改用文本 token。 */
+.skill-option, .screening-workflows .skill-option { border-radius: var(--control-radius); }
+.skill-option[aria-pressed='true'] { color: var(--accent-text); }
+.skill-option-title strong { color: var(--accent-text); letter-spacing: -.01em; }
+.skill-option-title code, .skill-option-source { color: var(--quiet-text); }
+.skill-option { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.skill-option:hover { border-color: var(--accent-dim); }
+.screening-method ul li::marker { color: var(--quiet-text); }
+.evidence-row small { color: var(--quiet-text); }
+.evidence-list .evidence-row:hover strong { color: var(--accent-text); }
+
+/* Round 83: 补齐可交互控件的 hover 反馈与把手命中面积。 */
+.dock-resizer { inline-size: 24px; block-size: 96px; }
+.dock-resizer::before { inline-size: 5px; block-size: 44px; }
+input:not([type='checkbox'],[type='radio'],[type='range']):hover, textarea:hover, select:hover {
+  border-color: var(--accent-dim);
+}
+.composer:hover { border-color: var(--accent-dim); }
+.brand:hover .brand-word, .text-button:hover, .blue-button:hover, .secondary-button:hover {
+  color: var(--accent-hover);
+}
+.text-button, .blue-button, .secondary-button {
+  border-radius: var(--pill-radius); padding-inline: 8px; transition: color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease);
+}
+.text-button:hover, .blue-button:hover, .secondary-button:hover { background: var(--hover); }
+
+/* Round 84: 品牌链接可发现，键盘滚动容器有可见焦点与细滚动条。 */
+a.brand:hover { color: var(--accent-hover); }
+[tabindex='0']:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+
+/* Round 85: 勾选/单选控件的 hover 用强调色，而不是只靠 cursor。
+   Round 735: 勾选框本体在 label 有 pointer 时自己仍是 default，直接指到框上没反馈 → 非禁用时给 pointer。 */
+input[type='checkbox']:not(:disabled), input[type='radio']:not(:disabled) { cursor: pointer; }
+input[type='checkbox']:hover, input[type='radio']:hover { accent-color: var(--accent-hover); }
+.channel-fields label:has(input:hover), .tracking-frequency label:has(input:hover) { background: var(--hover); }
+
+/* Round 86: 脑图引用/来源计数与证据行链接统一为可读强调色。 */
+.mind-card .mind-source-count, .mind-citations a, .mind-citation-turn, .evidence-row a { color: var(--accent-text); }
+.mind-citations a:hover, .mind-citation-turn:hover, .evidence-row a:hover { color: var(--accent-hover); }
+.mind-cited-card:has([aria-pressed='true']) { border-color: var(--accent-dim); }
+.mind-citations small, .archive-ticker small { color: var(--quiet-text); }
+.mind-card { transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease); }
+.mind-card:hover { border-color: var(--accent-dim); }
+.report-archive { transition: border-color var(--dur-micro) var(--ease); }
+.report-archive:hover { border-color: var(--accent-dim); }
+
+/* Round 87: 所有「accent-dim tint 上的 hover/强调文字」收口到文本 token。 */
+.suggestion:hover, .thread-button:hover, #overview-search .button:hover,
+.top-tools :is(.button, .icon-button):hover, .skill-option:hover, .archive-tag:hover,
+[data-settings-jump]:hover, .thread-group > summary:hover, .dock-market > summary:hover,
+.turn-secondary summary:hover, .report-outline a:hover, .report-outline a:focus-visible,
+.mind-fold:hover, .library-metadata a { color: var(--accent-text); }
+.suggestion:hover, .thread-button:hover, .turn-secondary summary:hover { background: var(--accent-dim); }
+.pool-extra summary { color: var(--accent-text); }
+.pool-extra summary:hover { color: var(--accent-hover); }
+.paper-buy { color: var(--accent-text); }
+#paper-fill-position { color: var(--accent-text); }
+.dialog-panel .error[data-ok='true'] { color: var(--green-text); }
+
+/* Round 88: 空态卡与对话气泡改用统一圆角语言。 */
+.paper-empty { border-radius: var(--control-radius); }
+.conversation .turn[data-role='assistant'] { border-radius: 0 var(--control-radius) var(--control-radius) var(--control-radius); }
+.turn-content { overflow-wrap: anywhere; }
+
+/* Round 92: 证据行与账目行统一圆角、hover 与字距。 */
+.evidence-list .evidence-row { border-radius: var(--control-radius); transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.evidence-list .evidence-row:hover { border-color: var(--accent-dim); background: var(--hover); }
+.evidence-heading h4 { letter-spacing: -.01em; }
+.evidence-meta { color: var(--quiet-text); }
+.ledger-data > div { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.ledger-data > div:hover { background: var(--hover); }
+.turn-secondary summary { border-radius: var(--pill-radius); padding-inline: 8px; transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.turn-secondary summary:hover { background: var(--hover); color: var(--accent-hover); }
+.evidence-pane .panel-title h3, .panel-header h3 { letter-spacing: -.01em; }
+
+/* Round 93: 技能库/Agent 面板内部的滚动、文件按钮与次级按钮。 */
+.skill-instructions:hover, .agent-read-block pre:hover { border-color: var(--accent-dim); }
+.skill-import-forms input::file-selector-button, .agent-file-controls input::file-selector-button {
+  border-radius: var(--control-radius); min-height: 36px;
+}
+.agent-file-controls .field:hover { border-color: var(--accent-dim); }
+.library-actions .button-quiet { border-radius: var(--pill-radius); transition: color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.library-actions .button-quiet:hover { color: var(--accent-hover); background: var(--hover); }
+.agent-read-name { letter-spacing: -.01em; }
+
+/* Round 98: 数据来源行与 Agent 只读块的层级、hover。 */
+.data-source-list li { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.data-source-list li:hover { border-color: var(--accent-dim); }
+.data-source-block h3, .agent-read-block h3, .agent-read-name { letter-spacing: -.01em; }
+.agent-read-block dt { letter-spacing: .02em; }
+.data-source-grid { gap: 12px; }
+
+/* Round 99: 设置页标题与归档筛选行的可发现反馈。 */
+.settings-section h2 { letter-spacing: var(--tracking-heading); }
+.archive-filters { gap: 8px; }
+.archive-filters label { border-radius: var(--control-radius); padding: 6px 8px; transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease); }
+.archive-filters label:hover { background: var(--hover); border-color: var(--accent-dim); }
+.report-archive-heading h3 { letter-spacing: -.01em; }
+
+/* Round 100: 目录表格行 hover 与其它表格一致，行情数字对齐。 */
+.catalog-table tbody tr:hover { background: var(--hover); }
+.catalog-quote strong { letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.catalog-head h2, .security-catalog-detail h2 { letter-spacing: -.015em; }
+.catalog-table .button { border-radius: var(--pill-radius); }
+.catalog-tags li { transition: border-color var(--dur-micro) var(--ease); }
+.catalog-tags li:hover { border-color: var(--accent-dim); }
+
+/* Round 101: 对话框里的输入控件统一 44px 命中高度（DESIGN #34）。
+   Round 525: min-height 夹不住原生 select（13px/1.5 内容盒 + 上下边框实测 46），改成定高；
+   textarea 保持弹性，只给 min-height。 */
+dialog .field :is(input, select, textarea),
+dialog :is(input, select):not([type='checkbox'], [type='radio']) { min-height: 44px; height: 44px; }
+dialog textarea { min-height: 44px; }
+
+/* Round 102: 跟踪频率单选行与单选控件本身达到 44px 命中。 */
+.tracking-frequency label { min-height: 44px; align-items: center; }
+.tracking-frequency input[type='radio'] { width: 18px; height: 18px; }
+.tracking-time-fields .field { margin-bottom: 0; }
+
+/* Round 103: 脑图读卡器内部层级与引用行。 */
+.mind-reader h2, .mind-reader-head h2 { letter-spacing: -.015em; }
+.mind-reader h3 { letter-spacing: .02em; }
+.mind-citations li { border-radius: var(--control-radius); padding-inline: 6px; transition: background-color var(--dur-micro) var(--ease); }
+.mind-citations li:hover { background: var(--hover); }
+.mind-citation-turn { border-radius: var(--pill-radius); padding-inline: 6px; }
+
+/* Round 106: 指数卡/板块卡/自选行情卡的 hover 与其它卡片同族。 */
+.market-index:hover, .overview-sector:hover, .overview-stock-card:hover { border-color: var(--accent-dim); }
+.market-index:hover, .overview-sector:hover { box-shadow: none; }
+.overview-stock-identity strong, .overview-sector-name { letter-spacing: -.01em; }
+.overview-stock-meta { letter-spacing: .02em; }
+
+/* Round 157: 指数卡与板块卡的明细标签、文字链接。 */
+.index-details small, .sector-distribution, .overview-sector small, .overview-stock-card small { color: var(--quiet-text); letter-spacing: .02em; }
+/* Round 352: 指数卡标题与定时折叠标题都是 13px 的次要标签，此前字距为 normal（与 caption/meta 的 +.02em 不一致）。 */
+.market-index-name, .card-chip, .station-schedule summary { letter-spacing: .02em; }
+/* Round 364: 报告大纲与来源折叠标题同样是 13px 次要标签。 */
+.report-outline summary, .report-source summary { letter-spacing: .02em; }
+/* Round 374: 会话线程按钮属于按钮族（.button 已在 Round 274 拿到 +.02em），此前字距是 normal。 */
+.thread-button, .dock-view button, .index-markets .button { letter-spacing: .02em; }
+.market-text-link:hover { color: var(--accent-hover); }
+
+/* Round 107: 数据与证据面板行。 */
+.evidence-list .evidence-row { border-radius: var(--control-radius); }
+.evidence-heading h4 { letter-spacing: -.01em; }
+.evidence-meta, .evidence-row small { letter-spacing: .02em; }
+.ledger-data > div { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease); }
+.ledger-data > div:hover { background: var(--hover); }
+
+/* Round 108: 模拟盘持仓表头与钱包摘要条。 */
+.paper-table thead th { letter-spacing: .02em; }
+.paper-table tbody th, .paper-table td strong { letter-spacing: -.01em; }
+.paper-wallet-strip dt { letter-spacing: .02em; }
+.paper-wallet-strip > div { transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease); }
+.paper-wallet-strip > div:hover { border-color: var(--accent-dim); box-shadow: var(--shadow-floating); }
+.paper-table .paper-note { line-height: var(--leading-micro); }
+
+/* Round 115: 报告归档卡与其行内动作的反馈层次。 */
+.report-archive:hover { border-color: var(--accent-dim); box-shadow: var(--shadow-floating); }
+.archive-stock-actions li { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.archive-stock-actions li:hover { border-color: var(--accent-dim); background: var(--hover); }
+.archive-stock-actions .button { border-radius: var(--pill-radius); }
+.archive-ticker strong { letter-spacing: -.01em; }
+
+/* Round 116: 技能库卡片的 hover 深度与元信息节奏。 */
+.library-skill:hover { box-shadow: var(--shadow-floating); }
+.library-metadata span { letter-spacing: .02em; }
+/* Round 463: .library-count 的字距档位统一在文件末尾的 +.02em 档（同特异性、更靠后）。 */
+
+.library-skill code { letter-spacing: .01em; }
+.library-toolbar { gap: 8px; }
+
+/* Round 118: 对话分组标签、错误提示与展开摘要。 */
+.thread-group > summary, .dock-market > summary { letter-spacing: .02em; }
+.notice[data-role='error'] { border-color: var(--up-text); color: var(--up-text); }
+.turn-content { line-height: var(--leading-body); }
+.turn-secondary summary { letter-spacing: .02em; }
+
+/* Round 119: 折叠摘要行与其它控件同圆角。 */
+.thread-group > summary, .dock-market > summary { border-radius: var(--control-radius); }
+
+/* Round 121: composer 工具条与阻塞提示。 */
+.research-dock .composer-controls { gap: 6px; }
+.composer-controls :is(.model-control, .scope-control) select { letter-spacing: .02em; }
+.composer textarea { line-height: var(--leading-body); }
+.composer-alert { color: var(--up-text); border-radius: var(--control-radius); padding: 6px 8px; background: var(--up-bg); }
+
+/* Round 122: 脑图工具条与节点类型标签。 */
+.mind-tools > select { letter-spacing: .02em; }
+.mind-canvas-help { color: var(--quiet-text); }
+.mind-card .mind-node-kind { letter-spacing: .02em; }
+.workspace-heading h2 { letter-spacing: -.015em; }
+
+/* Round 123: 工作区标题与标的图链接。 */
+.workspace-heading h1 { letter-spacing: var(--tracking-display); }
+.workspace-heading p { color: var(--quiet-text); }
+.stock-graph-link:hover, .stock-graph-link:focus-visible { color: var(--accent-hover); }
+
+/* Round 124: 个股档案格子。 */
+.security-profile > div { border: 1px solid var(--lighter-border); transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+.security-profile > div:hover { border-color: var(--accent-dim); background: var(--hover); }
+.security-profile dt { letter-spacing: .02em; }
+.security-profile dd { font-variant-numeric: tabular-nums; }
+.security-catalog-detail h3 { letter-spacing: .02em; }
+
+/* Round 127: 选股技能面板的说明文字。 */
+.screening-method summary { letter-spacing: .02em; }
+.screening-method { color: var(--quiet-text); }
+.dialog-context { color: var(--quiet-text); }
+.skill-option-meta { letter-spacing: .02em; color: var(--quiet-text); }
+
+/* Round 128: 可点击的折叠标签保持可读，说明正文才用次级灰。 */
+.screening-method summary { color: var(--muted); }
+
+/* Round 129: 空态、面板标题与账户折叠行。 */
+.empty { border-radius: var(--control-radius); color: var(--quiet-text); }
+.panel-header { letter-spacing: -.01em; }
+.dock-account > label, .dock-account summary { letter-spacing: .02em; color: var(--muted); }
+.market-search input { border-radius: var(--pill-radius); }
+
+/* Round 132: 简报控件行与层级字距。 */
+.brief-controls > label, .brief-report-switch { border-radius: var(--control-radius); padding: 4px 8px; transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease); }
+.brief-controls > label:hover, .brief-report-switch:hover { background: var(--hover); border-color: var(--accent-dim); }
+.brief-headline h3 { letter-spacing: -.02em; }
+.brief-section h4 { letter-spacing: var(--tracking-subhead); }
+.brief-section h5, #station-risk-output h4 { letter-spacing: .01em; }
+.brief-metrics dt { letter-spacing: .02em; }
+.brief-metrics dd { font-variant-numeric: tabular-nums; }
+.brief-output small, #station-risk-output small { color: var(--quiet-text); }
+
+/* Round 137: 定时与历史控件、资金流向图。 */
+.station-schedule-form label { border-radius: var(--control-radius); padding: 4px 8px; transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease); }
+.station-schedule-form label:hover { background: var(--hover); border-color: var(--accent-dim); }
+.station-schedule summary { color: var(--accent-text); }
+.station-schedule-form .station-schedule-enable { min-height: 44px; }
+.brief-history-controls { gap: 12px; }
+.detail-flow-figure { border-color: var(--lighter-border); }
+.detail-flow-axis { color: var(--quiet-text); }
+
+/* Round 139: 行情表格与指标格。 */
+.market-table tbody tr:hover { background: var(--hover); }
+.market-table thead th { letter-spacing: .02em; }
+.detail-metrics dt { letter-spacing: .02em; }
+.overview-wallets small, .market-report-list small { color: var(--quiet-text); }
+
+/* Round 163: 五张数据表的行 hover 统一为 --hover，并覆盖粘性首列。 */
+.pool-table tbody tr:hover > *, .market-table tbody tr:hover > *, .paper-table tbody tr:hover > *, .catalog-table tbody tr:hover > * { background: var(--hover); }
+.candidate-table tbody tr:hover, .candidate-table tbody tr:hover th { background: var(--hover); }
+
+/* Round 166: 所有按钮在 tint 上的 hover 文字统一为 --accent-text（--accent 叠 tint 只有 4.20）。 */
+.button:hover:not(:disabled), .icon-button:hover:not(:disabled) { color: var(--accent-text); }
+.button.button-accent:hover:not(:disabled), .icon-button.submit-button:hover:not(:disabled) {
+  color: var(--accent-ink); background: var(--accent-hover);
+}
+
+/* Round 171: 简报成交行与风险行接入同一套可交互面（它们内含研究跳转链接）。 */
+.brief-trade-list li, .brief-risk-list li { transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease); }
+.brief-trade-list li:hover, .brief-risk-list li:hover { border-color: var(--accent-dim); box-shadow: var(--shadow-floating); }
+.brief-trade-list small, .brief-risk-detail p { color: var(--quiet-text); }
+.brief-risk-list li { border-radius: var(--control-radius); }
+
+/* Round 179: 台账网格的列宽被 nowrap 子项撑到 664px（窄屏 body 溢出 675），把子项最小宽度归零。 */
+.paper-history > * { min-width: 0; }
+#paper-content > * { min-width: 0; }
+
+/* Round 180: 模拟钱包卡的层级与指标标签。 */
+.paper-wallet h2 { letter-spacing: -.01em; }
+.paper-metrics dt { letter-spacing: .02em; }
+.paper-coverage { color: var(--quiet-text); }
+.paper-section-title { letter-spacing: -.01em; }
+
+/* Round 189: 脑图读卡器内部的层级与可交互面。 */
+.mind-reader h3 { color: var(--quiet-text); }
+.mind-detail-note { color: var(--quiet-text); line-height: var(--leading-body); }
+.mind-stock-refs summary { border-radius: var(--control-radius); transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.mind-stock-refs summary:hover { background: var(--hover); color: var(--accent-text); }
+.mind-related .button { transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease); }
+.mind-related .button:hover { border-color: var(--accent-dim); }
+.mind-actions .button { min-height: 34px; }
+
+/* Round 193: 归档板块标签与股票胶囊的可读性（settings.css 的 base 用 --accent，叠在白面板上只有 4.43）。 */
+.archive-tag { color: var(--accent-text); border-color: var(--border); }
+.archive-tag:hover { color: var(--accent-hover); border-color: var(--accent-dim); }
+.archive-ticker { border-color: var(--border); }
+.archive-ticker:hover { border-color: var(--accent-dim); background: var(--hover); }
+.archive-ticker:hover strong { color: var(--accent-hover); }
+
+/* Round 223: 跨视图的标题层级——页面 H1 最大，对象标题次之，区块标签最小。
+   research-run-header h2 原本 clamp 到 33px，与页面 H1 同级；brief 报告标题 22px
+   比其所属区块的 16px H2 还大；脑图页面标题只有 16px，比其它视图的页面标题小一档。 */
+.research-run-header h2 { font-size: clamp(var(--text-heading-md), 3.2cqi, var(--text-display)); letter-spacing: -.02em; line-height: var(--leading-heading); }
+.brief-headline h3 { font-size: var(--text-heading); line-height: var(--leading-heading-sm); letter-spacing: -.015em; }
+.mind-heading h1 { font-size: var(--text-heading-md); letter-spacing: -.01em; }
+
+/* Round 233: 次要标签层（11–13px）用正字距——全局 -.01em 在这个字号段反而降低可读性；
+   模拟盘的区块标题归入对象标题档（与观测台卡片、简报标题同为 19px）。 */
+.market-caption, .catalog-caption, .market-section-head > span, .card-meta, .chat-caption h3, .panel-title h3 { letter-spacing: .02em; }
+.paper-section-title { font-size: var(--text-heading); letter-spacing: -.015em; }
+
+/* Round 240: 搜索组——input 在 #overview-search 这个 control 圆角容器里被写成 pill（内部 overflow: clip 让它变成无意义的死规则），统一回 control 圆角；
+   内部接缝用 lighter-border，与外框同层级，不用更重的 --border。 */
+.market-search input { border-radius: var(--control-radius); }
+#overview-search .button { border-inline-start-color: var(--lighter-border); }
+
+/* Round 256: 无报价时的占位符（—）不该读成标题——降一级，用 quiet-text。
+   market-workspace.js 现在在 price()/breadth 返回非有限值时打 market-placeholder。 */
+.market-placeholder { color: var(--quiet-text); font-weight: var(--weight-medium); }
+.market-index .market-placeholder { font-size: clamp(var(--text-heading-md), 11cqi, var(--text-display-sm)); letter-spacing: -.02em; }
+
+/* Round 261: 占位符需要比同族的 ink 规则更具体（.stock-card-price strong 会压过 .market-placeholder），
+   板块均值占位符同样降一级。 */
+.stock-card-price strong.market-placeholder, .overview-sector > strong.market-placeholder { color: var(--quiet-text); }
+.overview-sector > strong.market-placeholder { font-size: clamp(var(--text-lead), 9cqi, var(--text-display-sm)); letter-spacing: -.02em; }
+
+/* Round 274: 研究空间的说明行归入次要标签档（正字距），与观测台/简报的 caption 一致。 */
+#research-run-meta, #research-run-scope, #research-coverage, .plan-summary li { letter-spacing: .02em; }
+/* Round 344: 研究笔记面板的真实结构是 `.research-journal-heading` + 表单 + `.research-checks label`
+   （没有 .journal-entry 这个类，旧选择器是死规则）。textarea 在 layout.css:364 被写成 border-radius: 0。 */
+.research-journal textarea { border-radius: var(--control-radius); }
+.research-checks label { font-size: var(--text-body); letter-spacing: .02em; border-radius: var(--control-radius); transition: background-color var(--dur-panel) var(--ease); }
+.research-checks label:hover { background: var(--hover); }
+#research-open-checks, .research-journal-status { letter-spacing: .02em; }
+
+/* Round 276: 按钮文字 12–13px 同样用正字距，和次要标签档一致。 */
+.button { letter-spacing: .02em; }
+
+/* Round 281: 表单控件归到同一档——输入值用主文本色（之前 .field 的 muted 会让用户填的内容
+   比正文还弱），字号统一 14px（url 输入原本继承 16px、select 继承 13px）。 */
+.field input, .field textarea, .settings-section input, .settings-section textarea { font-size: var(--text-body); color: var(--ink); }
+/* select.css:2 的 select:not([multiple], [size]) 特异性更高且在 theme.css 之后加载，需要同形选择器才能覆盖 */
+.field select:not([multiple], [size]), .settings-section select:not([multiple], [size]) { font-size: var(--text-body); color: var(--ink); }
+.settings-section :disabled, .field :disabled { color: var(--quiet-text); }
+
+/* Round 294: 报价缺失时的表格单元格用占位符档（candidate-screen.js 已在 value 非有限时打 market-placeholder）。 */
+.pool-table td.market-placeholder, .market-table td.market-placeholder { color: var(--quiet-text); font-weight: var(--weight-medium); }
+
+/* Round 312: 简报成交行与风险说明的 12px 小字用正字距。 */
+.brief-trade-list small, .brief-risk-detail p { letter-spacing: .02em; }
+
+/* Round 315: 技能库计数改用正字距 + tabular-nums（与其他数字计数一致）。 */
+.library-count { letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+
+/* Round 319: 目录筛选控件的输入文字用 ink（原先继承 label 的 muted，用户输入比标签还弱）；
+   目录表头字距与其它表头一致，数字单元格 tabular-nums。 */
+.catalog-controls input, .catalog-controls select { color: var(--ink); }
+.catalog-table th { letter-spacing: .02em; }
+.catalog-table td { font-variant-numeric: tabular-nums; }
+
+/* Round 392: 微型文本档统一。全局 -.01em（layout.css 正文）在 11–13px 上会让次要文字发糊，
+   这里把 12–13px 的标签/数字族一次收口到 +.02em；展示级标题仍走各自的负字距。 */
+small, .market-number, .pool-row-stamp, .card-meta, .turn-mode, .mode, .brief-analysis, .market-source,
+.agent-block-title, .overview-sector-name, .legend, .paper-coverage, .market-empty, .paper-empty,
+.tracking-help, .report-import-status, .tracking-feedback, .paper-status, .settings-feedback,
+.agent-read-name, .selectedcontent, .mind-preview, .markdown-content :not(pre) > code { letter-spacing: .02em; }
+
+/* Round 392: 标签页按钮族（不是 .button 类）此前字距为 normal。 */
+.top-nav button, .pool-tabs button, .detail-tabs button, .report-tabs button { letter-spacing: .02em; }
+
+/* Round 396: 补齐微型档里剩下的具体族（指标标签 dt、自定义 select 的 selectedcontent、
+   板块涨跌带、筛选范围标签、连接状态、composer 提示、表格排序按钮等）。 */
+dt, selectedcontent, .sector-breadth span, .pool-range-field span, .pool-range span,
+.connection span, .composer-foot span, .icon-button.labelled span, .brief-more summary,
+.index-markets button, .pool-table th button, fieldset legend, .font-credit a { letter-spacing: .02em; }
+
+/* Round 399: 无 class 的微型文字（行情箭头计数、场景标题、市场切换器标签、自选涨跌 strong、
+   来源折叠内的 code）按容器收口。state-dot（装饰点）、sr-only（隐藏）、无文字的 input 不入档。 */
+.market-indices-tools span, .workspace-market strong,
+.market-text-link, .pool-extra summary, .report-source code { letter-spacing: .02em; }
+
+/* Round 402: 最后几个无 class 的微型文字（会话轮次标题、市场工作区副标题、场景说明、
+   脑图折叠标题、技能 code 标签）归入 +.02em。 */
+.turn header strong, .market-workspace-heading p,
+.mind-fold summary, .skill-option-title code, .skill-instructions code { letter-spacing: .02em; }
+
+/* Round 407: 池标题副文案、快捷筛选、候选说明、简报控件标签、脑图工具与选项面板收口。 */
+.pool-heading p, .pool-shortcuts span, .candidate-caption span, .brief-controls label span,
+.brief-report-switch span, .mind-heading span, .mind-options summary, .mind-options-menu p { letter-spacing: .02em; }
+
+/* Round 411: 研究空间副标题与追踪面板折叠标题。 */
+.research-space-heading p, .tracking-panel summary span { letter-spacing: .02em; }
+
+/* Round 415: 工作区副标题（模拟盘/设置等视图共用）。 */
+.workspace-heading p { letter-spacing: .02em; }
+
+/* Round 418: 设置区块说明段落（13px 次要文案）。 */
+.settings-section p, .settings-feedback + p { letter-spacing: .02em; }
+
+/* Round 436: 字体来源链接（.font-credit a）此前只有下划线，hover 无状态色；归入链接族的
+   --accent-hover（与 .market-source / .evidence-row a 同一档）。 */
+.font-credit a:hover, .font-credit a:focus-visible { color: var(--accent-hover); text-decoration-thickness: 2px; }
+
+/* Round 442: 区块节奏收口到令牌 —— 分隔型区块与卡片内距不再用 15/18/14/19/23 这类散值。
+   desktop: section 21.6 / card 16；narrow: section 14 / card 12。 */
+.brief-section { margin-block-start: var(--section-space); padding-block-start: var(--card-space); }
+.portfolio-risk { margin-block-start: var(--section-space); padding-block-start: var(--card-space); }
+.research-run-header { padding: var(--section-space); }
+.report-panel { padding: var(--card-space); }
+.agent-block { padding: var(--card-space); }
+
+/* Round 456: 卡片标题到首个内容的垂直节奏统一用 --control-gap（桌面 8 / 窄屏 6）。
+   实测散值：agent-block 12、data-source-block 8、settings-section 0、FORM 4 —— 同一设置页
+   卡片族三种值；区块级标题（SECTION / paper-wallet-chain）保留 12。 */
+.agent-block > h3, .settings-section > h2 { margin-block-end: var(--control-gap); }
+
+/* Round 463: 社区技能卡（.library-preview / .library-compatibility / .library-actions）
+   此前 summary 继承卡片 16px 且字距 -0.16px；button-quiet 在同一行里用 pill 而兄弟按钮是
+   10px。归入控件档：13px + .02em + --control-radius。 */
+.library-preview summary { font-size: var(--text-body-sm); letter-spacing: .02em; }
+.library-compatibility, .library-preview-content { letter-spacing: .02em; }
+.library-actions .button-quiet { border-radius: var(--control-radius); }
+
+/* Round 473: GitHub 源文件链接（.library-metadata a）此前只有静置色，hover/focus 无状态；
+   与 .font-credit a / .market-source 同一档。 */
+.library-metadata a:hover, .library-metadata a:focus-visible { color: var(--accent-hover); text-decoration-thickness: 2px; }
+
+/* Round 487: 小号 accent 文字一律走 --accent-text。浅色主题里 --accent 叠 inset 只有 4.45、
+   叠 accent-dim 只有 4.20（< AA 4.5），而 --accent-text 叠 inset 6.81、叠 panel 7.55；
+   深色主题两者同值，无变化。图形/图标/marker 仍用 --accent。 */
+#run-mode, .turn header strong, .market-disclosures a, .market-source, .brief-more summary,
+.research-run-header p:first-child, .eyebrow, #pool-screening, .evidence-row a,
+.identity-links button, .tracking-state[data-state="queued"], .tracking-state[data-state="running"],
+.tracking-state[data-state="partial"], tr[data-state="breakout"] .candidate-state span,
+tr[data-match="unknown"] .candidate-match { color: var(--accent-text); }
+.tracking-state[data-state="failed"], .tracking-state[data-state="interrupted"] { color: var(--up-text); }
+
+/* Round 511: 披露标题的 hover 与其它披露族（.report-outline/.brief-more/.screening-method summary）
+   同档——个股详情的「查看行情数据」此前静置有字色、hover 无状态。 */
+.detail-history summary:hover { color: var(--accent-hover); background: var(--hover); }
+.detail-history summary { border-radius: var(--control-radius); transition: color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
+
+/* Round 525: 选择控件（checkbox/radio）此前有 13/16/18/20 四种尺寸——研究方案单选是 UA 默认
+   13px、设置页 20px、行情子面板 16px。统一 18px（与 .research-checks、跟踪单选同档）；
+   命中区由整行 label 的 min-height 保证，控件本身只做视觉。 */
+input[type='checkbox'], input[type='radio'] { width: 18px; height: 18px; flex: none; }
+
+/* Round 634: 全局按压反馈。此前只有 .button/.icon-button/.submit-button 有按下态，
+   thread-button、index-market、market-index、report-tabs、detail-tabs、chips 等裸按钮
+   按下去没有任何反馈。用 :where() 保持零优先级，已有规则的元素不受影响。 */
+:where(button):not(.button):not(.icon-button):not(.mind-card):not(:disabled) {
+  transition: transform var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease);
+}
+:where(button):not(.button):not(.icon-button):not(.mind-card):active:not(:disabled) { transform: translateY(1px); }
+/* Round 645: 披露 summary 也是控件，同样要有按下反馈（summary 不是 button，上面的规则罩不到）。 */
+:where(summary):active { transform: translateY(1px); }
+/* Round 651: 开关按钮（aria-pressed）此前在 mind 选项菜单里按下与未按下看起来一样——`.button`
+   基础规则把 background 定成 transparent，所以 :where() 版本（零优先级）被它压过；这里用显式
+   选择器 (0,2,0)，仍低于 .top-nav/.pool-tabs 的渐变胶囊 (0,2,1) 与 .library-filters/.detail-periods (0,3,0)。 */
+.button[aria-pressed='true'], .icon-button[aria-pressed='true'] {
+  background: var(--accent-dim); color: var(--accent-text); border-color: var(--accent-dim);
+}
+/* Round 766: 空/加载占位此前是漂浮在面板里的灰字（market-layout.css:80 只给了 padding-block）。
+   与 .paper-empty / .composer-alert 同一档：状态块，带边框与 inset 底，重试按钮落在块内。 */
+.market-empty {
+  border: 1px solid var(--border); background: var(--inset);
+  border-radius: var(--control-radius); padding: 12px;
+}
+
+/* Lucian #434 and #438. Distinguish keyboard focus, a submitted invalid
+   field, and a request that is actually running. MIT © 2026 Seokwoooo. */
+::selection { color: var(--ink); background: color-mix(in srgb, var(--accent) 25%, var(--panel)); }
+input, textarea { caret-color: var(--accent); }
+:where(input,textarea):not([type='checkbox'],[type='radio'],[type='range']):user-invalid { border-color: var(--up-text); }
+#identity-form[aria-busy='true'] #identity-submit svg { display: none; }
+#identity-form[aria-busy='true'] #identity-submit::after,
+#portfolio-form .portfolio-actions button[type='submit']:disabled::before { content: ''; width: 13px; height: 13px; border: 2px solid currentColor; border-inline-end-color: transparent; border-radius: 50%; }
+@media (prefers-reduced-motion:no-preference) {
+  #identity-form[aria-busy='true'] #identity-submit::after,
+  #portfolio-form .portfolio-actions button[type='submit']:disabled::before { animation: request-spin .75s linear infinite; }
+}
+@keyframes request-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-transparency:reduce) {
+  dialog::backdrop { backdrop-filter: none; }
+}

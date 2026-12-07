@@ -1,7 +1,12 @@
 export const defaultSources = Object.freeze({provider: 'tencent', quotes: true, daily: true, intraday: true, interval: 1});
 export const sectorNames = Object.freeze({PCB: 'PCB', '封测': '半导体封测', '昇腾': '昇腾生态', '家装': '家装建材'});
+export const watchlistLimit = 80;
+export function watchSectorLabels(stocks) {
+  return Object.fromEntries([...Object.entries(sectorNames), ...stocks.filter(({sector}) => sector)
+    .map(({sector}) => [sector, Object.hasOwn(sectorNames, sector) ? sectorNames[sector] : sector])]);
+}
 export const markets = Object.freeze({CN: ['A 股', 'CNY', 'Asia/Shanghai'], US: ['美股', 'USD', 'America/New_York'],
-  HK: ['港股', 'HKD', 'Asia/Hong_Kong'], JP: ['日本 / 日经', 'JPY', 'Asia/Tokyo'],
+  HK: ['港股', 'HKD', 'Asia/Hong_Kong'], JP: ['日经', 'JPY', 'Asia/Tokyo'],
   KR: ['韩国', 'KRW', 'Asia/Seoul'], SG: ['新加坡', 'SGD', 'Asia/Singapore']});
 const marketSuffixes = Object.freeze({HK: 'HK', T: 'JP', JP: 'JP', KS: 'KR', KQ: 'KR', KN: 'KR', KR: 'KR', SI: 'SG', SG: 'SG'});
 const regionalIndexes = ['HSI.HK', 'HSCEI.HK', 'HSTECH.HK', 'N225.JP', 'NKVI.JP', 'KOSPI.KR',
@@ -124,7 +129,7 @@ export function resolveScope(value, account, thread, catalog) {
   }
   if (value.startsWith('watch-sector:')) {
     const sector = value.slice('watch-sector:'.length);
-    if (sector === '' || Object.hasOwn(sectorNames, sector)) {
+    if (sector === '' || Object.hasOwn(watchSectorLabels(account.stocks), sector)) {
       return {watch_sector: sector, symbols: account.stocks.filter((stock) => stock.sector === sector).map((stock) => stock.symbol)};
     }
   }

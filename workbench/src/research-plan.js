@@ -15,7 +15,8 @@ export function planKey(plan = defaultPlan) {
 }
 
 export function planLabels(plan = defaultPlan) {
-  const criteria = plan.criteria;
+  // Older or hand-written artifacts may omit `criteria`; labels must degrade to the depth line, not throw.
+  const criteria = plan.criteria ?? {};
   const labels = ['深度 · ' + depthLabels[plan.depth]];
   if (criteria.breakout) labels.push(criteria.breakout === 'confirmed' ? '须放量确认' : '须收盘突破');
   for (const [key, name, unit] of [

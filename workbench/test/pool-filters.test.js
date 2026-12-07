@@ -32,3 +32,13 @@ test('valuation bands exclude losses, and cap ranges use hundreds of millions', 
   assert.equal(match({fromOpenMax: '24.99'}), 0);
   assert.deepEqual(select({fromOpenMin: '0'}), []);
 });
+
+test('orders security names and codes and compares raw quotation instants', () => {
+  const values = rows.map((row, i) => ({...row, name: ['Z', 'A', 'K'][i], ticker: ['10', '2', '1'][i],
+    quote: i === 2 ? undefined : {...row.quote, as_of: ['2026-12-03T08:00:00+08:00', '2026-12-03T01:00:00Z'][i]}}));
+  const select = (metric, direction) => selectPoolRows(values, readPoolFilters({metric, direction})).map(row => row.stock.symbol);
+  assert.deepEqual(select('name', 'asc'), ['B', 'C', 'A']);
+  assert.deepEqual(select('code', 'asc'), ['C', 'B', 'A']);
+  assert.deepEqual(select('quote_time', 'asc'), ['A', 'B', 'C']);
+  assert.deepEqual(select('quote_time', 'desc'), ['B', 'A', 'C']);
+});

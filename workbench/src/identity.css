@@ -1,0 +1,149 @@
+/* Form focus and password visibility adapted from Lucian UX/UI Prompt #403.
+   MIT © 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/#403 */
+body:not([data-entry="workbench"]) > :is(.shell, .app-sidebar, .skip-link),
+body:not([data-entry="workbench"]) > #workspace-shell,
+body:not([data-entry="login"]) > .identity-entry,
+body:not([data-entry="loading"]) > .entry-status { display: none; }
+
+.entry-status {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-body);
+  color: var(--muted);
+}
+.identity-entry {
+  display: grid;
+  min-height: 100svh;
+  grid-template-columns: minmax(0, 1fr) minmax(26rem, .95fr);
+  padding: clamp(12px, 1.65vw, 28px);
+  background: var(--panel);
+}
+.identity-cover {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: clamp(28px, 4vw, 64px);
+  color: #fff;
+  border-radius: var(--card-radius);
+  background: linear-gradient(180deg, rgba(12, 38, 63, .49), transparent 35%, transparent 65%, rgba(10, 32, 54, .38)),
+    var(--brand-ink) url('/assets/financial-district.webp') center / cover no-repeat;
+}
+.identity-cover .brand { gap: 12px; }
+.identity-cover .brand .brand-mark {
+  width: 42px;
+  height: 42px;
+  background: transparent;
+}
+.identity-cover .brand-word { font-size: 22px; }
+.identity-cover .brand-word small { color: #fff; }
+.identity-cover-title {
+  color: white;
+  font-weight: var(--weight-semibold);
+  font-size: clamp(42px, 4.8vw, 80px);
+  line-height: 1.17;
+  letter-spacing: -.035em;
+}
+.identity-content { display: grid; align-items: center; justify-items: center; padding: 48px; }
+.identity-card { width: min(100%, 360px); }
+.identity-card header { margin-bottom: 30px; }
+.identity-card h1 { font-size: var(--text-display-lg); letter-spacing: var(--tracking-title); line-height: var(--leading-heading); }
+.identity-card header p { margin-top: 10px; color: var(--muted); font-size: var(--text-body); line-height: var(--leading-body); }
+.identity-field { position: relative; margin-bottom: 12px; }
+.identity-field input:not([type='checkbox']) {
+  width: 100%;
+  height: 56px;
+  border-radius: var(--control-radius);
+  border: 1px solid var(--lighter-border);
+  background: var(--panel);
+  font-size: 16px;
+  padding: 21px 14px 5px;
+}
+.identity-field input:focus { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none; }
+.identity-field label {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 20px;
+  transform-origin: left center;
+  transform: translateY(17px);
+  transition: transform var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease);
+  cursor: text;
+}
+.identity-field input:is(:focus, :not(:placeholder-shown), :autofill) + label { transform: translateY(5px) scale(.8); }
+.identity-field input:focus + label { color: var(--accent-text); }
+.password-input input:not([type='checkbox']) { padding-inline-end: 46px; }
+.password-visibility {
+  position: absolute;
+  inset: 5px 4px 5px auto;
+  width: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  border-radius: var(--control-radius);
+}
+.password-visibility:hover { color: var(--ink); background: var(--inset); }
+.password-visibility[aria-pressed='true'] .lucide-eye,
+.password-visibility[aria-pressed='false'] .lucide-eye-off { display: none; }
+#identity-password-hint { margin: -4px 0 12px; color: var(--muted); font-size: var(--text-caption); }
+#identity-error:not(:empty) { margin: 0 0 12px; }
+#identity-submit { width: 100%; min-height: 48px; margin-top: 4px; font-size: var(--text-body-strong); }
+.identity-text-action {
+  display: block;
+  margin: 10px auto 0;
+  min-height: 40px;
+  padding: 0 12px;
+  background: transparent;
+  border: 0;
+  color: var(--accent-text);
+  border-radius: var(--control-radius);
+  font-size: var(--text-body);
+}
+.identity-text-action:hover { text-decoration: underline; text-underline-offset: 3px; }
+.identity-alternative { padding-top: 18px; margin-top: 15px; border-top: 1px solid var(--border); }
+#identity-guest {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  min-height: 44px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-body);
+}
+#identity-guest:hover { background: var(--inset); color: var(--ink); }
+#identity-guest > :last-child { margin-inline-start: auto; }
+.account-fee-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.account-fee-grid input { min-width: 0; width: 100%; }
+@media (max-width: 700px) {
+  .identity-entry { display: block; padding: 12px; }
+  .identity-cover { padding: 20px; min-height: clamp(114px, 21svh, 180px); background-position: center 49%; }
+  .identity-cover .brand-word { font-size: var(--text-heading-md); }
+  .identity-cover .brand .brand-mark { width: 34px; height: 34px; }
+  .identity-cover-title { font-size: 24px; }
+  .identity-cover-title br { display: none; }
+  .identity-content { padding: 30px 12px; }
+  .identity-card h1 { font-size: 28px; }
+  .identity-card header { margin-bottom: 22px; }
+  .account-fee-grid { grid-template-columns: 1fr; }
+}
+
+/* Lucian #403 and #434: an inset group with an independent focus ring per field. */
+.identity-entry { background: var(--canvas); }
+.identity-content { padding-inline: clamp(24px, 5vw, 72px); }
+.identity-card { width: min(100%, 384px); }
+.identity-card .identity-field input:not([type='checkbox']) { background: var(--panel); border-color: var(--lighter-border); border-radius: var(--control-radius); }
+.identity-card .identity-field input:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+.identity-card .identity-field input:user-invalid { border-color: var(--up-text); }
+.identity-card .identity-field input:user-invalid:focus { box-shadow: 0 0 0 3px var(--up-bg); }
+#identity-guest { border: 1px solid var(--border); background: var(--panel); }
+#identity-guest:hover { border-color: var(--lighter-border); background: var(--inset); }
+@media (max-width:700px) { .identity-content { padding-inline: 10px; } }

@@ -1,5 +1,6 @@
 import {screeningReviewRows} from './ranked-review.js';
 import {inMarket, selectedMarket, runSymbols} from './market-scope.js';
+import {indexNames} from './market-state.js';
 import {displayTicker} from './state.js';
 import {matchLabels, planLabels} from './research-plan.js';
 import {createCandidateChart} from './research-chart.js';
@@ -7,6 +8,8 @@ import {comparableRuns, compareRows, researchMarkdown, researchRuns, runTime, sc
 import {reportSource} from './report-format.js';
 import {archiveDraft, archiveForReport, archiveLimit, sectorLabel} from './report-archive.js';
 import {replaceSelectOptions} from './select-control.js';
+import {slidingSelection} from './research-controls.js';
+import {compareSortValues, makeSortable, setSortValues} from './table-sort.js';
 
 const $ = (id) => document.getElementById(id);
 export const reportMaxBytes = 512 * 1024;
@@ -29,21 +32,37 @@ function fileDownload(run) {
 }
 
 export function createResearchSpace({workspace, catalog, el, option, persist, openConversation, showEvidence, revealEvidence,
-  setTrackingSource, openMind, openStock, openSector, addWatch, stockName, reviewReport}) {
+  setTrackingSource, openMind, openStock, openSector, addWatch, stockName, reviewReport, createStrategy}) {
   const table = $('candidate-table');
   const tbody = $('research-rows');
   let current;
   let selectedAccount;
   let alternatives = [];
   let chartBaseline;
-  let sort = {key: 'rank', direction: 'ascending'};
-  const tabs = [...$('report-tabs').querySelectorAll('[role="tab"]')];
+  const sort = {key: 'rank', direction: 'asc'};
+  const refreshTableSort = makeSortable(table, [
+    {key: 'symbol', type: 'text'},
+    {key: 'rank', type: 'number', first: 'asc'},
+    {key: 'close', type: 'number'},
+    {key: 'rvol', type: 'number'},
+    {key: 'excess_5', type: 'number'},
+    {key: 'state', type: 'text'},
+    {key: 'price_delta', type: 'number'},
+  ], sort);
+  const tabList = $('report-tabs');
+  const tabs = [...tabList.querySelectorAll('[role="tab"]')];
+  const syncTab = slidingSelection(tabList, '[aria-selected="true"]:not([hidden])');
   const report = $('research-report-text');
   const outline = $('report-outline');
   const sectorFilter = $('archive-sector-filter');
   const stockFilter = $('archive-stock-filter');
   const archiveForm = $('archive-form');
   let currentArchive;
+  function strategySymbols() {
+    if (!current || selectedMarket !== 'CN') return [];
+    return [...new Set((currentArchive?.symbols ?? runSymbols(current.turn))
+      .filter(symbol => /^(?:sh|sz|bj)\d{6}$/.test(symbol) && !indexNames.has(symbol)))];
+  }
   let editingArchive;
   let rendered;
   const chart = createCandidateChart({el, locateRow(symbol) {
@@ -58,24 +77,6 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
   function runLabel({thread, turn, question}) {
     const stamp = runTime(turn.completedAt) || screeningResult(turn)?.trading_date;
     return [stamp, (question || thread.title).replace(/\s+/g, ' ').slice(0, 50)].filter(Boolean).join(' · ');
-  }
-
-  function orderRows() {
-    const key = sort.key;
-    const factor = sort.direction === 'ascending' ? 1 : -1;
-    const rows = [...tbody.rows].sort((a, b) => {
-      const av = a.dataset[key], bv = b.dataset[key];
-      if (av === undefined || bv === undefined) return Number(av === undefined) - Number(bv === undefined);
-      return factor * (Number(av) - Number(bv));
-    });
-    for (const item of rows) {
-      if (typeof tbody.moveBefore === 'function') tbody.moveBefore(item, null);
-      else tbody.append(item);
-    }
-    for (const th of table.querySelectorAll('th[data-sort]')) {
-      if (th.dataset.sort === key) th.setAttribute('aria-sort', sort.direction);
-      else th.removeAttribute('aria-sort');
-    }
   }
 
   function filterRows() {
@@ -100,17 +101,16 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     chartBaseline = previous;
     const differences = previous ? compareRows(result, previous) : null;
     $('research-diff-heading').hidden = !differences;
+    if (!differences && sort.key === 'price_delta') Object.assign(sort, {key: 'rank', direction: 'asc'});
     $('research-baseline-caption').textContent = previous
       ? `对照日 ${previous.trading_date} → ${result.trading_date} · 收盘变化采用相同复权口径`
       : '可对照同一技能版本、研究方案、数据来源和股票池的两次运行。';
-    const rows = result.rows.map((data) => {
+    const rows = [...result.rows].sort((a, b) => compareSortValues(a.rank, b.rank, 'number', 'asc')).map((data) => {
       const node = el('tr');
       node.dataset.symbol = data.symbol;
       node.dataset.state = data.state;
       if (data.match) node.dataset.match = data.match;
-      for (const key of ['rank', 'close', 'rvol', 'excess_5']) {
-        if (Number.isFinite(data[key])) node.dataset[key] = String(data[key]);
-      }
+      if (Number.isFinite(data.rank)) node.dataset.rank = String(data.rank);
       const title = el('th');
       title.scope = 'row';
       const stock = el('button', 'stock-graph-link', data.name || displayTicker(data.symbol));
@@ -120,7 +120,8 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       title.append(stock);
       if (data.name && data.name !== data.symbol) title.append(el('small', '', displayTicker(data.symbol)));
       const state = el('td', 'candidate-state');
-      state.append(el('span', '', screeningStates[data.state] ?? '未知'));
+      const stateLabel = screeningStates[data.state];
+      state.append(el('span', '', stateLabel ?? '未知'));
       const signal = data.reason ?? (data.comparable ? `严格多头 ${data.bullish}/${data.comparable}`
         : result.plan?.depth !== 'light' ? '分钟证据不足' : '');
       if (signal) state.append(el('small', '', signal));
@@ -131,18 +132,19 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       node.append(title, el('td', 'candidate-number', number(data.rank, {digits: 0})),
         el('td', 'candidate-number', number(data.close)), el('td', 'candidate-number', number(data.rvol)),
         el('td', 'candidate-number', number(data.excess_5, {signed: true})), state);
-      if (differences) {
-        const diff = differences.get(data.symbol);
-        const rank = diff.oldRank !== null && Number.isFinite(data.rank) ? `第 ${diff.oldRank} → ${data.rank} 名` : '';
-        const priorState = diff.oldState !== data.state ? screeningStates[diff.oldState] + ' → ' + screeningStates[data.state] : '';
+      const diff = differences?.get(data.symbol);
+      if (diff) {
+        const rank = Number.isFinite(diff.oldRank) && Number.isFinite(data.rank) ? `第 ${diff.oldRank} → ${data.rank} 名` : '';
+        const priorState = diff.oldState && diff.oldState !== data.state ? screeningStates[diff.oldState] + ' → ' + screeningStates[data.state] : '';
         const priorMatch = diff.oldMatch && diff.oldMatch !== data.match ? matchLabels[diff.oldMatch] + ' → ' + matchLabels[data.match] : '';
         const delta = Number.isFinite(diff.priceDelta) ? '收盘 ' + number(diff.priceDelta, {signed: true}) + '%' : '';
         node.append(el('td', 'candidate-diff', [rank, priorState, priorMatch, delta].filter(Boolean).join(' · ') || '—'));
       }
+      setSortValues(node, [stock.textContent, data.rank, data.close, data.rvol, data.excess_5, stateLabel, diff?.priceDelta]);
       return node;
     });
     tbody.replaceChildren(...rows);
-    orderRows();
+    refreshTableSort();
     filterRows();
   }
 
@@ -185,6 +187,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       if (active) panel.tabIndex = 0;
       else panel.removeAttribute('tabindex');
     }
+    syncTab();
     if (focus) selected.focus();
   }
 
@@ -303,9 +306,9 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       follow.type = 'button';
       follow.disabled = added;
       follow.setAttribute('aria-label', `${follow.textContent} ${displayTicker(symbol)}`);
-      follow.addEventListener('click', () => {
+      follow.addEventListener('click', async () => {
         const box = $('archive-status');
-        if (addWatch(symbol, archive.sectors)) {
+        if (await addWatch(symbol, archive.sectors)) {
           follow.disabled = true;
           follow.textContent = '已在自选';
           follow.setAttribute('aria-label', '已在自选 ' + displayTicker(symbol));
@@ -330,9 +333,12 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       return symbols.length ? symbols.some(inMarket) : (turn.market ?? 'CN') === selectedMarket;
     });
     const values = runs.flatMap(({turn}) => archives.has(turn.id) ? [archives.get(turn.id)] : []);
-    $('archive-filters').hidden = !values.length;
-    populateFilter(sectorFilter, new Set(values.flatMap(({sectors}) => sectors)), '全部板块', sectorLabel, sameAccount);
-    populateFilter(stockFilter, new Set(values.flatMap(({symbols}) => symbols.filter(inMarket))), '全部个股', displayTicker, sameAccount);
+    const sectors = new Set(values.flatMap(({sectors}) => sectors));
+    const stocks = new Set(values.flatMap(({symbols}) => symbols.filter(inMarket)));
+    $('archive-filters').hidden = !sectors.size && !stocks.size;
+    if (!sameAccount) $('archive-filters').open = false;
+    populateFilter(sectorFilter, sectors, '全部板块', sectorLabel, sameAccount);
+    populateFilter(stockFilter, stocks, '全部个股', displayTicker, sameAccount);
     function matches({turn}) {
       const archive = archives.get(turn.id);
       return (!sectorFilter.value || archive?.sectors.includes(sectorFilter.value))
@@ -340,6 +346,8 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     }
     const requested = runId && runs.find(({turn}) => turn.id === runId);
     if (requested && !matches(requested)) sectorFilter.value = stockFilter.value = '';
+    $('archive-filter-summary').textContent = [sectorFilter, stockFilter]
+      .filter(filter => filter.value).map(filter => filter.selectedOptions[0].textContent).join(' · ');
     const visible = runs.filter(matches);
     const id = runId ?? (sameAccount ? current?.turn.id : undefined);
     const next = visible.find(({turn}) => turn.id === id) ?? visible[0];
@@ -375,6 +383,11 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       turn.trackingState ? '跟踪状态 ' + turn.trackingState : ''].filter(Boolean).join(' · ');
     $('report-tab-candidates').hidden = !result;
     currentArchive = archives.get(turn.id);
+    const sample = strategySymbols();
+    const create = $('research-strategy');
+    create.hidden = !sample.length;
+    create.disabled = sample.length > 100;
+    create.title = create.disabled ? '单次策略最多使用 100 只 A 股' : '带入这份研究的 ' + sample.length + ' 只 A 股与筛选条件';
     renderArchive(currentArchive, account);
     readReport(turn, question);
     const appliedPlan = $('research-applied-plan');
@@ -388,7 +401,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
       $('research-note').value = turn.researchNotes?.text ?? '';
       $('research-check').value = '';
       $('research-journal-status').textContent = '';
-      sort = {key: 'rank', direction: 'ascending'};
+      Object.assign(sort, {key: 'rank', direction: 'asc'});
     }
     if (result) {
       $('research-match-field').hidden = !result.selection;
@@ -411,21 +424,6 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
     showEvidence(turn);
   }
 
-  function sortBy(control) {
-    const th = control.closest('th');
-    const key = th.dataset.sort;
-    sort = {key, direction: sort.key === key && sort.direction === 'ascending' ? 'descending' : 'ascending'};
-    orderRows();
-    const count = [...tbody.rows].filter((row) => !row.hidden).length;
-    $('research-table-status').textContent = `按${th.dataset.label}${sort.direction === 'ascending' ? '升序' : '降序'}，表内显示 ${count} 只标的`;
-  }
-
-  table.addEventListener('command', (event) => {
-    if (event.command === '--sort') sortBy(event.source);
-  });
-  if (!('commandForElement' in HTMLButtonElement.prototype)) {
-    for (const control of table.querySelectorAll('button[command="--sort"]')) control.addEventListener('click', () => sortBy(control));
-  }
   $('research-filter').addEventListener('change', filterRows);
   $('research-match').addEventListener('change', filterRows);
   $('research-baseline').addEventListener('change', () => renderTable(screeningResult(current.turn)));
@@ -434,6 +432,14 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
   $('research-mind').addEventListener('click', () => { if (current) openMind(current); });
   $('research-start').addEventListener('click', () => openConversation());
   $('research-export').addEventListener('click', () => { if (current) fileDownload(current); });
+  $('research-strategy').addEventListener('click', () => {
+    const symbols = strategySymbols();
+    if (!symbols.length || symbols.length > 100) return;
+    const {turn, thread, question} = current;
+    createStrategy({kind: turn.reportFile ? 'report' : 'conversation', thread_id: thread.id, turn_id: turn.id,
+      title: question.trim().slice(0, 200) || '研究记录', completed_at: turn.completedAt || undefined, symbols},
+      screeningResult(turn)?.plan ?? turn.requestedPlan);
+  });
   $('research-agent-review').addEventListener('click', () => {
     if (!current) return;
     const {turn, question} = current;
@@ -490,7 +496,7 @@ export function createResearchSpace({workspace, catalog, el, option, persist, op
   outline.addEventListener('click', followHeading);
   report.addEventListener('click', followHeading);
   for (const tab of tabs) tab.addEventListener('click', () => showTab(tab));
-  $('report-tabs').addEventListener('keydown', (event) => {
+  tabList.addEventListener('keydown', (event) => {
     const visible = tabs.filter((tab) => !tab.hidden);
     const index = visible.indexOf(event.target);
     const offsets = {ArrowLeft: -1, ArrowRight: 1};

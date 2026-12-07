@@ -94,7 +94,7 @@ export function researchMarkdown({thread, turn, question}) {
   const notes = turn.researchNotes;
   const content = [
     '# ' + markdownInline(thread.title), '',
-    '- 研究方式 · ' + markdownInline(turn.skill?.name ?? (turn.mode === 'model' ? '模型研究' : '规则研究'))
+    '- 研究方式 · ' + markdownInline(turn.skill?.name ?? (turn.mode === 'model' ? '模型研究' : '技能研究'))
       + (turn.skill?.version ? ' v' + markdownInline(turn.skill.version) : ''),
   ];
   if (turn.scope) content.push('- 范围 · ' + markdownInline(turn.scope));

@@ -3,129 +3,112 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f5f7fb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#11141a" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="https://font.sec.miui.com/font/css?family=MiSans:400,600,700:Chinese_Simplify,Latin&amp;display=swap" referrerpolicy="no-referrer">
+  <meta name="theme-color" content="#f3f5f8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#15181d" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
+  <link rel="icon" href="/assets/brand/firewatcher.svg" sizes="any" type="image/svg+xml">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/fonts/misans/misans.css">
   <title>吹哨人 · Firewatcher</title>
 </head>
-<body>
+<body data-entry="loading">
+  <p class="entry-status" role="status">正在打开工作台…</p>
+  <section class="identity-entry" aria-labelledby="identity-title">
+    <div class="identity-cover">
+      <div class="brand"><img class="brand-mark" src="/assets/brand/firewatcher.svg" alt="" width="36" height="36">
+        <span class="brand-word">吹哨人 <small>FIREWATCHER</small></span></div>
+      <p class="identity-cover-title">证券研究<br>工作台</p>
+    </div>
+    <div class="identity-content">
+      <form class="identity-card" id="identity-form" method="post" action="/api/identity/login">
+        <header><h1 id="identity-title">登录工作台</h1><p id="identity-context">使用本机用户管理证券账户、自选和研究记录。</p></header>
+        <div class="identity-field">
+          <input id="identity-username" name="username" autocomplete="username" maxlength="48" placeholder=" " required>
+          <label for="identity-username">用户名</label>
+        </div>
+        <div class="identity-field password-input">
+          <input id="identity-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" placeholder=" " required>
+          <label for="identity-password">密码</label>
+          <button type="button" class="password-visibility" id="identity-show-password" aria-label="显示密码" aria-pressed="false" title="显示密码">
+            <i data-lucide="eye"></i><i data-lucide="eye-off"></i>
+          </button>
+        </div>
+        <div id="identity-register-fields" hidden>
+          <p id="identity-password-hint">密码至少 8 个字符。</p>
+          <div class="identity-field">
+            <input id="identity-broker" name="broker" maxlength="32" placeholder=" ">
+            <label for="identity-broker">首个证券公司</label>
+          </div>
+        </div>
+        <p class="error" role="alert" id="identity-error"></p>
+        <button class="button button-accent" id="identity-submit" type="submit"><span id="identity-submit-label">登录</span><i data-lucide="arrow-right"></i></button>
+        <button type="button" id="identity-mode" class="identity-text-action">注册新用户</button>
+        <div class="identity-alternative"><button type="button" id="identity-guest"><i data-lucide="hard-drive"></i>进入原本机工作区<i data-lucide="arrow-right"></i></button></div>
+      </form>
+    </div>
+  </section>
   <a class="skip-link" href="#main">跳到工作台</a>
-  <header class="topbar">
-    <a class="brand" href="./" aria-label="吹哨人首页">
-      <span class="brand-mark" aria-hidden="true"><i data-lucide="activity"></i></span>
-      <span class="brand-word">吹哨人 <small>FIREWATCHER</small></span>
-    </a>
-    <nav class="top-nav" aria-label="工作台">
-      <button type="button" data-view="overview" aria-pressed="true"><i data-lucide="radio-tower"></i> 市场观测台</button>
-      <button type="button" data-view="briefs" aria-pressed="false"><i data-lucide="calendar-clock"></i> 计划与复盘</button>
-      <button type="button" data-view="mind" aria-pressed="false"><i data-lucide="git-fork"></i> 选股脑图</button>
-      <button type="button" data-view="stocks" aria-pressed="false"><i data-lucide="layers-3"></i> 股票池</button>
-      <button type="button" data-view="research" aria-pressed="false"><i data-lucide="book-open"></i> 研究空间</button>
-      <button type="button" data-view="paper" aria-pressed="false"><i data-lucide="wallet"></i> 模拟盘</button>
-      <button type="button" data-view="skills" aria-pressed="false"><i data-lucide="workflow"></i> 技能库</button>
-    </nav>
-    <div class="top-tools">
-      <span class="connection"><span class="state-dot" id="connection-dot"></span><span id="connection">正在连接</span></span>
-      <button class="icon-button labelled" type="button" id="settings-open" title="设置" aria-label="设置"><i data-lucide="settings-2"></i><span>设置</span></button>
+  <header class="app-sidebar">
+    <div class="sidebar-head">
+      <a class="brand" href="./" aria-label="吹哨人首页">
+        <img class="brand-mark" src="/assets/brand/firewatcher.svg" alt="" width="36" height="36">
+        <span class="brand-word">吹哨人 <small>FIREWATCHER</small></span>
+      </a>
+      <button type="button" id="sidebar-collapse" aria-controls="workspace-menu" aria-expanded="true" aria-label="收起侧栏" title="收起侧栏"><i data-lucide="panel-left"></i></button>
+      <button type="button" id="menu-toggle" class="nav-toggle" aria-controls="workspace-menu" aria-expanded="false">
+        <span>导航</span><span class="menu-glyph" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div id="workspace-menu" class="sidebar-menu">
+      <nav class="app-nav" aria-label="工作台">
+        <div class="nav-group" role="group" aria-label="行情">
+          <span class="nav-caption" aria-hidden="true">行情</span>
+          <button type="button" data-view="overview" aria-pressed="true" aria-current="page" title="市场观测台"><i data-lucide="radio-tower"></i><span>市场观测台</span></button>
+          <button type="button" data-view="stocks" aria-pressed="false" title="股票池"><i data-lucide="layers-3"></i><span>股票池</span></button>
+        </div>
+        <div class="nav-group" role="group" aria-label="研究">
+          <span class="nav-caption" aria-hidden="true">研究</span>
+          <button type="button" data-view="briefs" aria-pressed="false" title="计划与复盘"><i data-lucide="calendar-clock"></i><span>计划与复盘</span></button>
+          <button type="button" data-view="research" aria-pressed="false" title="研究空间"><i data-lucide="book-open"></i><span>研究空间</span></button>
+          <button type="button" data-view="mind" aria-pressed="false" title="选股脑图"><i data-lucide="git-fork"></i><span>选股脑图</span></button>
+          <button type="button" data-view="skills" aria-pressed="false" title="技能库"><i data-lucide="workflow"></i><span>技能库</span></button>
+        </div>
+        <div class="nav-group" role="group" aria-label="模拟与回测">
+          <span class="nav-caption" aria-hidden="true">模拟与回测</span>
+          <button type="button" data-view="paper" aria-pressed="false" title="模拟盘"><i data-lucide="wallet"></i><span>模拟盘</span></button>
+          <button type="button" data-view="portfolio" aria-pressed="false" title="策略回测"><i data-lucide="activity"></i><span>策略回测</span></button>
+        </div>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-account"><label for="account">当前账户</label><div class="account-control">
+          <div class="sidebar-picker"><i data-lucide="wallet"></i><select id="account"></select></div>
+          <button type="button" class="icon-button" id="accounts-open" title="管理账户" aria-label="管理账户"><i data-lucide="ellipsis"></i></button>
+        </div></div>
+        <div class="sidebar-utilities">
+          <button type="button" id="settings-open" title="设置" aria-pressed="false"><i data-lucide="settings-2"></i><span>设置</span></button>
+          <button type="button" id="identity-user"><i data-lucide="circle-user-round"></i><span id="identity-user-label">用户</span></button>
+        </div>
+        <span class="connection"><span class="state-dot" id="connection-dot"></span><span id="connection">正在连接</span></span>
+      </div>
     </div>
   </header>
 
   <div class="shell" id="workspace-shell" data-workspace-view="overview">
-    <aside class="research-dock panel" aria-labelledby="research-dock-title">
-      <header class="dock-header">
-        <div class="research-header">
-          <div><i data-lucide="messages-square"></i><h2 id="research-dock-title">吹哨人研究</h2></div>
-          <button type="button" class="button new-thread" id="new-thread"><i data-lucide="square-pen"></i> 新建研究</button>
-        </div>
-        <div class="dock-account">
-          <label for="account">研究账户</label>
-          <div class="account-control">
-            <select id="account"></select>
-            <button type="button" class="icon-button" id="accounts-open" title="管理账户" aria-label="管理账户"><i data-lucide="ellipsis"></i></button>
-          </div>
-        </div>
-        <details class="thread-group" id="thread-list">
-          <summary>研究会话</summary>
-          <ul id="threads" class="threads"></ul>
-        </details>
-        <div class="dock-view" role="group" aria-label="研究面板内容">
-          <button type="button" data-dock-pane="chat" aria-controls="chat-pane" aria-pressed="true">对话</button>
-          <button type="button" data-dock-pane="evidence" aria-controls="evidence-pane" aria-pressed="false">数据与证据</button>
-        </div>
-      </header>
-      <div id="chat-pane" class="chat-pane">
-        <div class="chat-caption"><h3 id="thread-title">新研究</h3><span id="run-mode" class="mode">正在读取研究模式</span></div>
-        <div id="conversation" class="conversation" tabindex="0" aria-label="研究对话记录"></div>
-      </div>
-      <div id="evidence-pane" class="evidence-pane" hidden>
-        <section class="ledger" id="ledger-panel">
-          <header class="panel-header">
-            <div class="panel-title"><i data-lucide="database"></i><h3 id="ledger-title" tabindex="-1">数据来源</h3></div>
-            <span id="ledger-count" class="ledger-count"></span>
-          </header>
-          <div id="ledger"></div>
-        </section>
-        <details class="dock-market">
-          <summary>行情看板</summary>
-          <header class="panel-header">
-            <div class="panel-title"><i data-lucide="activity"></i><h3>自选行情</h3></div>
-            <span id="market-tag" class="market-tag">等待行情</span>
-          </header>
-          <div id="market-list" class="market-list"></div>
-          <button type="button" class="market-link" id="market-open">管理自选 <i data-lucide="arrow-up-right"></i></button>
-        </details>
-      </div>
-      <div class="composer-area">
-        <form id="composer" class="composer" method="post" aria-label="发起研究">
-          <label class="sr-only" for="prompt">输入调研问题</label>
-          <textarea id="prompt" name="prompt" rows="2" maxlength="3000" placeholder="问吹哨人，例如：比较自选股的量价变化"></textarea>
-          <div class="dataset-control" id="chart-context-draft" hidden>
-            <div class="dataset-label"><strong>缠论识别结果</strong><small id="chart-context-summary"></small>
-              <details id="chart-context-details"><summary>查看带入明细</summary><ul id="chart-context-items"></ul></details>
-            </div>
-            <button type="button" class="button" id="chart-context-clear" aria-label="移除缠论识别结果">移除</button>
-          </div>
-          <div class="dataset-control page-context-draft" id="page-context-draft" hidden>
-            <div class="dataset-label"><strong id="page-context-title"></strong><small id="page-context-scope"></small>
-              <details id="page-context-details"><summary>查看带入材料</summary><p id="page-context-text"></p></details>
-            </div>
-            <button type="button" class="button" id="page-context-clear" aria-label="移除页面研究材料">移除</button>
-          </div>
-          <div class="dataset-control" id="screening-dataset-control" hidden>
-            <div class="dataset-label">
-              <label for="screening-dataset">导入研究 JSON</label>
-              <small id="dataset-help">可选 · 本地计算 · 最大 32 MiB</small>
-            </div>
-            <input type="file" id="screening-dataset" name="dataset" accept=".json,application/json" aria-describedby="dataset-help">
-            <button type="button" class="button" id="dataset-clear" hidden>移除</button>
-            <button type="button" class="button" id="screening-templates" aria-haspopup="dialog" hidden><i data-lucide="workflow"></i> 选股模板</button>
-          </div>
-          <div class="composer-controls">
-            <label class="model-control"><span class="sr-only">研究模型</span>
-              <select id="dock-model" disabled><option>读取模型…</option></select>
-            </label>
-            <label class="scope-control"><span class="sr-only">研究范围</span>
-              <select id="scope" name="scope"><option value="auto">当前会话 / 自选池</option></select>
-            </label>
-            <div class="composer-actions">
-              <button type="button" id="reports-cite" class="icon-button" aria-label="引用研报" title="引用研报" aria-haspopup="dialog"><i data-lucide="book-open"></i></button>
-              <button type="button" class="button skill-toggle" id="plan-open" aria-haspopup="dialog" hidden>
-                <i data-lucide="sliders-horizontal"></i><span id="plan-label">研究方案</span>
-              </button>
-              <button type="button" class="button skill-toggle" id="skills-open" aria-haspopup="dialog" disabled>
-                <i data-lucide="workflow"></i><span id="skill-label">研究技能</span>
-              </button>
-              <button type="button" class="icon-button stop-button" id="stop" title="停止研究" aria-label="停止研究" hidden><i data-lucide="square"></i></button>
-              <button type="submit" class="icon-button submit-button" id="send" title="发送问题" aria-label="发送问题"><i data-lucide="arrow-up"></i></button>
-            </div>
-          </div>
-        </form>
-        <div class="composer-foot"><span id="composer-note">Enter 发送 · Shift + Enter 换行</span><span id="scope-summary"></span></div>
-      </div>
-    </aside>
     <main id="main" class="main" tabindex="-1">
-      <nav class="workspace-market" id="workspace-market" aria-label="工作区市场"><strong>市场</strong><div id="index-markets" class="index-markets" role="group" aria-label="选择市场"></div></nav>
+      <div class="workspace-toolbar">
+        <nav class="workspace-market" id="workspace-market" aria-label="工作区市场">
+          <label for="compact-market">市场</label>
+          <div id="index-markets" class="index-markets" role="group" aria-label="选择市场"></div>
+          <select id="compact-market" aria-label="选择市场"></select>
+        </nav>
+        <button type="button" id="workspace-search-open" aria-label="快速前往，搜索工作台" title="快速前往" aria-haspopup="dialog" aria-controls="workspace-search-dialog">
+          <i data-lucide="corner-down-right"></i><span>快速前往</span><kbd aria-hidden="true"></kbd>
+        </button>
+        <button type="button" id="research-toggle" class="button" aria-haspopup="dialog" aria-controls="research-dock" aria-expanded="false">
+          <i data-lucide="messages-square"></i><span>研究助手</span>
+        </button>
+      </div>
+      <output class="storage-alert" id="storage-alert" role="alert" hidden>浏览器存储不可用，本次更改未保存。请检查站点存储空间后重试。</output>
       <section id="overview-view" class="market-overview" aria-labelledby="overview-title">
         <header class="market-workspace-heading">
           <div><h1 id="overview-title" tabindex="-1">市场观测台</h1><p id="overview-account"></p></div>
@@ -133,69 +116,81 @@
             <form id="overview-search" class="market-search" role="search" aria-label="查找证券">
               <label class="sr-only" for="overview-symbol">股票代码或名称</label>
               <input id="overview-symbol" name="symbol" type="search" placeholder="搜索股票代码或名称" maxlength="32" required>
-              <button type="submit" class="button" aria-label="查看证券"><i data-lucide="search"></i></button>
+              <button type="submit" class="button" aria-label="查看证券" title="查看证券"><i data-lucide="search"></i></button>
             </form>
           </div>
         </header>
         <p id="overview-feedback" class="market-feedback" role="status"></p>
-        <section class="panel market-block" aria-labelledby="overview-indices-title">
+        <section class="panel market-block overview-indices-block" aria-labelledby="overview-indices-title">
           <div class="market-section-head">
-            <h2 id="overview-indices-title">主要指数</h2>
+            <div class="index-section-title"><h2 id="overview-indices-title">主要指数</h2><span id="index-quote-source"></span></div>
             <div class="market-indices-tools">
-              <span>行情快照 · 单位：点</span>
+              <span>日内低 / 高</span>
               <div class="market-indices-arrows" role="group" aria-label="滚动主要指数">
-                <button id="indices-prev" type="button" class="icon-button" aria-label="向左滚动指数" aria-controls="overview-indices" aria-disabled="true"><i data-lucide="chevron-left"></i></button>
-                <button id="indices-next" type="button" class="icon-button" aria-label="向右滚动指数" aria-controls="overview-indices"><i data-lucide="chevron-right"></i></button>
+                <button id="indices-prev" type="button" class="icon-button" aria-label="向左滚动指数" aria-controls="overview-indices" aria-disabled="true" title="向左滚动指数"><i data-lucide="chevron-left"></i></button>
+                <button id="indices-next" type="button" class="icon-button" aria-label="向右滚动指数" aria-controls="overview-indices" title="向右滚动指数"><i data-lucide="chevron-right"></i></button>
               </div>
             </div>
           </div>
           <ul id="overview-indices" class="market-indices" tabindex="0" aria-label="指数行情，使用左右方向键滚动"></ul>
         </section>
         <div class="observation-grid">
-          <aside class="observation-context" aria-label="行情、持仓与研究">
-            <figure class="scene panel" id="scene">
-              <canvas id="watch-signal" aria-hidden="true"></canvas>
-              <div class="scene-overlay">
-                <div class="scene-title">
-                  <h2>自选盯盘</h2>
-                  <p id="scene-note">吹哨人正在等待行情</p>
-                </div>
-                <div class="scene-toolbar">
-                  <button class="icon-button scene-button" type="button" id="motion-toggle" title="暂停自选盯盘" aria-label="暂停自选盯盘"><i data-lucide="pause"></i></button>
-                </div>
-              </div>
-              <figcaption class="scene-caption">
-                <span><span class="state-dot" id="phase-dot"></span><span id="phase" role="status">等待行情</span></span>
-                <span id="scene-fallback" hidden>静态视图</span>
-                <span class="scene-provider"><i data-lucide="orbit"></i><span id="scene-provider">腾讯财经</span></span>
-              </figcaption>
-            </figure>
-            <section class="panel market-block" aria-labelledby="overview-paper-title">
-              <div class="market-section-head"><h2 id="overview-paper-title">模拟持仓</h2><button type="button" class="button" id="overview-open-paper">打开模拟盘</button></div>
-              <div id="overview-paper"></div>
-              <section class="portfolio-risk" aria-labelledby="station-risk-title">
-                <h3 id="station-risk-title">盈亏与风险</h3>
-                <p class="card-meta" id="station-risk-stamp"></p>
-                <div id="station-risk-output"></div>
-              </section>
-            </section>
-            <section class="panel market-block" aria-labelledby="overview-research-title">
-              <div class="market-section-head"><h2 id="overview-research-title">最近研究</h2><button type="button" class="button" id="overview-open-research">打开研究空间</button></div>
-              <div id="overview-reports"></div>
-            </section>
-          </aside>
           <div class="observation-main">
             <section class="panel market-block" aria-labelledby="overview-watch-title">
-              <div class="market-section-head"><h2 id="overview-watch-title">我的自选</h2><div class="workspace-actions"><button type="button" class="button" id="overview-agent-research">研究自选</button><button type="button" class="button" id="overview-open-pool">管理自选</button></div></div>
-              <p id="overview-breadth" class="market-caption"></p>
-              <div id="overview-watch"></div>
+              <div class="market-section-head"><h2 id="overview-watch-title">我的自选</h2><div class="workspace-actions"><button type="button" class="button button-accent" id="overview-agent-research">研究自选</button><button type="button" class="button" id="overview-open-pool">管理自选</button></div></div>
+              <div id="overview-watch">
+                <div class="watch-summary">
+                  <div class="watch-monitor" id="scene" role="group" aria-label="自选盯盘">
+                    <canvas id="watch-signal" width="38" height="38" aria-hidden="true"></canvas>
+                    <div class="watch-monitor-caption">
+                      <strong id="phase" role="status">等待行情</strong>
+                      <small><span id="scene-provider">报价覆盖 0/0</span><span id="scene-fallback" hidden> · 静态雷达</span></small>
+                    </div>
+                    <button class="icon-button" type="button" id="motion-toggle" title="暂停自选盯盘" aria-label="暂停自选盯盘"><i data-lucide="pause"></i></button>
+                  </div>
+                  <div class="watch-breadth-summary">
+                    <div class="watch-breadth-rings" id="watch-breadth-rings" aria-hidden="true" hidden>
+                      <i data-breadth="up"></i><i data-breadth="down"></i><i data-breadth="flat"></i>
+                    </div>
+                    <div id="overview-breadth">
+                      <div class="breadth-counts" id="watch-counts" hidden>
+                        <span>上涨 <b data-breadth-count="up">—</b></span>
+                        <span>持平 <b data-breadth-count="flat">—</b></span>
+                        <span>下跌 <b data-breadth-count="down">—</b></span>
+                      </div>
+                      <small id="watch-breadth-date"></small>
+                    </div>
+                  </div>
+                  <div class="watch-sort-actions">
+                    <div class="watch-mobile-sort" id="watch-sort-tools">
+                      <label class="sr-only" for="watch-sort-key">自选排序列</label>
+                      <select id="watch-sort-key"></select>
+                      <button class="button" type="button" id="watch-sort-direction" hidden><span aria-hidden="true"></span><span class="watch-direction-label"></span></button>
+                    </div>
+                    <button class="button overview-sort-reapply" type="button" id="watch-sort-reapply"
+                            aria-label="按最新行情重排自选" title="按最新行情重排自选" hidden>重排</button>
+                  </div>
+                </div>
+                <div id="overview-watch-data"></div>
+              </div>
+            </section>
+          </div>
+          <aside class="observation-context" aria-label="行情、持仓与研究">
+            <section class="panel market-block" aria-labelledby="overview-paper-title">
+              <div class="market-section-head"><h2 id="overview-paper-title">我的持仓</h2><button type="button" class="button" id="overview-open-paper">模拟盘</button></div>
+              <p id="overview-paper-status" class="market-caption" role="status"></p>
+              <div id="overview-paper"></div>
+            </section>
+            <section class="panel market-block" aria-labelledby="overview-research-title">
+              <div class="market-section-head"><h2 id="overview-research-title">最近研究</h2><button type="button" class="button" id="overview-open-research">研究空间</button></div>
+              <div id="overview-reports"></div>
             </section>
             <section class="panel market-block" aria-labelledby="overview-sectors-title">
               <div class="market-section-head"><h2 id="overview-sectors-title">板块观察</h2><button type="button" class="button" id="overview-catalog">市场目录</button></div>
-              <p class="market-caption">预置研究样本</p>
+              <p class="market-caption">预置研究样本 · 样本平均涨跌幅</p>
               <div id="overview-sectors" class="overview-sectors"></div>
             </section>
-          </div>
+          </aside>
         </div>
       </section>
 
@@ -204,25 +199,25 @@
           <div><h1 id="station-brief-title" tabindex="-1">计划与复盘</h1><p id="station-brief-account"></p></div>
         </header>
         <div class="panel market-block">
-          <div class="brief-command"><section><h2>生成报告</h2>
+          <div class="brief-command"><section aria-labelledby="brief-generate-title"><h2 id="brief-generate-title">生成报告</h2>
           <form id="station-brief-form" class="brief-controls">
             <label><span>板块样本</span><select name="board" id="station-board"><option value="all">全部预置板块</option></select></label>
+            <label id="station-day-field" hidden>计划交易日<input name="plan_day" type="date"></label>
+            <label id="station-model-control" class="brief-model-control" hidden><input name="model" type="checkbox" aria-describedby="station-model-note"> 用已配置模型补充行情解读</label>
+            <p id="station-model-note" class="market-caption" hidden>发送所选自选及板块标的和公开行情。模拟持仓、盈亏与成交留在本机。</p>
             <div class="workspace-actions">
               <button class="button button-accent" type="submit" name="brief" value="pre">生成盘前计划</button>
               <button class="button" type="submit" name="brief" value="post">生成盘后复盘</button>
             </div>
-            <label id="station-day-field" hidden>计划交易日<input name="plan_day" type="date"></label>
-            <label id="station-model-control" class="brief-model-control" hidden><input name="model" type="checkbox" aria-describedby="station-model-note"> 用已配置模型补充行情解读</label>
-            <p id="station-model-note" class="market-caption" hidden>发送所选自选及板块标的和公开行情。模拟持仓、盈亏与成交留在本机。</p>
           </form>
           <div class="brief-feedback"><p id="station-brief-status" role="status"></p><progress id="station-brief-progress" aria-label="报告生成进度" hidden></progress></div>
-          </section><section><h2>历史与定时</h2>
+          </section><section aria-labelledby="brief-later-title"><h2 id="brief-later-title">历史与定时</h2>
           <div id="station-brief-switch" class="brief-history-controls" hidden>
             <label class="brief-report-switch"><span>报告历史</span><select id="station-brief-select" name="report"></select></label>
             <button type="button" class="button" id="station-history-more" hidden>加载更早报告</button>
           </div>
           <details class="station-schedule" id="station-schedule">
-            <summary>交易日定时</summary>
+            <summary><i data-lucide="calendar-clock"></i><span>交易日定时</span><i data-lucide="chevron-down"></i></summary>
             <form id="station-schedule-form" class="station-schedule-form">
               <label class="station-schedule-enable"><input type="checkbox" name="enabled"> 启用自动报告</label>
               <label>盘前 <input type="time" name="pre" value="08:45" max="09:14" required></label>
@@ -240,28 +235,133 @@
         </div>
       </section>
 
+      <section id="portfolio-backtest-view" class="market-overview" aria-labelledby="portfolio-title" hidden>
+        <header class="market-workspace-heading">
+          <div><h1 id="portfolio-title" tabindex="-1">策略回测</h1><p id="portfolio-account"></p></div>
+        </header>
+        <section class="panel market-block portfolio-panel" aria-label="回测设置">
+          <div class="portfolio-heading">
+            <h2>放量突破 · 同日信号对比</h2>
+            <label class="field" id="portfolio-history-field" hidden>回测历史<select id="portfolio-history"></select></label>
+          </div>
+          <div class="strategy-library">
+            <div class="strategy-version-bar">
+              <label class="field">策略版本<select id="strategy-version"><option value="">内置放量突破</option></select></label>
+              <button type="button" class="button" id="strategy-new">新建策略</button>
+              <button type="button" class="button" id="strategy-revise" hidden>创建新版本</button>
+              <button type="button" class="button" id="strategy-source" hidden>查看原始研究</button>
+            </div>
+            <p class="market-caption" id="strategy-library-status" role="status" hidden></p>
+            <details class="portfolio-details" id="strategy-version-rules" hidden>
+              <summary>版本规则与变更</summary><div id="strategy-rule-summary" class="portfolio-detail-content"></div>
+            </details>
+          </div>
+          <form id="portfolio-form">
+            <div class="portfolio-fields">
+              <label class="field">开始日期<input name="start" type="date" required></label>
+              <label class="field">结束日期<input name="end" type="date" required></label>
+              <label class="field">起始资金（元）<input name="capital" type="number" step="0.01" min="1" max="100000000" value="200000" required></label>
+              <label class="field">样本名称<input name="label" maxlength="80" placeholder="例如：港口概念"></label>
+              <label class="field portfolio-symbols" id="portfolio-symbol-field">样本 A 股代码<input name="symbols" placeholder="以空格分隔，留空使用本账户 A 股自选"></label>
+            </div>
+            <div class="portfolio-actions">
+              <button type="submit" class="button button-accent">运行两版回测</button>
+              <p class="market-caption" id="portfolio-data-note">默认使用本地日线，缺失时尝试从腾讯财经补齐。</p>
+            </div>
+            <details class="portfolio-details portfolio-advanced" id="portfolio-advanced">
+              <summary>高级选项<span id="portfolio-advanced-selection" class="market-caption"></span></summary>
+              <div class="portfolio-detail-content">
+                <label class="field">导入历史行情（可选）<input name="dataset" type="file" data-file-drop accept=".json,application/json" aria-describedby="portfolio-upload-note"></label>
+                <p class="market-caption" id="portfolio-upload-note">导入文件可附 15 分钟线参与排名。</p>
+                <details class="portfolio-details" id="portfolio-concepts">
+                  <summary>按概念板块分组</summary>
+                  <div class="portfolio-detail-content">
+                    <div class="portfolio-archive-search">
+                      <label class="field">历史概念板块<input id="portfolio-board-query" type="search" maxlength="80" placeholder="名称或腾讯概念代码"></label>
+                      <button type="button" class="button" id="portfolio-board-search">查找板块</button>
+                    </div>
+                    <p class="market-caption">按首个交易日查找板块，回测逐日使用上海时间 15:00 及以前最近归档的成分。</p>
+                    <p class="market-caption" id="portfolio-board-feedback" role="status" hidden></p>
+                    <ul class="portfolio-board-matches" id="portfolio-board-matches" aria-label="历史概念搜索结果" hidden></ul>
+                    <div id="portfolio-concept-rows"></div>
+                    <div><button type="button" class="button" id="portfolio-concept-add">手工添加固定成分</button></div>
+                  </div>
+                </details>
+                <label class="portfolio-walk-toggle"><input name="require_complete_ranking" type="checkbox" class="preference-switch" role="switch"> 仅在全部成分行情齐备时确认第一名</label>
+                <div class="portfolio-details portfolio-walk-settings">
+                  <label class="portfolio-walk-toggle"><input name="walk_enabled" type="checkbox" class="preference-switch" role="switch" aria-controls="portfolio-walk-fields"> 加做滚动样本外验证</label>
+                  <div id="portfolio-walk-fields" class="portfolio-detail-content" hidden>
+                    <div class="portfolio-fields">
+                      <label class="field">训练窗（交易日）<input name="training_sessions" type="number" step="1" min="5" max="366" value="15" required disabled></label>
+                      <label class="field">验证窗（交易日）<input name="test_sessions" type="number" step="1" min="2" max="365" value="5" required disabled></label>
+                    </div>
+                    <p class="market-caption">每轮先比扣费后盈亏，再比回撤，两项都相同时选原规则。验证窗共享资金与持仓，只切换新信号的入选规则。</p>
+                  </div>
+                </div>
+              </div>
+            </details>
+            <details class="portfolio-details portfolio-rules">
+              <summary>内置规则与行情文件格式</summary>
+              <p>集中度规则在每个概念内每天只取第一名。多个概念同时选中一只股票时合并为一次委托，该股未成交时当天不递补。</p>
+              <p>两版使用同一份历史快照。收盘价高于前 20 个交易日最高价且量比至少 1.5 倍时触发，下一交易日按开盘价撮合。单只上限 10%，最多 4 只，预留起始资金的 60%。跌回突破位或持满 3 个有行情的交易日后，下一交易日尝试卖出。</p>
+              <p>佣金双边 2.5 基点（每笔最低 ¥5），过户费双边 0.1 基点，模拟卖出税费 5 基点，滑点成本双边 5 基点。开盘保护统一按 ±10% 模拟，未卖出的仓位按期末收盘价估值。</p>
+              <p><code>names</code> 按股票代码组织名称，<code>data</code> 按代码提供 <code>raw</code>、<code>qfq</code> 和可选的 <code>m15</code>，深证 A 指代码为 <code>sz399107</code>。每根行情包含 <code>open</code>、<code>high</code>、<code>low</code>、<code>close</code> 和 <code>volume</code>。日线用 <code>date</code>，15 分钟线用带时区的 <code>time</code>。</p>
+              <p>行情文件的 <code>groups</code> 可填写腾讯概念代码 <code>catalog_board</code> 以逐日读取本地归档，也可用 <code>name</code>、<code>symbols</code> 和可选的 <code>as_of</code> 指定固定成分。页面已选板块优先。</p>
+            </details>
+          </form>
+          <p id="portfolio-status" class="portfolio-status" role="status" hidden></p>
+        </section>
+        <section id="portfolio-results" class="panel market-block portfolio-panel" aria-label="回测结果" hidden></section>
+      </section>
+      <dialog id="strategy-editor" aria-labelledby="strategy-editor-title">
+        <form class="dialog-panel" id="strategy-editor-form">
+          <header><h2 id="strategy-editor-title">新建策略</h2></header>
+          <p id="strategy-editor-source" class="market-caption" hidden></p>
+          <label class="field">策略名称<input name="name" required maxlength="80" autocomplete="off"></label>
+          <fieldset><legend>入场与排名</legend><div class="strategy-edit-fields" id="strategy-entry-fields"></div></fieldset>
+          <fieldset><legend>仓位与退出</legend><div class="strategy-edit-fields" id="strategy-risk-fields"></div></fieldset>
+          <details class="portfolio-details" id="strategy-exposure">
+            <summary>开仓敞口上限</summary>
+            <div class="portfolio-detail-content">
+              <div class="strategy-edit-fields" id="strategy-exposure-fields"></div>
+              <p class="market-caption">按成交后人民币持仓市值占扣费后账户净值的比例计算。板块取信号日的所选概念，同一持仓在每个所属板块全额计入。</p>
+            </div>
+          </details>
+          <details class="portfolio-details"><summary>模拟费用与滑点</summary>
+            <div class="strategy-edit-fields" id="strategy-cost-fields"></div>
+          </details>
+          <p class="market-caption">收盘评估，下个交易日开盘先卖后买。持仓跌回突破位或达到持有期限时退出。</p>
+          <p id="strategy-editor-status" class="error" role="alert"></p>
+          <footer class="workspace-actions"><button type="button" class="button" id="strategy-edit-cancel">取消</button>
+            <button type="submit" class="button button-accent">保存版本</button></footer>
+        </form>
+      </dialog>
+
       <section id="detail-view" class="stock-detail" aria-labelledby="detail-title" hidden>
         <header class="panel stock-detail-head">
           <div class="stock-detail-top">
-            <button type="button" class="button" id="detail-back"><i data-lucide="arrow-left"></i><span>返回</span></button>
+            <button type="button" class="button" id="detail-back" aria-label="返回"><i data-lucide="arrow-left"></i><span>返回</span></button>
+            <div class="stock-detail-quote">
+              <div><h1 id="detail-title" tabindex="-1"></h1><p id="detail-meta"></p></div>
+              <div><p id="detail-price"></p><p id="detail-change"></p></div>
+            </div>
+            <p id="detail-as-of" class="market-caption"></p>
             <div id="detail-actions" class="workspace-actions">
               <button type="button" class="button" id="detail-watch"><i data-lucide="bookmark-plus"></i><span>加入自选</span></button>
               <button type="button" class="button" id="detail-mind"><i data-lucide="git-fork"></i> 选股脑图</button>
               <button type="button" class="button button-accent" id="detail-research"><i data-lucide="messages-square"></i> 发起研究</button>
             </div>
           </div>
-          <div class="stock-detail-quote"><div><h1 id="detail-title" tabindex="-1"></h1><p id="detail-meta"></p></div>
-            <div><p id="detail-price"></p><p id="detail-change"></p></div></div>
-          <p id="detail-as-of" class="market-caption"></p>
           <dl id="detail-snapshot" class="detail-metrics"></dl>
-          <div id="detail-trade" class="detail-trade">
-            <p id="detail-paper-position" aria-live="polite"></p>
+          <details id="detail-trade" class="detail-trade">
+            <summary><strong>模拟交易</strong><span id="detail-paper-position" aria-live="polite"></span></summary>
             <div class="workspace-actions">
               <button type="button" class="button paper-buy" id="detail-paper-buy" aria-haspopup="dialog"><i data-lucide="plus"></i> 模拟买入</button>
               <button type="button" class="button paper-sell" id="detail-paper-sell" aria-haspopup="dialog"><i data-lucide="minus"></i> 模拟卖出</button>
             </div>
-          </div>
+          </details>
         </header>
+        <p id="detail-alert" class="error" role="alert"></p>
         <div id="detail-tabs" class="panel detail-tabs" role="tablist" aria-label="个股详情">
           <button id="detail-tab-market" type="button" role="tab" aria-selected="true" data-detail-tab="market">行情</button>
           <button id="detail-tab-profile" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="profile">公司概况</button>
@@ -270,59 +370,102 @@
           <button id="detail-tab-holders" type="button" role="tab" aria-selected="false" tabindex="-1" data-detail-tab="holders">股东变化</button>
         </div>
         <div id="detail-panel-market" class="detail-tab-panel" role="tabpanel" aria-labelledby="detail-tab-market">
-        <section id="detail-window-controls" class="panel market-block detail-window-controls" aria-labelledby="detail-window-title" hidden>
-          <div class="detail-window-toolbar">
-            <h2 id="detail-window-title">行情时间窗口</h2>
-            <div class="detail-zoom" role="group" aria-label="调整行情时间窗口">
-              <button class="icon-button" type="button" id="detail-zoom-out" aria-label="缩小行情图" title="缩小"><i data-lucide="minus"></i></button>
-              <button class="icon-button" type="button" id="detail-zoom-in" aria-label="放大行情图" title="放大"><i data-lucide="plus"></i></button>
-              <button class="button" type="button" id="detail-latest" aria-label="回到最新行情">最新</button>
-            </div>
-            <label id="detail-window-wrap" for="detail-window">区间<select id="detail-window"><option value="45">45 根</option><option value="75" selected>75 根</option><option value="150">150 根</option><option value="0">全部</option><option value="custom" disabled>自定义</option></select></label>
-          </div>
-          <div id="detail-navigator" class="detail-navigator" role="group" aria-label="拖动选择行情时段">
-            <canvas id="detail-overview-canvas" aria-hidden="true"></canvas>
-            <div id="detail-brush" class="detail-brush">
-              <button type="button" class="brush-handle" data-edge="start" role="slider" aria-label="窗口起点" aria-controls="detail-canvas detail-content-flow"></button>
-              <button type="button" class="brush-handle" data-edge="end" role="slider" aria-label="窗口终点" aria-controls="detail-canvas detail-content-flow"></button>
-            </div>
-          </div>
-          <output id="detail-window-summary" aria-live="off"></output>
-        </section>
-        <div class="detail-columns">
+        <div class="detail-quote-grid">
           <section class="panel market-block stock-chart-block" aria-labelledby="detail-chart-title">
-            <div class="market-section-head"><h2 id="detail-chart-title">行情走势</h2><label class="chart-adjust" for="detail-adjust">复权<select id="detail-adjust"><option value="qfq">前复权</option><option value="raw">不复权</option></select></label></div>
-            <div id="detail-periods" class="detail-periods" aria-label="行情周期"></div>
-            <div id="detail-chart-tools" class="detail-chart-tools" hidden>
-              <div class="detail-drawing-tools" role="group" aria-label="K 线绘图工具">
-                <button type="button" class="button" data-chart-tool="pan" aria-pressed="true" aria-controls="detail-canvas">平移</button>
-                <button type="button" class="button" data-chart-tool="line" aria-pressed="false" aria-controls="detail-canvas">画线</button>
-                <button type="button" class="button" data-chart-tool="rectangle" aria-pressed="false" aria-controls="detail-canvas">画方块</button>
-                <button type="button" class="button" data-chart-tool="edit" aria-pressed="false" aria-controls="detail-canvas">编辑标注</button>
-                <button type="button" class="button" id="detail-chart-delete" disabled>删除所选标注</button>
-                <button type="button" class="button" id="detail-chart-undo" disabled>撤销标注</button>
+            <div class="detail-chart-toolbar">
+              <div class="market-section-head">
+                <h2 id="detail-chart-title">行情走势</h2>
+                <label class="chart-adjust" for="detail-adjust"><span class="sr-only">复权</span><select id="detail-adjust"><option value="qfq">前复权</option><option value="raw">不复权</option></select></label>
               </div>
-              <div class="detail-study-tools" role="group" aria-label="K 线指标">
-                <label for="detail-main-study">主图<select id="detail-main-study"><option value="ma">MA</option><option value="ema">EMA</option><option value="boll">BOLL</option><option value="none">关闭叠加</option></select></label>
-                <label for="detail-lower-study">副图<select id="detail-lower-study"><option value="vol">成交量</option><option value="macd">MACD</option><option value="rsi">RSI</option><option value="kdj">KDJ</option><option value="atr">ATR</option><option value="obv">OBV</option><option value="wr">W%R</option><option value="cci">CCI</option><option value="dmi">DMI / ADX</option></select></label>
-              </div>
-              <fieldset class="detail-chan-tools">
-                <legend>缠论识别</legend>
-                <label><input type="checkbox" data-chan-layer="fractals" aria-controls="detail-canvas"> 分型</label>
-                <label><input type="checkbox" data-chan-layer="strokes" aria-controls="detail-canvas"> 笔</label>
-                <label><input type="checkbox" data-chan-layer="segments" aria-controls="detail-canvas"> 线段</label>
-                <label><input type="checkbox" data-chan-layer="zones" aria-controls="detail-canvas"> 中枢</label>
-                <button type="button" class="button" id="detail-chan-research" disabled>带入研究</button>
-              </fieldset>
+              <details id="detail-chart-tools" class="detail-disclosure" hidden>
+                <summary aria-label="指标与绘图"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>指标与绘图</span></summary>
+                <div class="detail-chart-tools">
+                  <div class="detail-drawing-tools" role="group" aria-label="K 线绘图工具">
+                    <button type="button" class="button" data-chart-tool="pan" aria-pressed="true" aria-controls="detail-canvas">平移</button>
+                    <button type="button" class="button" data-chart-tool="line" aria-pressed="false" aria-controls="detail-canvas">画线</button>
+                    <button type="button" class="button" data-chart-tool="rectangle" aria-pressed="false" aria-controls="detail-canvas">画方块</button>
+                    <button type="button" class="button" data-chart-tool="edit" aria-pressed="false" aria-controls="detail-canvas">编辑标注</button>
+                    <button type="button" class="button" id="detail-chart-delete" disabled>删除所选标注</button>
+                    <button type="button" class="button" id="detail-chart-undo" disabled>撤销标注</button>
+                  </div>
+                  <div class="detail-study-tools" role="group" aria-label="K 线指标">
+                    <label for="detail-main-study">主图<select id="detail-main-study"><option value="ma">MA</option><option value="ema">EMA</option><option value="boll">BOLL</option><option value="none">关闭叠加</option></select></label>
+                    <label for="detail-lower-study">副图<select id="detail-lower-study"><option value="none">不显示</option><option value="macd">MACD</option><option value="rsi">RSI</option><option value="kdj">KDJ</option><option value="atr">ATR</option><option value="obv">OBV</option><option value="wr">W%R</option><option value="cci">CCI</option><option value="dmi">DMI / ADX</option></select></label>
+                  </div>
+                  <fieldset class="detail-chan-tools">
+                    <legend>缠论识别</legend>
+                    <label><input type="checkbox" data-chan-layer="fractals" aria-controls="detail-canvas"> 分型</label>
+                    <label><input type="checkbox" data-chan-layer="strokes" aria-controls="detail-canvas"> 笔</label>
+                    <label><input type="checkbox" data-chan-layer="segments" aria-controls="detail-canvas"> 线段</label>
+                    <label><input type="checkbox" data-chan-layer="zones" aria-controls="detail-canvas"> 中枢</label>
+                    <button type="button" class="button" id="detail-chan-research" disabled>带入研究</button>
+                  </fieldset>
+                </div>
+              </details>
             </div>
+            <div id="detail-periods" class="detail-periods" role="group" aria-label="行情周期"></div>
             <p id="detail-drawing-status" class="market-caption detail-drawing-status" role="status"></p>
+            <div class="detail-chart-status">
+              <p id="detail-chart-status" class="market-caption" role="status" tabindex="-1"></p>
+              <button type="button" id="detail-chart-retry" class="button" hidden>重试</button>
+            </div>
             <p id="detail-chart-readout" class="detail-chart-readout" role="status" aria-live="off"></p>
             <ul id="detail-study-legend" class="detail-study-legend" aria-label="当前 K 线指标值"></ul>
-            <canvas id="detail-canvas" class="detail-canvas" tabindex="0" aria-label="交互式行情图" aria-describedby="detail-chart-help"></canvas>
-            <div id="detail-chart-inspect" class="detail-chart-inspect" hidden>
-              <p id="detail-chart-help" class="market-caption">平移模式可拖动行情。Ctrl / ⌘ + 滚轮缩放，键盘支持方向键和加减号。</p>
-              <label class="detail-point" for="detail-point">查看单点数据<input id="detail-point" type="range" min="0" max="0" value="0"></label>
+            <div class="detail-price-figure">
+              <canvas id="detail-canvas" class="detail-canvas" tabindex="-1" hidden aria-label="交互式行情图" aria-describedby="detail-chart-help"></canvas>
+              <div id="detail-price-tip" class="detail-price-tip" aria-hidden="true" hidden>
+                <time></time><strong class="market-number"></strong>
+              </div>
             </div>
+          </section>
+          <aside class="detail-market-rail" aria-label="量能和盘口">
+            <section class="panel market-block detail-volume-block" aria-labelledby="detail-volume-title">
+              <div class="market-section-head"><h2 id="detail-volume-title">量能</h2><span>报价快照</span></div>
+              <p id="detail-volume-as-of" class="market-caption"></p>
+              <dl id="detail-volume-metrics" class="detail-metrics detail-side-metrics"></dl>
+              <figure id="detail-volume-history" class="detail-volume-history">
+                <figcaption>
+                  <div><strong>成交量趋势</strong><span id="detail-volume-period"></span></div>
+                  <span id="detail-volume-coverage"></span>
+                </figcaption>
+                <p id="detail-volume-selection" class="detail-volume-selection" hidden>
+                  <time id="detail-volume-time" class="market-caption"></time>
+                  <strong id="detail-volume-value" class="market-number"></strong>
+                </p>
+                <canvas id="detail-volume-canvas" class="detail-volume-canvas" aria-hidden="true" hidden></canvas>
+                <p id="detail-volume-axis" class="detail-volume-axis" hidden><span id="detail-volume-start"></span><span id="detail-volume-end"></span></p>
+                <p id="detail-volume-status" class="market-caption" role="status">暂无所选周期的成交量。</p>
+              </figure>
+              <div id="detail-chart-inspect" class="detail-chart-inspect" hidden>
+                <label class="detail-point" for="detail-point">查看时点<input id="detail-point" type="range" min="0" max="0" value="0" aria-controls="detail-canvas detail-volume-selection"></label>
+              </div>
+            </section>
+            <section class="panel market-block" aria-labelledby="detail-book-title">
+              <div class="market-section-head"><h2 id="detail-book-title">盘口</h2><span>最新报价快照</span><button type="button" class="button" id="detail-book-reorder" title="按最新盘口重排" aria-label="按最新盘口重排" hidden>重排</button></div>
+              <div id="detail-book"></div>
+              <dl id="detail-quote-stats" class="detail-metrics detail-side-metrics"></dl>
+            </section>
+          </aside>
+          <div id="detail-chart-support" class="panel market-block detail-chart-support" hidden>
+            <details id="detail-window-controls" class="detail-window-controls detail-disclosure" hidden>
+              <summary>调整时间窗口<span id="detail-window-summary"></span></summary>
+              <div class="detail-window-toolbar">
+                <div class="detail-zoom" role="group" aria-label="调整行情时间窗口">
+                  <button class="icon-button" type="button" id="detail-zoom-out" aria-label="缩小行情图" title="缩小"><i data-lucide="minus"></i></button>
+                  <button class="icon-button" type="button" id="detail-zoom-in" aria-label="放大行情图" title="放大"><i data-lucide="plus"></i></button>
+                  <button class="button" type="button" id="detail-latest" aria-label="回到最新行情">最新</button>
+                </div>
+                <label id="detail-window-wrap" for="detail-window">区间<select id="detail-window"><option value="45">45 根</option><option value="75" selected>75 根</option><option value="150">150 根</option><option value="0">全部</option><option value="custom" disabled>自定义</option></select></label>
+              </div>
+              <div id="detail-navigator" class="detail-navigator" role="group" aria-label="拖动选择行情时段">
+                <canvas id="detail-overview-canvas" aria-hidden="true"></canvas>
+                <div id="detail-brush" class="detail-brush">
+                  <button type="button" class="brush-handle" data-edge="start" role="slider" aria-label="窗口起点" aria-controls="detail-canvas detail-content-flow" title="窗口起点"></button>
+                  <button type="button" class="brush-handle" data-edge="end" role="slider" aria-label="窗口终点" aria-controls="detail-canvas detail-content-flow" title="窗口终点"></button>
+                </div>
+              </div>
+            </details>
+            <p id="detail-chart-help" class="sr-only">方向键和拖动平移窗口，加减键缩放。量能栏里的查看时点控件同时更新两张图。</p>
             <details id="detail-chan-notes" class="detail-history" hidden>
               <summary>缠论识别口径<span id="detail-chan-summary"></span></summary>
               <p class="market-caption">先按走势方向处理 K 线包含关系，确认顶底分型，再连接间隔合格的相反分型。线段为结构候选，阴影框标记笔级重叠区供复核。末笔与重叠区可能随后续 K 线更新。</p>
@@ -339,20 +482,14 @@
                 <button type="submit" class="button">保存端点</button>
               </form>
             </details>
-            <p id="detail-chart-status" class="market-caption" role="status"></p>
             <a id="detail-chart-source" class="market-source" hidden target="_blank" rel="noopener noreferrer">行情原始数据</a>
             <details id="detail-history" class="detail-history" hidden><summary>查看行情数据<span id="detail-history-caption"></span></summary><div id="detail-history-table"></div></details>
-          </section>
+          </div>
+        </div>
           <section id="detail-capital" class="panel market-block" aria-labelledby="detail-capital-title" hidden>
             <div class="market-section-head"><h2 id="detail-capital-title">资金流向</h2><a id="detail-source-flow" class="market-source" target="_blank" rel="noopener noreferrer" hidden>东方财富 · 日度数据</a></div>
             <div id="detail-content-flow" class="detail-tab-content"></div>
           </section>
-          <section class="panel market-block" aria-labelledby="detail-book-title">
-            <div class="market-section-head"><h2 id="detail-book-title">盘口与成交</h2><span>最新报价快照</span></div>
-            <div id="detail-book"></div>
-            <dl id="detail-quote-stats" class="detail-metrics detail-side-metrics"></dl>
-          </section>
-        </div>
           <section id="detail-reports-section" class="panel market-block" aria-labelledby="detail-reports-title">
             <div class="market-section-head"><h2 id="detail-reports-title">我的研究</h2></div>
             <div id="detail-reports"></div>
@@ -411,6 +548,7 @@
           <div><h1 id="pool-title" tabindex="-1"></h1><p id="pool-count"></p></div>
           <button type="button" class="button button-accent" id="stock-open"><i data-lucide="plus"></i> 添加自选</button>
         </header>
+        <p id="pool-alert" class="error" role="alert"></p>
         <div class="pool-controls">
           <div class="pool-tabs" aria-label="股票列表">
             <button type="button" data-pool="signals" aria-pressed="true">指标选股</button>
@@ -420,25 +558,35 @@
             <button type="button" data-pool="catalog" aria-pressed="false">市场目录</button>
             <button type="button" data-pool="portfolio" aria-pressed="false">股票组合</button>
           </div>
-          <label class="pool-sector" id="pool-sector-control">板块 <select id="pool-sector"></select></label>
         </div>
         <section class="candidate-screen" id="candidate-screen" aria-label="选股列表" hidden>
           <form id="candidate-filters" role="search" aria-label="股票池筛选">
             <div class="pool-filter-main">
               <label>名称或代码<input type="search" name="q" maxlength="80" placeholder="搜索股票"></label>
-              <label id="candidate-concept">概念名称<input type="search" name="concept" maxlength="80" placeholder="例如 半导体"></label>
-              <div class="pool-range-field"><span>涨跌幅范围（%）</span><span class="pool-range"><input type="number" aria-label="涨跌幅下限" name="minimum" step="any" placeholder="最低"><span>–</span><input type="number" aria-label="涨跌幅上限" name="maximum" step="any" placeholder="最高"></span></div>
-              <label>排序<select name="metric"><option value="">原列表顺序</option><option value="change_pct">涨跌幅</option><option value="price">最新价</option><option value="amplitude">振幅</option><option value="volume">成交量</option><option value="turnover_amount">成交额</option><option value="turnover_pct">换手率</option><option value="relative_volume">量比</option><option value="pe">市盈率</option><option value="pb">市净率</option><option value="market_cap">总市值</option><option value="float_cap">流通市值</option><option value="from_open">较开盘涨跌</option></select></label>
-              <label>顺序<select name="direction"><option value="desc">从高到低</option><option value="asc">从低到高</option></select></label>
+              <label class="pool-sector" id="pool-sector-control">板块 <select id="pool-sector"></select></label>
+              <label>排序<select name="metric"><option value="">原列表顺序</option><option value="name">证券名称</option><option value="code">代码</option><option value="quote_time">报价时间</option><option value="change_pct">涨跌幅</option><option value="price">最新价</option><option value="amplitude">振幅</option><option value="volume">成交量</option><option value="turnover_amount">成交额</option><option value="turnover_pct">换手率</option><option value="relative_volume">量比</option><option value="pe">市盈率</option><option value="pb">市净率</option><option value="market_cap">总市值</option><option value="float_cap">流通市值</option><option value="from_open">较开盘涨跌</option></select></label>
             </div>
-            <div class="pool-shortcuts" role="group" aria-label="快捷筛选">
-              <span>快捷筛选</span>
-              <button type="button" class="button" data-pool-preset="activity">放量上涨</button>
-              <button type="button" class="button" data-pool-preset="valuation">低估值</button>
-              <button type="button" class="button" data-pool-preset="range">低振幅</button>
-            </div>
-            <details class="pool-extra"><summary>更多条件</summary>
-              <div class="pool-filter-extra">
+            <div class="pool-filter-actions"><button type="reset" class="button">重置</button><button class="button button-accent" type="submit">应用筛选</button></div>
+            <div class="pool-extra">
+              <button type="button" class="button pool-filter-open" id="stock-filter-open" aria-haspopup="dialog" aria-controls="stock-filter-drawer">
+                <i data-lucide="sliders-horizontal"></i>更多筛选<span id="stock-filter-count" hidden></span>
+              </button>
+              <dialog id="stock-filter-drawer" class="pool-filter-drawer" aria-labelledby="stock-filter-title">
+                <header class="pool-filter-drawer-header">
+                  <h2 id="stock-filter-title">股票池筛选</h2>
+                  <button type="button" class="icon-button" id="stock-filter-close" aria-label="关闭筛选" autofocus><i data-lucide="x"></i></button>
+                </header>
+                <div class="pool-filter-extra">
+                <fieldset class="pool-filter-basic"><legend>范围与顺序</legend>
+                  <label id="candidate-concept">概念名称<input type="search" name="concept" maxlength="80" placeholder="例如 半导体"></label>
+                  <div class="pool-range-field"><span>涨跌幅范围（%）</span><span class="pool-range"><input type="number" aria-label="涨跌幅下限" name="minimum" step="any" placeholder="最低"><span>–</span><input type="number" aria-label="涨跌幅上限" name="maximum" step="any" placeholder="最高"></span></div>
+                  <label>顺序<select name="direction"><option value="desc">从高到低</option><option value="asc">从低到高</option></select></label>
+                </fieldset>
+                <div class="pool-shortcuts" role="group" aria-label="快捷筛选">
+                  <button type="button" class="button" data-pool-preset="activity">放量上涨</button>
+                  <button type="button" class="button" data-pool-preset="valuation">低估值</button>
+                  <button type="button" class="button" data-pool-preset="range">低振幅</button>
+                </div>
                 <fieldset id="pool-valuation"><legend>价格与估值</legend></fieldset>
                 <fieldset id="pool-activity"><legend>交易活跃度</legend></fieldset>
                 <fieldset><legend>数据范围</legend>
@@ -446,9 +594,13 @@
                   <label>自选状态<select name="watched"><option value="">全部</option><option value="yes">已加自选</option><option value="no">未加自选</option></select></label>
                   <label>报价状态<select name="freshness"><option value="">全部</option><option value="fresh">非过期报价</option><option value="stale">过期快照</option><option value="missing">暂无报价</option></select></label>
                 </fieldset>
-              </div>
-            </details>
-            <div class="pool-filter-actions"><button type="reset" class="button">重置</button><button class="button button-accent" type="submit">应用筛选</button></div>
+                </div>
+                <footer class="pool-filter-drawer-footer">
+                  <p id="stock-filter-preview" role="status"></p>
+                  <div class="workspace-actions"><button type="reset" class="button">重置</button><button type="submit" class="button button-accent">应用筛选</button></div>
+                </footer>
+              </dialog>
+            </div>
             <output id="candidate-active" aria-label="已应用筛选条件"></output>
           </form>
           <div class="candidate-caption"><span id="candidate-summary" role="status"></span>
@@ -461,7 +613,7 @@
           <p id="pool-details" hidden></p>
           <div class="pool-table-scroll" role="region" aria-label="股票筛选结果" tabindex="0">
             <table class="pool-table"><caption class="sr-only">股票筛选结果及最新报价</caption>
-              <thead><tr><th scope="col">证券</th><th scope="col">最新价</th><th scope="col">涨跌幅</th><th scope="col">振幅</th><th scope="col">成交量</th><th scope="col">成交额</th><th scope="col" id="candidate-extra-col">换手率</th><th scope="col">报价时间</th><th scope="col">操作</th></tr></thead>
+              <thead><tr><th scope="col">证券</th><th scope="col">代码</th><th scope="col">最新价</th><th scope="col">涨跌幅</th><th scope="col">振幅</th><th scope="col">成交量</th><th scope="col">成交额</th><th scope="col" id="candidate-extra-col">换手率</th><th scope="col">报价时间</th><th scope="col">操作</th></tr></thead>
               <tbody id="candidate-results"></tbody>
             </table>
           </div>
@@ -469,10 +621,10 @@
         <section id="universe-view" class="catalog-pane" aria-label="证券市场目录" hidden>
           <header class="catalog-head">
             <div><h2>证券市场目录</h2><p id="universe-status" class="market-caption">正在读取本地目录…</p></div>
-            <div class="workspace-actions"><button type="button" id="universe-research" class="button" disabled>研究当前结果</button><button type="button" id="universe-sync" class="button">同步目录</button></div>
+            <div class="workspace-actions"><button type="button" id="universe-research" class="button" disabled>研究当前结果</button><button type="button" id="universe-backtest" class="button" hidden>加入策略回测</button><button type="button" id="universe-sync" class="button">同步目录</button></div>
           </header>
           <details class="catalog-coverage">
-            <summary>数据覆盖与同步状态</summary>
+            <summary>数据覆盖与同步状态<span class="market-accordion-icon" aria-hidden="true"></span></summary>
             <ul id="universe-coverage"></ul>
             <p><a href="https://stockapp.finance.qq.com/mstats/" target="_blank" rel="noopener noreferrer">腾讯财经行情中心</a></p>
           </details>
@@ -485,7 +637,7 @@
           </div>
           <form id="universe-filters" class="catalog-controls" role="search" aria-label="筛选市场目录">
             <label><span id="universe-search-label">证券名称或代码</span><input type="search" name="q" maxlength="80" placeholder="例如 600519.SH"></label>
-            <label id="universe-market-field" hidden>市场<select name="market"><option value="">全部市场</option><option value="CN">A 股</option><option value="US">美股</option><option value="HK">港股</option><option value="JP">日本 / 日经</option><option value="KR">韩国</option><option value="SG">新加坡</option></select></label>
+            <label id="universe-market-field" hidden>市场<select name="market"><option value="">全部市场</option><option value="CN">A 股</option><option value="US">美股</option><option value="HK">港股</option><option value="JP">日经</option><option value="KR">韩国</option><option value="SG">新加坡</option></select></label>
             <button type="submit" class="button">筛选</button>
           </form>
           <button id="universe-board-clear" class="button" type="button" hidden></button>
@@ -505,7 +657,7 @@
           </div>
         </section>
         <section id="portfolio-view" class="catalog-pane" aria-label="跨市场股票组合" hidden>
-          <header class="catalog-head"><div><h2>跨市场股票组合</h2><p class="market-caption">同一组合可包含 A 股、美股、港股、日本、韩国和新加坡证券。报价按原币种展示。</p></div></header>
+          <header class="catalog-head"><div><h2>跨市场股票组合</h2><p class="market-caption">同一组合可包含 A 股、美股、港股、日经、韩国和新加坡证券。报价按原币种展示。</p></div></header>
           <form id="portfolio-create" class="catalog-controls" aria-label="新建股票组合">
             <label>组合名称<input type="text" name="name" maxlength="48" required></label>
             <button type="submit" class="button button-accent">新建组合</button>
@@ -514,6 +666,7 @@
             <div class="catalog-actions">
               <label>当前组合 <select id="portfolio-select"></select></label>
               <button type="button" class="button" id="portfolio-research">研究组合</button>
+              <button type="button" class="button" id="portfolio-reorder" hidden>按最新行情重排</button>
               <button type="button" class="button" id="portfolio-delete" hidden>删除空组合</button>
             </div>
             <form id="portfolio-add" class="catalog-controls" aria-label="按代码加入组合">
@@ -525,7 +678,7 @@
             <div class="catalog-table-scroll" role="region" aria-label="组合证券表格" tabindex="0">
               <table class="catalog-table">
                 <caption class="sr-only">组合证券与报价</caption>
-                <thead><tr><th scope="col">证券</th><th scope="col">市场 / 币种</th><th scope="col">最新报价</th><th scope="col">操作</th></tr></thead>
+                <thead><tr><th scope="col">证券</th><th scope="col">代码</th><th scope="col">市场 / 币种</th><th scope="col">最新价</th><th scope="col">涨跌幅</th><th scope="col">报价时间</th><th scope="col">操作</th></tr></thead>
                 <tbody id="portfolio-rows"></tbody>
               </table>
             </div>
@@ -539,15 +692,18 @@
           <div><h1 id="research-space-title" tabindex="-1">研究空间</h1><p id="research-account-summary"></p></div>
           <div class="workspace-actions">
             <button type="button" class="button" id="reports-open" aria-haspopup="dialog"><i data-lucide="book-open"></i> 机构研报</button>
-            <button type="button" class="button button-accent" id="research-import"><i data-lucide="file-up"></i> 导入 Markdown</button>
+            <button type="button" class="button" id="research-import"><i data-lucide="file-up"></i> 导入 Markdown</button>
             <input type="file" id="research-file" accept=".md,.markdown,.mdown,text/markdown" aria-label="选择 Markdown 报告" hidden>
           </div>
         </header>
         <p id="research-import-status" class="report-import-status" role="status"></p>
-        <search id="archive-filters" class="archive-filters" aria-label="筛选归档报告" hidden>
-          <label for="archive-sector-filter">板块<select id="archive-sector-filter"></select></label>
-          <label for="archive-stock-filter">个股<select id="archive-stock-filter"></select></label>
-        </search>
+        <details id="archive-filters" class="archive-filter-disclosure" hidden>
+          <summary><i data-lucide="list-filter"></i><span>筛选归档</span><small id="archive-filter-summary"></small><i data-lucide="chevron-down"></i></summary>
+          <search class="archive-filters" aria-label="筛选归档报告">
+            <label for="archive-sector-filter">板块<select id="archive-sector-filter"></select></label>
+            <label for="archive-stock-filter">个股<select id="archive-stock-filter"></select></label>
+          </search>
+        </details>
         <details class="tracking-panel" id="tracking-panel">
           <summary><span><i data-lucide="calendar-clock"></i> 持续跟踪</span><span id="tracking-count">按账户</span></summary>
           <div class="tracking-content">
@@ -573,9 +729,9 @@
           <div class="research-record-bar">
             <label for="research-run">报告记录<select id="research-run" name="run"></select></label>
             <div class="research-record-actions">
+              <button type="button" class="button" id="research-strategy" hidden>从研究创建策略</button>
               <button type="button" class="button" id="tracking-add" aria-haspopup="dialog" hidden><i data-lucide="calendar-clock"></i> 建立跟踪</button>
-              <button type="button" class="button" id="research-export"><i data-lucide="download"></i> 导出 .md</button>
-              <button type="button" class="button" id="research-agent-review">复核这份报告</button>
+              <button type="button" class="button button-accent" id="research-agent-review">复核这份报告</button>
             </div>
           </div>
           <article class="research-article" aria-labelledby="research-question">
@@ -588,6 +744,7 @@
                 <button type="button" class="button" id="research-mind" hidden><i data-lucide="git-fork"></i> 在脑图定位</button>
                 <button type="button" class="button" id="research-return" hidden><i data-lucide="messages-square"></i> 回看对话</button>
                 <button type="button" class="button" id="report-evidence" hidden><i data-lucide="database"></i> 查看证据</button>
+                <button type="button" class="button" id="research-export"><i data-lucide="download"></i> 导出 .md</button>
               </div>
             </header>
             <section class="report-archive" id="report-archive" aria-labelledby="report-archive-title" hidden>
@@ -596,7 +753,7 @@
               <ul id="archive-stock-actions" class="archive-stock-actions" aria-label="报告股票"></ul>
               <p id="archive-status" class="report-import-status" role="status"></p>
             </section>
-            <div class="report-tabs" id="report-tabs" role="tablist" aria-label="报告视图">
+            <div class="report-tabs research-segments" id="report-tabs" role="tablist" aria-label="报告视图">
               <button type="button" id="report-tab-body" role="tab" aria-controls="report-panel" aria-selected="true">报告正文</button>
               <button type="button" id="report-tab-candidates" role="tab" aria-controls="research-candidates" aria-selected="false" tabindex="-1">候选分析</button>
               <button type="button" id="report-tab-notes" role="tab" aria-controls="research-journal" aria-selected="false" tabindex="-1">研究笔记</button>
@@ -667,12 +824,12 @@
                   <thead>
                     <tr>
                       <th scope="col">标的</th>
-                      <th scope="col" data-sort="rank" data-label="名次" aria-sort="ascending"><button type="button" commandfor="candidate-table" command="--sort">名次<span aria-hidden="true"></span></button></th>
-                      <th scope="col" data-sort="close" data-label="收盘"><button type="button" commandfor="candidate-table" command="--sort">收盘<span aria-hidden="true"></span></button></th>
-                      <th scope="col" data-sort="rvol" data-label="量比"><button type="button" commandfor="candidate-table" command="--sort">量比<span aria-hidden="true"></span></button></th>
-                      <th scope="col" data-sort="excess_5" data-label="超额"><button type="button" commandfor="candidate-table" command="--sort">超额<span aria-hidden="true"></span></button></th>
+                      <th class="candidate-number" scope="col">名次</th>
+                      <th class="candidate-number" scope="col">收盘</th>
+                      <th class="candidate-number" scope="col">量比</th>
+                      <th class="candidate-number" scope="col">超额</th>
                       <th scope="col">状态</th>
-                      <th scope="col" id="research-diff-heading" hidden>变化</th>
+                      <th scope="col" id="research-diff-heading" hidden>收盘变化</th>
                     </tr>
                   </thead>
                   <tbody id="research-rows"></tbody>
@@ -716,20 +873,17 @@
           <label for="mind-locate" class="sr-only">定位研究节点</label>
           <select id="mind-locate" name="node"></select>
           <button type="button" class="button" id="mind-add" aria-haspopup="dialog"><i data-lucide="plus"></i> 笔记</button>
-          <details class="mind-options">
-            <summary>视图</summary>
-            <div class="mind-options-menu">
-              <button type="button" class="button" id="mind-focus" aria-pressed="false">只看直接关联</button>
-              <button class="button" type="button" id="mind-dock-toggle" aria-pressed="true">研究对话</button>
-              <button class="button" type="button" id="mind-reader-toggle" aria-pressed="true">节点详情</button>
-              <p id="mind-canvas-help">拖动画布平移，拖动卡片调整位置。Ctrl / ⌘ 加滚轮缩放。画布支持方向键、加减号和 0。</p>
-            </div>
-          </details>
+          <button type="button" class="button mind-options" id="mind-options-toggle" popovertarget="mind-options-panel"><i data-lucide="sliders-horizontal"></i>视图</button>
+          <div id="mind-options-panel" class="mind-options-menu" popover="auto" aria-label="脑图视图">
+            <button type="button" class="button" id="mind-focus" aria-pressed="false"><i data-lucide="git-fork"></i>只看直接关联</button>
+            <button class="button" type="button" id="mind-reader-toggle" aria-pressed="true"><i data-lucide="panel-right"></i>节点详情</button>
+            <p id="mind-canvas-help">拖动物件调整位置，拖动画布平移。Ctrl / ⌘ 加滚轮缩放。画布支持方向键、加减号和 0。</p>
+          </div>
         </div>
         <div class="mind-camera-tools" role="group" aria-label="画布缩放">
-          <button type="button" class="icon-button" id="mind-zoom-out" aria-label="缩小"><i data-lucide="minus"></i></button>
+          <button type="button" class="icon-button" id="mind-zoom-out" aria-label="缩小" title="缩小"><i data-lucide="minus"></i></button>
           <button type="button" class="button mind-zoom" id="mind-zoom-reset" aria-label="实际大小">100%</button>
-          <button type="button" class="icon-button" id="mind-zoom-in" aria-label="放大"><i data-lucide="plus"></i></button>
+          <button type="button" class="icon-button" id="mind-zoom-in" aria-label="放大" title="放大"><i data-lucide="plus"></i></button>
           <button type="button" class="icon-button" id="mind-fit" aria-label="适应全图" title="适应全图"><i data-lucide="scan-line"></i></button>
         </div>
         <div class="mind-empty" id="mind-empty" hidden></div>
@@ -753,16 +907,149 @@
           <p id="paper-linked-status" class="market-caption" role="status"></p>
           <div id="paper-linked-content"></div>
         </section>
+        <section class="panel market-block" id="account-reference" aria-labelledby="account-reference-title" hidden>
+          <div class="market-section-head"><h2 id="account-reference-title">交易策略</h2><span>仅用于研究和模拟</span></div>
+          <p id="account-reference-status" class="market-caption" role="status"></p>
+          <div id="account-reference-content"></div>
+        </section>
         <div id="paper-content"></div>
+        <details class="portfolio-details paper-strategy-panel" id="paper-strategy-panel">
+          <summary>模拟策略</summary>
+          <div class="portfolio-detail-content">
+            <p id="paper-strategy-empty" class="market-caption">可从「策略回测」接入一版固定规则。</p>
+            <details class="portfolio-details" id="paper-account-controls" hidden>
+              <summary>账户风控 <span class="market-caption" id="paper-control-mode"></span></summary>
+              <div class="portfolio-detail-content">
+                <div class="paper-control-toolbar">
+                  <span class="market-caption" id="paper-control-scope"></span>
+                  <button class="button" type="button" id="paper-control-toggle" aria-haspopup="dialog" disabled>暂停开仓</button>
+                  <button class="button danger" type="button" id="paper-control-cancel" aria-haspopup="dialog" disabled>批量撤单</button>
+                  <button class="button" type="button" id="paper-control-reload">刷新风控</button>
+                </div>
+                <p class="paper-status" id="paper-control-notice" role="status" hidden></p>
+                <details class="portfolio-details">
+                  <summary>风控操作记录</summary>
+                  <div class="portfolio-detail-content">
+                    <ol id="paper-control-events" class="paper-order-events"></ol>
+                    <p class="market-caption" id="paper-control-empty">暂无操作记录</p>
+                    <button class="button" type="button" id="paper-control-older" hidden>更早的操作</button>
+                  </div>
+                </details>
+              </div>
+            </details>
+            <div class="paper-strategy-controls" id="paper-strategy-controls" hidden>
+              <label class="field">当前策略<select id="paper-strategy-select"></select></label>
+              <button class="button button-accent" id="paper-strategy-prepare" type="button">生成下一交易日计划</button>
+              <button class="button" id="paper-strategy-source" type="button">查看关联回测</button>
+              <button class="button" id="paper-strategy-refresh" type="button">刷新状态</button>
+            </div>
+            <div class="paper-strategy-controls" id="paper-strategy-plan-controls" hidden>
+              <label class="field">执行计划<select id="paper-strategy-plans"></select></label>
+              <label class="field">模拟撮合方式<select id="paper-strategy-matching">
+                <option value="open">按开盘价撮合</option>
+                <option value="book_ioc">开盘限价 · 对手一档</option>
+              </select></label>
+              <button class="button" id="paper-strategy-preview" type="button" disabled>开盘预检</button>
+              <button class="button button-accent" id="paper-strategy-execute" type="button" disabled>确认开盘模拟成交</button>
+            </div>
+            <p id="paper-strategy-status" class="paper-status" role="status" hidden></p>
+            <section id="paper-strategy-preparation" class="portfolio-details portfolio-detail-content" aria-live="polite" hidden></section>
+            <div id="paper-strategy-result" class="portfolio-detail-content"></div>
+            <details class="portfolio-details" id="paper-order-register" hidden>
+              <summary>策略委托记录</summary>
+              <div class="portfolio-detail-content">
+                <form id="paper-order-filters" class="paper-history-filter">
+                  <label class="field">委托状态<select name="state">
+                    <option value="">全部状态</option><option value="pending">待确认</option>
+                    <option value="filled">已成交</option><option value="cancelled">已撤单</option>
+                    <option value="partial">部分成交，余量已撤</option><option value="unfilled">未成交，全部已撤</option>
+                    <option value="blocked">已拦截</option><option value="expired">到期未确认</option>
+                    <option value="withdrawn">计划已移出</option>
+                  </select></label>
+                  <label class="field">股票代码<input name="symbol" autocomplete="off" placeholder="如 600018.SH"></label>
+                  <button type="submit" class="button">筛选</button>
+                </form>
+                <p id="paper-order-list-status" class="market-caption" role="status"></p>
+                <div id="paper-order-list"></div>
+                <div class="workspace-actions" id="paper-order-paging" hidden>
+                  <button class="button" type="button" id="paper-order-prev">上一页</button>
+                  <button class="button" type="button" id="paper-order-next">下一页</button>
+                </div>
+              </div>
+            </details>
+            <details class="portfolio-details" id="paper-strategy-performance" hidden>
+              <summary>策略绩效</summary>
+              <div id="paper-strategy-performance-output" class="portfolio-detail-content"></div>
+            </details>
+          </div>
+        </details>
+        <section class="paper-history" aria-label="交易台账">
+          <div class="pool-tabs" role="group" aria-label="交易记录类型">
+            <button type="button" data-journal="fills" aria-pressed="true">历史成交</button>
+            <button type="button" data-journal="closures" aria-pressed="false">清仓盈亏</button>
+          </div>
+          <form id="paper-history-filter" class="paper-history-filter">
+            <label class="field">股票代码<input name="symbol" maxlength="24" placeholder="全部股票"></label>
+            <label class="field">方向<select name="side"><option value="">全部</option><option value="buy">买入</option><option value="sell">卖出</option></select></label>
+            <button class="button" type="submit">筛选</button><button class="button" type="reset">重置</button>
+            <button class="button" id="paper-history-cycle" type="button" hidden></button>
+          </form>
+          <p id="paper-history-status" class="market-caption" role="status"></p>
+          <div id="paper-history-grid"></div>
+          <button class="button" id="paper-history-more" type="button" hidden>加载更多</button>
+        </section>
       </section>
+      <dialog class="paper-order-dialog" id="paper-order-cancel" aria-labelledby="paper-order-cancel-title">
+        <form class="dialog-panel" id="paper-order-cancel-form">
+          <header><h2 id="paper-order-cancel-title">撤回模拟委托</h2></header>
+          <p id="paper-order-cancel-label" class="dialog-context"></p>
+          <label class="field">撤单备注（选填）<input name="reason" maxlength="160" autocomplete="off"></label>
+          <p id="paper-order-cancel-error" class="error" role="alert"></p>
+          <footer class="workspace-actions"><button class="button" type="button" data-close="paper-order-cancel">返回</button>
+            <button type="submit" class="button danger">确认撤单</button></footer>
+        </form>
+      </dialog>
+      <dialog class="paper-order-dialog" id="paper-control-dialog" aria-labelledby="paper-control-title">
+        <form class="dialog-panel" id="paper-control-form">
+          <header><h2 id="paper-control-title"></h2></header>
+          <p class="dialog-context" id="paper-control-description"></p>
+          <label class="field">操作备注（选填）<input name="reason" maxlength="160" autocomplete="off"></label>
+          <p class="error" id="paper-control-error" role="alert"></p>
+          <footer class="workspace-actions"><button class="button" type="button" data-close="paper-control-dialog">返回</button>
+            <button type="submit" class="button" id="paper-control-submit">确认</button></footer>
+        </form>
+      </dialog>
+      <dialog class="paper-order-dialog" id="paper-order-trail" aria-labelledby="paper-order-trail-title">
+        <div class="dialog-panel">
+          <header><h2 id="paper-order-trail-title">委托历程</h2></header>
+          <p id="paper-order-trail-context" class="dialog-context"></p>
+          <div id="paper-order-trail-content"></div>
+          <footer class="workspace-actions" id="paper-order-trail-actions">
+            <button class="button" type="button" data-close="paper-order-trail">关闭</button>
+          </footer>
+        </div>
+      </dialog>
+      <dialog id="paper-strategy-deploy" aria-labelledby="paper-strategy-deploy-title">
+        <form class="dialog-panel" id="paper-strategy-deploy-form">
+          <header><h2 id="paper-strategy-deploy-title">接入模拟盘</h2></header>
+          <p id="paper-strategy-deploy-label" class="dialog-context"></p>
+          <label class="field">固定回测规则<select name="variant" required>
+            <option value="">选择策略规则</option><option value="all">原规则 · 所有确认信号</option><option value="top">集中度限制 · 同日只取第一</option>
+          </select></label>
+          <p class="dialog-context">收盘生成计划，下一交易日 09:30 至 09:45（上海时间）手动确认开盘模拟成交。登录证券账户按账户费率记账，访客模拟盘沿用回测费用。</p>
+          <p id="paper-strategy-deploy-status" class="error" role="alert"></p>
+          <footer class="workspace-actions"><button class="button" type="button" data-close="paper-strategy-deploy">取消</button>
+            <button class="button button-accent" type="submit">接入策略</button></footer>
+        </form>
+      </dialog>
       <section class="panel skill-library" id="skill-library-view" aria-labelledby="skill-library-title" hidden>
         <header class="workspace-heading">
-          <div><h1 id="skill-library-title" tabindex="-1">研究技能库</h1><p>查看内置工作流和已导入的开源研究方法。</p></div>
+          <div><h1 id="skill-library-title" tabindex="-1">研究技能库</h1></div>
           <button type="button" id="library-import-open" class="button button-accent"><i data-lucide="plus"></i> 添加开源技能</button>
         </header>
         <div class="library-content">
           <div class="library-toolbar">
-            <div class="library-filters" role="group" aria-label="技能类型">
+            <div class="library-filters research-segments" role="group" aria-label="技能类型">
               <button type="button" class="button" data-skill-filter="all" aria-pressed="true">全部</button>
               <button type="button" class="button" data-skill-filter="builtin" aria-pressed="false">内置</button>
               <button type="button" class="button" data-skill-filter="community" aria-pressed="false">开源</button>
@@ -782,17 +1069,17 @@
       <section class="settings-page panel" id="settings-view" aria-labelledby="settings-page-title" hidden>
         <header class="workspace-heading">
           <div><h1 id="settings-page-title" tabindex="-1">设置</h1></div>
-          <nav class="settings-jumps" aria-label="设置区块">
-            <button type="button" class="button" data-settings-jump="agent-settings-title">Agent Prompt</button>
-            <button type="button" class="button" data-settings-jump="model-settings-title">大模型 API</button>
-            <button type="button" class="button" data-settings-jump="skill-import-title">开源技能</button>
-          </nav>
         </header>
-        <section class="settings-section" aria-labelledby="settings-principle-title">
-          <h2 id="settings-principle-title">Bring Your Own Agent + Bring Your Own Key</h2>
-          <p>使用自己的研究指令和技能，再选择模型接口。Agent 文件可迁移，API 密钥保存在本机后端。</p>
-        </section>
-        <section class="settings-section" aria-labelledby="model-settings-title">
+        <div class="preferences-body">
+          <nav class="settings-jumps" aria-label="设置区块">
+            <button type="button" class="button" data-settings-jump="model-settings-title" aria-controls="pref-model-settings-title" aria-pressed="true"><i data-lucide="sliders-horizontal"></i><span>大模型 API</span></button>
+            <button type="button" class="button" data-settings-jump="agent-settings-title" aria-controls="pref-agent-settings-title" aria-pressed="false"><i data-lucide="square-pen"></i><span>Agent Prompt</span></button>
+            <button type="button" class="button" data-settings-jump="skill-import-title" aria-controls="pref-skill-import-title" aria-pressed="false"><i data-lucide="workflow"></i><span>开源技能</span></button>
+            <button type="button" class="button" data-settings-jump="market-settings-title" aria-controls="pref-market-settings-title" aria-pressed="false"><i data-lucide="activity"></i><span>行情数据</span></button>
+            <button type="button" class="button" data-settings-jump="data-sources-title" aria-controls="pref-data-sources-title" aria-pressed="false"><i data-lucide="database"></i><span>数据来源</span></button>
+          </nav>
+          <div class="preferences-detail">
+        <section class="settings-section model-settings" id="pref-model-settings-title" aria-labelledby="model-settings-title">
           <header><div><h2 id="model-settings-title" tabindex="-1">大模型 API</h2><p id="model-active"></p></div></header>
           <form id="model-form" method="post" action="/api/model-settings" aria-labelledby="model-settings-title">
             <label class="field" for="model-provider">服务商<select id="model-provider" name="provider" disabled required></select></label>
@@ -803,32 +1090,40 @@
               <p id="model-url-help" class="dialog-context">填写 API 根地址，可编辑预设地址。</p>
               <label class="field" for="model-api-key">API 密钥<input id="model-api-key" name="api_key" type="password" maxlength="500" autocomplete="new-password" aria-describedby="model-key-help"></label>
               <p id="model-key-help" class="dialog-context"></p>
-              <label class="model-clear-key" id="model-clear-field" hidden><input type="checkbox" id="model-clear-key" name="clear_key"> 清除已保存的密钥</label>
-              <div class="model-list-field">
-                <label class="field" for="model-catalog">可用模型<select id="model-catalog" disabled><option value="">请先拉取模型</option></select></label>
-                <button class="button" type="button" id="model-discover"><i data-lucide="rotate-ccw"></i> 拉取模型</button>
-              </div>
               <label class="field" for="model-id">模型 ID<input id="model-id" name="model" required maxlength="200" spellcheck="false" aria-describedby="model-id-help"></label>
-              <p class="dialog-context" id="model-id-help">从列表选择，或手动填写服务商提供的模型 ID。</p>
+              <p class="dialog-context" id="model-id-help">填写服务商提供的模型 ID，或从可用模型列表选择。</p>
+              <details id="model-advanced" class="settings-disclosure">
+                <summary>可用模型与密钥管理</summary>
+                <div class="model-list-field">
+                  <label class="field" for="model-catalog">可用模型<select id="model-catalog" disabled><option value="">请先拉取模型</option></select></label>
+                  <button class="button" type="button" id="model-discover"><i data-lucide="rotate-ccw"></i> 拉取模型</button>
+                </div>
+                <label class="model-clear-key" id="model-clear-field" hidden><input type="checkbox" id="model-clear-key" name="clear_key"> 清除已保存的密钥</label>
+              </details>
             </fieldset>
             <p class="settings-feedback" id="model-feedback" role="status"></p>
             <div class="workspace-actions"><button class="button button-accent" type="submit" id="model-save" disabled>保存模型设置</button></div>
           </form>
         </section>
-        <section class="settings-section agent-settings" aria-labelledby="agent-settings-title">
+        <section class="settings-section agent-settings" id="pref-agent-settings-title" hidden aria-labelledby="agent-settings-title">
           <header class="agent-settings-header">
             <div><h2 id="agent-settings-title" tabindex="-1">Agent Prompt</h2><p>已保存的研究指令用于新的模型研究与观测台模型摘要。</p></div>
             <div class="workspace-actions">
               <button class="button button-accent" id="agent-edit" type="button" aria-controls="agent-editor" disabled>编辑</button>
-              <a class="button" id="agent-export" href="/api/agent/Agent.md" download="Agent.md">导出 Agent.md</a>
-              <a class="button" href="/api/agent/Agent.json" download="Agent.json">导出 Agent.json</a>
+              <details class="settings-disclosure agent-export">
+                <summary>导出指令</summary>
+                <div>
+                  <a class="button" id="agent-export" href="/api/agent/Agent.md" download="Agent.md">Agent.md</a>
+                  <a class="button" href="/api/agent/Agent.json" download="Agent.json">Agent.json</a>
+                </div>
+              </details>
             </div>
           </header>
           <div id="agent-reader"></div>
           <form id="agent-editor" hidden method="post" action="/api/agent/prompt" aria-labelledby="agent-settings-title" aria-describedby="agent-field-help">
             <div class="agent-file-controls">
               <label class="field" for="agent-name">Agent 名称<input id="agent-name" name="name" maxlength="60" required></label>
-              <label class="field" for="agent-import-file">导入 Agent 文件<input type="file" id="agent-import-file" name="agent_file" accept=".md,.json" disabled></label>
+              <label class="field" for="agent-import-file">导入 Agent 文件<input type="file" id="agent-import-file" data-file-drop name="agent_file" accept=".md,.json" disabled></label>
             </div>
             <p id="agent-file-help">支持 FireWatch 格式的 Agent.md 和 Agent.json。导入后可逐字段核对，保存后应用。</p>
             <p id="agent-field-help" class="agent-field-help">每个字段必填，请填写纯文本段落。</p>
@@ -844,7 +1139,7 @@
           <p id="agent-feedback" class="settings-feedback" role="status"></p>
           <button type="button" class="button" id="agent-reload" hidden>重新加载</button>
         </section>
-        <section class="settings-section" aria-labelledby="skill-import-title">
+        <section class="settings-section" id="pref-skill-import-title" hidden aria-labelledby="skill-import-title">
           <header class="agent-settings-header">
             <div><h2 id="skill-import-title" tabindex="-1">添加开源技能</h2><p>导入标准 SKILL.md，可在技能库查看说明并启用。开源技能需要已配置的大模型，使用范围为文本研究指令。</p></div>
             <button type="button" id="settings-library-open" class="button"><i data-lucide="workflow"></i> 打开技能库</button>
@@ -860,7 +1155,7 @@
             <form id="skill-import-file" method="post" action="/api/agent/skills" aria-labelledby="skill-file-title">
               <h3 id="skill-file-title">从本地导入</h3>
               <label class="field" for="skill-file-input">SKILL.md 文件</label>
-              <input id="skill-file-input" name="file" type="file" accept=".md,text/markdown" required aria-describedby="skill-file-help">
+              <input id="skill-file-input" name="file" type="file" data-file-drop accept=".md,text/markdown" required aria-describedby="skill-file-help">
               <p id="skill-file-help">UTF-8，最大 64 KiB。</p>
               <button class="button" type="submit">导入本地文件</button>
             </form>
@@ -870,18 +1165,162 @@
             <button class="button" type="button" id="skill-import-review" hidden>查看导入的技能</button>
           </div>
         </section>
-        <section class="settings-section settings-market" aria-labelledby="market-settings-title">
-          <div><h2 id="market-settings-title">行情数据</h2><p>配置报价、K 线通道和看板推送间隔。</p></div>
+        <section class="settings-section settings-market" id="pref-market-settings-title" hidden aria-labelledby="market-settings-title">
+          <div><h2 id="market-settings-title" tabindex="-1">行情数据</h2><p>配置报价、K 线通道和看板推送间隔。</p></div>
           <button id="market-settings-open" class="button" type="button" aria-haspopup="dialog">行情数据设置</button>
         </section>
-        <p class="font-credit">界面文字 <a href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noopener noreferrer">小米 MiSans</a> · 数字 <a href="/assets/source-serif-4-ofl.txt" target="_blank" rel="noopener noreferrer">Source Serif 4</a></p>
+        <section class="settings-section data-sources" id="pref-data-sources-title" hidden aria-labelledby="data-sources-title">
+          <header class="agent-settings-header">
+            <div><h2 id="data-sources-title" tabindex="-1">数据来源</h2><p>只读快照：本机仓库覆盖、行情通道健康度、通道仲裁与交易日历缺口。这里不提供开关。</p></div>
+            <button class="button" type="button" id="data-sources-refresh"><i data-lucide="rotate-ccw"></i> 刷新</button>
+          </header>
+          <p class="settings-feedback" id="data-sources-feedback" role="status"></p>
+          <div class="data-source-grid">
+            <div class="data-source-block">
+              <h3>行情通道</h3>
+              <p class="market-caption" id="data-source-feed-caption">尚未读取。</p>
+              <p class="market-caption">声明延迟取自本轮比对的备源通道，后端没有声明的通道不显示。</p>
+              <ul class="data-source-list" id="data-source-providers"></ul>
+            </div>
+            <div class="data-source-block">
+              <h3>本机仓库覆盖</h3>
+              <p class="market-caption" id="data-source-coverage-caption">尚未读取。</p>
+              <ul class="data-source-list" id="data-source-coverage"></ul>
+            </div>
+            <div class="data-source-block">
+              <h3>通道仲裁</h3>
+              <p class="market-caption" id="data-source-channel-caption">尚未读取。</p>
+              <p class="data-source-warning" id="data-source-diverged" role="status"></p>
+              <ul class="data-source-list" id="data-source-channels"></ul>
+            </div>
+            <div class="data-source-block">
+              <h3>数据缺口</h3>
+              <p class="market-caption">缺口指连续 5 个工作日以上没有本地 bar；节假日与停牌也会记为缺口。美股整段缺口源于历史未回填，不构成交易建议。</p>
+              <ul class="data-source-list" id="data-source-gaps"></ul>
+            </div>
+          </div>
+        </section>
+          </div>
+        </div>
+        <p class="font-credit">界面字体 <a href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noopener noreferrer">小米 MiSans</a> · <a href="/assets/fonts/misans/MiSans-LICENSE.pdf" target="_blank" rel="noopener noreferrer">字体许可</a></p>
       </section>
     </main>
-
+    <dialog id="research-dock" hidden class="research-dock" aria-labelledby="research-dock-title">
+      <header class="dock-header">
+        <div class="research-heading">
+          <h2 id="research-dock-title">研究助手</h2><span id="thread-title"></span>
+          <span id="run-mode" class="mode" hidden></span>
+        </div>
+        <div class="research-header-actions" role="group" aria-label="会话工具">
+          <button type="button" class="chat-action evidence-switch" data-dock-pane="evidence" aria-controls="evidence-pane" aria-label="查看数据与证据" title="数据与证据"><i data-lucide="book-open"></i><span>证据</span></button>
+          <button type="button" class="chat-action evidence-switch" data-dock-pane="chat" aria-controls="chat-pane" aria-label="返回研究对话" title="返回研究对话" hidden><i data-lucide="arrow-left"></i><span>对话</span></button>
+          <button type="button" class="chat-action" id="thread-history" popovertarget="thread-list" aria-label="历史会话" title="历史会话"><i data-lucide="history"></i></button>
+          <button type="button" class="chat-action" id="new-thread" aria-label="新建研究会话" title="新建研究会话"><i data-lucide="square-pen"></i></button>
+          <button type="button" class="chat-action" id="research-layout" aria-label="加宽抽屉" title="加宽抽屉" aria-pressed="false"><i data-lucide="maximize-2"></i><i data-lucide="panel-right" hidden></i></button>
+          <button type="button" class="chat-action" id="research-close" aria-label="关闭研究助手" title="关闭研究助手"><i data-lucide="x"></i></button>
+        </div>
+        <div class="chat-menu thread-group" id="thread-list" popover="auto" aria-labelledby="thread-menu-title">
+          <h3 id="thread-menu-title">历史会话</h3><ul id="threads" class="threads"></ul>
+        </div>
+      </header>
+      <div id="chat-pane" class="chat-pane">
+        <div id="conversation" class="conversation" tabindex="0" role="region" aria-label="研究对话记录"><div id="conversation-thread"></div></div>
+        <button type="button" id="conversation-latest" class="chat-action" aria-label="跳到最新消息" title="跳到最新消息" hidden><i data-lucide="arrow-down"></i></button>
+      </div>
+      <div id="evidence-pane" class="evidence-pane" hidden>
+        <section class="ledger" id="ledger-panel">
+          <header class="panel-header">
+            <div class="panel-title"><i data-lucide="database"></i><h3 id="ledger-title" tabindex="-1">数据来源</h3></div>
+            <span id="ledger-count" class="ledger-count"></span>
+          </header>
+          <div id="evidence-filters" class="research-segments evidence-filters" role="group" aria-label="按取证状态筛选" hidden>
+            <button type="button" class="button" data-evidence-filter="all" aria-pressed="true">全部</button>
+            <button type="button" class="button" data-evidence-filter="available" aria-pressed="false">已取得</button>
+            <button type="button" class="button" data-evidence-filter="cached" aria-pressed="false">缓存</button>
+            <button type="button" class="button" data-evidence-filter="missing" aria-pressed="false">未取得</button>
+          </div>
+          <div id="ledger"></div>
+        </section>
+        <details class="dock-market">
+          <summary>行情看板</summary>
+          <header class="panel-header">
+            <div class="panel-title"><i data-lucide="activity"></i><h3>自选行情</h3></div>
+            <span id="market-tag" class="market-tag">等待行情</span>
+          </header>
+          <div id="market-list" class="market-list"></div>
+          <button type="button" class="market-link" id="market-open">管理自选 <i data-lucide="arrow-up-right"></i></button>
+        </details>
+      </div>
+      <div class="composer-area">
+        <form id="composer" class="composer" method="post" aria-label="发起研究">
+          <span class="composer-glow" aria-hidden="true"></span>
+          <div class="composer-attachments" aria-label="本次研究材料">
+            <div class="dataset-control context-attachment" id="chart-context-draft" hidden>
+              <details id="chart-context-details">
+                <summary title="查看带入的缠论识别结果"><i data-lucide="file-text"></i><strong>缠论识别结果</strong></summary>
+                <div class="attachment-details"><p id="chart-context-summary"></p><ul id="chart-context-items"></ul></div>
+              </details>
+              <button type="button" class="chat-action attachment-clear" id="chart-context-clear" aria-label="移除缠论识别结果" title="移除缠论识别结果"><i data-lucide="x"></i></button>
+            </div>
+            <div class="dataset-control context-attachment" id="page-context-draft" hidden>
+              <details id="page-context-details">
+                <summary><i data-lucide="file-text"></i><strong id="page-context-title"></strong></summary>
+                <div class="attachment-details"><p id="page-context-scope"></p><p id="page-context-text"></p></div>
+              </details>
+              <button type="button" class="chat-action attachment-clear" id="page-context-clear" aria-label="移除页面研究材料" title="移除页面研究材料"><i data-lucide="x"></i></button>
+            </div>
+            <div class="dataset-control" id="screening-dataset-control" hidden>
+              <div class="dataset-label">
+                <label for="screening-dataset">导入研究 JSON</label>
+                <small id="dataset-help">可选 · 本地计算 · 最大 32 MiB</small>
+              </div>
+              <input type="file" id="screening-dataset" name="dataset" accept=".json,application/json" aria-describedby="dataset-help">
+              <button type="button" class="button" id="dataset-clear" hidden>移除</button>
+              <button type="button" class="button" id="screening-templates" aria-haspopup="dialog" hidden><i data-lucide="workflow"></i> 选股模板</button>
+            </div>
+          </div>
+          <p id="active-skill-name" hidden></p>
+          <label class="sr-only" for="prompt">输入研究问题</label>
+          <textarea id="prompt" name="prompt" rows="1" maxlength="3000" required placeholder="输入研究问题，或带入一份材料…" aria-describedby="composer-note scope-summary"></textarea>
+          <div class="composer-controls">
+            <button type="button" id="composer-tools" class="chat-action add-material" popovertarget="composer-menu" aria-label="添加材料与研究工具" title="添加材料与研究工具"><i data-lucide="plus"></i></button>
+            <div class="composer-selects">
+              <label class="model-control">
+                <span class="sr-only">研究模型</span>
+                <i data-lucide="settings-2" aria-hidden="true"></i>
+                <select id="dock-model" disabled><option>读取模型…</option></select>
+              </label>
+              <label class="scope-control">
+                <span class="sr-only">研究范围</span>
+                <i data-lucide="scan-line" aria-hidden="true"></i>
+                <select id="scope" name="scope"><option value="auto">当前会话 / 自选池</option></select>
+              </label>
+              <span id="scope-summary" class="sr-only"></span>
+            </div>
+            <div class="composer-submit-slot">
+              <button type="button" class="chat-action stop-button" id="stop" title="停止研究" aria-label="停止研究" hidden><i data-lucide="square"></i></button>
+              <button type="submit" class="chat-action submit-button" id="send" title="发送问题" aria-label="发送问题"><i data-lucide="arrow-up"></i></button>
+            </div>
+          </div>
+        </form>
+        <div class="chat-menu composer-menu" id="composer-menu" popover="auto" aria-label="材料与研究工具">
+          <button type="button" id="reports-cite" aria-haspopup="dialog"><i data-lucide="book-open"></i>引用研报</button>
+          <button type="button" id="skills-open" aria-haspopup="dialog" disabled><i data-lucide="workflow"></i><span id="skill-label">研究技能</span></button>
+          <button type="button" id="plan-open" aria-haspopup="dialog" hidden><i data-lucide="sliders-horizontal"></i><span id="plan-label">研究方案</span></button>
+        </div>
+        <div class="composer-foot">
+          <span id="composer-note">Enter 发送 · Shift + Enter 换行</span>
+          <p class="composer-alert" id="composer-alert" role="alert"></p>
+          <p class="composer-alert" id="dock-model-feedback" role="alert"></p>
+          <button type="button" id="composer-model-settings" class="text-button" hidden>配置大模型 API</button>
+        </div>
+      </div>
+      <div id="dock-resizer" class="dock-resizer" role="separator" aria-orientation="vertical" aria-label="调整研究助手宽度" aria-valuemin="332" aria-valuemax="720" aria-valuenow="380" tabindex="0" title="拖动或按左右方向键调整宽度，双击复位"></div>
+    </dialog>
   </div>
 
   <dialog id="reports-dialog" aria-labelledby="reports-title">
-    <header class="dialog-head"><h2 id="reports-title">机构研报索引</h2><button type="button" class="icon-button" id="reports-close" aria-label="关闭研报索引"><i data-lucide="x"></i></button></header>
+    <header class="dialog-head"><h2 id="reports-title">机构研报索引</h2><button type="button" class="icon-button" id="reports-close" aria-label="关闭研报索引" title="关闭研报索引"><i data-lucide="x"></i></button></header>
     <form id="reports-search" role="search">
       <label>标题或机构<input type="search" id="reports-query" maxlength="200" placeholder="例如 AQR 或 inflation"></label>
       <label>机构<select id="reports-institution"><option value="">全部机构</option></select></label>
@@ -889,15 +1328,16 @@
     </form>
     <p id="reports-status" role="status"></p>
     <ul id="reports-results"></ul>
-    <div class="dialog-actions">
-      <button class="button" type="button" id="reports-prev" disabled>上一页</button>
-      <button class="button" type="button" id="reports-next" disabled>下一页</button>
-    </div>
+    <nav class="dialog-actions reports-pagination" aria-label="研报结果分页">
+      <button class="icon-button" type="button" id="reports-prev" disabled aria-label="上一页"><i data-lucide="chevron-left"></i></button>
+      <div id="reports-pages" class="reports-pages"></div>
+      <button class="icon-button" type="button" id="reports-next" disabled aria-label="下一页"><i data-lucide="chevron-right"></i></button>
+    </nav>
   </dialog>
   <dialog id="plan-dialog" class="plan-dialog research-tool" aria-labelledby="plan-title">
     <div class="dialog-head">
       <div><h1 id="plan-title">A 股研究方案</h1><p class="dialog-context" id="plan-scope"></p></div>
-      <form method="dialog"><button type="submit" class="icon-button" aria-label="关闭研究方案"><i data-lucide="x"></i></button></form>
+      <form method="dialog"><button type="submit" class="icon-button" aria-label="关闭研究方案" title="关闭研究方案"><i data-lucide="x"></i></button></form>
     </div>
     <form id="plan-form" aria-labelledby="plan-title">
       <fieldset class="plan-depths">
@@ -949,7 +1389,7 @@
     <form id="mind-form" method="post" aria-labelledby="mind-form-title">
       <div class="dialog-head">
         <h1 id="mind-form-title">添加研究笔记</h1>
-        <button type="button" class="icon-button" data-close="mind-dialog" aria-label="关闭笔记编辑"><i data-lucide="x"></i></button>
+        <button type="button" class="icon-button" data-close="mind-dialog" aria-label="关闭笔记编辑" title="关闭笔记编辑"><i data-lucide="x"></i></button>
       </div>
       <p class="dialog-context" id="mind-form-parent"></p>
       <label class="field" for="mind-branch-title">标题<input id="mind-branch-title" name="title" maxlength="120" required autofocus></label>
@@ -974,27 +1414,53 @@
   <dialog id="paper-fund-dialog" aria-labelledby="paper-fund-title">
     <form id="paper-fund-form" method="post" action="/api/paper/fund" aria-labelledby="paper-fund-title">
       <div class="dialog-head">
-        <h1 id="paper-fund-title">设置模拟资金</h1>
-        <button type="button" class="icon-button" data-close="paper-fund-dialog" aria-label="关闭资金设置"><i data-lucide="x"></i></button>
+        <h1 id="paper-fund-title">模拟资金划转</h1>
+        <button type="button" class="icon-button" data-close="paper-fund-dialog" aria-label="关闭资金设置" title="关闭资金设置"><i data-lucide="x"></i></button>
       </div>
       <p class="dialog-context" id="paper-fund-currency"></p>
-      <label class="field" for="paper-initial">期初虚拟资金<input id="paper-initial" name="initial" inputmode="decimal" required autofocus pattern="[0-9]{1,10}(\.[0-9]{1,2})?" maxlength="13" aria-describedby="paper-fund-hint"></label>
-      <p class="dialog-context" id="paper-fund-hint">每个币种独立记账，金额最多两位小数。</p>
+      <label class="field">资金方向<select name="direction" id="cash-direction"><option value="deposit">转入</option><option value="withdraw">转出</option></select></label>
+      <label class="field">资金来源<select name="route" id="cash-route"><option value="external">外部银行卡</option><option value="wallet">仿真钱包</option></select></label>
+      <label class="field" for="paper-initial">划转金额<input id="paper-initial" name="initial" inputmode="decimal" required autofocus pattern="[0-9]{1,10}(\.[0-9]{1,2})?" maxlength="13" aria-describedby="paper-fund-hint"></label>
+      <p class="dialog-context" id="paper-fund-hint">每个币种独立记账，金额最多两位小数。选择「仿真钱包」时，转入会从钱包扣款划入证券账户，转出会把证券现金划回钱包。</p>
       <p class="error" id="paper-fund-error" role="alert"></p>
       <div class="dialog-actions">
         <button type="button" class="button" data-close="paper-fund-dialog">取消</button>
-        <button type="submit" class="button button-accent">启用模拟资金</button>
+        <button type="submit" class="button button-accent">确认划转</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="paper-wallet-dialog" aria-labelledby="paper-wallet-title">
+    <form id="paper-wallet-form" method="post" action="/api/paper/wallet" aria-labelledby="paper-wallet-title">
+      <div class="dialog-head">
+        <h1 id="paper-wallet-title">仿真钱包</h1>
+        <button type="button" class="icon-button" data-close="paper-wallet-dialog" aria-label="关闭钱包设置" title="关闭钱包设置"><i data-lucide="x"></i></button>
+      </div>
+      <p class="dialog-context" id="paper-wallet-context"></p>
+      <label class="field" for="paper-wallet-amount">钱包金额<input id="paper-wallet-amount" name="amount" inputmode="decimal" required autofocus pattern="[0-9]{1,10}(\.[0-9]{1,2})?" maxlength="13" aria-describedby="paper-wallet-hint"></label>
+      <p class="dialog-context" id="paper-wallet-hint">注资从外部进入钱包，提现从钱包回到外部；钱包与证券账户之间的划转请在「模拟资金划转」里选择资金来源。</p>
+      <p class="error" id="paper-wallet-error" role="alert"></p>
+      <div class="dialog-actions">
+        <button type="button" class="button" data-close="paper-wallet-dialog">取消</button>
+        <button type="submit" class="button button-accent">确认</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="cash-history-dialog" aria-labelledby="cash-history-title"><div class="dialog-head">
+    <h1 id="cash-history-title">资金流水</h1><button class="button" type="button" data-close="cash-history-dialog">关闭</button></div>
+    <p id="cash-history-context" class="dialog-context"></p><div id="cash-history-rows"></div>
+    <p id="cash-history-status" class="error" role="status"></p><button type="button" class="button" id="cash-history-more" hidden>更早的流水</button>
   </dialog>
 
   <dialog id="paper-fill-dialog" aria-labelledby="paper-fill-title">
     <form id="paper-fill-form" method="post" action="/api/paper/fills" aria-labelledby="paper-fill-title">
       <div class="dialog-head">
         <h1 id="paper-fill-title">录入模拟成交</h1>
-        <button type="button" class="icon-button" data-close="paper-fill-dialog" aria-label="关闭模拟成交"><i data-lucide="x"></i></button>
+        <button type="button" class="icon-button" data-close="paper-fill-dialog" aria-label="关闭模拟成交" title="关闭模拟成交"><i data-lucide="x"></i></button>
       </div>
       <p class="dialog-context" id="paper-fill-anchor" hidden></p>
+      <p class="dialog-context" id="paper-fill-context"></p>
       <p class="dialog-context" id="paper-fill-position"></p>
       <div class="workspace-fields">
         <label class="field" for="paper-symbol">股票代码<input id="paper-symbol" name="symbol" required autofocus maxlength="14" spellcheck="false" autocapitalize="characters" placeholder="如 002815"></label>
@@ -1003,14 +1469,18 @@
       <div class="workspace-fields">
         <label class="field" for="paper-quantity">股数<input id="paper-quantity" name="quantity" type="number" min="1" max="10000000" step="1" required></label>
         <label class="field" for="paper-price">成交单价<input id="paper-price" name="price" inputmode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,4})?" maxlength="15" required></label>
-        <label class="field" for="paper-fee">模拟费用<input id="paper-fee" name="fee" inputmode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,2})?" maxlength="13" value="0"></label>
+        <label class="field" for="paper-fee"><span id="paper-fee-label">模拟费用</span><input id="paper-fee" name="fee" inputmode="decimal" pattern="[0-9]{1,10}(\.[0-9]{1,2})?" maxlength="13" value="0"></label>
       </div>
+      <p class="dialog-context" id="paper-fill-estimate" role="status"></p>
+      <p class="error" id="paper-fill-balance" role="status"></p>
       <div class="paper-quote-control">
         <button type="button" class="button" id="paper-use-quote"><i data-lucide="activity"></i> 带入行情快照</button>
         <button type="button" class="button" id="paper-fill-fund" hidden>设置该币种模拟资金</button>
         <p class="dialog-context" id="paper-quote-hint"></p>
       </div>
-      <label class="field" for="paper-note">交易笔记<textarea id="paper-note" name="note" rows="3" maxlength="500"></textarea></label>
+      <details class="paper-fill-notes"><summary>交易笔记（可选）</summary>
+        <label class="field" for="paper-note"><span class="sr-only">交易笔记</span><textarea id="paper-note" name="note" rows="2" maxlength="500"></textarea></label>
+      </details>
       <p class="dialog-context" id="paper-fill-hint">按输入的价格即时记入虚拟台账。使用手动费用、整股和可用余额。</p>
       <p class="error" id="paper-fill-error" role="alert"></p>
       <div class="dialog-actions">
@@ -1024,7 +1494,7 @@
     <form id="tracking-form" method="post" action="/api/tracking/tasks" aria-labelledby="tracking-title">
       <div class="dialog-head">
         <h1 id="tracking-title">建立跟踪</h1>
-        <button type="button" class="icon-button" id="tracking-dialog-close" aria-label="关闭跟踪设置"><i data-lucide="x"></i></button>
+        <button type="button" class="icon-button" id="tracking-dialog-close" aria-label="关闭跟踪设置" title="关闭跟踪设置"><i data-lucide="x"></i></button>
       </div>
       <p id="tracking-scope" class="dialog-context"></p>
       <fieldset class="tracking-frequency">
@@ -1068,7 +1538,7 @@
     <div class="dialog-head">
       <div><h1 id="skills-title">研究技能</h1><p class="dialog-context">选择固定复核口径，再填写标的或板块。</p></div>
       <form method="dialog">
-        <button type="submit" class="icon-button" aria-label="关闭研究技能" autofocus><i data-lucide="x"></i></button>
+        <button type="submit" class="icon-button" aria-label="关闭研究技能" autofocus title="关闭研究技能"><i data-lucide="x"></i></button>
       </form>
     </div>
     <div class="skill-grid" id="skill-list"></div>
@@ -1082,7 +1552,7 @@
     <div class="dialog-head">
       <div><h1 id="screening-title">吹哨人 A 股选股</h1><p id="screening-context" class="dialog-context"></p></div>
       <form method="dialog">
-        <button type="submit" class="icon-button" aria-label="关闭选股模板" autofocus><i data-lucide="x"></i></button>
+        <button type="submit" class="icon-button" aria-label="关闭选股模板" autofocus title="关闭选股模板"><i data-lucide="x"></i></button>
       </form>
     </div>
     <p id="screening-draft-note" class="dialog-context screening-draft-note"></p>
@@ -1101,13 +1571,13 @@
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <form id="settings-form">
       <div class="dialog-head"><h1 id="settings-title">数据源设置</h1>
-        <button type="button" class="icon-button" data-close="settings-dialog" aria-label="关闭设置"><i data-lucide="x"></i></button></div>
+        <button type="button" class="icon-button" data-close="settings-dialog" aria-label="关闭设置" title="关闭设置"><i data-lucide="x"></i></button></div>
       <ul id="source-profiles" class="source-profiles" role="list" hidden></ul>
       <fieldset class="channel-fields">
         <legend>启用数据通道</legend>
-        <label><span><strong>报价快照</strong><small>远端看板与研究快照</small></span><input type="checkbox" name="quotes" autofocus></label>
-        <label><span><strong>日 K 线</strong><small>量价突破、周线和板块推荐</small></span><input type="checkbox" name="daily"></label>
-        <label><span><strong>A 股分钟 K 线</strong><small>15、30、60 分钟走势和均线信号</small></span><input type="checkbox" name="intraday"></label>
+        <label><span><strong>报价快照</strong><small>远端看板与研究快照</small></span><input class="preference-switch" role="switch" type="checkbox" name="quotes" autofocus></label>
+        <label><span><strong>日 K 线</strong><small>量价突破、周线和技术指标</small></span><input class="preference-switch" role="switch" type="checkbox" name="daily"></label>
+        <label><span><strong>A 股分钟 K 线</strong><small>15、30、60 分钟走势和均线信号</small></span><input class="preference-switch" role="switch" type="checkbox" name="intraday"></label>
       </fieldset>
       <label class="field">看板推送间隔
         <select name="interval"><option value="1">1 秒</option><option value="3">3 秒</option><option value="5">5 秒</option><option value="10">10 秒</option></select>
@@ -1119,7 +1589,7 @@
 
   <dialog id="archive-dialog" aria-labelledby="archive-dialog-title">
     <form id="archive-form" method="post" aria-labelledby="archive-dialog-title">
-      <div class="dialog-head"><h1 id="archive-dialog-title">编辑报告归档</h1><button type="button" class="icon-button" data-close="archive-dialog" aria-label="关闭归档编辑"><i data-lucide="x"></i></button></div>
+      <div class="dialog-head"><h1 id="archive-dialog-title">编辑报告归档</h1><button type="button" class="icon-button" data-close="archive-dialog" aria-label="关闭归档编辑" title="关闭归档编辑"><i data-lucide="x"></i></button></div>
       <p id="archive-report-name" class="dialog-context"></p>
       <label class="field" for="archive-sectors">板块<textarea id="archive-sectors" name="sectors" rows="2" maxlength="1800" autofocus aria-describedby="archive-sectors-help"></textarea></label>
       <p class="dialog-context" id="archive-sectors-help">多个板块用逗号或换行分隔，可输入自己的板块名称。</p>
@@ -1130,31 +1600,82 @@
     </form>
   </dialog>
 
+  <dialog id="workspace-search-dialog" aria-label="搜索工作台">
+    <div class="command-field">
+      <i data-lucide="search"></i>
+      <input id="workspace-query" role="combobox" aria-label="搜索页面、证券名称或代码" aria-controls="workspace-results" aria-expanded="true" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="搜索页面、证券名称或代码" maxlength="80">
+      <button type="button" class="icon-button" id="workspace-search-close" aria-label="关闭搜索" title="关闭搜索"><i data-lucide="x"></i></button>
+    </div>
+    <div class="command-scroll"><ul id="workspace-results" role="listbox" aria-label="搜索结果"></ul>
+      <p id="workspace-no-results" role="status" hidden>没有匹配的页面或证券。</p>
+    </div>
+    <footer class="command-help" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> 选择</span><span><kbd>↵</kbd> 打开</span><span><kbd>esc</kbd> 关闭</span></footer>
+  </dialog>
+
   <dialog id="account-dialog" aria-labelledby="account-title">
     <form id="account-form">
-      <div class="dialog-head"><h1 id="account-title">管理账户</h1><button type="button" class="icon-button" data-close="account-dialog" aria-label="关闭账户管理"><i data-lucide="x"></i></button></div>
+      <div class="dialog-head"><h1 id="account-title">管理账户</h1><button type="button" class="icon-button" data-close="account-dialog" aria-label="关闭账户管理" title="关闭账户管理"><i data-lucide="x"></i></button></div>
       <p id="account-current" class="dialog-context"></p>
-      <label class="field">账户名称<input name="name" maxlength="32" required autofocus placeholder="例如长期跟踪"></label>
+      <label id="broker-field" class="field" hidden>证券公司<input name="broker" maxlength="64"></label>
+      <label class="field">账户名称<input name="name" maxlength="32" required autofocus placeholder="例如港股研究账户"></label>
+      <div id="account-session-actions" class="dialog-actions">
+        <button type="button" class="button" id="account-fees-open" hidden aria-expanded="false" aria-controls="fees-panel">手续费配置</button>
+        <button type="button" class="button" id="password-open" hidden aria-expanded="false" aria-controls="password-panel">修改密码</button>
+        <button type="button" class="button" id="identity-logout" hidden>退出登录</button>
+      </div>
       <p id="account-error" class="error" role="alert"></p>
       <div class="dialog-actions account-actions">
         <button type="button" class="button danger" id="account-delete">删除</button>
-        <button type="submit" class="button" name="action" value="rename">重命名</button>
+        <button type="submit" class="button" name="action" value="rename">保存资料</button>
         <button type="submit" class="button button-accent" name="action" value="create">新建账户</button>
       </div>
     </form>
+    <!-- 手续费与密码在账户对话框内就地展开：模态框不嵌套（DESIGN.md #22），收起后仍保留账户上下文。
+         表单必须放在账户表单之外：HTML 不允许 form 套 form。 -->
+    <section id="fees-panel" class="dialog-panel" hidden aria-labelledby="fees-title">
+      <form id="fees-form">
+        <h2 id="fees-title">手续费配置</h2>
+        <p class="dialog-context" id="fees-context"></p>
+        <div class="account-fee-grid">
+          <label class="field">买入费率（万分之）<input name="buy_bps" required type="number" min="0" max="10000" step="0.01"></label>
+          <label class="field">卖出费率（万分之）<input name="sell_bps" required type="number" min="0" max="10000" step="0.01"></label>
+          <label class="field">每笔最低费用<input name="minimum" required type="number" min="0" max="1000000" step="0.01"></label>
+        </div>
+        <p class="dialog-context">最低费用按成交币种计价，保存后用于后续模拟成交。</p>
+        <p id="fees-error" class="error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" class="button" id="fees-cancel">取消</button>
+          <button class="button button-accent">保存费率</button>
+        </div>
+      </form>
+    </section>
+    <section id="password-panel" class="dialog-panel" hidden aria-labelledby="password-title">
+      <form id="password-form" method="post" action="/api/identity/password">
+        <h2 id="password-title">修改密码</h2>
+        <label class="field">当前密码<input type="password" name="previous" required autocomplete="current-password" minlength="8" maxlength="128"></label>
+        <label class="field">新密码<input type="password" name="password" required autocomplete="new-password" minlength="8" maxlength="128"></label>
+        <p class="dialog-context">保存后，其他浏览器需要使用新密码登录。</p>
+        <p id="password-status" class="error" role="alert"></p>
+        <div class="dialog-actions">
+          <button type="button" class="button" id="password-cancel">取消</button>
+          <button class="button button-accent">保存密码</button>
+        </div>
+      </form>
+    </section>
   </dialog>
 
-  <dialog id="remove-dialog" aria-labelledby="remove-title">
+  <dialog id="remove-dialog" aria-labelledby="remove-title" aria-describedby="remove-copy">
     <form method="dialog">
       <div class="dialog-head"><h1 id="remove-title">删除账户</h1></div>
       <p id="remove-copy"></p>
+      <p class="error" id="remove-error" role="alert"></p>
       <div class="dialog-actions"><button class="button" value="cancel" autofocus>取消</button><button class="button danger" value="delete">删除账户</button></div>
     </form>
   </dialog>
 
   <dialog id="stock-dialog" aria-labelledby="stock-title">
     <form id="stock-form">
-      <div class="dialog-head"><h1 id="stock-title">添加自选</h1><button type="button" class="icon-button" data-close="stock-dialog" aria-label="关闭自选编辑"><i data-lucide="x"></i></button></div>
+      <div class="dialog-head"><h1 id="stock-title">添加自选</h1><button type="button" class="icon-button" data-close="stock-dialog" aria-label="关闭自选编辑" title="关闭自选编辑"><i data-lucide="x"></i></button></div>
       <label class="field" id="ticker-field">股票代码或板块股票名<input name="symbol" maxlength="40" placeholder="002815.SZ / 0700.HK / AAPL" autofocus required></label>
       <label class="field">板块<select id="stock-sector" name="sector"></select></label>
       <p id="stock-error" class="error" role="alert"></p>
@@ -1162,6 +1683,6 @@
     </form>
   </dialog>
   <output class="notice" id="notice" role="status" hidden></output>
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/entry.js"></script>
 </body>
 </html>

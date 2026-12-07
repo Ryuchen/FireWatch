@@ -1,10 +1,38 @@
 #reports-dialog { width: min(760px, calc(100vw - 40px)); }
 #reports-dialog[open] { display: flex; flex-direction: column; max-height: min(82dvh, 850px); }
-#reports-search { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 10px; }
-#reports-search label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--muted); }
+/* Round 551: 研报检索对话框内部留白进档（间隙 8、状态行 12/6、结果行 12）。 */
+#reports-search { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 8px; }
+#reports-search label { display: grid; gap: 4px; min-width: 0; font-size: var(--text-caption); color: var(--muted); }
 #reports-search :is(input, select) { width: 100%; }
-#reports-status { margin-block: 14px 6px; color: var(--muted); font-size: 13px; }
+#reports-status { margin-block: 12px 6px; color: var(--muted); font-size: var(--text-body-sm); }
 #reports-results { margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; }
-#reports-results li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 14px 4px; border-block-end: 1px solid var(--border); }
-#reports-results a { font-size: 15px; font-weight: 650; overflow-wrap: anywhere; text-underline-offset: 3px; }
-#reports-results small { display: block; margin-top: 5px; color: var(--muted); }
+#reports-results li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 4px; border-block-end: 1px solid var(--border); }
+/* Round 564: 结果标题链接按全站链接约定——文字色用 --accent-text（对比安全档），
+   悬停进 --accent-hover 并把下划线加粗到 2px（与 .market-disclosures a 同法）。 */
+#reports-results a { color: var(--accent-text); font-size: var(--text-body-strong); font-weight: var(--weight-semibold); overflow-wrap: anywhere; text-underline-offset: 3px; }
+#reports-results a:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
+#reports-results small { display: block; margin-top: 4px; color: var(--muted); }
+
+/* Lucian UX/UI Prompt #449 · MIT © 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+#reports-dialog { border-radius: var(--card-radius); }
+#reports-dialog .reports-pagination {
+  display: flex; justify-content: center; align-items: center; gap: 3px;
+  padding-block-start: var(--space-3); border-block-start: 1px solid var(--border);
+}
+#reports-dialog .reports-pagination .icon-button,
+#reports-dialog .reports-pagination .button {
+  background: transparent; border: 0; border-radius: var(--control-radius); box-shadow: none;
+  min-height: 36px; min-width: 32px; padding-inline: 4px;
+}
+#reports-dialog .reports-pages { display: flex; align-items: center; gap: 2px; min-width: 0; }
+#reports-dialog .reports-pages > span { padding-inline: 3px; color: var(--muted); }
+#reports-dialog .reports-pages button[aria-current="page"] { color: var(--accent-text); background: var(--accent-dim); }
+#reports-dialog .reports-pages[aria-busy="true"] { opacity: .7; }
+#reports-dialog .reports-pagination button:hover:not(:disabled) { background: var(--hover); }
+@media (max-width: 540px) {
+  #reports-dialog { width: calc(100vw - 24px); padding: 12px; }
+  #reports-search { grid-template-columns: minmax(0, 1fr) auto; }
+  #reports-search label:first-child { grid-column: 1 / -1; }
+  #reports-dialog .reports-pagination .icon-button,
+  #reports-dialog .reports-pagination .button { min-height: 42px; }
+}

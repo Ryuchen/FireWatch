@@ -1,3 +1,4 @@
+import {identity} from './identity.js';
 import {inMarket, selectedMarket} from './market-scope.js';
 import {channelNames, displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
@@ -14,6 +15,7 @@ export function trackingStatus(status) {
 }
 
 export function clientId(create = false) {
+  if (identity) return 'user:' + identity.id;
   const previous = localStorage.getItem(clientKey);
   if (previous || !create) return previous;
   const next = crypto.randomUUID();
