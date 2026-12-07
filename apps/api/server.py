@@ -20,6 +20,7 @@ from firewatch_accounts import Identity, research_preferences, router as identit
 from firewatch_agent import AgentSettings, router as agent_router
 from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
 from firewatch_chat import Research, register_chat
+from firewatch_config import catalog_auto, market_db, model_config, tracking_db
 from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
 from firewatch_plan import parse_plan
@@ -127,8 +128,7 @@ class Market:
 
 @asynccontextmanager
 async def lifespan(app):
-    root = Path(__file__).resolve().parents[2]
-    path = os.getenv("FIREWATCH_TRACKING_DB") or str(root / "data" / "tracking.sqlite3")
+    path = tracking_db()
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     async with httpx.AsyncClient(timeout=httpx.Timeout(2), trust_env=os.getenv("FIREWATCH_TRUST_PROXY") == "1",
@@ -138,15 +138,14 @@ async def lifespan(app):
         app.state.report_index = ReportIndex(None if path == ":memory:" else Path(path).parent / "research-index-cache.json")
         app.state.market = Market(client)
         app.state.market_research = MarketResearch(research_client)
-        market_db = os.getenv("FIREWATCH_MARKET_DB") or (None if path == ":memory:"
-                                                         else str(Path(path).parent / "market.sqlite3"))
+        market_db_path = market_db(path)
         calendar = TradingCalendar(research_client)
-        warehouse = WarehouseStore(market_db, calendar=calendar) if market_db else None
+        warehouse = WarehouseStore(market_db_path, calendar=calendar) if market_db_path else None
         app.state.warehouse = warehouse
         app.state.market_research.warehouse = warehouse
         store = TrackingStore(path)
         app.state.identity = Identity(store.db)
-        model_path = os.getenv("FIREWATCH_MODEL_CONFIG") or (root / "data" / "model-settings.json" if path != ":memory:" else None)
+        model_path = model_config(path)
         app.state.local_research = SimpleNamespace(agent_settings=AgentSettings(store.db),
                                                    skill_library=SkillLibrary(store.db),
                                                    model_settings=ModelSettings(model_path))
@@ -162,7 +161,7 @@ async def lifespan(app):
 
         app.state.user_research = user_research
         app.state.catalog_sync = CatalogSync(CatalogStore(store.db), research_client, client,
-                                             auto=path != ":memory:" and os.getenv("FIREWATCH_CATALOG_AUTO") != "0",
+                                             auto=catalog_auto(path),
                                              market_research=app.state.market_research)
         app.state.paper = PaperStore(store.db)
         app.state.paper_strategies = PaperStrategies(app.state.paper)

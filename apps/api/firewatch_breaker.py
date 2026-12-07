@@ -19,15 +19,16 @@ talks httpx directly and stays outside the breaker.
 """
 
 import logging
-import os
 import time
 from collections.abc import Callable
 from urllib.parse import urlsplit
 
+from firewatch_config import breaker_cooldown, breaker_threshold
+
 LOG = logging.getLogger("firewatch.breaker")
 
-FAILURE_THRESHOLD = int(os.getenv("FIREWATCH_BREAKER_THRESHOLD", "3"))
-COOLDOWN_SECONDS = float(os.getenv("FIREWATCH_BREAKER_COOLDOWN", "300"))
+FAILURE_THRESHOLD = breaker_threshold()
+COOLDOWN_SECONDS = breaker_cooldown()
 
 
 class CircuitOpenError(ValueError):

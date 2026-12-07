@@ -11,6 +11,8 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request
 import httpx
 
+from firewatch_config import openai_api_key, openai_model
+
 router = APIRouter(prefix="/api/model-settings")
 PRESETS = {
     "openai": {"name": "OpenAI", "base_url": "https://api.openai.com/v1", "requires_key": True},
@@ -91,8 +93,8 @@ class ModelSettings:
         if provider in self.profiles:
             return self.profiles[provider]
         preset = PRESETS[preset_id(provider)]
-        key = (os.getenv("OPENAI_API_KEY") or "").strip() if self.use_environment and provider == "openai" else ""
-        model = (os.getenv("OPENAI_MODEL") or "gpt-4.1-mini") if key else ""
+        key = openai_api_key() if self.use_environment and provider == "openai" else ""
+        model = openai_model() if key else ""
         return ModelConfig(provider, preset["base_url"], model, key)
 
     def current(self):

@@ -9,7 +9,6 @@ import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from math import isfinite
-import os
 import re
 from time import monotonic
 
@@ -17,6 +16,7 @@ import httpx
 
 from firewatch_baostock import baostock_bars
 from firewatch_breaker import CircuitOpenError, breaker_for
+from firewatch_config import provider_priority
 from firewatch_regional import REGIONAL_MARKETS
 from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes
 
@@ -158,21 +158,13 @@ CHAIN = {
 }
 
 
-def _provider_priority(provider):
-    """Operational lever: FIREWATCH_PRIORITY_<PROVIDER> reorders a chain without a code change."""
-    raw = os.getenv(f"FIREWATCH_PRIORITY_{provider.upper()}")
-    if raw is None:
-        return 0
-    try:
-        return int(raw)
-    except ValueError:
-        return 0
-
-
 def chain_for(capability, market):
-    """Providers worth trying, primary first. Unknown markets fall back to the CN chain."""
+    """Providers worth trying, primary first. Unknown markets fall back to the CN chain.
+
+    FIREWATCH_PRIORITY_<PROVIDER> retunes the order without a code change (see firewatch_config).
+    """
     chain = CHAIN.get((capability, market), CHAIN.get((capability, "CN"), ("tencent",)))
-    return tuple(sorted(dict.fromkeys(chain), key=_provider_priority))
+    return tuple(sorted(dict.fromkeys(chain), key=provider_priority))
 
 
 class RateGate:
