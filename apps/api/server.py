@@ -1,3 +1,5 @@
+"""FastAPI wiring: mounts the twelve domain routers, wires stores and environment config, and serves the built workbench."""
+
 import asyncio
 import json
 import os

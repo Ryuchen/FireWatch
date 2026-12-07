@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = ROOT / "research-index" / "reports.json"
 REMOTE = "https://raw.githubusercontent.com/Ryuchen/FireWatch/main/research-index/reports.json"
 TOKEN = re.compile(r"\[\[report:([a-f0-9]{24})\]\]")
-router = APIRouter()
+router = APIRouter(prefix="/api/research-index")
 
 
 def decode(raw):
@@ -100,7 +100,7 @@ def citation_rows(rows):
     return [{key: row[key] for key in ("id", "institution", "title", "url")} for row in rows]
 
 
-@router.post("/api/research-index/resolve")
+@router.post("/resolve")
 async def resolve_citations(request: Request,
                             keys: Annotated[list[Annotated[str, StringConstraints(max_length=4096)]], Body(max_length=64)]):
     # Older chat records contain report tokens or bibliography URLs. Only look up known index entries.
@@ -128,7 +128,7 @@ def bibliography(rows, zh=True):
     return "\n\n### " + heading + "\n\n" + "\n".join(lines)
 
 
-@router.get("/api/research-index")
+@router.get("")
 async def report_index(request: Request, response: Response, q: str = Query("", max_length=200),
                        institution: str = Query("", max_length=120),
                        limit: int = Query(15, ge=1, le=50), offset: int = Query(0, ge=0)):
