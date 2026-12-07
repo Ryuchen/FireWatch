@@ -17,7 +17,7 @@ JPX_LIST = "https://www.jpx.co.jp/english/markets/statistics-equities/misc/tvdiv
 KRX_LIST = "https://kind.krx.co.kr/corpgeneral/corpList.do?method=download"
 SGX_LIST = "https://api.sgx.com/securities/v1.1"
 YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart/"
-REGIONAL_FEEDS = {"jp-reference": ("JP", "日本交易所集团 · 东证上市证券", JPX_LIST),
+REGIONAL_FEEDS = {"jp-reference": ("JP", "JPX · 东证上市证券", JPX_LIST),
                   "kr-reference": ("KR", "韩国交易所 · KOSPI / KOSDAQ / KONEX", KRX_LIST),
                   "sg-reference": ("SG", "新加坡交易所 · 股票与信托", SGX_LIST)}
 REGIONAL_MARKETS = frozenset({"JP", "KR", "SG"})

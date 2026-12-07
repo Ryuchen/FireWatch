@@ -1,0 +1,625 @@
+"""Multi-provider market data adapters: capability registry, rate gates and fallback chains.
+
+Providers are public channels. Only the ones verified against live endpoints are enabled by
+default; keyed channels stay unavailable until a key is configured in settings. Every result
+records the provider that produced it so the workbench can show provenance and degradation.
+"""
+
+import asyncio
+from dataclasses import dataclass
+from datetime import date, datetime, timezone
+from math import isfinite
+import re
+from time import monotonic
+
+import httpx
+
+from firewatch_breaker import CircuitOpenError, breaker_for
+from firewatch_regional import REGIONAL_MARKETS
+from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes, tencent_code
+
+SINA_QUOTE = "https://hq.sinajs.cn/list="
+SINA_REFERER = "https://finance.sina.com.cn/"
+SINA_DAILY = "https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData"
+EM_LIST = "https://push2.eastmoney.com/api/qt/ulist.np/get"
+EM_KLINE = "https://push2his.eastmoney.com/api/qt/stock/kline/get"
+EM_TRENDS = "https://push2his.eastmoney.com/api/qt/stock/trends2/get"
+EM_REFERER = "https://quote.eastmoney.com/"
+EM_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36"
+YAHOO_CHART = "https://query1.finance.yahoo.com/v8/finance/chart/"
+
+RETRY_STATUS = frozenset({429, 500, 502, 503, 504})
+BLOCKED_STATUS = frozenset({401, 403, 408})
+TENCENT_BAR_LIMIT = 640
+
+
+@dataclass(frozen=True)
+class Capability:
+    name: str
+    markets: frozenset
+    history: str
+    realtime: str
+    delay_seconds: int
+    weight: int
+
+
+@dataclass(frozen=True)
+class ProviderSpec:
+    id: str
+    name: str
+    license: str
+    official: bool
+    requires_key: bool
+    rate_limit: float
+    burst: int
+    capabilities: tuple
+
+    def supports(self, capability, market):
+        for item in self.capabilities:
+            if item.name == capability and market in item.markets:
+                return item
+        return None
+
+
+ALL_MARKETS = frozenset({"CN", "HK", "US", "JP", "KR", "SG"})
+CAPS = {
+    "quote": lambda markets, delay=0: Capability("quote", markets, "session", "poll", delay, 1),
+    "bars": lambda markets, history: Capability("bars", markets, history, "none", 0, 1),
+    "intraday": lambda markets: Capability("intraday", markets, "session", "poll", 0, 1),
+    "fundamentals": lambda markets: Capability("fundamentals", markets, "quarterly", "none", 0, 1),
+    "disclosures": lambda markets: Capability("disclosures", markets, "recent", "none", 0, 1),
+    "pool": lambda markets: Capability("pool", markets, "session", "poll", 0, 1),
+    "constituents": lambda markets, history: Capability("constituents", markets, history, "none", 0, 1),
+}
+
+PROVIDERS = {
+    "tencent": ProviderSpec("tencent", "腾讯财经", "公开接口", False, False, 6.0, 12, (
+        CAPS["quote"](ALL_MARKETS), CAPS["bars"](ALL_MARKETS, "2y"), CAPS["intraday"](frozenset({"CN", "HK"})))),
+    "eastmoney": ProviderSpec("eastmoney", "东方财富", "公开接口", False, False, 3.0, 3, (
+        CAPS["quote"](frozenset({"CN", "HK"})), CAPS["bars"](frozenset({"CN", "HK"}), "full"),
+        CAPS["intraday"](frozenset({"CN"})), CAPS["fundamentals"](frozenset({"CN"})),
+        CAPS["pool"](frozenset({"CN"})))),
+    "sina": ProviderSpec("sina", "新浪财经", "公开接口", False, False, 4.0, 8, (
+        CAPS["quote"](frozenset({"CN", "HK"})), CAPS["bars"](frozenset({"CN"}), "full"),
+        CAPS["constituents"](frozenset({"CN"}), "recent"),)),
+    # SEC answers only to a declared tool user agent; extra browser headers get a 403 block page.
+    "edgar": ProviderSpec("edgar", "SEC EDGAR", "美国官方披露", True, False, 2.0, 4, (
+        CAPS["disclosures"](frozenset({"US"})),)),
+    # cninfo is the Shenzhen exchange disclosure channel; the route calls it directly today.
+    "cninfo": ProviderSpec("cninfo", "巨潮资讯", "交易所官方披露", True, False, 3.0, 6, (
+        CAPS["disclosures"](frozenset({"CN"})),)),
+    # HKEXnews needs a browser UA plus a Referer, answers ~2.8s per request, and caps every page at 100 rows.
+    "hkex": ProviderSpec("hkex", "披露易 HKEXnews", "交易所官方披露", True, False, 0.4, 2, (
+        CAPS["disclosures"](frozenset({"HK"})), CAPS["constituents"](frozenset({"HK"}), "daily"),)),
+    # CSI publishes index metadata and the top ten weights only; the full board needs a licence.
+    "csindex": ProviderSpec("csindex", "中证指数", "指数公司官方", True, False, 1.0, 3, (
+        CAPS["constituents"](frozenset({"CN"}), "monthly"),)),
+    # Nasdaq's list endpoint is served by Akamai and is slow; it answers our HTTP/1.1 client, not HTTP/2.
+    "nasdaq": ProviderSpec("nasdaq", "Nasdaq", "交易所官方榜单", True, False, 0.2, 2, (
+        CAPS["constituents"](frozenset({"US"}), "daily"),)),
+    "yahoo": ProviderSpec("yahoo", "Yahoo Finance", "公开接口", False, False, 2.0, 4, (
+        CAPS["quote"](frozenset({"US", "HK", "JP", "KR", "SG"}), 15), CAPS["bars"](ALL_MARKETS, "20y"),
+        CAPS["intraday"](frozenset({"US", "HK"})))),
+}
+
+CHAIN = {
+    # Eastmoney's quote endpoint answers curl but drops httpx connections, so the verified Sina
+    # feed comes first and Eastmoney stays a last resort.
+    ("quote", "CN"): ("tencent", "sina", "eastmoney"),
+    ("quote", "HK"): ("tencent", "sina", "eastmoney"),
+    ("quote", "US"): ("tencent", "yahoo"),
+    ("quote", "JP"): ("tencent", "yahoo"),
+    ("quote", "KR"): ("tencent", "yahoo"),
+    ("quote", "SG"): ("yahoo",),
+    ("bars", "CN"): ("tencent", "eastmoney", "sina"),
+    ("bars", "HK"): ("tencent", "eastmoney", "yahoo"),
+    ("bars", "US"): ("tencent", "yahoo"),
+    ("bars", "JP"): ("yahoo", "tencent"),
+    ("bars", "KR"): ("yahoo", "tencent"),
+    ("bars", "SG"): ("yahoo",),
+    ("intraday", "CN"): ("tencent", "eastmoney"),
+    ("intraday", "HK"): ("tencent", "yahoo"),
+    ("intraday", "US"): ("yahoo",),
+    ("fundamentals", "CN"): ("eastmoney",),
+    ("pool", "CN"): ("eastmoney",),
+    ("disclosures", "CN"): ("cninfo",),
+    ("disclosures", "US"): ("edgar",),
+    ("disclosures", "HK"): ("hkex",),
+    ("constituents", "CN"): ("sina", "csindex"),
+    ("constituents", "US"): ("nasdaq",),
+    ("constituents", "HK"): ("hkex",),
+}
+
+
+def chain_for(capability, market):
+    """Providers worth trying, primary first. Unknown markets fall back to the CN chain."""
+    return CHAIN.get((capability, market), CHAIN.get((capability, "CN"), ("tencent",)))
+
+
+class RateGate:
+    """Per-provider token bucket plus a cooldown after a provider blocks or throttles us."""
+
+    def __init__(self, rate, burst):
+        self.rate = rate
+        self.burst = burst
+        self.tokens = float(burst)
+        self.refill = monotonic()
+        self.cooldown = 0.0
+        self.lock = asyncio.Lock()
+
+    async def acquire(self):
+        async with self.lock:
+            now = monotonic()
+            if now < self.cooldown:
+                await asyncio.sleep(self.cooldown - now)
+                now = monotonic()
+            self.tokens = min(self.burst, self.tokens + (now - self.refill) * self.rate)
+            self.refill = now
+            if self.tokens < 1:
+                await asyncio.sleep((1 - self.tokens) / self.rate)
+                self.tokens = 0.0
+                self.refill = monotonic()
+            else:
+                self.tokens -= 1
+
+    def penalize(self, seconds):
+        self.cooldown = max(self.cooldown, monotonic() + seconds)
+
+    def ready(self):
+        return monotonic() >= self.cooldown
+
+
+GATES = {spec.id: RateGate(spec.rate_limit, spec.burst) for spec in PROVIDERS.values()}
+
+
+def classify(exc):
+    """Split failures into retryable transport trouble, provider blocking, and schema drift."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        code = exc.response.status_code
+        if code in BLOCKED_STATUS or "cf-mitigated" in exc.response.headers:
+            return "blocked"
+        if code in RETRY_STATUS:
+            return "retry"
+        return "schema"
+    if isinstance(exc, (httpx.HTTPError, asyncio.TimeoutError)):
+        return "retry"
+    return "schema"
+
+
+async def call(client, provider, url, params=None, *, headers=None, method="GET", data=None, timeout=None):
+    breaker = breaker_for(provider)
+    if breaker.is_open():
+        # ValueError keeps every chain loop's fall-through intact; raised before the gate so
+        # an open circuit also skips the rate-gate sleep.
+        raise CircuitOpenError(provider)
+    gate = GATES.get(provider)
+    if gate:
+        await gate.acquire()
+    try:
+        response = await client.request(method, url, params=params, data=data, headers=headers, timeout=timeout)
+        response.raise_for_status()
+        if "cf-mitigated" in response.headers:
+            raise httpx.HTTPStatusError("Cloudflare challenge", request=response.request, response=response)
+    except Exception as exc:
+        breaker.record_failure()
+        if gate and isinstance(exc, httpx.HTTPStatusError):
+            kind = classify(exc)
+            gate.penalize(30 if kind == "blocked" else 10)
+        raise
+    breaker.record_success()
+    return response
+
+
+def number(value):
+    try:
+        result = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return result if isfinite(result) else None
+
+
+def sina_code(symbol):
+    if cnkey(symbol):
+        return symbol
+    if symbol.endswith(".HK"):
+        head = symbol.split(".")[0]
+        try:
+            return "hk" + str(int(head)).zfill(5)
+        except ValueError:
+            # Sina carries the Hong Kong indices under their ticker (`hkHSI`, `hkHSCEI`).
+            return "hk" + head.upper() if head.isalpha() else None
+    return None
+
+
+def parse_sina(raw, wanted):
+    """Sina quote rows, verified against live payloads.
+
+    Mainland: name, open, previous, price, high, low, bid, ask, volume (shares), amount,
+    five bid/ask pairs, date, time. Hong Kong: english name, chinese name, open, previous,
+    high, low, price, change, change pct, bid, ask, amount, volume (shares), ..., date, time.
+    """
+    codes = {}
+    for symbol in wanted:
+        code = sina_code(symbol)
+        if code:
+            codes[code] = symbol
+    out = {}
+    for code, data in re.findall(r'(?:hq_str_|v_)([a-zA-Z0-9]+)="([^"]*)"', raw):
+        symbol = codes.get(code)
+        if not symbol:
+            continue
+        fields = data.split(",")
+        mainland = cnkey(symbol)
+        try:
+            if mainland:
+                price, previous = float(fields[3]), float(fields[2])
+                size, amount = int(float(fields[8])), number(fields[9])
+                stamp = datetime.strptime(fields[30] + " " + fields[31], "%Y-%m-%d %H:%M:%S").replace(tzinfo=CN)
+                name, opening, high, low = fields[0], number(fields[1]), number(fields[4]), number(fields[5])
+                currency = "CNY"
+            else:
+                price, previous = float(fields[6]), float(fields[3])
+                size, amount = int(float(fields[12])), number(fields[11])
+                stamp = datetime.strptime(fields[17] + " " + fields[18], "%Y/%m/%d %H:%M").replace(tzinfo=HK)
+                name, opening, high, low = fields[1], number(fields[2]), number(fields[4]), number(fields[5])
+                currency = "HKD"
+            if not all(isfinite(value) for value in (price, previous)) or min(price, previous) <= 0 or size < 0:
+                continue
+            out[symbol] = {
+                "symbol": symbol, "name": name or symbol,
+                "price": price, "previous_close": previous,
+                "change_pct": (price / previous - 1) * 100, "volume": size,
+                "currency": currency, "quote_currency": currency,
+                "source": "sina", "source_url": SINA_QUOTE + code,
+                "as_of": stamp.astimezone(timezone.utc).isoformat(),
+                "feed_delay_seconds": 0, "confidence": "medium",
+                "open": opening, "high": high, "low": low, "turnover_amount": amount,
+            }
+        except (ValueError, IndexError, OverflowError):
+            continue
+    return out
+
+
+async def sina_quotes(client, symbols):
+    codes = [sina_code(symbol) for symbol in symbols if sina_code(symbol)]
+    if not codes:
+        return {}
+    response = await call(client, "sina", SINA_QUOTE + ",".join(sorted(codes)), headers={"Referer": SINA_REFERER})
+    return parse_sina(response.content.decode("gb18030", errors="replace"), symbols)
+
+
+def em_secid(symbol):
+    if symbol.startswith("sh"):
+        return "1." + symbol[2:]
+    if symbol.startswith("sz"):
+        return "0." + symbol[2:]
+    if symbol.startswith("bj"):
+        return "0." + symbol[2:]
+    if symbol.endswith(".HK"):
+        return "128." + symbol.split(".")[0].zfill(5)
+    return None
+
+
+EM_FIELDS = "f2,f3,f5,f6,f12,f13,f14,f15,f16,f17,f18,f20,f21"
+EM_UT = "fa5fd1943c7b34063ba97b0210095135"
+
+
+def parse_em_quotes(payload, wanted):
+    """Eastmoney ulist.np rows with fltt=2: price, change pct, volume, amount in yuan.
+
+    This field set carries no quote timestamp, so the stamp is our receive time and confidence
+    stays medium; the primary Tencent feed remains the source of exact exchange clocks.
+    """
+    out = {}
+    for row in (payload.get("data") or {}).get("diff") or []:
+        code = str(row.get("f12") or "")
+        market = str(row.get("f13") or "")
+        if market == "128":
+            try:
+                key = f"{int(code):04d}.HK"
+            except ValueError:
+                continue
+        else:
+            prefix = {"1": "sh", "0": "sz"}.get(market)
+            if prefix is None:
+                continue
+            key = prefix + code
+        if key not in wanted:
+            continue
+        price, previous = number(row.get("f2")), number(row.get("f18"))
+        volume = number(row.get("f5"))
+        if price is None or previous is None or min(price, previous) <= 0 or volume is None or volume < 0:
+            continue
+        currency = "CNY" if cnkey(key) else "HKD"
+        out[key] = {
+            "symbol": key, "name": str(row.get("f14") or key),
+            "price": price, "previous_close": previous,
+            "change_pct": number(row.get("f3")) or (price / previous - 1) * 100,
+            "volume": volume * (100 if cnkey(key) else 1),
+            "currency": currency, "quote_currency": currency,
+            "source": "eastmoney", "source_url": EM_LIST,
+            "as_of": datetime.now(timezone.utc).isoformat(),
+            "feed_delay_seconds": 0, "confidence": "medium",
+            "open": number(row.get("f17")), "high": number(row.get("f15")), "low": number(row.get("f16")),
+            "turnover_amount": number(row.get("f6")), "market_cap": number(row.get("f20")),
+            "float_cap": number(row.get("f21")),
+        }
+    return out
+
+
+async def eastmoney_quotes(client, symbols):
+    secids = [secid for symbol in symbols if (secid := em_secid(symbol))]
+    if not secids:
+        return {}
+    response = await call(client, "eastmoney", EM_LIST,
+                          params={"ut": EM_UT, "fltt": 2, "invt": 2, "secids": ",".join(secids),
+                                  "fields": EM_FIELDS},
+                          headers={"Referer": EM_REFERER, "User-Agent": EM_UA, "Accept": "application/json"})
+    return parse_em_quotes(response.json(), symbols)
+
+
+def yahoo_symbol(symbol):
+    """Yahoo ticker for our canonical symbols; mainland A shares use the SS/SZ suffix."""
+    if cnkey(symbol):
+        return symbol[2:] + (".SS" if symbol.startswith("sh") else ".SZ")
+    if symbol.endswith(".HK"):
+        return symbol.split(".")[0].zfill(4) + ".HK"
+    if symbol in REGIONAL_MARKETS or symbol.endswith(".SI"):
+        return symbol
+    return symbol
+
+
+def parse_yahoo_bars(payload, symbol, cutoff):
+    """Yahoo chart rows are unix timestamps in the exchange timezone; volumes are shares."""
+    data = (payload.get("chart") or {}).get("result") or []
+    if not data:
+        return [], None
+    result = data[0]
+    meta = result.get("meta") or {}
+    stamps = result.get("timestamp") or []
+    indicators = result.get("indicators") or {}
+    quote = (indicators.get("quote") or [{}])[0] or {}
+    # Yahoo reports volumes as a bare array in its own indicator block; some mirrors fold them into quote.
+    blocks = indicators.get("volume") or []
+    volume_block = blocks[0] if blocks else None
+    zone = exchange_timezone(symbol)
+    rows = {}
+    for index, stamp in enumerate(stamps):
+        fields = {key: (quote.get(key) or [None])[index] if isinstance(quote.get(key), list) else None
+                  for key in ("open", "high", "low", "close")}
+        raw_volume = quote.get("volume") if isinstance(quote.get("volume"), list) else volume_block
+        fields["volume"] = (raw_volume or [None])[index] if isinstance(raw_volume, list) else None
+        if any(fields[key] is None for key in ("open", "high", "low", "close")):
+            continue
+        if fields["volume"] is None or not all(isfinite(value) for value in fields.values()):
+            continue
+        at = datetime.fromtimestamp(stamp, zone)
+        if at > cutoff:
+            continue
+        if min(fields["open"], fields["low"], fields["close"]) <= 0 or fields["volume"] is None or fields["volume"] < 0:
+            continue
+        rows[at] = dict(time=at.isoformat(), open=fields["open"], high=fields["high"],
+                        low=fields["low"], close=fields["close"], volume=float(fields["volume"]))
+    return [rows[key] for key in sorted(rows)], meta.get("chartPreviousClose") or meta.get("regularMarketPrice")
+
+
+async def yahoo_minutes(client, symbol, cutoff):
+    """Yahoo keeps about a month of minute bars; our minute view only needs close and volume per bar."""
+    if market_for(symbol) not in {"US", "HK"}:
+        return [], None, None
+    url = YAHOO_CHART + yahoo_symbol(symbol)
+    response = await call(client, "yahoo", url,
+                          params={"range": "1month", "interval": "1m", "includePrePost": "false"})
+    rows, previous = parse_yahoo_bars(response.json(), symbol, cutoff)
+    return [dict(time=datetime.fromisoformat(row["time"]).isoformat(timespec="minutes"),
+                 close=row["close"], volume=row["volume"]) for row in rows], previous, url
+
+
+async def yahoo_bars(client, symbol, period, adjustment, cutoff, range_name="5y", interval="1d"):
+    if adjustment != "raw":
+        return [], None, None
+    response = await call(client, "yahoo", YAHOO_CHART + yahoo_symbol(symbol),
+                          params={"range": range_name, "interval": interval, "includePrePost": "false"})
+    rows, price = parse_yahoo_bars(response.json(), symbol, cutoff)
+    return rows, "raw", YAHOO_CHART + yahoo_symbol(symbol)
+
+
+def parse_yahoo_quote(payload, symbol):
+    """Yahoo's chart meta is the quote: price, previous close and a unix stamp in exchange time.
+
+    The endpoint has no batch form, so each symbol is a request of its own, which the Yahoo gate
+    throttles. Its rows carry the fifteen-second lag Yahoo declares, so the workbench can say so.
+    """
+    result = (payload.get("chart") or {}).get("result") or []
+    if not result:
+        return None
+    meta = result[0].get("meta") or {}
+    price = number(meta.get("regularMarketPrice"))
+    previous = number(meta.get("regularMarketPreviousClose") or meta.get("chartPreviousClose"))
+    stamp = number(meta.get("regularMarketTime"))
+    if None in (price, previous, stamp) or min(price, previous) <= 0:
+        return None
+    quote = ((result[0].get("indicators") or {}).get("quote") or [{}])[0]
+    volumes = quote.get("volume") or []
+    volume = volumes[-1] if volumes else None
+    at = datetime.fromtimestamp(stamp, exchange_timezone(symbol))
+    return {"symbol": symbol, "name": meta.get("longName") or meta.get("shortName") or symbol,
+            "price": price, "previous_close": previous,
+            "change_pct": (price / previous - 1) * 100,
+            "volume": int(volume) if volume is not None else None,
+            "currency": meta.get("currency") or "USD", "quote_currency": meta.get("quoteCurrency") or "USD",
+            "source": "yahoo", "source_url": YAHOO_CHART + yahoo_symbol(symbol),
+            "as_of": at.astimezone(timezone.utc).isoformat(),
+            "feed_delay_seconds": feed_delay("yahoo", market_for(symbol)),
+            "confidence": "medium",
+            "open": number(meta.get("regularMarketOpen")),
+            "high": number(meta.get("regularMarketDayHigh")),
+            "low": number(meta.get("regularMarketDayLow")),
+            "turnover_amount": None}
+
+
+async def yahoo_quotes(client, symbols):
+    """One chart request per symbol; Yahoo's quote endpoint has no batch form."""
+    out = {}
+    for symbol in symbols:
+        ticker = yahoo_symbol(symbol)
+        if not ticker:
+            continue
+        response = await call(client, "yahoo", YAHOO_CHART + ticker, params={"range": "1d", "interval": "1m"})
+        row = parse_yahoo_quote(response.json(), symbol)
+        if row is not None:
+            out[symbol] = row
+    return out
+
+
+def parse_sina_bars(text, symbol, cutoff):
+    """Sina kline rows are unadjusted: {day, open, high, low, close, volume}; A-share volume is share count."""
+    zone = exchange_timezone(symbol)
+    rows = {}
+    try:
+        payload = json_loads(text)
+    except ValueError:
+        return []
+    for row in payload or []:
+        try:
+            at = datetime.fromisoformat(str(row["day"])).replace(tzinfo=zone)
+            fields = [float(row[key]) for key in ("open", "high", "low", "close", "volume")]
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not all(isfinite(value) for value in fields) or min(fields[0], fields[2], fields[3]) <= 0:
+            continue
+        if at > cutoff:
+            continue
+        rows[at] = dict(time=at.isoformat(), open=fields[0], high=fields[1], low=fields[2],
+                        close=fields[3], volume=fields[4])
+    return [rows[key] for key in sorted(rows)]
+
+
+def json_loads(text):
+    """Sina returns bare JSON-ish objects without quotes on keys; normalise the loose subset."""
+    cleaned = re.sub(r"([{,])([A-Za-z_][A-Za-z0-9_]*)\s*:", r'\1"\2":', text.strip())
+    import json
+    return json.loads(cleaned)
+
+
+async def sina_bars(client, symbol, period, adjustment, cutoff, limit=1023):
+    if not cnkey(symbol) or adjustment != "raw":
+        return [], None, None
+    scale = {"day": 240, "week": 240, "month": 240, "m15": 15, "m30": 30, "m60": 60}.get(period)
+    if scale is None:
+        return [], None, None
+    response = await call(client, "sina", SINA_DAILY,
+                          params={"symbol": symbol, "scale": scale, "ma": "no", "datalen": limit})
+    rows = parse_sina_bars(response.text, symbol, cutoff)
+    return rows, "raw", SINA_DAILY + "?symbol=" + symbol
+
+
+EM_KLT = {"day": 101, "week": 102, "month": 103, "m15": 6, "m30": 11, "m60": 60}
+
+
+def parse_em_bars(payload, symbol, cutoff):
+    """Eastmoney kline rows: date, open, close, high, low, volume, amount, ... (fltt=2 floats)."""
+    zone = exchange_timezone(symbol)
+    rows = {}
+    for line in ((payload.get("data") or {}).get("klines") or []):
+        parts = str(line).split(",")
+        if len(parts) < 7:
+            continue
+        try:
+            at = datetime.fromisoformat(parts[0])
+            if at.tzinfo is None:
+                at = at.replace(tzinfo=zone if len(parts[0]) == 10 else CN)
+            opening, close, high, low = (float(parts[i]) for i in (1, 2, 3, 4))
+            volume, amount = float(parts[5]), float(parts[6])
+        except (TypeError, ValueError):
+            continue
+        if not all(isfinite(value) for value in (opening, close, high, low, volume)):
+            continue
+        if min(opening, low, close) <= 0 or low > min(opening, close) or high < max(opening, close) or volume < 0:
+            continue
+        if at > cutoff:
+            continue
+        rows[at] = dict(time=at.isoformat(), open=opening, high=high, low=low, close=close,
+                        volume=volume * (100 if cnkey(symbol) else 1), amount=amount)
+    return [rows[key] for key in sorted(rows)]
+
+
+async def eastmoney_bars(client, symbol, period, adjustment, cutoff, limit=3000):
+    secid = em_secid(symbol)
+    klt = EM_KLT.get(period)
+    if not secid or klt is None:
+        return [], None, None
+    params = {"secid": secid, "klt": klt, "fqt": {"raw": 0, "qfq": 1}.get(adjustment, 1),
+              "beg": 0, "end": cutoff.strftime("%Y%m%d"), "limit": limit,
+              "fields1": "f1,f2,f3,f4,f5,f6", "fields2": "f51,f52,f53,f54,f55,f56,f57,f58"}
+    response = await call(client, "eastmoney", EM_KLINE, params=params, headers={"Referer": EM_REFERER})
+    rows = parse_em_bars(response.json(), symbol, cutoff)
+    return rows, adjustment, EM_KLINE + "?secid=" + secid
+
+
+async def eastmoney_intraday(client, symbol, cutoff):
+    secid = em_secid(symbol)
+    if not secid or not cnkey(symbol):
+        return [], None, None
+    params = {"secid": secid, "fields2": "f51,f52,f53,f54,f55,f56,f57,f58", "iscr": 0, "indicators": "KDJ,MACD"}
+    response = await call(client, "eastmoney", EM_TRENDS, params=params, headers={"Referer": EM_REFERER})
+    data = (response.json().get("data") or {})
+    zone = exchange_timezone(symbol)
+    rows = {}
+    for line in data.get("klines") or []:
+        parts = str(line).split(",")
+        if len(parts) < 6:
+            continue
+        try:
+            at = datetime.strptime(parts[0], "%Y-%m-%d %H:%M").replace(tzinfo=zone)
+            price, volume = float(parts[2]), float(parts[5])
+        except (TypeError, ValueError):
+            continue
+        if price <= 0 or not isfinite(volume) or volume < 0 or at > cutoff:
+            continue
+        rows[at] = dict(time=at.isoformat(timespec="minutes"), close=price, volume=volume * (100 if cnkey(symbol) else 1))
+    return [rows[key] for key in sorted(rows)], number(data.get("preClose")), EM_TRENDS + "?secid=" + secid
+
+
+QUOTE_CHANNELS = {"tencent": fetch_quotes, "sina": sina_quotes, "eastmoney": eastmoney_quotes,
+                  "yahoo": yahoo_quotes}
+BAR_CHANNELS = {"eastmoney": eastmoney_bars, "sina": sina_bars, "yahoo": yahoo_bars}
+INTRADAY_CHANNELS = {"eastmoney": eastmoney_intraday, "yahoo": yahoo_minutes}
+
+
+def feed_delay(provider, market="CN", capability="quote"):
+    """The lag this provider declares for the capability, so a fallback stamp can be labelled honestly."""
+    spec = PROVIDERS.get(provider)
+    item = spec.supports(capability, market) if spec else None
+    return item.delay_seconds if item else 0
+
+
+async def fetch_quotes_chain(client, symbols, report=None):
+    """Quotes with provider fallback: the primary channel first, then alternates, merged by freshness.
+
+    `report` receives one entry per provider that failed, so the workbench can show which channel
+    degraded without pretending the tick feed is dead.
+    """
+    out = {}
+    markets = {symbol: market_for(symbol) for symbol in symbols}
+    for provider in dict.fromkeys(provider for market in markets.values()
+                                   for provider in chain_for("quote", market)):
+        missing = {symbol for symbol, market in markets.items() if symbol not in out}
+        if not missing:
+            break
+        fetcher = QUOTE_CHANNELS.get(provider)
+        if fetcher is None:
+            continue
+        try:
+            fetched = await fetcher(client, missing)
+        except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+            if report is not None:
+                report[provider] = type(exc).__name__
+            continue
+        if report is not None:
+            report.pop(provider, None)
+        for symbol, row in fetched.items():
+            row["channel"] = provider
+            row["feed_delay_seconds"] = feed_delay(provider, markets[symbol])
+        out.update(fetched)
+    return out
