@@ -9,7 +9,8 @@ from fastapi import APIRouter, HTTPException, Request
 
 from firewatch_paper_liquidity import crosses_limit, opposite_level
 from firewatch_sources import INDEX_SYMBOLS, MARKETS, MARKET_TIMEZONES, market_currency, normalize
-from firewatch_tracking import body_for, local_client
+from firewatch_http import body_for
+from firewatch_tracking import local_client
 
 router = APIRouter(prefix="/api/paper")
 CURRENCY_TIMEZONES = {currency: MARKET_TIMEZONES[market] for market, (_, currency) in MARKETS.items()}
@@ -549,7 +550,7 @@ async def transfers(request: Request, account: str, currency: str, before: int |
 
 @router.post("/transfers")
 async def transfer(request: Request, account: str):
-    body = await body_for(request)
+    body = await body_for(request, "资金划转")
     client = local_client(request, account, "资金划转")
     try:
         return request.app.state.paper.transfer(client, account, body)

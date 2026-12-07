@@ -27,7 +27,8 @@ from firewatch_paper_liquidity import BOOK_IOC, match_book, matching_mode
 from firewatch_station_history import CLOSE
 from firewatch_strategy_performance import performance_report
 from firewatch_strategy_risk import EXPOSURES, has_exposure_limit, matched_entry, sized_entry
-from firewatch_tracking import body_for, local_client
+from firewatch_http import body_for
+from firewatch_tracking import local_client
 
 router = APIRouter(prefix="/api/paper/strategies")
 OPEN = time(9, 30)

@@ -1,15 +1,40 @@
-"""Canonical outbound HTTP client factory.
+"""HTTP plumbing for FireWatch: local-origin/host patterns, bounded JSON body reading, and the canonical outbound client factory."""
 
-Every module that talks to a market-data provider, an LLM endpoint, or the research
-bundle builds its httpx.AsyncClient here, so timeout policy, redirect policy, proxy
-handling, and the FireWatch user agent have exactly one definition.
-"""
+import json
+import re
 
+from fastapi import HTTPException
 import httpx
 
 from firewatch_config import research_proxy
 
+# Origin header values accepted by local-workspace-only endpoints.
+LOCAL_ORIGIN = re.compile(r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?")
+# Host header values accepted by local-workspace-only endpoints (no scheme).
+LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?")
+
 FIREWATCH_USER_AGENT = "Mozilla/5.0 FireWatch/1.0"
+
+
+async def body_for(request, feature, *, max_bytes=24000):
+    """Read a JSON request body: 415 on wrong content type, 413 on oversize, 422 on non-object.
+
+    ``feature`` names the operation in the error messages, e.g. "请提交 JSON 模拟策略".
+    """
+    if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
+        raise HTTPException(415, f"请提交 JSON {feature}")
+    raw = bytearray()
+    async for block in request.stream():
+        raw.extend(block)
+        if len(raw) > max_bytes:
+            raise HTTPException(413, f"{feature}过长")
+    try:
+        value = json.loads(raw)
+        if not isinstance(value, dict):
+            raise ValueError()
+        return value
+    except (ValueError, RecursionError) as exc:
+        raise HTTPException(422, f"无法读取{feature}") from exc
 
 
 def http_client(*, timeout=5.0, follow_redirects=False, trust_env=False, proxy=None, user_agent=None, headers=None):

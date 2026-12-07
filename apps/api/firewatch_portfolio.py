@@ -25,7 +25,8 @@ from firewatch_sources import CN, INDEX_SYMBOLS, normalize
 from firewatch_station_history import CLOSE
 from firewatch_strategy_definitions import ENTRY_DAYS, RULES, StrategyDefinitions, strategy_spec
 from firewatch_strategy_risk import has_exposure_limit, sized_entry
-from firewatch_tracking import body_for, local_client
+from firewatch_http import body_for
+from firewatch_tracking import local_client
 
 router = APIRouter(prefix="/api/research/portfolio-backtests")
 BENCHMARK = "sz399107"

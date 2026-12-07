@@ -5,7 +5,6 @@ import json
 from contextlib import asynccontextmanager
 from dataclasses import asdict
 from pathlib import Path
-import re
 from types import SimpleNamespace
 
 import httpx
@@ -20,7 +19,7 @@ from firewatch_agent import AgentSettings, router as agent_router
 from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
 from firewatch_chat import Research, register_chat
 from firewatch_config import catalog_auto, market_db, model_config, tracking_db, trust_proxy
-from firewatch_http import FIREWATCH_USER_AGENT, http_client, research_client
+from firewatch_http import FIREWATCH_USER_AGENT, LOCAL_ORIGIN, http_client, research_client
 from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
 from firewatch_plan import parse_plan
@@ -237,7 +236,7 @@ async def catalog(request: Request):
 @app.post("/api/research/screening")
 async def imported_screening(request: Request):
     origin = request.headers.get("origin")
-    if origin and not re.fullmatch(r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?", origin):
+    if origin and not LOCAL_ORIGIN.fullmatch(origin):
         raise HTTPException(403, "仅接受本地工作台的研究请求")
     if request.headers.get("content-type", "").split(";")[0].lower().strip() != "application/json":
         raise HTTPException(415, "请提交 JSON 研究数据")
@@ -284,7 +283,7 @@ async def imported_screening(request: Request):
 @app.websocket("/ws/ticks")
 async def ticks(ws: WebSocket):
     origin = ws.headers.get("origin")
-    if origin and not re.fullmatch(r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?", origin):
+    if origin and not LOCAL_ORIGIN.fullmatch(origin):
         await ws.close(code=1008)
         return
     await ws.accept()

@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Request
 
 from firewatch_chat import evidence_sources
+from firewatch_http import LOCAL_ORIGIN, body_for
 from firewatch_plan import apply_depth, parse_plan
 from firewatch_screening import SCREENING_ID, screening_report, screening_snapshot
 from firewatch_skills import BY_ID, resolve_skill
@@ -20,7 +21,6 @@ from firewatch_sources import CN, DataSources, cnkey, normalize
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/tracking")
 PAGE = 15
-ORIGIN = re.compile(r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?")
 RUN_FIELDS = "id, trigger, status, due_at, started_at, finished_at, trading_date, error, payload IS NOT NULL AS has_result"
 
 
@@ -290,7 +290,7 @@ class TrackingWorker:
 
 def local_client(request, account, feature):
     origin = request.headers.get("origin")
-    if origin and not ORIGIN.fullmatch(origin):
+    if origin and not LOCAL_ORIGIN.fullmatch(origin):
         raise HTTPException(403, f"仅接受本地工作台的{feature}请求")
     client = request.headers.get("x-firewatch-client", "")
     identity = request.app.state.identity
@@ -315,23 +315,6 @@ def tracker(request, account):
     return request.app.state.tracking, local_client(request, account, "跟踪")
 
 
-async def body_for(request, feature="跟踪设置", *, max_bytes=24000):
-    if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
-        raise HTTPException(415, f"请提交 JSON {feature}")
-    raw = bytearray()
-    async for block in request.stream():
-        raw.extend(block)
-        if len(raw) > max_bytes:
-            raise HTTPException(413, f"{feature}过长")
-    try:
-        value = json.loads(raw)
-        if not isinstance(value, dict):
-            raise ValueError()
-        return value
-    except (ValueError, RecursionError) as exc:
-        raise HTTPException(422, f"无法读取{feature}") from exc
-
-
 @router.get("/tasks")
 async def list_tasks(request: Request, account: str):
     runner, client = tracker(request, account)
@@ -340,7 +323,7 @@ async def list_tasks(request: Request, account: str):
 
 @router.post("/tasks", status_code=201)
 async def create_task(request: Request, account: str):
-    body = await body_for(request)
+    body = await body_for(request, "跟踪设置")
     runner, client = tracker(request, account)
     try:
         return runner.store.create(client, account, body, epoch_now())
@@ -350,7 +333,7 @@ async def create_task(request: Request, account: str):
 
 @router.patch("/tasks/{task}")
 async def update_task(request: Request, account: str, task: str):
-    body = await body_for(request)
+    body = await body_for(request, "跟踪设置")
     runner, client = tracker(request, account)
     try:
         return runner.store.update(client, account, task, body, epoch_now())
@@ -360,7 +343,7 @@ async def update_task(request: Request, account: str, task: str):
 
 @router.post("/tasks/{task}/runs", status_code=202)
 async def run_task(request: Request, account: str, task: str):
-    await body_for(request)
+    await body_for(request, "跟踪设置")
     runner, client = tracker(request, account)
     job = runner.store.enqueue(client, account, task, epoch_now())
     runner.wake.set()
@@ -381,7 +364,7 @@ async def run_result(request: Request, account: str, task: str, run: int):
 
 @router.delete("/tasks")
 async def remove_account_tasks(request: Request, account: str):
-    await body_for(request)
+    await body_for(request, "跟踪设置")
     runner, client = tracker(request, account)
     runner.store.delete_account(client, account)
     return {"ok": True}

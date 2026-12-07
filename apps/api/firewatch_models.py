@@ -11,8 +11,9 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request
 import httpx
 
+from firewatch_accounts import research_preferences
 from firewatch_config import openai_api_key, openai_model
-from firewatch_http import http_client
+from firewatch_http import LOCAL_HOST, http_client
 
 router = APIRouter(prefix="/api/model-settings")
 PRESETS = {
@@ -21,7 +22,6 @@ PRESETS = {
     "ollama": {"name": "Ollama", "base_url": "http://127.0.0.1:11434", "requires_key": False},
     "custom": {"name": "自定义（OpenAI 兼容）", "base_url": "", "requires_key": False},
 }
-LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?")
 
 
 def preset_id(provider):
@@ -152,7 +152,6 @@ def local_settings(request):
     origin = request.headers.get("origin")
     if not LOCAL_HOST.fullmatch(host) or (origin and origin != f"{request.url.scheme}://{host}"):
         raise HTTPException(403, "仅接受本地工作台同源的模型配置请求")
-    from firewatch_accounts import research_preferences
 
     return research_preferences(request).model_settings
 

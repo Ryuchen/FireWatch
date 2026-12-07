@@ -11,9 +11,8 @@ from fastapi import HTTPException, Request
 from yaml.tokens import AliasToken, AnchorToken
 
 from firewatch_agent import local_workbench, router
-from firewatch_http import http_client
+from firewatch_http import body_for, http_client
 from firewatch_skills import catalog
-from firewatch_tracking import body_for
 
 MAX_BYTES = 64 * 1024
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")

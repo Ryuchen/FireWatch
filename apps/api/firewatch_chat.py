@@ -3,18 +3,18 @@
 import asyncio
 import inspect
 import json
-import re
 from collections import OrderedDict
 from datetime import date, datetime, time
 from time import monotonic
 
 import httpx
+from firewatch_accounts import research_preferences
 from firewatch_company import source_link
 from firewatch_chan_context import chart_context
 from firewatch_workbench_context import page_context
 from firewatch_research_index import bibliography, citation_rows, without_references
 from firewatch_models import model_client, stream_model
-from firewatch_http import research_client
+from firewatch_http import LOCAL_ORIGIN, research_client
 from fastapi import HTTPException, WebSocket, WebSocketDisconnect
 from firewatch_plan import apply_depth, parse_plan
 from firewatch_screening import SCREENING_ID, benchmark_excess, breakout_evidence, daily_structure, screening_snapshot
@@ -391,10 +391,8 @@ def register_chat(app, quote_lookup=None):
 
     @app.websocket("/ws/chat")
     async def chat(ws: WebSocket):
-        from firewatch_accounts import research_preferences
-
         origin = ws.headers.get("origin")
-        if origin and not re.fullmatch(r"https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?", origin):
+        if origin and not LOCAL_ORIGIN.fullmatch(origin):
             await ws.close(code=1008)
             return
         await ws.accept()
