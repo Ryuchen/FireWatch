@@ -12,7 +12,7 @@ from firewatch_models import LOCAL_HOST
 from firewatch_tracking import body_for
 
 router = APIRouter(prefix="/api/agent")
-TEMPLATE = Path(__file__).resolve().parents[1] / "Agent.md"
+TEMPLATE = Path(__file__).resolve().parent / "Agent.md"
 LIMIT = 520
 DEFAULT_NAME = "FireWatch Agent"
 PORTABLE_FORMAT = "firewatch-agent"
