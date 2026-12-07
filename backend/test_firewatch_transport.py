@@ -96,6 +96,16 @@ class FlowHeaderTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(headers.get("User-Agent"), firewatch_data.EM_UA)
 
 
+class TencentHostTests(unittest.TestCase):
+    def test_daily_url_uses_the_waf_surviving_web_host(self):
+        """2026-12-07: bare ifzq.gtimg.cn fqkline/get answered with a Tencent WAF 501 block page
+        (waf.tencent.com/501page.html) after a warehouse-refill burst; the web host serves the same
+        qfqday/day payloads. mkline stays on the bare host — web.ifzq 301-redirects it."""
+        from firewatch_sources import DAILY_URL, MINUTE_URL
+        self.assertTrue(DAILY_URL.startswith("https://web.ifzq.gtimg.cn/"), DAILY_URL)
+        self.assertTrue(MINUTE_URL.startswith("https://ifzq.gtimg.cn/"), MINUTE_URL)
+
+
 class EastmoneyHeaderTests(unittest.IsolatedAsyncioTestCase):
     class _Captured(Exception):
         pass

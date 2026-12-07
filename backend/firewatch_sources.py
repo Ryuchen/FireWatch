@@ -11,7 +11,10 @@ HK = ZoneInfo("Asia/Hong_Kong")
 NY = ZoneInfo("America/New_York")
 UTC = timezone.utc
 QUOTE_URL = "https://qt.gtimg.cn/q="
-DAILY_URL = "https://ifzq.gtimg.cn/appstock/app/fqkline/get"
+# 2026-12-07: the bare ifzq host started answering fqkline/get with a Tencent WAF 501 block page
+# (waf.tencent.com/501page.html) after a warehouse-refill burst; the web host serves the same
+# qfqday/day shapes untouched. mkline stays on the bare host — web.ifzq 301-redirects it.
+DAILY_URL = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
 MINUTE_URL = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
 REGIONAL_INDEXES = {"N225.JP": "^N225", "NKVI.JP": "^NKVI.OS",
                     "KOSPI.KR": "^KS11", "KOSPI200.KR": "^KS200", "KOSDAQ.KR": "^KQ11",
