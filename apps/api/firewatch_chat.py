@@ -1,3 +1,5 @@
+"""Research chat engine: WebSocket sessions orchestrating skills, screening plans, and multi-provider market evidence."""
+
 import asyncio
 import inspect
 import json
