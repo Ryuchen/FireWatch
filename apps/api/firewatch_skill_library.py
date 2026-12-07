@@ -11,8 +11,8 @@ from fastapi import HTTPException, Request
 from yaml.tokens import AliasToken, AnchorToken
 
 from firewatch_agent import local_workbench, router
+from firewatch_http import body_for, http_client
 from firewatch_skills import catalog
-from firewatch_tracking import body_for
 
 MAX_BYTES = 64 * 1024
 NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
@@ -37,7 +37,7 @@ def github_source(value):
 
 
 async def fetch_skill(url):
-    async with httpx.AsyncClient(timeout=6, follow_redirects=False, trust_env=False) as client:
+    async with http_client(timeout=6) as client:
         async with client.stream("GET", url) as response:
             response.raise_for_status()
             data = bytearray()

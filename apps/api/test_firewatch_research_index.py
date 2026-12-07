@@ -127,7 +127,7 @@ class _FakeStream:
 
 
 def fake_httpx_module(counter):
-    """Stand-in for firewatch_research_index.httpx serving the real bundle over a counted stream."""
+    """Stand-in for firewatch_http.httpx serving the real bundle over a counted stream."""
     class _Client:
         def __init__(self, *args, **kwargs):
             pass
@@ -149,7 +149,7 @@ class PrewarmTests(unittest.TestCase):
     def test_memory_mode_skips_index_prewarm(self):
         counter = []
         with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:"}), \
-                patch("firewatch_research_index.httpx", fake_httpx_module(counter)), TestClient(app) as client:
+                patch("firewatch_http.httpx", fake_httpx_module(counter)), TestClient(app) as client:
             time.sleep(0.2)  # an erroneously spawned prewarm task would flip the source within ms
             index = client.app.state.report_index
             self.assertEqual(index.source, "bundled")
@@ -162,7 +162,7 @@ class PrewarmTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             cache = Path(folder) / "research-index-cache.json"
             index = ReportIndex(cache)
-            with patch("firewatch_research_index.httpx", fake_httpx_module(counter)):
+            with patch("firewatch_http.httpx", fake_httpx_module(counter)):
                 asyncio.run(index.refresh())
                 asyncio.run(index.refresh())  # guard: inside next_check → no second fetch
             self.assertEqual(index.source, "github")
@@ -177,7 +177,7 @@ class PrewarmTests(unittest.TestCase):
             env = {"FIREWATCH_TRACKING_DB": str(Path(folder) / "tracking.sqlite3"),
                    "FIREWATCH_CATALOG_AUTO": "0",
                    "FIREWATCH_MARKET_DB": ":memory:"}
-            with patch.dict(os.environ, env), patch("firewatch_research_index.httpx", fake_httpx_module(counter)), \
+            with patch.dict(os.environ, env), patch("firewatch_http.httpx", fake_httpx_module(counter)), \
                     TestClient(app) as client:
                 index = client.app.state.report_index
                 deadline = time.monotonic() + 3.0

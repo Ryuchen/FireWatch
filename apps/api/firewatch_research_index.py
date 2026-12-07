@@ -15,6 +15,8 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Query, Request, Response
 from pydantic import StringConstraints
 
+from firewatch_http import research_client
+
 ROOT = Path(__file__).resolve().parents[2]
 BUNDLE = ROOT / "research-index" / "reports.json"
 REMOTE = "https://raw.githubusercontent.com/Ryuchen/FireWatch/main/research-index/reports.json"
@@ -58,7 +60,7 @@ class ReportIndex:
             if time.monotonic() < self.next_check:
                 return
             try:
-                async with httpx.AsyncClient(timeout=5) as client, client.stream("GET", REMOTE) as response:
+                async with research_client() as client, client.stream("GET", REMOTE) as response:
                     response.raise_for_status()
                     data = bytearray()
                     async for block in response.aiter_bytes():

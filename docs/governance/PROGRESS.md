@@ -15,6 +15,7 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **2026-12-07** — Repo restructure (PR #11–#13): apps/ monorepo, governance files, ruff baseline, CI gate. develop `172466a`.
 - **2026-12-08** — Branch cleanup: `master` + `codex/*` ×7 deleted (all fully merged, 0 unique commits).
 - **2026-12-08** — Phase 0: six maps + task pool (this doc set) @ `172466a`; batch 000+001.
+- **2026-12-08** — Batch 002: config SSOT + http factory + dependency guard; 2 lazy-import cycles broken; suite 437→470.
 
 ## Batch Log
 
@@ -25,15 +26,23 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 2 (G001+G002)**: docstrings for `firewatch_chat.py` + `server.py`; `firewatch_research_index.py` router prefix moved to `APIRouter(prefix=...)` with identical route URLs.
 - **Verify**: ruff clean, backend suite (437), route URL identity, actionlint.
 
+### Batch 002 — `feature/gov-002-foundation` (this MR)
+
+- **Scan**: env-read surface (11 static + 1 dynamic, all call-time patchable in tests), httpx construction sites (6 prod), local-origin/host pattern copies (5), lazy imports (chat, models), `body_for` ownership (tracking-hosted, borrowed by 6 modules).
+- **Commit 1 (G005)**: `firewatch_config.py` SSOT — 12 call-time readers + defaults + docstrings; server/breaker/models/chat/data migrated; `test_firewatch_config.py` (17 tests). Suite 437→454.
+- **Commit 2 (G003)**: `firewatch_http.py` canonical factory (`http_client` / `research_client`); 6 construction sites migrated; research-index bundle converged onto `research_client()` (trust_env True→False + env proxy — CHANGELOG records it); test patch targets moved to the factory module; `test_firewatch_http.py` (7 tests). Suite →461.
+- **Commit 3 (G009 + cycle break)**: `scripts/dependency_guard.py` (AST, function-level imports) + `test_dependency_guard.py` (9 tests); guard found 2 lazy-import cycles → broke the `accounts→tracking` edge by moving `body_for` / `LOCAL_ORIGIN` / `LOCAL_HOST` into `firewatch_http` (origin pattern 5 copies → 2 constants; `body_for` feature label now required — fixes mislabeled 跟踪设置 errors on accounts/paper endpoints); chat/models lazy imports promoted to module level; CI step + gate summary updated. Suite →470.
+- **Verify**: guard clean (46 production modules), ruff clean, 470 tests OK, actionlint.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
-| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 |
+| Every core business concept has an authoritative implementation | in progress — G003/G005 done (batch 002); G004/G008 pending |
 | Every core module has clear responsibilities + public interface | in progress — G002/G006/G007/G011 |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
-| No unapproved cycles between core modules | ✓ verified 2026-12-08; G009 CI guard pending |
+| No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
 | New features land inside clear module boundaries | ✓ 12 routers + domain modules |
-| Key architecture specs have automated regression checks | partial — ruff / drift tests / lints / gate ✓; G009 pending |
+| Key architecture specs have automated regression checks | ✓ ruff / drift tests / lints / gate / dependency guard (G009) |
 | Existing functionality, data compatibility, external contracts preserved | every batch runs 437 + 81 + 18 suites |

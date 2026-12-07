@@ -18,7 +18,7 @@ from firewatch_regional import REGIONAL_FEEDS, REGIONAL_MARKETS, regional_direct
 from firewatch_sources import CN, INDEX_SYMBOLS, MARKETS, fetch_quotes, market_for, normalize, present
 from firewatch_station_history import CLOSE
 from firewatch_universe import BASKETS
-from firewatch_tracking import ORIGIN, body_for
+from firewatch_http import LOCAL_ORIGIN, body_for
 
 router = APIRouter(prefix="/api/universe")
 log = logging.getLogger(__name__)
@@ -715,7 +715,7 @@ class CatalogSync:
 
 def local_mutation(request):
     origin = request.headers.get("origin")
-    if origin and not ORIGIN.fullmatch(origin):
+    if origin and not LOCAL_ORIGIN.fullmatch(origin):
         raise HTTPException(403, "仅接受本地工作台的证券目录请求")
 
 

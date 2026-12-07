@@ -8,9 +8,6 @@ Scoring: **V** = value (1–5), **R** = risk (1–5, lower is safer), **E** = ef
 |---|---|---|---|
 | G001 | Module docstrings: `firewatch_chat.py`, `server.py` (V1) | 2 1 1 | 001 |
 | G002 | `research_index` router: move inline prefixes to `APIRouter(prefix="/api/research-index")` — identical URLs (V2) | 2 2 1 | 001 |
-| G009 | Enforceable architecture (V7 guard): CI AST check — no new import cycles; foundation (sources/data/breaker) never imports domain modules; every prod module keeps a docstring | 4 1 2 | 002 |
-| G005 | Config SSOT: `firewatch_config.py` consolidates env reads (typed values + defaults + one docstring); migrate server/breaker/models/chat call sites (V6) | 3 2 2 | 002 |
-| G003 | Canonical httpx client factory; migrate the 7 production construction sites (D-httpx) | 4 2 2 | 002 |
 | G010 | Web state-ownership boundary tests: the 5 state modules + main.js contracts (D-state) | 2 2 2 | 003 |
 | G008 | Paper-family SSOT audit: fill/order/position ownership matrix across the 8 modules → contract tests; only real duplicates get migrated (D-paper) | 4 2 3 | 003 |
 | G004 | Retry-policy canon: one helper + breaker integration; migrate the 7 ad-hoc loops (D-retry/V3) | 4 3 3 | 004 |
@@ -29,5 +26,8 @@ Scoring: **V** = value (1–5), **R** = risk (1–5, lower is safer), **E** = ef
 
 ## Done
 
-- **G000** Phase 0 maps + governance docs (batch 000, this MR).
-- **G001** chat/server docstrings; **G002** research_index router prefix (batch 001, same MR, separate commits).
+- **G000** Phase 0 maps + governance docs (batch 000, PR #14).
+- **G001** chat/server docstrings; **G002** research_index router prefix (batch 001, PR #14, separate commits).
+- **G005** config SSOT `firewatch_config.py`: 12 call-time readers + defaults + docs; server/breaker/models/chat/data migrated; `test_firewatch_config.py` (batch 002).
+- **G003** canonical httpx factory `firewatch_http.py` (`http_client` / `research_client`): all 6 production construction sites migrated; research-index bundle converged onto `research_client()`; `test_firewatch_http.py` (batch 002).
+- **G009** dependency guard `scripts/dependency_guard.py` + CI step: AST cycles incl. function-level, tier-0 purity, docstrings, no test imports; found + broke 2 lazy-import cycles (`body_for` / `LOCAL_ORIGIN` / `LOCAL_HOST` → `firewatch_http`); `test_dependency_guard.py` (batch 002).

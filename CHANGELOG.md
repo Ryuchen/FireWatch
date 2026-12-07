@@ -13,12 +13,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enterprise governance: README, CONTRIBUTING, CODEOWNERS, SECURITY.md, issue/PR templates, dependabot, CodeQL, `.editorconfig`, `.gitattributes`, `.env.example`.
 - Ruff lint baseline (`E`, `F`, `W` at line-length 140) wired into the backend CI job and `requirements-dev.txt`.
 - `docs/architecture.md` and four ADRs (branch workflow, design tokens, CI gate, repo layout).
+- `firewatch_config` — single source of truth for environment reads: typed call-time readers, defaults, and docs for every `FIREWATCH_*` / `OPENAI_*` variable.
+- `firewatch_http` — canonical outbound HTTP client factory (`http_client` / `research_client`), shared local-origin/host patterns (`LOCAL_ORIGIN` / `LOCAL_HOST`), and a bounded JSON body reader (`body_for`) with per-endpoint labels.
+- Dependency guard (`scripts/dependency_guard.py`): AST checks for import cycles (including function-level imports), tier-0 foundation purity, module docstrings, and no test imports in production — wired into the backend CI job.
 
 ### Changed
 
 - Restructured `backend/`, `workbench/`, `frontend/` into `apps/api`, `apps/web`, `apps/flutter`; `research-index/` and `scripts/` stay at the repo root. Git rename detection preserves file history.
 - Path constants updated in one pass (server, research index, drift test, lint scripts, CI working directories, dev.sh); `.gitignore` generalized (`node_modules/`, `.hypothesis/`, `.ruff_cache/`).
 - `dev.sh`: the web workbench target is `web`; the ambiguous `frontend` alias is gone (`classic`/`classic-web` run the Flutter client).
+- All environment reads go through `firewatch_config` (server, breaker, models, chat, data provider priorities); no module reads `os.getenv` directly anymore.
+- All production HTTP clients are built through `firewatch_http`; direct `httpx.AsyncClient(...)` construction is gone. The report-index bundle client now honors `FIREWATCH_RESEARCH_PROXY` and no longer reads system proxy env vars (converged with the other research-side clients).
+- Local-origin/host regex patterns consolidated from 5 copies to 2 constants; `body_for` requires an explicit feature label, so 415/413/422 errors on account and paper endpoints now name the right operation instead of 跟踪设置.
+
+### Fixed
+
+- Two lazy-import cycles (`accounts → tracking → chat → accounts` and `models → accounts`) broken; `research_preferences` imports promoted to module level.
 
 ## [0.2.0] - 2026-12-07
 

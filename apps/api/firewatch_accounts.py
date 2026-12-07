@@ -11,7 +11,7 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
 from firewatch_sources import normalize
-from firewatch_tracking import ORIGIN, body_for
+from firewatch_http import LOCAL_ORIGIN, body_for
 from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/identity")
@@ -114,7 +114,7 @@ class Identity:
 
 def guard(request):
     origin = request.headers.get("origin")
-    if origin and (not ORIGIN.fullmatch(origin) or origin != str(request.base_url).rstrip("/")):
+    if origin and (not LOCAL_ORIGIN.fullmatch(origin) or origin != str(request.base_url).rstrip("/")):
         raise HTTPException(403, "请在本地工作台发起此操作")
 
 
@@ -240,7 +240,7 @@ async def logout(request: Request, response: Response):
     guard(request)
     if request.headers.get("x-firewatch-client") and request.app.state.identity.current(request):
         require_user(request)
-    await body_for(request)
+    await body_for(request, "会话")
     token = session_token(request)
     with request.app.state.identity.db as db:
         db.execute("DELETE FROM sessions WHERE token=?", (hashlib.sha256(token.encode()).digest(),))
@@ -251,7 +251,7 @@ async def logout(request: Request, response: Response):
 @router.post("/accounts", status_code=201)
 @router.put("/accounts/{account}")
 async def save_account(request: Request, account: str = ""):
-    data = await body_for(request)
+    data = await body_for(request, "证券账户")
     user = require_user(request)["id"]
     name = label(data.get("name"), 32, "账户名称")
     broker = label(data.get("broker"), 64, "证券公司名称")
@@ -277,7 +277,7 @@ async def save_account(request: Request, account: str = ""):
 
 @router.put("/accounts/{account}/fees")
 async def fees(request: Request, account: str):
-    data = await body_for(request)
+    data = await body_for(request, "费率")
     user = require_user(request)["id"]
     identity = request.app.state.identity
     identity.owned(user, account)
@@ -301,7 +301,7 @@ async def fees(request: Request, account: str):
 @router.put("/accounts/{account}/watch/{ticker}")
 @router.delete("/accounts/{account}/watch/{ticker}")
 async def watch(request: Request, account: str, ticker: str):
-    data = await body_for(request)
+    data = await body_for(request, "自选")
     user = require_user(request)["id"]
     identity = request.app.state.identity
     row = identity.owned(user, account)

@@ -9,7 +9,7 @@ from fastapi.responses import PlainTextResponse
 
 from firewatch_accounts import research_preferences
 from firewatch_models import LOCAL_HOST
-from firewatch_tracking import body_for
+from firewatch_http import body_for
 
 router = APIRouter(prefix="/api/agent")
 TEMPLATE = Path(__file__).resolve().parent / "Agent.md"

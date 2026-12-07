@@ -11,6 +11,10 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request
 import httpx
 
+from firewatch_accounts import research_preferences
+from firewatch_config import openai_api_key, openai_model
+from firewatch_http import LOCAL_HOST, http_client
+
 router = APIRouter(prefix="/api/model-settings")
 PRESETS = {
     "openai": {"name": "OpenAI", "base_url": "https://api.openai.com/v1", "requires_key": True},
@@ -18,7 +22,6 @@ PRESETS = {
     "ollama": {"name": "Ollama", "base_url": "http://127.0.0.1:11434", "requires_key": False},
     "custom": {"name": "自定义（OpenAI 兼容）", "base_url": "", "requires_key": False},
 }
-LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?")
 
 
 def preset_id(provider):
@@ -91,8 +94,8 @@ class ModelSettings:
         if provider in self.profiles:
             return self.profiles[provider]
         preset = PRESETS[preset_id(provider)]
-        key = (os.getenv("OPENAI_API_KEY") or "").strip() if self.use_environment and provider == "openai" else ""
-        model = (os.getenv("OPENAI_MODEL") or "gpt-4.1-mini") if key else ""
+        key = openai_api_key() if self.use_environment and provider == "openai" else ""
+        model = openai_model() if key else ""
         return ModelConfig(provider, preset["base_url"], model, key)
 
     def current(self):
@@ -149,7 +152,6 @@ def local_settings(request):
     origin = request.headers.get("origin")
     if not LOCAL_HOST.fullmatch(host) or (origin and origin != f"{request.url.scheme}://{host}"):
         raise HTTPException(403, "仅接受本地工作台同源的模型配置请求")
-    from firewatch_accounts import research_preferences
 
     return research_preferences(request).model_settings
 
@@ -172,7 +174,7 @@ async def config_body(request):
 
 
 def model_client():
-    return httpx.AsyncClient(follow_redirects=False, trust_env=False, timeout=httpx.Timeout(45, connect=5))
+    return http_client(timeout=httpx.Timeout(45, connect=5))
 
 
 async def list_models(client, config):
