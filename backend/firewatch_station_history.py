@@ -23,10 +23,13 @@ def days_between(first, last):
     return {first + timedelta(days=offset) for offset in range((last - first).days + 1)}
 
 
-def seeded_days():
-    ranges = [((1, 1), (1, 3)), ((2, 15), (2, 23)), ((4, 4), (4, 6)), ((5, 1), (5, 5)),
-              ((6, 19), (6, 21)), ((9, 25), (9, 27)), ((10, 1), (10, 7))]
-    return set().union(*(days_between(date(2026, *a), date(2026, *b)) for a, b in ranges))
+# SSE notices 2024 No. 38 and 2025 No. 45.
+EXCHANGE_HOLIDAYS = {
+    2025: [((1, 1), (1, 1)), ((1, 28), (2, 4)), ((4, 4), (4, 6)), ((5, 1), (5, 5)),
+           ((5, 31), (6, 2)), ((10, 1), (10, 8))],
+    2026: [((1, 1), (1, 3)), ((2, 15), (2, 23)), ((4, 4), (4, 6)), ((5, 1), (5, 5)),
+           ((6, 19), (6, 21)), ((9, 25), (9, 27)), ((10, 1), (10, 7))],
+}
 
 
 def parse_calendar(html):
@@ -62,7 +65,9 @@ def parse_calendar(html):
 class TradingCalendar:
     def __init__(self, client):
         self.client = client
-        self.years = {2026: seeded_days()}
+        self.years = {year: set().union(*(days_between(date(year, *first), date(year, *last))
+                                         for first, last in ranges))
+                      for year, ranges in EXCHANGE_HOLIDAYS.items()}
         self.checked = float("-inf")
 
     async def refresh(self):

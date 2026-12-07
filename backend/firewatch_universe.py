@@ -79,7 +79,7 @@ def scope(message, selected, symbol_cn, locale="en", preferred_sector=None, foll
             tag = "会话标的" if locale == "zh" else "previous research scope"
         elif watch_sector is not None:
             tag = f"自选池 · {watch_sector or '未分类'}（非全市场）" if locale == "zh" else (
-                f"watchlist · {english[watch_sector] if watch_sector else 'uncategorized'} (not market-wide)")
+                f"watchlist · {english.get(watch_sector, watch_sector) if watch_sector else 'uncategorized'} (not market-wide)")
         else:
             tag = "自选池（非全市场）" if locale == "zh" else "watchlist (not market-wide)"
     symbols = []

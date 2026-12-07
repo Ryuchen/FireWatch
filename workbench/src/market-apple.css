@@ -1,0 +1,479 @@
+/* Lucian UX/UI Prompt #039 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/ Sliding selection, compact squared segments. */
+#detail-view .detail-tabs.market-segments,
+#detail-view #detail-periods.market-segments,
+#stocks-view .pool-tabs.market-segments {
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  align-self: start;
+  display: inline-flex;
+  width: fit-content;
+  max-width: 100%;
+  gap: 1px;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--inset);
+  overflow-x: auto;
+  scrollbar-width: thin;
+  box-shadow: none;
+}
+#detail-view .detail-tabs.market-segments,
+#stocks-view .pool-tabs.market-segments { flex-wrap: nowrap; }
+.market-segments::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: auto;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: var(--segment-w, 0px);
+  block-size: var(--segment-h, 0px);
+  transform: translate(var(--segment-x, 0px), var(--segment-y, 0px));
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  box-shadow: inset 0 0 0 1px var(--border), 0 1px 3px -1px color-mix(in srgb, var(--ink) 30%, transparent);
+  transition: transform var(--dur-panel) var(--ease), width var(--dur-panel) var(--ease), height var(--dur-panel) var(--ease);
+  pointer-events: none;
+}
+.market-segments:not([data-puck])::before { visibility: hidden; }
+#detail-view .market-segments button,
+#stocks-view .market-segments button {
+  position: relative;
+  flex: none;
+  padding-inline: var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  color: var(--muted);
+  background: transparent;
+  box-shadow: none;
+  white-space: nowrap;
+}
+#detail-view .market-segments button:is([aria-selected="true"], [aria-pressed="true"]),
+#stocks-view .market-segments button[aria-pressed="true"] {
+  border-color: transparent;
+  color: var(--accent-text);
+  background: transparent;
+  box-shadow: none;
+}
+#detail-view .market-segments button::after,
+#stocks-view .market-segments button::after { display: none; }
+#detail-view .market-segments button:hover:not([aria-selected="true"], [aria-pressed="true"]),
+#stocks-view .market-segments button:hover:not([aria-pressed="true"]) { color: var(--ink); background: var(--hover); }
+#detail-view .market-segments button:focus-visible,
+#stocks-view .market-segments button:focus-visible { outline-offset: -2px; }
+
+#overview-view.market-overview,
+#detail-view.stock-detail { gap: var(--space-5); }
+#overview-view.market-overview > .market-workspace-heading { margin-block-end: 0; }
+#overview-view .market-block.overview-indices-block {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0;
+}
+#overview-view .overview-indices-block > .market-section-head { padding-bottom: var(--space-1); }
+.index-section-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-4); }
+#index-quote-source { color: var(--muted); font-size: var(--text-caption); }
+#index-quote-source:empty { display: none; }
+#overview-view .overview-indices-block .market-indices {
+  gap: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--panel);
+  scroll-snap-type: x mandatory;
+}
+#overview-view .overview-indices-block .market-indices > li {
+  border: 0;
+  flex-basis: 172px;
+}
+#overview-view .overview-indices-block .market-indices > li + li { border-inline-start: 1px solid var(--border); }
+#overview-view .overview-indices-block .market-index {
+  align-content: start;
+  grid-template-rows: repeat(5, auto);
+  gap: 3px;
+  min-height: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#overview-view .overview-indices-block .market-index:hover {
+  background: color-mix(in srgb, var(--accent) 4%, var(--panel));
+}
+#overview-view .overview-indices-block .market-index-name {
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-body);
+}
+.index-quote-meta {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+}
+#overview-view .overview-indices-block .index-quote-meta :is(span,time) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font-size: var(--text-micro);
+  line-height: var(--leading-body);
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+#overview-view .index-quote-meta > span { white-space: nowrap; }
+#overview-view .market-index .stock-change-badge { border-radius: 0; }
+#overview-view .market-index .index-range-track::before { background: var(--accent); }
+#overview-view .observation-context {
+  align-self: start;
+  gap: 0;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+}
+#overview-view .observation-context > section.panel {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#overview-view .observation-context > section:not([hidden]) + section:not([hidden]) {
+  border-block-start: 1px solid var(--border);
+}
+#overview-view .overview-ledger-heading { margin-block: 0 var(--space-3); padding: 0; }
+#overview-view .overview-ledger-metrics {
+  padding: var(--space-3) var(--space-1);
+  background: var(--inset);
+  border-radius: var(--control-radius);
+  border: 0;
+}
+#overview-view .overview-ledger-metrics > div { background: transparent; padding: 0 var(--space-2); }
+#overview-view .overview-ledger-metrics > div + div { border-inline-start: 1px solid var(--border); }
+#overview-view .watch-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--inset);
+  border: 0;
+  border-radius: var(--control-radius);
+}
+.watch-monitor, #overview-view .watch-breadth-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+.watch-monitor-caption { display: grid; }
+.watch-monitor-caption strong, .breadth-counts { color: var(--ink); font-size: var(--text-body-sm); }
+.watch-monitor-caption small, #watch-breadth-date {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-body);
+  font-variant-numeric: tabular-nums;
+}
+.watch-monitor canvas { display: block; flex: none; inline-size: 38px; block-size: 38px; }
+.watch-monitor:has(#scene-fallback:not([hidden])) canvas {
+  background: repeating-radial-gradient(circle, transparent 0 15%, var(--lighter-border) 16% 18%, transparent 20% 27%);
+  border-radius: 50%;
+}
+#overview-view .watch-breadth-summary { padding-inline-start: var(--space-4); border-inline-start: 1px solid var(--border); }
+#overview-view .watch-breadth-summary:has(#watch-breadth-date:empty),
+#overview-view .watch-sort-actions:not(:has(.watch-mobile-sort:not([hidden]), #watch-sort-reapply:not([hidden]))) { display: none; }
+.breadth-counts { display: flex; flex-wrap: wrap; column-gap: var(--space-3); line-height: var(--leading-body); }
+.breadth-counts span { white-space: nowrap; }
+.breadth-counts b { font-weight: var(--weight-semibold); font-variant-numeric: tabular-nums; }
+.breadth-counts [data-breadth-count='up'] { color: var(--up-text); }
+.breadth-counts [data-breadth-count='down'] { color: var(--down-text); }
+#overview-view .watch-quotes thead { background: transparent; }
+
+/* Lucian UX/UI Prompt #099 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/ The rings show observed market breadth. */
+#overview-view .watch-breadth-rings {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 32px;
+  block-size: 32px;
+}
+#overview-view .watch-breadth-rings i {
+  grid-area: 1 / 1;
+  inline-size: var(--ring-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring-color) var(--breadth-angle, 0turn), var(--border) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), black calc(100% - 2.5px));
+}
+#overview-view .watch-breadth-rings [data-breadth='up'] { --ring-size: 32px; --ring-color: var(--up-text); }
+#overview-view .watch-breadth-rings [data-breadth='down'] { --ring-size: 24px; --ring-color: var(--down-text); }
+#overview-view .watch-breadth-rings [data-breadth='flat'] { --ring-size: 16px; --ring-color: var(--quiet-text); }
+
+/* Lucian UX/UI Prompt #007 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/ Two halves morph between the play and pause shapes. */
+#overview-view #motion-toggle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 36px;
+  min-block-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  flex: none;
+  overflow: hidden;
+  color: var(--accent-text);
+  background: var(--accent-dim);
+}
+#overview-view #motion-toggle .lucide { opacity: 0; }
+#overview-view #motion-toggle::before,
+#overview-view #motion-toggle::after {
+  content: "";
+  position: absolute;
+  inline-size: 22px;
+  block-size: 22px;
+  background: currentColor;
+  transition: clip-path var(--dur-panel) var(--ease);
+}
+#overview-view #motion-toggle::before { clip-path: polygon(32.5% 20%, 56.25% 34%, 56.25% 66%, 32.5% 80%); }
+#overview-view #motion-toggle::after { clip-path: polygon(56.25% 34%, 80% 50%, 80% 50%, 56.25% 66%); }
+#overview-view #motion-toggle[aria-label^="暂停"]::before { clip-path: polygon(27.5% 22.5%, 42.5% 22.5%, 42.5% 77.5%, 27.5% 77.5%); }
+#overview-view #motion-toggle[aria-label^="暂停"]::after { clip-path: polygon(57.5% 22.5%, 72.5% 22.5%, 72.5% 77.5%, 57.5% 77.5%); }
+
+#detail-view .stock-detail-head { border-radius: var(--card-radius); }
+#detail-view #detail-snapshot {
+  border-radius: var(--control-radius);
+  background: var(--inset);
+  padding: var(--space-2) var(--space-1);
+  gap: 0;
+}
+#detail-view #detail-snapshot > div { padding: var(--space-1) var(--space-3); }
+#detail-view #detail-snapshot > div:first-child { border-inline-start: 0; }
+#detail-view .detail-tabs.market-segments { padding: 3px; margin-block-end: 0; }
+#detail-view .detail-tab-panel .market-block > .market-section-head { gap: var(--space-2) var(--space-4); }
+#detail-view .detail-price-figure { position: relative; }
+#detail-view .detail-canvas { background: var(--panel); border-color: var(--border); }
+#detail-view .detail-volume-block .detail-volume-canvas { border: 0; background: var(--inset); }
+#detail-view .detail-volume-block #detail-volume-metrics,
+#detail-view .detail-market-rail #detail-quote-stats {
+  gap: 0;
+  padding: var(--space-2) var(--space-1);
+  border-radius: var(--control-radius);
+  background: var(--inset);
+}
+#detail-view #detail-volume-metrics > div { padding-block: var(--space-2); }
+#detail-view #detail-volume-metrics > div:nth-child(odd) { border-inline-start: 0; }
+#detail-view #detail-volume-metrics > div:nth-child(n + 3) { border-block-start: 1px solid var(--border); }
+#detail-view .detail-volume-selection { padding: var(--space-2); background: var(--inset); border-radius: var(--control-radius); }
+#detail-view .detail-flow-figure,
+#detail-view :is(.detail-filing-metrics, .detail-profile-metrics, #detail-valuation) {
+  padding: var(--space-2);
+  background: var(--inset);
+  border-radius: var(--control-radius);
+}
+#detail-view .company-news-list li { padding-inline: var(--space-3); }
+#detail-view .company-news-list li:hover { background: var(--inset); }
+#detail-view .detail-tab-panel .market-table-scroll {
+  border-inline: 0;
+  border-radius: var(--control-radius);
+}
+#detail-view #detail-price-tip {
+  position: absolute;
+  inset-block-start: var(--space-2);
+  z-index: 1;
+  display: flex;
+  gap: var(--space-2);
+  max-width: calc(100% - 12px);
+  align-items: baseline;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--panel);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font-size: var(--text-caption);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+#detail-view #detail-price-tip time { color: var(--muted); }
+
+#stocks-view.stock-pool {
+  container-type: inline-size;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+#stocks-view .pool-heading { margin-block-end: var(--space-4); }
+#stocks-view .pool-controls { border: 0; margin: 0; }
+#stocks-view .pool-controls .pool-tabs button { padding-inline: var(--space-4); }
+#stocks-view #candidate-filters {
+  padding: var(--space-4);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  align-items: end;
+}
+#stocks-view .pool-filter-open { align-items: center; color: var(--accent-text); }
+#stocks-view #stock-filter-count {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 18px;
+  block-size: 18px;
+  padding-inline: 3px;
+  border-radius: var(--control-radius);
+  background: var(--accent-dim);
+  color: var(--accent-text);
+  font-variant-numeric: tabular-nums;
+}
+#stocks-view .pool-table-scroll,
+#stocks-view .catalog-table-scroll {
+  border-radius: var(--card-radius);
+  background: var(--panel);
+}
+#stocks-view :is(.pool-table, .catalog-table) th[data-sort-type][aria-sort] { background: var(--accent-dim); }
+#stocks-view :is(.pool-table, .catalog-table) td { font-variant-numeric: tabular-nums; }
+#stocks-view .catalog-pane { margin-block-start: var(--space-4); padding-block-start: 0; gap: var(--space-4); }
+#stocks-view .catalog-coverage {
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 0 var(--space-3);
+  background: var(--panel);
+}
+#stocks-view .catalog-controls {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  padding: var(--space-3);
+  border-radius: var(--card-radius);
+}
+#stocks-view #portfolio-controls > .catalog-actions {
+  padding: var(--space-3);
+  background: var(--inset);
+  border-radius: var(--card-radius);
+}
+#stocks-view .catalog-page { justify-content: center; }
+#stocks-view #universe-page {
+  padding: var(--space-2) var(--space-3);
+  background: var(--inset);
+  color: var(--ink);
+  border-radius: var(--control-radius);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Lucian UX/UI Prompt #044 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/ Disclosure glyph, with native details semantics. */
+#stocks-view .catalog-coverage summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+#stocks-view .market-accordion-icon {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  aspect-ratio: 1;
+  border-radius: var(--control-radius);
+  background: var(--accent-dim);
+  color: var(--accent-text);
+}
+#stocks-view .market-accordion-icon::before,
+#stocks-view .market-accordion-icon::after {
+  content: "";
+  position: absolute;
+  width: 10px;
+  height: 1.5px;
+  background: currentColor;
+  transition: transform var(--dur-micro) var(--ease);
+}
+#stocks-view .market-accordion-icon::after { transform: rotate(90deg); }
+#stocks-view [open] > summary .market-accordion-icon::after { transform: rotate(180deg); }
+
+/* Lucian UX/UI Prompt #305 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/ Filter drawer, with a mobile bottom-sheet layout. */
+#stock-filter-drawer {
+  position: fixed;
+  inset: var(--space-3) var(--space-3) var(--space-3) auto;
+  margin: 0;
+  padding: 0;
+  width: min(100% - 16px, 480px);
+  max-width: none;
+  max-height: none;
+  height: auto;
+  overflow: clip;
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--panel);
+}
+#stock-filter-drawer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  animation: market-drawer-in var(--dur-panel) var(--ease);
+}
+#stock-filter-drawer::backdrop { background: var(--scrim); }
+#stock-filter-drawer .pool-filter-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+#stock-filter-drawer h2 { font-size: var(--text-heading-md); }
+#stocks-view #stock-filter-drawer .pool-filter-extra {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: var(--space-4);
+  gap: var(--space-5);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+#stocks-view #stock-filter-drawer fieldset {
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  padding: var(--space-3);
+  border-radius: var(--control-radius);
+  background: var(--inset);
+}
+#stocks-view #stock-filter-drawer fieldset legend { background: var(--panel); margin: 0; padding: 0 var(--space-1); }
+#stocks-view #stock-filter-drawer .pool-shortcuts {
+  margin: 0;
+  grid-column: auto;
+  padding: 0;
+  border: 0;
+}
+#stocks-view #stock-filter-drawer .pool-shortcuts .button { border-radius: var(--control-radius); }
+#stock-filter-drawer .pool-filter-drawer-footer {
+  display: grid;
+  justify-items: end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-block-start: 1px solid var(--border);
+  background: var(--panel);
+}
+#stock-filter-preview { font-size: var(--text-body-sm); color: var(--muted); }
+@keyframes market-drawer-in { from { opacity: 0; transform: translateX(12px); } }
+
+@container (max-width: 490px) {
+  #detail-view .market-segments button, #stocks-view .pool-controls .market-segments button {
+    min-height: 44px;
+    padding-inline: var(--space-2);
+  }
+  #overview-view .overview-indices-block .market-indices > li { flex-basis: 158px; }
+  .index-section-title { display: grid; gap: 2px; }
+}
+@media (max-width: 680px) {
+  #stocks-view #candidate-filters { padding: var(--space-3); }
+  #stock-filter-drawer {
+    inset: auto 0 0;
+    width: 100%;
+    max-height: min(88dvh, 760px);
+  }
+  #stock-filter-drawer .pool-filter-drawer-footer { padding-block-end: max(var(--space-3), env(safe-area-inset-bottom)); }
+  @keyframes market-drawer-in { from { opacity: 0; transform: translateY(12px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .market-segments::before,
+  #overview-view #motion-toggle::before,
+  #overview-view #motion-toggle::after,
+  #stocks-view .market-accordion-icon::before,
+  #stocks-view .market-accordion-icon::after { transition: none; }
+  #stock-filter-drawer[open] { animation: none; }
+}

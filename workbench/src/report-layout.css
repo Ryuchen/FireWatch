@@ -1,52 +1,52 @@
 .research-space { container-type: inline-size; }
-.research-space-heading { gap: 12px; padding-block: 13px; }
-.research-space-heading h1 { font-size: clamp(23px, 3.7cqi, 30px); letter-spacing: -.025em; }
-.research-space .tracking-panel > summary { min-height: 43px; padding-block: 9px; }
-.report-import-status { color: var(--green); font-size: 13px; overflow-wrap: anywhere; }
-.report-import-status:not(:empty) { padding: 9px 20px; border-bottom: 1px solid var(--border); }
+.research-space-heading { gap: 12px; padding-block: 12px; }
+.research-space-heading h1 { font-size: clamp(var(--text-display), 3.7cqi, var(--text-display-lg)); letter-spacing: var(--tracking-display); }
+.research-space .tracking-panel > summary { min-height: 42px; padding-block: 8px; }
+.report-import-status { color: var(--green); font-size: var(--text-body-sm); overflow-wrap: anywhere; }
+.report-import-status:not(:empty) { padding: 8px 20px; border-bottom: 1px solid var(--border); }
 .report-import-status[data-error='true'] { color: var(--up); }
-.research-record-bar { padding-block: 9px; align-items: center; }
-.research-record-bar label { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; }
-.research-run-header { padding-block: 15px 10px; }
-.research-run-header h2 { margin-block: 5px; font-size: clamp(23px, 4.4cqi, 33px); font-weight: 700; line-height: 1.25; text-wrap: balance; }
-.research-run-header p { line-height: 1.6; overflow-wrap: anywhere; }
-.report-related { margin-top: 10px; }
+.research-record-bar { padding-block: 8px; align-items: center; }
+.research-record-bar label { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+.research-run-header { padding-block: 16px 12px; }
+.research-run-header h2 { margin-block: 6px; font-size: clamp(var(--text-display), 4.4cqi, var(--text-display-lg)); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); line-height: var(--leading-heading); text-wrap: balance; }
+.research-run-header p { line-height: var(--leading-body); overflow-wrap: anywhere; }
+.report-related { margin-top: 12px; }
 .report-related:not(:has(> :not([hidden]))) { display: none; }
-.report-related .button { min-height: 35px; padding-inline: 9px; font-size: 12px; }
+.report-related .button { min-height: 35px; padding-inline: 8px; font-size: var(--text-caption); }
 .report-related svg.lucide { width: 15px; height: 15px; }
-.report-tabs { display: flex; gap: 3px; padding-inline: 20px; border-block-end: 1px solid var(--border); }
+.report-tabs { display: flex; gap: 4px; padding-inline: 20px; border-block-end: 1px solid var(--border); }
 .report-tabs button {
-  min-height: 44px; padding: 8px 14px; background: transparent; border: 0;
-  border-block-end: 2px solid transparent; margin-block-end: -1px; color: var(--muted); font-size: 13px;
+  min-height: 44px; padding: 8px 16px; background: transparent; border: 0;
+  border-block-end: 2px solid transparent; margin-block-end: -1px; color: var(--muted); font-size: var(--text-body-sm);
 }
 .report-tabs button:hover { color: var(--ink); background: var(--hover); }
-.report-tabs button[aria-selected='true'] { color: var(--accent); border-block-end-color: var(--accent); font-weight: 650; }
+.report-tabs button[aria-selected='true'] { color: var(--accent); border-block-end-color: var(--accent); font-weight: var(--weight-semibold); }
 .report-tabs button:focus-visible, .report-panel:focus-visible, .research-candidates:focus-visible, .research-journal:focus-visible { outline-offset: -3px; }
-.report-panel { min-width: 0; padding: 19px 20px 23px; background: var(--inset); }
+.report-panel { min-width: 0; padding: 20px 20px 24px; background: var(--inset); }
 .report-reading-layout { display: grid; gap: 16px; align-items: start; min-width: 0; }
 .report-prose { max-inline-size: min(75ch, 49ic); min-width: 0; }
 .report-outline, .report-source { border: 1px solid var(--border); border-radius: 0; background: var(--panel); }
-.report-source { margin-block-start: 23px; }
-.report-outline summary, .report-source summary { cursor: pointer; min-height: 41px; align-content: center; color: var(--muted); font-size: 13px; padding-inline: 11px; }
+.report-source { margin: 24px; }
+.report-outline summary, .report-source summary { cursor: pointer; min-height: 42px; align-content: center; color: var(--muted); font-size: var(--text-body-sm); padding-inline: 12px; }
 .report-outline summary::marker, .report-source summary::marker { color: var(--accent); }
 .report-outline nav { max-height: min(46vh, 350px); overflow: auto; padding: 0 6px 8px; }
 .report-outline ol { margin: 0; padding: 0; list-style: none; }
 .report-outline li[data-depth='1'] { margin-inline-start: 8px; }
 .report-outline li[data-depth='2'] { margin-inline-start: 16px; }
-.report-outline a { display: block; padding: 6px; color: var(--muted); border-radius: 0; text-decoration: none; overflow-wrap: anywhere; font-size: 12px; line-height: 1.45; }
+.report-outline a { display: block; padding: 6px; color: var(--muted); border-radius: 0; text-decoration: none; overflow-wrap: anywhere; font-size: var(--text-caption); line-height: var(--leading-micro); }
 .report-outline a:hover, .report-outline a:focus-visible { color: var(--ink); background: var(--hover); }
 .report-source pre { margin: 0; border-top: 1px solid var(--border); border-radius: 0; }
-.research-article > .research-candidates, .research-article > .research-journal { padding-block: 19px; border-top: 0; }
-.research-journal-heading h3 { font-size: 17px; }
-.markdown-content { color: var(--ink); white-space: normal; line-height: 1.75; font-size: 15px; overflow-wrap: anywhere; min-inline-size: 0; }
-.report-prose { font-size: 16px; line-height: 1.85; }
+.research-article > .research-candidates, .research-article > .research-journal { padding-block: 20px; border-top: 0; }
+.research-journal-heading h3 { font-size: var(--text-heading-sm); }
+.markdown-content { color: var(--ink); white-space: normal; line-height: var(--leading-body); font-size: var(--text-body-strong); overflow-wrap: anywhere; min-inline-size: 0; }
+.report-prose { font-size: var(--text-lead); line-height: var(--leading-body); }
 .markdown-content > :first-child { margin-block-start: 0; }
 .markdown-content > :last-child { margin-block-end: 0; }
-.markdown-content :is(h1,h2,h3,h4,h5,h6) { margin-block: 1.45em .5em; line-height: 1.38; scroll-margin-block-start: 16px; }
+.markdown-content :is(h1,h2,h3,h4,h5,h6) { margin-block: 1.45em .5em; line-height: var(--leading-heading-sm); scroll-margin-block-start: 16px; }
 .markdown-content :is(h1,h2,h3) { font-size: 1.22em; font-weight: 700; }
-.report-prose h3 { padding-block-start: 14px; border-block-start: 1px solid var(--border); font-size: 1.33em; }
+.report-prose h3 { padding: 16px; border-block-start: 1px solid var(--border); font-size: 1.33em; }
 .report-prose > h3:first-child { padding-block-start: 0; border-block-start: 0; }
-.markdown-content :is(h4,h5,h6) { font-size: 1.05em; font-weight: 650; }
+.markdown-content :is(h4,h5,h6) { font-size: 1.05em; font-weight: var(--weight-semibold); }
 .markdown-content p, .markdown-content :is(ul,ol,blockquote) { margin-block: .65em; }
 .markdown-content :is(ul,ol) { padding-inline-start: 1.28em; }
 .markdown-content li + li { margin-block-start: .18em; }
@@ -57,12 +57,12 @@
 .markdown-content a:not([href]) { color: inherit; }
 .markdown-content blockquote { margin-inline: 0; padding: .22em .9em; border-inline-start: 2px solid var(--accent); background: var(--panel); color: var(--muted); }
 .markdown-content hr { border: 0; border-top: 1px solid var(--border); margin-block: 1.4em; }
-.markdown-content code, .report-source code { font-family: var(--typeface); font-size: .88em; }
+.markdown-content code, .report-source code { font-family: var(--code-typeface); font-size: .88em; }
 .markdown-content :not(pre) > code { padding: .13em .25em; border-radius: 0; background: var(--hover); }
-.markdown-content pre, .report-source pre { max-width: 100%; max-height: 370px; padding: 12px; overflow: auto; background: var(--canvas); font: 13px/1.65 var(--typeface); white-space: pre; }
+.markdown-content pre, .report-source pre { max-width: 100%; max-height: 370px; padding: 12px; overflow: auto; background: var(--canvas); font-family: var(--code-typeface); font-size: var(--text-body-sm); line-height: var(--leading-body); font-variant-numeric: lining-nums tabular-nums; white-space: pre; }
 .markdown-table { max-inline-size: 100%; max-block-size: min(53vh, 480px); overflow: auto; border: 1px solid var(--border); border-radius: 0; margin-block: 1em; }
-.markdown-table table { width: 100%; border-collapse: separate; border-spacing: 0; line-height: 1.5; font-size: .9em; }
-.markdown-table :is(th,td) { min-inline-size: 72px; padding: 8px 11px; text-align: start; border-block-end: 1px solid var(--border); }
+.markdown-table table { width: 100%; border-collapse: separate; border-spacing: 0; line-height: var(--leading-micro); font-size: .9em; }
+.markdown-table :is(th,td) { min-inline-size: 72px; padding: 8px 12px; text-align: start; border-block-end: 1px solid var(--border); }
 .markdown-table :is(th,td) + :is(th,td) { border-inline-start: 1px solid var(--border); }
 .markdown-table .md-align-center { text-align: center; }
 .markdown-table .md-align-right { text-align: end; font-variant-numeric: tabular-nums; }
@@ -71,13 +71,162 @@
 .turn-content.markdown-content { white-space: normal; }
 
 @container (min-width: 700px) {
-  .report-reading-layout:has(.report-outline:not([hidden])) { grid-template-columns: minmax(126px, 23%) minmax(0, 1fr); gap: clamp(16px, 3cqi, 26px); }
+  .report-reading-layout:has(.report-outline:not([hidden])) { grid-template-columns: minmax(126px, 23%) minmax(0, 1fr); gap: var(--space-5); }
   .report-outline { position: sticky; inset-block-start: 16px; }
 }
 @media (max-width: 680px) {
-  .report-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-inline: 10px; }
-  .report-tabs button { padding-inline: 3px; }
-  .report-panel { padding: 13px 12px 19px; }
+  .report-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding-inline: 12px; }
+  .report-tabs button { padding: 4px; }
+  .report-panel { padding: 12px 12px 20px; }
   .report-related .button { min-height: 44px; }
   .report-import-status:not(:empty) { padding-inline: 12px; }
+}
+
+.research-space .research-space-empty {
+  justify-items: start;
+  text-align: start;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.research-space .report-archive {
+  padding: var(--space-4) 0;
+  background: transparent;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+.research-space .report-panel { background: var(--panel); }
+.research-space .report-outline {
+  border: 0;
+  border-radius: 0;
+  border-block: 1px solid var(--border);
+}
+.research-space .report-prose :is(h1, h2, h3) { padding-inline: 0; }
+.research-space .report-prose blockquote { border-inline-start-width: 1px; }
+.research-space .tracking-panel > summary { gap: var(--space-3); border-radius: 0; }
+.research-space .tracking-panel > summary #tracking-count { margin-inline-start: auto; }
+
+/* Lucian UX/UI Prompt #416/#047 · MIT © 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+#report-tabs.research-segments, #skill-library-view .research-segments, #research-dock .research-segments {
+  display: inline-flex; position: relative; align-items: stretch; flex-wrap: nowrap; gap: 1px;
+  max-width: 100%; padding: 3px; border: 1px solid var(--border);
+  border-radius: var(--card-radius); background: var(--inset);
+}
+.research-segments .research-segment-thumb {
+  position: absolute; pointer-events: none; inset: 3px var(--thumb-end, 3px) 3px var(--thumb-start, 3px);
+  border: 1px solid var(--border); border-radius: var(--control-radius);
+  background: var(--panel); box-shadow: var(--shadow);
+  transition: left var(--thumb-start-speed, .26s) cubic-bezier(.3,1.25,.45,1),
+    right var(--thumb-end-speed, .26s) cubic-bezier(.3,1.25,.45,1);
+}
+#report-tabs.research-segments > button,
+#skill-library-view .research-segments > button,
+#research-dock .research-segments > button {
+  position: relative; z-index: 1; background: transparent; box-shadow: none; border: 0;
+  border-radius: var(--control-radius); min-height: 34px; min-width: 0;
+  margin: 0; padding: 4px 12px; color: var(--muted); font-size: var(--text-body-sm); white-space: nowrap;
+}
+#research-dock .research-segments > button { padding-inline: 8px; }
+#report-tabs.research-segments > button[aria-selected="true"],
+#skill-library-view .research-segments > button[aria-pressed="true"],
+#research-dock .research-segments > button[aria-pressed="true"] { color: var(--accent-text); background: transparent; }
+#report-tabs.research-segments > button:hover,
+#skill-library-view .research-segments > button:hover,
+#research-dock .research-segments > button:hover { color: var(--ink); }
+@media (pointer: coarse), (max-width: 680px) {
+  #report-tabs.research-segments > button,
+  #skill-library-view .research-segments > button,
+  #research-dock .research-segments > button { min-height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) { .research-segments .research-segment-thumb { transition: none; } }
+
+#research-view .research-article > #report-tabs { margin: 0 var(--section-space) var(--space-3); }
+#research-view #report-panel {
+  background: var(--panel); border-block-start: 1px solid var(--border);
+  padding-block: var(--space-7);
+}
+#research-view .report-reading-layout { justify-content: start; }
+#research-view .report-prose { font-size: var(--text-lead); line-height: 1.75; }
+#research-view .report-prose h3 { border: 0; padding: 0; margin-top: 1.55em; }
+#research-view .report-prose > h3:first-child { margin-top: 0; }
+#research-view .research-run-header h2 { font-size: clamp(24px, 3.8cqi, 35px); }
+#research-view :is(.research-journal, .research-article > .research-candidates) { border-block-start: 1px solid var(--border); }
+#research-view #research-note { border-radius: var(--control-radius); background: var(--inset); }
+#research-view .research-checks li { border-block-end: 1px solid var(--border); }
+#research-view .research-checks li:last-child { border: 0; }
+/* Lucian UX/UI Prompt #288 · MIT © 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+#research-view .archive-filter-disclosure { border-block: 1px solid var(--border); }
+#research-view .archive-filter-disclosure > summary {
+  display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center;
+  gap: var(--space-2); padding: 8px var(--section-space); min-height: 44px; cursor: pointer;
+  font-size: var(--text-body-sm); font-weight: var(--weight-semibold);
+}
+#research-view .archive-filter-disclosure > summary::-webkit-details-marker { display: none; }
+#research-view .archive-filter-disclosure > summary:hover { background: var(--inset); }
+#research-view .archive-filter-disclosure > summary > small {
+  justify-self: end; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted);
+}
+#research-view .archive-filter-disclosure > summary svg { color: var(--accent-text); }
+#research-view .archive-filter-disclosure[open] > summary svg:last-child { transform: rotate(180deg); }
+#research-view .archive-filter-disclosure .archive-filters { border: 0; padding-block-start: 0; }
+#research-view .tracking-panel > summary { background: transparent; border-radius: 0; }
+#research-view .tracking-panel > summary:hover { background: var(--inset); }
+#research-view .tracking-panel[open] > summary { color: var(--accent-text); }
+#research-view .tracking-content { padding-block-start: var(--space-3); }
+#research-view .tracking-task { border-radius: var(--control-radius); }
+#skill-library-view .library-toolbar { align-items: center; }
+#skill-library-view .library-skill {
+  grid-template-columns: minmax(0, 1fr); gap: var(--space-2); border-radius: 0;
+}
+#skill-library-view .library-skill > * { grid-column: 1; grid-row: auto; }
+#skill-library-view .library-skill-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+#skill-library-view .library-actions { justify-content: flex-start; }
+#skill-library-view .library-skill:hover { background: var(--inset); box-shadow: none; }
+@container desk (min-width: 741px) {
+  #skill-library-view .library-skill { grid-template-columns: minmax(12rem, .9fr) minmax(0, 1.55fr) auto; column-gap: var(--space-5); }
+  #skill-library-view .library-skill > .library-skill-head { grid-row: 1 / span 2; }
+  #skill-library-view .library-skill > :is(.library-description, .library-metadata, .library-compatibility, .library-preview) { grid-column: 2; }
+  #skill-library-view .library-skill > .library-preview:open { grid-column: 2 / -1; }
+  #skill-library-view .library-skill > .library-actions { grid-column: 3; grid-row: 1 / span 2; justify-content: flex-end; }
+}
+#skill-library-view .library-description { max-width: 62ch; }
+#skill-library-view .library-actions .button { min-height: 34px; }
+#skill-library-view .library-skill .card-chip { border-radius: var(--control-radius); }
+#skill-library-view .library-skill-name code { color: var(--accent-text); }
+#skill-library-view .skill-instructions { line-height: 1.65; }
+
+/* Lucian UX/UI Prompt #101/#475 · MIT © 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+#mind-view .mind-floating-tools, #mind-view .mind-camera-tools {
+  background: color-mix(in srgb, var(--panel) 90%, transparent);
+  backdrop-filter: blur(12px);
+  border-radius: var(--card-radius); box-shadow: var(--shadow);
+}
+#mind-view #mind-options-panel:not(:popover-open) { display: none; }
+#mind-view #mind-options-panel:popover-open {
+  display: grid; position: fixed; inset: var(--mind-menu-top, 80px) auto var(--mind-menu-bottom, auto) var(--mind-menu-x, 12px);
+  margin: 0; gap: 3px; width: min(244px, calc(100vw - 24px)); max-height: var(--mind-menu-height, 60vh);
+  overflow: auto; padding: 6px; border: 1px solid var(--border); border-radius: var(--card-radius);
+  background: color-mix(in srgb, var(--panel) 94%, transparent); color: var(--ink);
+  box-shadow: var(--shadow-floating); backdrop-filter: blur(12px);
+  transform-origin: top right; animation: mind-pop-in .22s cubic-bezier(.25,.85,.35,1) both;
+}
+#mind-view #mind-options-panel .button { justify-content: start; background: transparent; border: 0; }
+#mind-view #mind-options-panel .button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-dim); }
+#mind-view #mind-options-panel .button:hover { background: var(--hover); }
+#mind-view #mind-options-panel p { margin: 6px 8px; display: block; }
+@keyframes mind-pop-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { #mind-view #mind-options-panel:popover-open { animation: none; } }
+#mind-view .mind-reader { border-radius: var(--card-radius); background: var(--panel); }
+#mind-view .mind-reader .mind-actions { align-items: stretch; gap: 4px; }
+#mind-view .mind-reader h3 { font-weight: var(--weight-semibold); color: var(--muted); }
+@media (min-width: 1180px) {
+  .shell:not(.mind-hide-reader) #mind-view .mind-workspace:has(.mind-reader:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 22vw, 315px);
+  }
+  .shell:not(.mind-hide-reader) #mind-view .mind-workspace > .mind-reader:not([hidden]) {
+    position: static; width: auto; max-height: 100%; height: auto; border-radius: 0;
+    border: 0; border-inline-start: 1px solid var(--border);
+    box-shadow: none; background: var(--panel);
+  }
 }

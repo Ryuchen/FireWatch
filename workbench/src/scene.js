@@ -91,7 +91,7 @@ export function mountWatchSignal(canvas, onFailure) {
     const scale = Math.min(devicePixelRatio || 1, 2);
     renderer.setPixelRatio(scale);
     renderer.setSize(size, size, false);
-    points.material.uniforms.scale.value = scale;
+    points.material.uniforms.scale.value = scale * Math.min(1, size / 96);
     draw();
   }
   function contextLost() { lost = true; onFailure(true); motion(); }

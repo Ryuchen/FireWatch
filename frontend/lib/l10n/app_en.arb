@@ -14,7 +14,7 @@
   "unknownTime": "Unknown time",
   "cached": "Cached or delayed",
   "researchTitle": "Research stocks in plain language",
-  "researchDescription": "Quotes and research evidence are shown separately. No broker connection or trading.",
+  "researchDescription": "Review the quote and research scope before sending a question.",
   "askTrend": "Analyze the selected stock's 15/30/60-minute trend",
   "askCompare": "Compare price and volume breakouts across my watchlist",
   "askFlows": "Analyze consecutive limit-ups and order flow risk",
@@ -95,14 +95,6 @@
       }
     }
   },
-  "sampleCount": "{count} in sample",
-  "@sampleCount": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "marketDate": "Trading date {date}",
   "@marketDate": {
     "placeholders": {
@@ -116,6 +108,125 @@
     "placeholders": {
       "ratio": {
         "type": "String"
+      }
+    }
+  },
+  "moneyTab": "Paper trading",
+  "chainTitle": "Paper trading",
+  "chainAnonymousHint": "Simulated balances and fills belong to the current local account.",
+  "chainBoundHint": "{user} is signed in. Simulated balances and fills are saved to this account.",
+  "@chainBoundHint": {
+    "placeholders": {
+      "user": {
+        "type": "String"
+      }
+    }
+  },
+  "stepWallet": "Wallet",
+  "stepTrade": "Simulated orders",
+  "signInAction": "Sign in",
+  "registerAction": "Create account",
+  "signOutAction": "Sign out",
+  "usernameLabel": "Username",
+  "passwordLabel": "Password",
+  "brokerLabel": "Broker",
+  "accountNameLabel": "Account name",
+  "authHint": "Password must be 8 to 128 characters.",
+  "amountLabel": "Amount",
+  "amountInvalid": "Enter a number with at most two decimals.",
+  "quantityLabel": "Quantity",
+  "quantityInvalid": "Enter between 1 and 10,000,000 shares.",
+  "priceLabel": "Price",
+  "buySide": "Buy",
+  "sellSide": "Sell",
+  "orderTitle": "Simulated order",
+  "placeOrder": "Record simulated fill",
+  "availableLabel": "Available",
+  "feeLocal": "No commission",
+  "feeRateLabel": "Commission",
+  "shortBuy": "Not enough cash; transfer from the wallet first.",
+  "shortSell": "You hold fewer shares than this order asks for.",
+  "walletTopup": "Top up wallet",
+  "walletWithdraw": "Withdraw from wallet",
+  "moveToAccount": "Wallet to brokerage",
+  "moveToWallet": "Brokerage to wallet",
+  "walletEmpty": "Wallet has no balance yet.",
+  "accountCashTitle": "Brokerage cash",
+  "positionsTitle": "Holdings",
+  "noPositions": "No positions yet.",
+  "fillsTitle": "Fills",
+  "noFills": "No simulated fills yet.",
+  "averageCost": "Avg cost",
+  "realizedLabel": "Realized",
+  "feeLabel": "Fee",
+  "refreshChain": "Refresh",
+  "chainUnavailable": "The money chain endpoint is not reachable.",
+  "confirm": "Confirm",
+  "citeReport": "Cite a report",
+  "rankingMethod": "How the ranking works",
+  "openWebWorkbench": "Configure research model",
+  "openWebFailed": "Could not open the workbench.",
+  "currencyLabel": "Currency",
+  "manualOrderPrice": "No quote snapshot. Enter the simulation price.",
+  "quoteReference": "Quote snapshot",
+  "orderEstimate": "Estimated fill",
+  "orderNotional": "Value",
+  "walletActivity": "Recent wallet activity",
+  "researchScope": "Research scope: {count} symbols",
+  "availableShares": "Available to sell: {count}",
+  "@researchScope": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@availableShares": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sortLabel": "Sort",
+  "sortAscending": "Ascending",
+  "sortDescending": "Descending",
+  "sortOriginal": "Original order",
+  "stockNameColumn": "Stock name",
+  "tickerColumn": "Ticker",
+  "volumeColumn": "Rel. volume",
+  "rankColumn": "Rank",
+  "balanceColumn": "Balance",
+  "contributedColumn": "Net funding",
+  "cashChangeColumn": "Change in cash",
+  "transferTypeColumn": "Transfer",
+  "localTimeColumn": "Local time",
+  "orderSideColumn": "Side",
+  "sortReapply": "Sort latest quotes",
+  "sortLedger": "Sort {table}",
+  "recentFillCount": "Recent fills ({count})",
+  "@sortLedger": {
+    "placeholders": {
+      "table": {
+        "type": "String"
+      }
+    }
+  },
+  "@recentFillCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "stopResearch": "Stop response",
+  "researchStopped": "Response stopped.",
+  "researchDrawerLabel": "Research assistant",
+  "draftReports": "Reports: {count}",
+  "@draftReports": {
+    "placeholders": {
+      "count": {
+        "type": "int"
       }
     }
   }

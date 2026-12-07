@@ -1,4 +1,5 @@
 import {number, percent, price, quantity} from './market-state.js';
+import {compareSortValues} from './table-sort.js';
 
 const plainPercent = v => Number.isFinite(v) ? number(v) + '%' : '—';
 export const metrics = {
@@ -64,11 +65,14 @@ export function selectPoolRows(rows, filters, directory = false) {
       return Number.isFinite(current) && (side === 'min' ? current >= value : current <= value);
     });
   });
-  const metric = filters.metric;
-  if (metric) selected.sort((a, b) => {
-    const x = metricValue(metric, a.quote, a.stock), y = metricValue(metric, b.quote, b.stock);
-    if (!Number.isFinite(x) || !Number.isFinite(y)) return Number.isFinite(y) - Number.isFinite(x);
-    return filters.ascending ? x - y : y - x;
-  });
-  return selected;
+  const field = filters.metric;
+  if (!field) return selected;
+  const type = field === 'name' || field === 'code' ? 'text' : field === 'quote_time' ? 'date' : 'number';
+  const value = (row) => {
+    if (field === 'name') return row.name;
+    if (field === 'code') return row.ticker;
+    if (field === 'quote_time') return row.quote?.as_of;
+    return metricValue(field, row.quote, row.stock);
+  };
+  return selected.sort((a, b) => compareSortValues(value(a), value(b), type, filters.ascending ? 'asc' : 'desc'));
 }

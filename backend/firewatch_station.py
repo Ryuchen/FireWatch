@@ -11,6 +11,7 @@ from statistics import median, mean
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 
+from firewatch_accounts import research_preferences
 from firewatch_models import model_client, stream_model
 from firewatch_paper import cents
 from firewatch_sources import CN, MARKETS, MARKET_TIMEZONES, market_for, market_currency, normalize, now
@@ -116,7 +117,7 @@ def value_portfolio(paper, metrics, references, last_fills):
         wallets.append({**wallet, "date": reference["date"], "positions": len(group), "priced": len(marked),
                         "daily_priced": len(daily), "value": value, "equity": equity,
                         "unrealized": sum(row["unrealized"] for row in marked) if complete else None,
-                        "total_return": equity - wallet["initial"] if equity is not None else None,
+                        "total_return": equity - wallet.get("net_contributions", wallet["initial"]) if equity is not None else None,
                         "daily_move": sum(row["daily_move"] for row in daily) if daily else None})
         for row in detail:
             row["weight_pct"] = round(100 * row["value"] / value, 2) if value else None
@@ -175,7 +176,7 @@ def compile_report(kind, boards, watch, paper, metrics, references, last_fills, 
 
 
 async def model_readout(config, kind, watch, boards, report, agent_prompt=""):
-    if config.provider == "rules" or not config.model:
+    if not config.model:
         return {"status": "unconfigured"}
     # Only explicitly selected public watch/board market data crosses the model boundary.
     rows = []
@@ -243,7 +244,8 @@ async def build_brief(state, client, account, scope, at, *, day=None, origin="ma
         watch = [symbol for symbol in watch if market_for(symbol) == market]
         boards = boards if market == "CN" else []
         paper = {**paper, "wallets": [row for row in paper["wallets"] if row["currency"] == MARKETS[market][1]],
-                 **{key: [row for row in paper[key] if market_for(row["symbol"]) == market] for key in ("positions", "fills")}}
+                 "positions": [row for row in paper["positions"] if market_for(row["symbol"]) == market],
+                 "fills": store.history(client, account, currency=MARKETS[market][1])["fills"]}
     positions = [row["symbol"] for row in paper["positions"]]
     universe = list(dict.fromkeys([*positions[:MAX_HOLDINGS_FETCH], *watch, *(symbol for board in boards for symbol in BASKETS[board])]))
     async def read(symbol):
@@ -288,7 +290,7 @@ async def build_brief(state, client, account, scope, at, *, day=None, origin="ma
             check["fill_id"] = (last_fills.get(check["symbol"]) or {}).get("id")
     report["model"] = {"status": "off"}
     if model:
-        config, (agent, instructions) = inference or (state.model_settings.current(), state.agent_settings.snapshot())
+        config, (agent, instructions) = inference
         report["model"] = await model_readout(config, kind, watch, boards, report, instructions)
         if report["model"]["status"] == "done":
             report["model"]["agent"] = agent
@@ -305,6 +307,9 @@ async def run_due_station(state, at):
     client, account, day, kind = keys
     result = None
     try:
+        if client.startswith("user:"):
+            owned_watch = state.identity.watchlist(account)
+            config = {**config, "watch": [row["symbol"] for row in owned_watch]}
         scope = read_scope({**config, "kind": kind, "model": False})
         result = await asyncio.wait_for(build_brief(state, client, account, scope, at,
                                                    day=day, origin="scheduled", market="CN"), timeout=70)
@@ -329,8 +334,8 @@ async def run_station(state):
 
 @router.post("/briefs")
 async def generate_brief(request: Request, account: str):
-    client = local_client(request, account, "观测台")
     body = await body_for(request, "观测台报告设置")
+    client = local_client(request, account, "观测台")
     try:
         scope = read_scope(body)
     except ValueError as error:
@@ -338,8 +343,9 @@ async def generate_brief(request: Request, account: str):
     state = request.app.state
     inference = None
     if scope[-1]:
-        config = state.model_settings.current()
-        snapshot = state.agent_settings.snapshot()
+        preferences = research_preferences(request)
+        config = preferences.model_settings.current()
+        snapshot = preferences.agent_settings.snapshot()
         if body.get("expected_runtime") is not None and body["expected_runtime"] != config.route(snapshot[0]):
             raise HTTPException(409, "Agent 或模型连接已更新。请核对当前连接后重试。")
         inference = (config, snapshot)
@@ -384,8 +390,8 @@ async def read_schedule(request: Request, account: str):
 
 @router.put("/schedule")
 async def update_schedule(request: Request, account: str):
-    client = local_client(request, account, "观测台")
     body = await body_for(request, "观测台定时设置")
+    client = local_client(request, account, "观测台")
     try:
         _, boards, watch, daily, _ = read_scope({**body, "kind": "pre", "model": False})
         times = read_times(body)
@@ -401,8 +407,8 @@ async def update_schedule(request: Request, account: str):
 
 @router.put("/schedule/scope")
 async def update_scheduled_scope(request: Request, account: str):
-    client = local_client(request, account, "观测台")
     body = await body_for(request, "观测台定时范围")
+    client = local_client(request, account, "观测台")
     try:
         _, _, watch, daily, _ = read_scope({**body, "kind": "pre", "boards": [], "model": False})
     except ValueError as error:

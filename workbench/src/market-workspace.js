@@ -1,8 +1,10 @@
-import {selectedMarket, inMarket, marketRows, marketCurrency, runSymbols} from './market-scope.js';
+import {makeSortable, setSortValues} from './table-sort.js';
+import {mountMarketSegments} from './market-segments.js';
+import {selectedMarket, inMarket, marketRows, marketCurrency, marketName, runSymbols} from './market-scope.js';
 import {displayTicker, marketFor, markets, sectorNames} from './state.js';
 import {createMarketChart} from './market-chart.js';
 import {indices, indexNames, marketBreadth, marketStamp, number, percent, price, quantity, relatedStockReports, sign} from './market-state.js';
-import {markedPortfolio} from './paper-state.js';
+import {accountPnl} from './paper-state.js';
 import {researchRuns, runTime} from './research-state.js';
 import {createCompanyTabs} from './company-tabs.js';
 
@@ -22,6 +24,7 @@ async function fetchMarket(path, params, signal) {
 function setSigned(node, value, format = percent) {
   node.textContent = format(value);
   node.dataset.sign = sign(value);
+  node.classList.toggle('market-placeholder', !Number.isFinite(value));
 }
 
 const signedMoney = (cents) => cents == null ? '—' : `${cents > 0 ? '+' : ''}${number(cents / 100)}`;
@@ -41,7 +44,7 @@ function table(el, name, headings) {
   head.append(heading);
   table.append(el('caption', 'sr-only', name), head, body);
   scroll.append(table);
-  return {scroll, body};
+  return {scroll, body, table};
 }
 
 function reportsList(el, button, runs, openReport) {
@@ -60,11 +63,41 @@ function reportsList(el, button, runs, openReport) {
   return list;
 }
 
+function overviewReportsList(el, runs, openReport) {
+  const list = el('ul', 'overview-report-list');
+  for (const {turn, question} of runs) {
+    const row = el('li');
+    const control = el('button', 'overview-report');
+    control.type = 'button';
+    control.addEventListener('click', () => openReport(turn.id));
+    const heading = el('span', 'overview-report-heading');
+    const source = turn.reportFile ? 'Markdown' : turn.skill?.name ?? '对话研究';
+    heading.append(el('strong', '', question), el('small', '', source));
+    const time = runTime(turn.completedAt);
+    const stamp = time ? el('time', 'market-number', time) : el('span', '', '完成时间未记录');
+    if (time) {
+      stamp.dateTime = new Date(turn.completedAt).toISOString();
+      stamp.title = time + ' 上海时间';
+    }
+    const end = el('span', 'overview-report-end');
+    end.append(stamp);
+    control.append(heading, end);
+    row.append(control);
+    list.append(row);
+  }
+  return list;
+}
+
 export function createMarketOverview({workspace, account, quotes, watchQuotes, catalog, preferredName, el, button, openStock,
   openReport, openPool}) {
-  const watchNodes = new Map(), indexNodes = new Map(), sectorNodes = new Map(), positionNodes = new Map();
-  let portfolio, portfolioOwner, watchKey, portfolioNodes = new Map();
+  const watchNodes = new Map(), indexNodes = new Map(), sectorNodes = new Map();
+  let reportKey;
+  let portfolio, portfolioOwner, portfolioStatus = 'loading', watchKey, portfolioNodes = [];
   const indexTrack = $('overview-indices');
+  const indexSource = $('index-quote-source');
+  const breadthRings = $('watch-breadth-rings');
+  const breadthCounts = $('watch-counts');
+  const breadthDate = $('watch-breadth-date');
   let indexMarket = selectedMarket;
   function renderIndices() {
     indexNodes.clear();
@@ -72,23 +105,23 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
     for (const [symbol, name] of indices.filter(([ticker]) => marketFor(ticker) === indexMarket)) {
       const item = el('li');
       const card = button('', 'market-index', null, () => openStock(symbol), '查看 ' + name);
-      const heading = el('span', 'market-index-head');
-      heading.append(el('span', 'market-index-name', name), el('span', 'card-chip', displayTicker(symbol)));
+      const heading = el('span', 'market-index-name', name);
+      const ticker = el('span', 'card-meta', displayTicker(symbol));
       const value = el('strong', 'market-number', '—');
       const change = el('span', 'market-number stock-change-badge', '—');
-      const details = el('span', 'index-details');
-      const fields = {};
-      for (const [key, label] of [['previous_close', '昨收'], ['open', '今开'], ['low', '最低'], ['high', '最高']]) {
-        const row = el('span');
-        fields[key] = el('b', 'market-number', '—');
-        row.append(el('small', '', label), fields[key]);
-        details.append(row);
-      }
+      const range = el('span', 'index-range');
+      const low = el('span'), track = el('span', 'index-range-track'), high = el('span');
+      track.setAttribute('aria-hidden', 'true');
+      range.append(low, track, high);
       const stamp = el('time', 'card-meta');
-      card.append(heading, value, change, details, stamp);
+      const meta = el('span', 'index-quote-meta');
+      meta.append(ticker, stamp);
+      card.append(heading, value, change, range, meta);
+      for (const [part, node] of Object.entries({value, change, range, stamp})) node.id = symbol + '-' + part;
+      card.setAttribute('aria-describedby', [value, change, range, stamp, indexSource].map(node => node.id).join(' '));
       item.append(card);
       indexTrack.append(item);
-      indexNodes.set(symbol, {value, change, fields, stamp});
+      indexNodes.set(symbol, {value, change, range, track, low, high, stamp});
     }
     indexTrack.scrollTo({left: 0, behavior: 'instant'});
   }
@@ -96,6 +129,10 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
   const previousIndex = $('indices-prev'), nextIndex = $('indices-next');
   function syncIndexControls() {
     const {scrollLeft, scrollWidth, clientWidth} = indexTrack;
+    const fits = scrollWidth - clientWidth < 2;
+    const arrows = previousIndex.parentElement;
+    // Keep a focused arrow mounted until the user moves focus away.
+    arrows.hidden = fits && !arrows.contains(document.activeElement);
     previousIndex.setAttribute('aria-disabled', String(scrollLeft <= 1));
     nextIndex.setAttribute('aria-disabled', String(scrollLeft + clientWidth >= scrollWidth - 1));
   }
@@ -103,16 +140,22 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
     control.addEventListener('click', () => {
       if (control.getAttribute('aria-disabled') === 'true') return;
       const [first, second] = indexTrack.children;
+      if (!second) return;
       const step = second.getBoundingClientRect().left - first.getBoundingClientRect().left;
       indexTrack.scrollBy({left: direction * step});
     });
   }
   indexTrack.addEventListener('scroll', syncIndexControls, {passive: true});
+  previousIndex.parentElement.addEventListener('focusout', () => queueMicrotask(syncIndexControls));
   new ResizeObserver(syncIndexControls).observe(indexTrack);
   syncIndexControls();
   for (const [sector, name] of Object.entries(sectorNames)) {
     const card = button('', 'overview-sector', null, () => openPool(sector), '查看 ' + name + ' 样本');
-    const average = el('strong', 'market-number', '—'), coverage = el('small'), distribution = el('small', 'sector-distribution');
+    const average = el('strong', 'market-number sector-average', '—');
+    const series = el('span', 'sector-series');
+    const distribution = el('small', 'sector-distribution');
+    const meta = el('small', 'sector-coverage');
+    const date = el('time'), coverage = el('span');
     const bar = el('span', 'sector-breadth');
     bar.setAttribute('aria-hidden', 'true');
     const segments = ['up', 'flat', 'down'].map((direction) => {
@@ -121,10 +164,52 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
       bar.append(segment);
       return segment;
     });
-    card.append(el('span', 'overview-sector-name', name), average, bar, distribution, coverage);
+    meta.append(date, coverage);
+    series.append(bar, distribution, meta);
+    card.append(el('span', 'overview-sector-name', name), series, average);
+    distribution.id = 'overview-sector-dist-' + sector;
+    meta.id = 'overview-sector-meta-' + sector;
+    average.id = 'overview-sector-average-' + sector;
+    card.setAttribute('aria-describedby', [distribution.id, meta.id, average.id].join(' '));
     $('overview-sectors').append(card);
-    sectorNodes.set(sector, {average, bar, segments, distribution, coverage});
+    sectorNodes.set(sector, {average, bar, segments, distribution, date, coverage});
   }
+
+  const watchColumns = [
+    {key: 'name', type: 'text', label: '证券'}, {key: 'symbol', type: 'text', label: '代码'},
+    {key: 'price', type: 'number', label: '最新价', quoteBacked: true},
+    {key: 'change', type: 'number', label: '涨跌幅', quoteBacked: true},
+    {key: 'amount', type: 'number', label: '成交额', quoteBacked: true},
+    {key: 'time', type: 'date', label: '行情时间', quoteBacked: true},
+  ];
+  const watchSort = {};
+  let sortWatch, portfolioLayout, newWatchRows;
+  const sortKey = $('watch-sort-key'), direction = $('watch-sort-direction'), sortAgain = $('watch-sort-reapply');
+  sortKey.append(new Option('默认顺序', ''), ...watchColumns.map(col => new Option(col.label, col.key)));
+  function syncWatchControls() {
+    sortKey.value = watchSort.key || '';
+    direction.hidden = !watchSort.key;
+    sortAgain.hidden = !watchNodes.size || !watchColumns.some(col => col.key === watchSort.key && col.quoteBacked);
+    const ascending = watchSort.direction === 'asc';
+    direction.firstElementChild.textContent = ascending ? '↑' : '↓';
+    direction.lastElementChild.textContent = ascending ? '升序' : '降序';
+    direction.title = ascending ? '切换为降序' : '切换为升序';
+    direction.setAttribute('aria-label', direction.title);
+  }
+  sortKey.onchange = () => {
+    const column = watchColumns.find(col => col.key === sortKey.value);
+    watchSort.key = column?.key || '';
+    watchSort.direction = column ? (column.type === 'text' ? 'asc' : 'desc') : '';
+    sortWatch?.();
+    syncWatchControls();
+  };
+  direction.onclick = () => {
+    watchSort.direction = watchSort.direction === 'asc' ? 'desc' : 'asc';
+    sortWatch?.();
+    syncWatchControls();
+  };
+
+  sortAgain.onclick = () => sortWatch?.();
 
   function renderWatch() {
     const stocks = marketRows(account().stocks);
@@ -132,110 +217,205 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
     if (next === watchKey) return;
     watchKey = next;
     watchNodes.clear();
-    const cards = el('ul', 'overview-stock-cards');
-    for (const stock of stocks) {
-      const row = el('li');
-      const card = button('', 'overview-stock-card', null, () => openStock(stock.symbol));
-      const ticker = el('span', 'overview-stock-identity');
-      const title = el('strong', '', preferredName(stock.symbol));
-      ticker.append(title, el('small', '', displayTicker(stock.symbol)));
-      const numbers = el('span', 'overview-stock-numbers');
-      const priceText = el('strong', 'market-number'), currency = el('span', 'card-meta');
-      const quote = el('span', 'stock-card-price');
-      quote.append(priceText, currency);
-      const change = el('span', 'market-number stock-change-badge', '—');
-      const footer = el('span', 'overview-stock-meta');
-      const turnover = el('span', 'market-number'), stamp = el('time');
-      footer.append(turnover, stamp);
-      numbers.append(quote, change);
-      card.append(ticker, numbers, footer);
-      row.append(card);
-      cards.append(row);
-      watchNodes.set(stock.symbol, {title, priceText, currency, change, turnover, stamp});
-    }
-    $('overview-watch').replaceChildren(stocks.length ? cards : el('p', 'market-empty', '当前市场暂无自选股。'));
-  }
-
-  function renderPositions() {
-    portfolioNodes = new Map();
-    positionNodes.clear();
-    if (!portfolio?.wallets.some(wallet => wallet.currency === marketCurrency())) {
-      $('overview-paper').replaceChildren(el('p', 'market-empty', '当前市场尚未设置模拟资金。'));
+    sortWatch = undefined;
+    $('watch-sort-tools').hidden = !stocks.length;
+    const target = $('overview-watch-data');
+    if (!stocks.length) {
+      target.replaceChildren(el('p', 'market-empty', '当前市场暂无自选股。'));
+      syncWatchControls();
       return;
     }
-    const summary = el('dl', 'overview-wallets');
-    for (const wallet of portfolio.wallets.filter(item => item.currency === marketCurrency())) {
-      const item = el('div');
-      const value = el('dd', 'market-number'), coverage = el('small'), performance = el('small', 'overview-wallet-performance');
-      item.append(el('dt', '', wallet.currency + ' 权益'), value, performance, coverage);
-      summary.append(item);
-      portfolioNodes.set(wallet.currency, {wallet, value, coverage, performance});
+    const grid = table(el, '我的自选行情', watchColumns.map(col => col.label));
+    grid.table.className = 'watch-quotes';
+    grid.table.setAttribute('role', 'table');
+    for (const stock of stocks) {
+      const row = el('tr');
+      const name = el('th'); name.scope = 'row';
+      const title = button(preferredName(stock.symbol), 'watch-stock-link', null, () => openStock(stock.symbol));
+      name.append(title);
+      const code = el('td', 'watch-code', displayTicker(stock.symbol));
+      const priceText = el('strong', 'market-number'), currency = el('small', 'card-meta');
+      const quote = el('td', 'watch-price');
+      quote.append(priceText, currency);
+      const change = el('span', 'market-number stock-change-badge'), move = el('td', 'watch-change');
+      move.append(change);
+      const amount = el('td', 'watch-amount'), turnover = el('span', 'market-number');
+      amount.append(el('span', 'watch-amount-label', '成交额 '), turnover);
+      const stamp = el('time'), time = el('td', 'watch-time');
+      time.append(stamp);
+      row.append(name, code, quote, move, amount, time);
+      row.addEventListener('click', event => {
+        if (!event.target.closest('button') && !window.getSelection()?.toString()) openStock(stock.symbol);
+      });
+      grid.body.append(row);
+      watchNodes.set(stock.symbol, {row, title, priceText, currency, change, turnover, stamp});
     }
-    const grid = table(el, '模拟持仓摘要', ['证券', '股数', '市值', '浮动盈亏']);
-    for (const item of marketRows(portfolio.positions).slice(0, 6)) {
-      const row = el('tr'), ticker = el('th');
-      ticker.scope = 'row';
-      ticker.append(button(preferredName(item.symbol), 'market-text-link', null, () => openStock(item.symbol)), el('small', '', item.currency));
-      const value = el('td', 'market-number'), gain = el('td', 'market-number');
-      row.append(ticker, el('td', 'market-number', quantity(item.quantity)), value, gain); grid.body.append(row);
-      positionNodes.set(item.symbol, {value, gain});
+    sortWatch = makeSortable(grid.table, watchColumns, watchSort);
+    newWatchRows = true;
+    grid.table.tHead.addEventListener('click', syncWatchControls);
+    syncWatchControls();
+    target.replaceChildren(grid.table);
+  }
+
+  function renderPortfolio() {
+    const rows = marketRows(portfolio?.positions ?? []);
+    const wallets = (portfolio?.wallets ?? []).filter(item => item.currency === marketCurrency());
+    const hasSnapshot = rows.length > 0 || wallets.length > 0;
+    const label = `模拟盘 · ${marketName()}`;
+    $('overview-paper-status').textContent = portfolioStatus === 'loading'
+      ? label + (hasSnapshot ? ' · 正在更新' : ' · 正在读取持仓')
+      : portfolioStatus === 'error'
+        ? label + (hasSnapshot ? ' · 更新失败，显示上次数据' : ' · 暂时无法读取持仓')
+        : `${label} · ${!wallets.length ? '尚未设置该币种的模拟资金' : rows.length ? rows.length + ' 只' : '暂无持仓'}`;
+    const layout = JSON.stringify([account().id, selectedMarket, wallets]);
+    if (portfolioLayout === layout) return;
+    portfolioLayout = layout;
+    portfolioNodes = [];
+    const content = $('overview-paper');
+    content.replaceChildren();
+    for (const wallet of wallets.length ? wallets : [null]) {
+      const ledger = el('div', 'overview-ledger');
+      const heading = el('div', 'overview-ledger-heading');
+      const equity = el('strong', 'market-number', '—');
+      const equityLabel = el('span', '', '合计权益 ');
+      equityLabel.append(equity);
+      heading.append(el('strong', '', wallet?.currency ?? marketCurrency()), equityLabel);
+      const metrics = el('dl', 'overview-ledger-metrics');
+      const fields = Object.fromEntries([
+        ['unrealized', '浮动盈亏'], ['total', '总盈亏'], ['today', '今日盈亏'],
+      ].map(([key, title]) => {
+        const metric = el('div'), node = el('dd', 'market-number', '—');
+        node.dataset.pnl = key;
+        metric.append(el('dt', '', title), node);
+        metrics.append(metric);
+        return [key, node];
+      }));
+      const coverage = el('p', 'market-caption');
+      const todayNote = el('p', 'market-caption');
+      ledger.append(heading, metrics, coverage, todayNote);
+      content.append(ledger);
+      if (wallet) portfolioNodes.push({wallet, equity, fields, coverage, todayNote});
     }
-    $('overview-paper').replaceChildren(summary, positionNodes.size ? grid.scroll : el('p', 'market-empty', '暂无模拟持仓。'));
+  }
+
+  function syncPortfolioOwner() {
+    if (portfolioOwner === account().id) return;
+    portfolioOwner = account().id;
+    portfolio = null;
+    portfolioStatus = 'loading';
+    renderPortfolio();
   }
 
   function update() {
-    if (portfolioOwner !== account().id) { portfolio = null; portfolioOwner = account().id; renderPositions(); }
+    syncPortfolioOwner();
     renderWatch();
+    const indexTimes = [];
+    const sources = new Set();
     for (const [symbol, refs] of indexNodes) {
       const quote = quotes.get(symbol);
       refs.value.textContent = price(quote?.price);
-      const delta = quote && Number.isFinite(quote.previous_close) ? quote.price - quote.previous_close : null;
+      refs.value.classList.toggle('market-placeholder', !Number.isFinite(quote?.price));
+      const delta = Number.isFinite(quote?.price) && Number.isFinite(quote?.previous_close) ? quote.price - quote.previous_close : null;
       setSigned(refs.change, quote?.change_pct, (pct) => delta == null ? percent(pct)
         : `${delta > 0 ? '+' : ''}${number(delta)} 点 · ${percent(pct)}`);
-      for (const [key, node] of Object.entries(refs.fields)) node.textContent = price(quote?.[key]);
+      refs.change.classList.toggle('market-placeholder', quote?.change_pct == null);
+      const hasRange = Number.isFinite(quote?.low) && Number.isFinite(quote?.high) && quote.high >= quote.low;
+      refs.low.textContent = hasRange ? price(quote.low) : '日内区间 —';
+      refs.high.textContent = hasRange ? price(quote.high) : '';
+      refs.track.hidden = !hasRange;
+      const hasMarker = hasRange && Number.isFinite(quote.price) && quote.high > quote.low;
+      refs.track.toggleAttribute('data-marked', hasMarker);
+      if (hasMarker) {
+        const position = (quote.price - quote.low) / (quote.high - quote.low);
+        refs.track.style.setProperty('--position', (Math.min(1, Math.max(0, position)) * 100) + '%');
+      }
+      refs.range.title = hasRange ? `日内区间 · 最低 ${price(quote.low)}，最高 ${price(quote.high)}` : '未取得日内区间';
+      refs.range.setAttribute('aria-label', refs.range.title);
       const time = marketStamp(quote);
-      refs.stamp.dateTime = time ? quote.as_of : '';
       const provider = quote?.source === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
-      refs.stamp.textContent = time ? `${time.slice(5)} · ${provider}${quote.stale ? ' · 快照' : ''}` : '暂无报价';
-      refs.stamp.title = time;
+      if (time) sources.add(`${time.slice(0, 10)} · ${provider}`);
+      indexTimes.push({stamp: refs.stamp, quote, time, provider});
+    }
+    // Share only the date and source. Each index keeps its own market-local time and freshness.
+    const shared = sources.size === 1 ? [...sources][0] : '';
+    if (indexSource.textContent !== shared) indexSource.textContent = shared;
+    for (const {stamp, quote, time, provider} of indexTimes) {
+      const status = quote?.stale ? ' · 快照' : '';
+      if (time) stamp.dateTime = quote.as_of;
+      else stamp.removeAttribute('datetime');
+      const full = time ? `${time} · ${provider}${status}` : '暂无报价';
+      stamp.textContent = time && shared ? time.slice(11) + status : full;
+      stamp.title = full;
     }
     for (const [symbol, refs] of watchNodes) {
       const quote = watchQuotes.get(symbol);
       refs.title.textContent = preferredName(symbol);
       refs.priceText.textContent = price(quote?.price);
+      refs.priceText.classList.toggle('market-placeholder', !Number.isFinite(quote?.price));
       refs.currency.textContent = quote?.quote_currency ?? quote?.currency ?? '';
       setSigned(refs.change, quote?.change_pct);
-      refs.turnover.textContent = quote?.turnover_amount == null ? '' : `成交额 ${quantity(quote.turnover_amount)}`;
+      refs.turnover.textContent = quantity(quote?.turnover_amount);
       const time = marketStamp(quote);
       refs.stamp.dateTime = time ? quote.as_of : '';
       refs.stamp.textContent = time ? time.slice(5) + (quote.stale ? ' · 快照' : '') : '暂无报价';
       refs.stamp.title = time;
+      setSortValues(refs.row, [refs.title.textContent, displayTicker(symbol), quote?.price, quote?.change_pct,
+        quote?.turnover_amount, quote?.as_of]);
+    }
+    // Quote updates change the values in place. Apply the saved sort only
+    // when building a new row set, or when the user explicitly sorts it.
+    if (newWatchRows) {
+      newWatchRows = false;
+      sortWatch?.();
     }
     const breadth = marketBreadth([...watchNodes.keys()], watchQuotes);
-    $('overview-breadth').textContent = breadth.count ? `${breadth.date} · 上涨 ${breadth.up} · 下跌 ${breadth.down} · 持平 ${breadth.flat} · 覆盖 ${breadth.count}/${watchNodes.size}` : '等待自选行情';
+    // Lucian UX/UI Prompt #099 · MIT License (c) 2026 Seokwoooo. https://lucianlabs.dev/uxui-prompt/
+    breadthRings.hidden = !breadth.count;
+    breadthCounts.hidden = !breadth.count;
+    for (const ring of breadthRings.children) {
+      ring.style.setProperty('--breadth-angle', (breadth.count ? breadth[ring.dataset.breadth] / breadth.count : 0) + 'turn');
+    }
+    if (breadth.count) {
+      for (const counter of breadthCounts.querySelectorAll('b')) counter.textContent = breadth[counter.dataset.breadthCount];
+      breadthDate.textContent = `${breadth.date} · 同日 ${breadth.count}/${watchNodes.size}`;
+    } else {
+      breadthDate.textContent = watchNodes.size ? '暂缺同日涨跌幅' : '';
+    }
     for (const [sector, refs] of sectorNodes) {
       const sample = catalog[sector] ?? [];
       const b = marketBreadth(sample.map(({symbol}) => symbol), quotes);
       setSigned(refs.average, b.average);
       refs.bar.hidden = !b.count;
       for (const segment of refs.segments) segment.style.flexGrow = b[segment.dataset.direction];
-      refs.distribution.textContent = b.count ? `涨 ${b.up} · 平 ${b.flat} · 跌 ${b.down}` : '';
-      refs.coverage.textContent = b.date ? `${b.date.slice(5)} · 覆盖 ${b.count}/${sample.length}` : '暂无同日样本';
+      const distribution = b.count ? `涨 ${b.up} · 平 ${b.flat} · 跌 ${b.down}`
+        : sample.length ? '暂无同日报价' : '未取得样本';
+      const coverage = `覆盖 ${b.count}/${sample.length}`;
+      refs.date.hidden = !b.date;
+      refs.coverage.hidden = !sample.length;
+      if (refs.date.dateTime !== b.date) {
+        refs.date.dateTime = b.date;
+        refs.date.textContent = b.date;
+      }
+      if (refs.distribution.textContent !== distribution) refs.distribution.textContent = distribution;
+      if (refs.coverage.textContent !== coverage) refs.coverage.textContent = coverage;
     }
-    const {totals, bySymbol} = markedPortfolio(portfolio?.positions ?? [], quotes);
-    for (const [currency, refs] of portfolioNodes) {
-      const marked = totals.get(currency);
-      refs.value.textContent = marked && marked.coverage !== marked.count ? '—' : number((refs.wallet.cash + (marked?.value ?? 0)) / 100);
-      refs.performance.textContent = marked && marked.coverage === marked.count ? `浮动盈亏 ${signedMoney(marked.unrealized)}` : '';
-      refs.performance.dataset.sign = sign(marked?.unrealized);
-      refs.coverage.textContent = marked ? [`已估值 ${marked.coverage}/${marked.count} 只`,
-        marked.date && marked.dailyCoverage === marked.count ? `${marked.date.slice(5)} 变动 ${signedMoney(marked.daily)}` : '',
-      ].filter(Boolean).join(' · ') : '暂无持仓';
-    }
-    for (const [symbol, refs] of positionNodes) {
-      const mark = bySymbol.get(symbol);
-      refs.value.textContent = number(mark.value == null ? null : mark.value / 100);
-      setSigned(refs.gain, mark.unrealized, signedMoney);
+    const positions = marketRows(portfolio?.positions ?? []);
+    for (const {wallet, equity, fields, coverage, todayNote} of portfolioNodes) {
+      const pnl = accountPnl(wallet, positions, portfolio?.daily?.[wallet.currency], quotes);
+      equity.textContent = number(pnl.equity == null ? null : pnl.equity / 100);
+      for (const [key, node] of Object.entries(fields)) setSigned(node, pnl[key], signedMoney);
+      coverage.textContent = pnl.positions ? [
+        `持仓估值 ${pnl.valued}/${pnl.positions}`,
+        pnl.quoteAt && `最早报价快照 ${marketStamp(pnl.quoteAt)}`,
+      ].filter(Boolean).join(' · ') : '当前无持仓';
+      if (!Number.isFinite(wallet.net_contributions)) coverage.textContent += ' · 净入金记录待核对';
+      const dailyQuote = pnl.todayQuote && marketStamp(pnl.todayQuote);
+      todayNote.textContent = [
+        `今日 ${pnl.day}（市场当地）`,
+        !pnl.dailyReady ? '今日账本暂未取得'
+          : pnl.missing ? `${pnl.missing} 只标的缺少当日报价或昨收`
+            : [dailyQuote && dailyQuote !== marketStamp(pnl.quoteAt) && `最早报价快照 ${dailyQuote}`, '成交含费'].filter(Boolean).join(' · '),
+      ].join(' · ');
     }
   }
 
@@ -244,45 +424,72 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
       indexMarket = selectedMarket;
       renderIndices();
       syncIndexControls();
-      renderPositions();
+      renderPortfolio();
     }
     $('overview-sectors').closest('section').hidden = indexMarket !== 'CN';
     const owner = account();
     $('overview-account').textContent = `${owner.name} · ${marketRows(owner.stocks).length} 只本市场自选`;
     const runs = researchRuns(workspace.threads, owner.id, workspace.reportFiles).filter(({turn}) => runSymbols(turn).some(inMarket)).slice(0, 4);
-    $('overview-reports').replaceChildren(runs.length ? reportsList(el, button, runs, openReport) : el('p', 'market-empty', '当前市场暂无关联研究。'));
+    const nextReportKey = JSON.stringify(runs.map(({turn, question}) =>
+      [turn.id, question, turn.completedAt, turn.reportFile, turn.skill?.name]));
+    if (nextReportKey !== reportKey) {
+      reportKey = nextReportKey;
+      $('overview-reports').replaceChildren(runs.length ? overviewReportsList(el, runs, openReport)
+        : el('p', 'market-empty', '当前市场暂无关联研究。'));
+    }
     update();
   }
 
   function setPortfolio(owner, snapshot) {
     if (owner !== account().id || (owner === portfolioOwner && portfolio === snapshot)) return;
-    portfolioOwner = owner;
+    syncPortfolioOwner();
     portfolio = snapshot;
-    renderPositions();
+    renderPortfolio();
     update();
   }
 
-  return {refresh, update, setPortfolio, symbols: () => [...indexNodes.keys(),
-    ...marketRows(Object.values(catalog).flat()).map(({symbol}) => symbol)]};
+  function setPortfolioStatus(owner, status) {
+    if (owner !== account().id) return;
+    syncPortfolioOwner();
+    if (portfolioStatus === status) return;
+    portfolioStatus = status;
+    renderPortfolio();
+    update();
+  }
+
+  return {refresh, update, setPortfolio, setPortfolioStatus,
+    paperQuoteSymbols: () => portfolioOwner === account().id
+      ? (portfolio?.daily?.[marketCurrency()]?.trades ?? []).filter(({shares}) => shares < 0).map(({symbol}) => symbol)
+      : [],
+    symbols: () => [...indexNodes.keys(), ...marketRows(Object.values(catalog).flat()).map(({symbol}) => symbol)],
+  };
 }
 
 export function createStockDetail({workspace, account, quotes, catalog, preferredName, el, button, renderIcons,
   openReport, addWatch, openMind, openResearch, openChanResearch, openTrade, paperPosition}) {
   const history = $('detail-history');
-  let windowRows = [];
+  const volumePeriod = $('detail-volume-period'), volumeStatus = $('detail-volume-status');
+  const trade = $('detail-trade');
+  const unsignedPercent = amount => Number.isFinite(amount) ? number(amount) + '%' : '—';
+  let windowRows = [], bookSortRows, plottedPeriod;
+  const bookSort = {}, historySort = {};
+  const reorderBook = $('detail-book-reorder');
+  reorderBook.addEventListener('click', () => bookSortRows?.());
+  mountMarketSegments($('detail-tabs'));
+  mountMarketSegments($('detail-periods'));
   const company = createCompanyTabs({el, button, table, load: fetchMarket, onDisclosures: showDisclosures});
   const chart = createMarketChart($('detail-canvas'), $('detail-point'), $('detail-chart-readout'), (rows) => {
     windowRows = rows;
     company.setMarketWindow(rows[0].time.slice(0, 10), rows.at(-1).time.slice(0, 10));
-    $('detail-history-caption').textContent = `当前窗口 · 最近 ${Math.min(rows.length, 30)} 条`;
+    $('detail-history-caption').textContent = `当前窗口 · ${rows.length} 条`;
     if (history.open) renderHistory();
   }, openChanResearch);
   let symbol, period = 'day', chartLoad, disclosureLoad, books, metricNodes = new Map();
   const metricSets = [
-    ['detail-snapshot', [['开盘','open',price], ['最高','high',price], ['最低','low',price], ['昨收','previous_close',price],
-      ['成交量','volume',quantity], ['成交额','turnover_amount',quantity]]],
-    ['detail-quote-stats', [['换手率','turnover_pct',percent], ['振幅','amplitude_pct',percent], ['量比','relative_volume',number],
-      ['涨停价','limit_up',price], ['跌停价','limit_down',price]]],
+    ['detail-snapshot', [['开盘','open',price], ['最高','high',price], ['最低','low',price], ['昨收','previous_close',price]]],
+    ['detail-volume-metrics', [['成交量','volume',quantity], ['成交额','turnover_amount',quantity],
+      ['量比','relative_volume',number], ['换手率','turnover_pct',unsignedPercent]]],
+    ['detail-quote-stats', [['振幅','amplitude_pct',percent], ['涨停价','limit_up',price], ['跌停价','limit_down',price]]],
     ['detail-valuation', [['市盈率','pe',number], ['市净率','pb',number], ['总市值','market_cap',quantity], ['流通市值','float_cap',quantity]]],
   ];
   for (const [id, fields] of metricSets) {
@@ -301,6 +508,14 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
       const levels = Array.from({length: 4}, () => el('td', 'market-number', '—'));
       row.append(depth, ...levels); grid.body.append(row); books.push(levels);
     }
+    bookSortRows = books.length > 1 ? makeSortable(grid.table, [
+      {key: 'level', type: 'number', first: 'asc'}, {key: 'bid', type: 'number'}, {key: 'bidSize', type: 'number'},
+      {key: 'ask', type: 'number'}, {key: 'askSize', type: 'number'},
+    ], bookSort) : null;
+    reorderBook.hidden = true;
+    grid.table.tHead.addEventListener('click', () => {
+      reorderBook.hidden = !bookSort.key || bookSort.key === 'level';
+    });
     $('detail-book').replaceChildren(indexNames.has(symbol) ? el('p', 'market-empty', '指数提供行情与成交数据。') : grid.scroll);
   }
 
@@ -313,16 +528,27 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     const delta = quote ? quote.price - quote.previous_close : null;
     $('detail-change').textContent = quote ? `${delta > 0 ? '+' : ''}${price(delta)}　${percent(quote.change_pct)}` : '—';
     $('detail-change').dataset.sign = sign(delta);
-    $('detail-as-of').textContent = quote ? `${marketStamp(quote)} 当地时间 · ${quote.source === 'yahoo' ? 'Yahoo Finance' : '腾讯财经'}${quote.stale ? ' · 最新可用快照' : ''}`
-      : workspace.sources.quotes ? '等待报价' : '报价通道已关闭';
+    const stamp = marketStamp(quote);
+    const quoteStatus = stamp ? `${stamp} 当地时间${quote.stale ? ' · 最新可用快照' : ''}`
+      : workspace.sources.quotes ? '暂无报价时点' : '报价通道已关闭';
+    const provider = quote?.source === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
+    $('detail-as-of').textContent = stamp ? `${quoteStatus} · ${provider}` : quoteStatus;
+    $('detail-volume-as-of').textContent = quoteStatus;
     for (const [key, {value, format}] of metricNodes) {
-      const item = quote?.[key];
-      value.textContent = format(item) + (item != null && quote.currency && ['turnover_amount','market_cap','float_cap'].includes(key) ? ' ' + quote.currency : '');
+      const item = quote?.[key], formatted = format(item);
+      const currency = quote?.quote_currency ?? quote?.currency;
+      const unit = key === 'volume' && !isIndex ? '股' : ['turnover_amount', 'market_cap', 'float_cap'].includes(key) ? currency : '';
+      value.textContent = formatted + (Number.isFinite(item) && unit ? ' ' + unit : '');
+      value.classList.toggle('market-placeholder', !Number.isFinite(item));
     }
     for (const [index, levels] of (books ?? []).entries()) {
       const bid = quote?.bid?.[index], ask = quote?.ask?.[index];
+      setSortValues(levels[0].parentElement, [index + 1, bid?.price, bid?.size, ask?.price, ask?.size]);
       for (const [cell, text] of [[levels[0], price(bid?.price)], [levels[1], quantity(bid?.size)],
-        [levels[2], price(ask?.price)], [levels[3], quantity(ask?.size)]]) cell.textContent = text;
+        [levels[2], price(ask?.price)], [levels[3], quantity(ask?.size)]]) {
+        cell.textContent = text;
+        cell.classList.toggle('market-placeholder', text === '—');
+      }
     }
     const watched = account().stocks.some((item) => item.symbol === symbol);
     $('detail-watch').disabled = watched;
@@ -332,58 +558,110 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     if ($('detail-paper-position').textContent !== caption) $('detail-paper-position').textContent = caption;
   }
 
+  let historyGrid, historyMode;
   function renderHistory() {
-    const isLine = period === 'line';
-    const grid = table(el, '窗口内行情数据', isLine ? ['时间', '价格', '成交量'] : ['日期', '开盘', '最高', '最低', '收盘', '成交量']);
-    for (const row of windowRows.slice(-30).reverse()) {
-      const entry = el('tr'), day = el('th', '', row.time.slice(0, 16).replace('T', ' '));
-      day.scope = 'row';
-      const values = isLine ? [price(row.close), quantity(row.volume)]
-        : [price(row.open), price(row.high), price(row.low), price(row.close), quantity(row.volume)];
-      entry.append(day, ...values.map((value) => el('td', 'market-number', value)));
-      grid.body.append(entry);
+    const isLine = plottedPeriod === 'line';
+    const fields = isLine ? ['close', 'volume'] : ['open', 'high', 'low', 'close', 'volume'];
+    if (!historyGrid || historyMode !== isLine) {
+      historyMode = isLine;
+      const headers = isLine ? ['时间', '价格', '成交量'] : ['日期', '开盘', '最高', '最低', '收盘', '成交量'];
+      historyGrid = table(el, '窗口内行情数据', headers);
+      const columns = [{key: 'time', type: 'date'}, ...fields.map(key => ({key, type: 'number'}))];
+      if (!columns.some(col => col.key === historySort.key)) Object.assign(historySort, {key: '', direction: ''});
+      historyGrid.sort = makeSortable(historyGrid.table, columns, historySort);
+      $('detail-history-table').replaceChildren(historyGrid.scroll);
     }
-    $('detail-history-table').replaceChildren(grid.scroll);
+    const rows = windowRows.slice().reverse().map(point => {
+      const row = el('tr'), day = el('th', '', point.time.slice(0, 16).replace('T', ' '));
+      day.scope = 'row';
+      row.append(day, ...fields.map(key => {
+        const value = point[key];
+        const cell = el('td', 'market-number', key === 'volume' ? quantity(value) : price(value));
+        cell.classList.toggle('market-placeholder', !Number.isFinite(value));
+        return cell;
+      }));
+      setSortValues(row, [point.time, ...fields.map(key => point[key])]);
+      return row;
+    });
+    historyGrid.body.replaceChildren(...rows);
+    historyGrid.sort();
   }
 
-  function loadChart() {
+  function loadChart({silent = false} = {}) {
     chartLoad?.abort();
     const controller = new AbortController(); chartLoad = controller;
     const intraday = period === 'line' || /^m\d/.test(period);
     const channel = intraday ? 'intraday' : 'daily';
     $('detail-adjust').disabled = intraday || regional(symbol);
     $('detail-adjust').closest('label').hidden = regional(symbol);
-    $('detail-history').hidden = $('detail-chart-source').hidden = true;
-    chart.update(null);
-    windowRows = [];
-    const status = $('detail-chart-status');
+    // 静默刷新保留当前图表与历史表，避免推送触发的自动重载闪烁。
+    if (!silent) {
+      $('detail-history').hidden = $('detail-chart-source').hidden = true;
+      chart.update(null);
+      windowRows = [];
+      volumePeriod.textContent = periods[period];
+      volumeStatus.textContent = '正在读取该周期成交量…';
+    }
+    const status = $('detail-chart-status'), retry = $('detail-chart-retry');
+    if (!silent) {
+      retry.hidden = true;
+      status.removeAttribute('data-error');
+    }
     if (!workspace.sources[channel]) {
+      chartLoad = null;
       company.setMarketWindow();
       status.textContent = '行情通道已关闭，可在设置中启用。';
+      volumeStatus.textContent = '行情通道已关闭。';
       return;
     }
-    status.textContent = '正在读取行情…';
+    if (!silent) status.textContent = '正在读取行情…';
     fetchMarket('series', {symbol, period, adjustment: regional(symbol) ? 'raw' : $('detail-adjust').value}, controller.signal).then((result) => {
       if (chartLoad !== controller) return;
-      chart.update({...result, account: account().id});
       if (!result.rows.length) {
+        if (silent && windowRows.length) return;
+        chart.update(null);
         company.setMarketWindow();
         status.textContent = '行情源未提供此周期的数据。';
         return;
       }
+      plottedPeriod = intraday && result.rows.every(row => !Number.isFinite(row.open)) ? 'line' : period;
+      volumePeriod.textContent = plottedPeriod === period ? periods[period] : '分时替代';
+      chart.update({...result, period: plottedPeriod, account: account().id, keepWindow: silent, volumeUnit: indexNames.has(symbol) ? '' : '股'});
       const last = result.rows.at(-1).time.slice(0, 16).replace('T',' ');
       const basis = result.adjustment === 'qfq' ? '前复权' : '不复权';
-      status.textContent = `${result.rows.length} ${period === 'line' ? '个分时点' : '根 K 线'} · 截至 ${last} · ${basis}`
-        + (period === 'week' || period === 'month' ? ' · 按已有日线合成' : '');
+      retry.hidden = true;
+      status.removeAttribute('data-error');
+      status.textContent = `${result.rows.length} ${plottedPeriod === 'line' ? '个分时点' : '根 K 线'} · 截至 ${last} · ${basis}`
+        + (period === 'week' || period === 'month' ? ' · 按已有日线合成' : '')
+        + (plottedPeriod !== period ? ' · 分时替代' : '')
+        + (result.stale ? ' · 本机仓库缓存' : '');
       const source = $('detail-chart-source');
-      if (result.source) source.href = result.source;
-      source.hidden = !result.source;
+      const sourceUrl = result.source?.split(' +warehouse')[0];
+      source.hidden = !/^https?:\/\//i.test(sourceUrl ?? '');
+      if (!source.hidden) source.href = sourceUrl;
       $('detail-history').hidden = false;
     }).catch((error) => {
       if (chartLoad !== controller || controller.signal.aborted) return;
-      status.textContent = error.message;
-      company.setMarketWindow();
+      if (!silent) {
+        status.textContent = error.message;
+        status.dataset.error = 'true';
+        volumeStatus.textContent = '暂未取得成交量，可在走势图重试。';
+        retry.hidden = false;
+      }
+      if (!silent || !windowRows.length) company.setMarketWindow();
+    }).finally(() => {
+      if (chartLoad === controller) chartLoad = null;
     });
+  }
+
+  // 推送触发的图表自动刷新，限制频率并避开后台标签页，减少对行情源的重复请求。
+  let lastChartRefresh = 0;
+  function refreshChart() {
+    if (!symbol || chartLoad || document.visibilityState === 'hidden') return;
+    const now = Date.now();
+    if (now - lastChartRefresh < 15_000) return;
+    lastChartRefresh = now;
+    loadChart({silent: true});
   }
 
   function showDisclosures() {
@@ -439,20 +717,28 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
   function show(next) {
     const changed = symbol !== next;
     symbol = next;
-    if (changed) period = 'day';
+    if (changed) {
+      period = 'day';
+      trade.open = false;
+    }
     const isIndex = indexNames.has(symbol);
-    $('detail-actions').hidden = $('detail-reports-section').hidden = $('detail-trade').hidden = isIndex;
+    $('detail-actions').hidden = $('detail-reports-section').hidden = trade.hidden = isIndex;
     resetDisclosures();
     company.show(symbol, isIndex);
-    book();
+    if (changed || !books) {
+      Object.assign(bookSort, {key: '', direction: ''});
+      book();
+    }
     update();
     const buttons = Object.entries(periods).filter(([name]) => regional(symbol) ? ['day', 'week', 'month'].includes(name)
       : !/^m\d/.test(name) || mainland(symbol)).map(([key, title]) => {
-      const control = button(title, 'button', null, () => {
+      const control = button(title.replace(' 分钟', '分'), 'button', null, () => {
         period = key;
         for (const item of $('detail-periods').children) item.setAttribute('aria-pressed', String(item === control));
         loadChart();
       });
+      control.title = title;
+      control.setAttribute('aria-label', title);
       control.setAttribute('aria-pressed', String(period === key));
       return control;
     });
@@ -464,11 +750,15 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
   }
 
   $('detail-adjust').addEventListener('change', loadChart);
+  $('detail-chart-retry').addEventListener('click', () => {
+    $('detail-chart-status').focus({preventScroll: true});
+    loadChart();
+  });
   history.addEventListener('toggle', () => { if (history.open && windowRows.length) renderHistory(); });
-  $('detail-watch').addEventListener('click', () => { if (symbol && addWatch(symbol)) update(); });
+  $('detail-watch').addEventListener('click', async () => { if (symbol && await addWatch(symbol)) update(); });
   $('detail-mind').addEventListener('click', () => openMind(symbol));
   $('detail-research').addEventListener('click', () => openResearch(symbol));
   $('detail-paper-buy').addEventListener('click', () => openTrade(symbol, 'buy'));
   $('detail-paper-sell').addEventListener('click', () => openTrade(symbol, 'sell'));
-  return {show, update, current: () => symbol, leave() { chartLoad?.abort(); disclosureLoad?.abort(); company.leave(); }};
+  return {show, update, refreshChart, current: () => symbol, leave() { chartLoad?.abort(); disclosureLoad?.abort(); company.leave(); }};
 }

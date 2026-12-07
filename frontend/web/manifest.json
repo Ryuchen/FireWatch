@@ -3,9 +3,9 @@
     "short_name": "Firewatcher",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F5F7FA",
+    "theme_color": "#153D64",
+    "description": "Firewatcher, a workspace for stock watchlists, research, and paper trading.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

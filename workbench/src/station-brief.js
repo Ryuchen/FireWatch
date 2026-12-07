@@ -72,11 +72,16 @@ export function createStationBrief({workspace, account, el, button, option, pref
 
   function links(symbol, fill, detailed = true) {
     const actions = el('div', 'brief-links');
-    if (symbol) {
-      actions.append(button('个股', 'button', null, () => openStock(symbol), '查看个股 ' + displayTicker(symbol)));
-      if (detailed) actions.append(button('脑图', 'button', null, () => openMind(symbol), '定位选股脑图 ' + displayTicker(symbol)));
+    function link(label, description, action) {
+      const control = button(label, 'button', null, action, description);
+      control.setAttribute('aria-label', description);
+      actions.append(control);
     }
-    if (Number.isSafeInteger(fill)) actions.append(button('成交', 'button', null, () => openFill(fill), '定位模拟成交 #' + fill));
+    if (symbol) {
+      link('个股', '查看个股 ' + displayTicker(symbol), () => openStock(symbol));
+      if (detailed) link('脑图', '定位选股脑图 ' + displayTicker(symbol), () => openMind(symbol));
+    }
+    if (Number.isSafeInteger(fill)) link('成交', '定位模拟成交 #' + fill, () => openFill(fill));
     return actions;
   }
 
@@ -168,17 +173,13 @@ export function createStationBrief({workspace, account, el, button, option, pref
     }
   }
 
-  function portfolioReadout(report, emptyMessage = '生成盘前计划或盘后复盘后，可查看对应报告的持仓快照。') {
-    const section = $('station-risk-output');
-    section.replaceChildren();
-    const generated = runTime(report?.generated_at);
-    $('station-risk-stamp').textContent = report ? [titles[report.kind],
+  function portfolioReadout(report, parent) {
+    const section = block('模拟持仓与风险', parent);
+    section.id = 'station-risk-output';
+    const generated = runTime(report.generated_at);
+    section.append(el('p', 'card-meta', [markets[selectedMarket][0], titles[report.kind],
       report.session_day && '交易日 ' + report.session_day, generated && '生成于 ' + generated,
-    ].filter(Boolean).join(' · ') : '';
-    if (!report) {
-      section.append(el('p', 'market-empty', emptyMessage));
-      return;
-    }
+    ].filter(Boolean).join(' · ')));
     if (!report.wallets.length) {
       section.append(el('p', 'market-empty', '生成这份报告时，账户尚未设置模拟资金。'));
       return;
@@ -330,7 +331,6 @@ export function createStationBrief({workspace, account, el, button, option, pref
     }
     queueMicrotask(signalsChanged);
     output.replaceChildren();
-    portfolioReadout(report);
     if (!report) return null;
     const fragment = document.createDocumentFragment();
     const title = reportHead(report, fragment);
@@ -347,6 +347,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
     }
     conditionsReadout(report, fragment);
     stockReadout(report, fragment);
+    portfolioReadout(report, fragment);
     tradeReadout(report, fragment);
     output.append(fragment);
     updateSignals();
@@ -391,7 +392,6 @@ export function createStationBrief({workspace, account, el, button, option, pref
       return;
     }
     render(null);
-    portfolioReadout(null, '正在读取所选报告的持仓快照…');
     output.replaceChildren(el('p', 'market-caption', '正在读取历史报告…'));
     try {
       const report = await stationRequest(current, '/briefs/' + id);
@@ -403,7 +403,6 @@ export function createStationBrief({workspace, account, el, button, option, pref
     } catch (error) {
       if (detailTask === task && owner === current) {
         output.replaceChildren(el('p', 'brief-note', error.message));
-        portfolioReadout(null, '暂时无法读取所选报告的持仓快照。');
       }
     }
   }
@@ -533,7 +532,7 @@ export function createStationBrief({workspace, account, el, button, option, pref
       if (!$('station-briefs').hidden) { armed = true; updateSignals(); void schedule.refresh(); }
     },
     symbols: () => armed && scopeMarket === selectedMarket && owner === account().id ? [...new Set(liveRows.map(({row}) => row.symbol))] : [], updateSignals,
-    syncScope: schedule.syncScope,
+    openSaved, syncScope: schedule.syncScope,
     setModel(config) {
       modelAvailable = Boolean(config?.model && config.id !== 'rules');
       $('station-model-control').hidden = $('station-model-note').hidden = !modelAvailable;

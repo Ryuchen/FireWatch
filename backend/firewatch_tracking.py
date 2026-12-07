@@ -293,6 +293,16 @@ def local_client(request, account, feature):
     if origin and not ORIGIN.fullmatch(origin):
         raise HTTPException(403, f"仅接受本地工作台的{feature}请求")
     client = request.headers.get("x-firewatch-client", "")
+    identity = request.app.state.identity
+    user = identity.current(request)
+    registered_account = identity.db.execute("SELECT 1 FROM brokerage_accounts WHERE id=?", (account,)).fetchone()
+    if user or client.startswith("user:") or registered_account:
+        if not user:
+            raise HTTPException(401, "请重新登录")
+        if client and client != "user:" + user["id"]:
+            raise HTTPException(409, "登录用户已变化，请刷新工作台")
+        identity.owned(user["id"], account)
+        return "user:" + user["id"]
     try:
         if str(UUID(client, version=4)) != client or not 1 <= len(account) <= 100:
             raise ValueError()
@@ -330,26 +340,28 @@ async def list_tasks(request: Request, account: str):
 
 @router.post("/tasks", status_code=201)
 async def create_task(request: Request, account: str):
+    body = await body_for(request)
     runner, client = tracker(request, account)
     try:
-        return runner.store.create(client, account, await body_for(request), epoch_now())
+        return runner.store.create(client, account, body, epoch_now())
     except (ValueError, TypeError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
 @router.patch("/tasks/{task}")
 async def update_task(request: Request, account: str, task: str):
+    body = await body_for(request)
     runner, client = tracker(request, account)
     try:
-        return runner.store.update(client, account, task, await body_for(request), epoch_now())
+        return runner.store.update(client, account, task, body, epoch_now())
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/tasks/{task}/runs", status_code=202)
 async def run_task(request: Request, account: str, task: str):
-    runner, client = tracker(request, account)
     await body_for(request)
+    runner, client = tracker(request, account)
     job = runner.store.enqueue(client, account, task, epoch_now())
     runner.wake.set()
     return job
@@ -369,7 +381,7 @@ async def run_result(request: Request, account: str, task: str, run: int):
 
 @router.delete("/tasks")
 async def remove_account_tasks(request: Request, account: str):
-    runner, client = tracker(request, account)
     await body_for(request)
+    runner, client = tracker(request, account)
     runner.store.delete_account(client, account)
     return {"ok": True}

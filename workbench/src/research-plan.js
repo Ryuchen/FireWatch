@@ -1,6 +1,6 @@
 export const screeningId = 'firewatcher-stock-screening';
 export const defaultPlan = Object.freeze({depth: 'standard', criteria: Object.freeze({})});
-export const depthLabels = Object.freeze({light: '轻量', standard: '标准', deep: '深度'});
+const depthLabels = Object.freeze({light: '轻量', standard: '标准', deep: '深度'});
 export const matchLabels = Object.freeze({pass: '满足条件', fail: '不符条件', unknown: '待验证'});
 const criteriaFields = ['breakout', 'min_rvol', 'min_excess_5', 'min_bullish'];
 
@@ -15,7 +15,8 @@ export function planKey(plan = defaultPlan) {
 }
 
 export function planLabels(plan = defaultPlan) {
-  const criteria = plan.criteria;
+  // Older or hand-written artifacts may omit `criteria`; labels must degrade to the depth line, not throw.
+  const criteria = plan.criteria ?? {};
   const labels = ['深度 · ' + depthLabels[plan.depth]];
   if (criteria.breakout) labels.push(criteria.breakout === 'confirmed' ? '须放量确认' : '须收盘突破');
   for (const [key, name, unit] of [

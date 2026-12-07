@@ -1,0 +1,304 @@
+---
+version: alpha
+name: FireWatch 吹哨人
+description: 桌面 Web 研究工作台与经典 Flutter 客户端的视觉身份——瓷白画布、海军蓝墨色、单一琥珀信号，A 股红涨绿跌口径。token 值以 workbench/src/theme.css 与 frontend/lib/main.dart 为真源。
+colors:
+  primary: "#0062c7"
+  primary-hover: "#004fa6"
+  on-primary: "#ffffff"
+  primary-dim: "#e5effc"
+  brand-ink: "#153d64"
+  signal: "#ffbf5d"
+  canvas: "#f3f5f8"
+  panel: "#ffffff"
+  inset: "#f3f5f8"
+  hover: "#e9edf3"
+  border: "#dce1e8"
+  lighter-border: "#bac3cf"
+  ink: "#191e26"
+  muted: "#4e5867"
+  quiet: "#737f90"
+  up: "#d93a55"
+  up-text: "#b02a40"
+  down: "#119c72"
+  down-text: "#0a7355"
+  warning: "#d6731e"
+  warning-text: "#9d5312"
+  chart-1: "#2775ca"
+  chart-2: "#8660aa"
+  chart-3: "#d6731e"
+  nav-surface: "#e9edf3"
+  nav-selected: "#d4e2f5"
+  nav-ink: "#202b39"
+  chrome: "rgba(244, 246, 249, .91)"
+  chrome-line: "rgba(29, 48, 73, .13)"
+  scrim: "rgba(21, 33, 49, .30)"
+  track: "#e4e8ee"
+typography:
+  label-micro:
+    fontFamily: MiSans
+    fontSize: 11px
+    fontWeight: "500"
+    lineHeight: 1.5
+    letterSpacing: 0.02em
+  body:
+    fontFamily: MiSans
+    fontSize: 14px
+    fontWeight: "400"
+    lineHeight: 1.6
+  body-strong:
+    fontFamily: MiSans
+    fontSize: 15px
+    fontWeight: "650"
+    lineHeight: 1.6
+  heading-sm:
+    fontFamily: MiSans
+    fontSize: 17px
+    fontWeight: "650"
+    lineHeight: 1.35
+    letterSpacing: -0.01em
+  heading:
+    fontFamily: MiSans
+    fontSize: 19px
+    fontWeight: "650"
+    lineHeight: 1.25
+    letterSpacing: -0.015em
+  display:
+    fontFamily: MiSans
+    fontSize: 24px
+    fontWeight: "700"
+    lineHeight: 1.15
+    letterSpacing: -0.02em
+rounded:
+  pill: 4px
+  control: 6px
+  card: 10px
+  sheet: 12px
+  full: 9999px
+spacing:
+  space-1: 4px
+  space-2: 6px
+  space-3: 8px
+  space-4: 12px
+  space-5: 16px
+  space-6: 20px
+  space-7: 24px
+components:
+  page-canvas:
+    backgroundColor: "{colors.canvas}"
+    textColor: "{colors.ink}"
+  card-panel:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "{spacing.space-4}"
+  inset-well:
+    backgroundColor: "{colors.inset}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "{spacing.space-3}"
+  table-row-hover:
+    backgroundColor: "{colors.hover}"
+    textColor: "{colors.ink}"
+  selected-row:
+    backgroundColor: "{colors.primary-dim}"
+    textColor: "{colors.ink}"
+  input-field:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    padding: 8px
+  button-primary:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.on-primary}"
+    typography: "{typography.body-strong}"
+    rounded: "{rounded.control}"
+    padding: 8px
+    height: 38px
+  button-primary-hover:
+    backgroundColor: "{colors.primary-hover}"
+  button-ghost:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+  dialog-surface:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.sheet}"
+    padding: "{spacing.space-5}"
+  floating-toolbar:
+    backgroundColor: "{colors.chrome}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.control}"
+    padding: "{spacing.space-2}"
+  dialog-scrim:
+    backgroundColor: "{colors.scrim}"
+  progress-track:
+    backgroundColor: "{colors.track}"
+  nav-rail:
+    backgroundColor: "{colors.nav-surface}"
+    textColor: "{colors.nav-ink}"
+  nav-item-selected:
+    backgroundColor: "{colors.nav-selected}"
+    textColor: "{colors.nav-ink}"
+    rounded: "{rounded.control}"
+  badge-signal:
+    backgroundColor: "{colors.signal}"
+    textColor: "{colors.brand-ink}"
+    typography: "{typography.label-micro}"
+    rounded: "{rounded.pill}"
+    padding: 4px
+  status-up-chip:
+    backgroundColor: "#fbebee"
+    textColor: "{colors.up-text}"
+    typography: "{typography.label-micro}"
+    rounded: "{rounded.pill}"
+  status-down-chip:
+    backgroundColor: "#e2f3ee"
+    textColor: "{colors.down-text}"
+    typography: "{typography.label-micro}"
+    rounded: "{rounded.pill}"
+  status-up-dot:
+    backgroundColor: "{colors.up}"
+    rounded: "{rounded.full}"
+  status-down-dot:
+    backgroundColor: "{colors.down}"
+    rounded: "{rounded.full}"
+  alert-warning:
+    backgroundColor: "{colors.panel}"
+    textColor: "{colors.warning-text}"
+    typography: "{typography.body}"
+    rounded: "{rounded.control}"
+    padding: "{spacing.space-3}"
+  metadata-line:
+    textColor: "{colors.muted}"
+    typography: "{typography.label-micro}"
+  placeholder-text:
+    textColor: "{colors.quiet}"
+    typography: "{typography.body}"
+  chart-series-1:
+    backgroundColor: "{colors.chart-1}"
+  chart-series-2:
+    backgroundColor: "{colors.chart-2}"
+  chart-series-3:
+    backgroundColor: "{colors.chart-3}"
+  divider-hairline:
+    backgroundColor: "{colors.border}"
+  chrome-hairline:
+    backgroundColor: "{colors.chrome-line}"
+  warning-accent:
+    backgroundColor: "{colors.warning}"
+---
+
+## Overview
+
+FireWatch 吹哨人是一个桌面 Web 研究工作台（附经典 Flutter 客户端）：安静 research desk，供个人投资者做行情研究——瓷白画布、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[标志母版](workbench/public/assets/brand/firewatcher.svg) · [组合字标](workbench/public/assets/brand/firewatcher-lockup.svg)
+
+设计意图是「研究台，不是交易大厅」：行情、表格与正文用实色底面，悬浮工具栏用轻透材质；密度服务扫读，首屏先说清标的、状态与下一步，再谈装饰。通用设计原则（层级、动效、组件用法、验收纪律）承自 XA 项目——迁移的是原则，不是它的页面布局、颜色或俱乐部业务规则。
+
+开工先打开一个最接近的真实页面：Web 查 [主题变量](workbench/src/theme.css)、[布局变量](workbench/src/layout.css) 与目标页面实现；Flutter 查 [应用入口与主题](frontend/lib/main.dart) 及同类组件。截图辅助定位，不能代替当前运行结果。
+
+## Colors
+
+瓷白画布、海军蓝墨色、单一琥珀信号；红绿属于行情，不属于装饰。
+
+- **Primary（{colors.primary}）**——唯一的交互驱动：链接、选中态、主按钮；悬停 {colors.primary-hover}，文字保持 {colors.on-primary}，选中浅底用 {colors.primary-dim}。
+- **Brand ink（{colors.brand-ink}）**——哨体的海军蓝：字标、{colors.signal} 上的深色文字与深页头。
+- **Signal amber（{colors.signal}）**——两道声迹：徽章与唯一的暖色强调；它的稀缺才让它读作「信号」。
+- **画布与面板（{colors.canvas} / {colors.panel}）**——数据面保持实色；凹槽用 {colors.inset}，悬停用 {colors.hover}，强调描边用 {colors.lighter-border}（border-color 覆盖：输入聚焦、卡片悬停）。
+- **墨色阶（{colors.ink} → {colors.muted} → {colors.quiet}）**——正文、次级与占位文字。着色底上的小字用 *-text 变体（{colors.up-text}、{colors.down-text}、{colors.warning-text}），保证 11px 标签可读。
+- **涨跌（{colors.up} / {colors.down}）**——A 股口径：红涨绿跌。涨跌永远同时带正负号或文字，不能只靠颜色。
+- **图表三联（{colors.chart-1}、{colors.chart-2}、{colors.chart-3}）**——绘图线与图例色块的系列色；图例文字读各自的 text-safe 变体。
+- **导航族（{colors.nav-surface}、{colors.nav-selected}、{colors.nav-ink}）**——侧栏比画布深一档，选中项抬到 {colors.nav-selected}。
+- **Chrome 与遮罩（{colors.chrome}、{colors.scrim}）**——悬浮工具栏轻透并带 {colors.chrome-line} 发丝线；对话框在页面后压一层 scrim。
+
+深色模式在 theme.css 的一个 `@media (prefers-color-scheme: dark)` 块里镜像同一组 token 名：canvas #15181d、panel #20242a、ink #f0f3f7、accent #68aaff（accent-ink #101d2e、accent-text #86bbff）、up #ff7d8c、green #7ee8c0、scrim rgba(5,9,16,.58)。Flutter 用 Material 3 镜像同一语义（seedColor #0062c7；primary 浅色 #0062c7 / 深色 #68aaff；primaryContainer #e6f0ff / #213956；surface #fff / #181f29）——同一业务语义，不共用代码。
+
+## Typography
+
+MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完整字阶 10–40px，--text-nano 到 --text-display-xl）。沿用既有字号与字重；代码与图标字体保留真等宽。MiSans © Xiaomi Inc.——署名与随附许可在应用页脚和 public/assets/fonts/misans/。
+
+- **字阶纪律：** 流式 clamp 的端点必须落在字阶档上；两档之间允许插值，端点不允许散值。
+- **字重档：** 500 次级、650 半粗（标签、表头、强调）、700 标题；`<strong>` 不得在粗体容器里继承 bolder（900 陷阱）。
+- **行高档：** 微标签 1.5、正文 1.6、数值 1.3、标题 1.25（小标题 1.35、展示级 1.15）。
+- **字距档：** 展示级 −0.035em、标题 −0.02em、小标题 −0.015em、眉标 −0.01em、eyebrow +0.02em；12–13px 按钮文字用正字距，与次级标签档一致。
+- **数字：** 行情与表格用 lining-nums tabular-nums——数字对齐成列，不是目测居中。
+
+## Layout
+
+- **层级：** 主任务、辅助信息、工具区。同层级用同规则，不同层级可以有不同密度；同组靠近、跨组拉开。
+- **密度随表面：** 行情表的密度不必套用研究卡片；图表工具不抢过当前标的与时间窗。
+- **间距档：** {spacing.space-1}–{spacing.space-7}（4–24px）；区块与卡片节奏 {spacing.space-4}，控件间隙 {spacing.space-2}。桌面在 .shell 上加宽，窄屏沿用同一档。
+- **作用域纪律：** 同页特有逻辑留本页；同业务已有多处使用且语义一致，才抽到业务组件；共用层不为假想调用方增加配置。
+- **样式变量放最小有意义的作用域：** 跨端语义值留在 Web 主题；单端值留单端；局部需求不改全局变量。
+
+## Elevation & Depth
+
+深度靠分层，不靠装饰。
+
+- 数据面是实色 {colors.panel} 坐在 {colors.canvas} 上；面板带 {rounded.card} 且通常无阴影。
+- 悬浮工具栏用轻透 chrome {colors.chrome} 加 {colors.chrome-line} 发丝线；开启减少透明度时改实色。
+- 对话框与弹出层用 floating 阴影（0 16px 38px −12px rgba(24,42,64,.25)）抬升，页面后压 {colors.scrim} 遮罩。
+- 卡片靠平面 {colors.border} 发丝边；细线分隔行与列，边框不框内容。
+
+## Shapes
+
+- **圆角档：** {rounded.pill} 紧凑标签与徽章、{rounded.control} 按钮输入框与页签、{rounded.card} 卡片与面板、{rounded.sheet} 对话框与抽屉；代码块与控制档同值。
+- **圆形：** 状态点与数据环是真圆（{rounded.full}）；哨体标志的声迹是圆弧。
+- **分段选择器**以滑动选区反馈切换；命令搜索支持方向键与回车。交互模式参照 [Lucian UXUI 组件库](https://lucianlabs.dev/uxui-prompt/)。
+- **触控目标：** 工具栏按钮达到 44px 档；密集表格控件保持 38px 档。
+
+## Motion & Micro-interaction
+
+动效只服务三件事：按下反馈、展开收起、状态变化。
+
+- **时长档：** 160ms 控件微反馈、200ms 面板与状态、220ms 弹出与 spring 入场、1900ms 状态点呼吸（spec schema 无 motion 键，数值住这里）。
+- **曲线：** 常规过渡用 `cubic-bezier(.2, .8, .2, 1)`；`cubic-bezier(.34, 1.45, .64, 1)` spring 只给挣得它的入场。同类交互复用同一时长与曲线，不逐页发明新值。
+- **静态元素不逐个加进场动画**——研究密度下它们读作噪音。
+- **减少动态效果：** 时长坍缩为即时状态切换；轻透 chrome 改实色。
+- **行情更新保留滚动、焦点与视窗**——刷新不重排表格、不整屏闪动。
+- 对话框与抽屉关闭后焦点回到触发处；展开与关闭用清楚的文本说明，键盘与触屏都能完成任务。
+
+## Voice & Content Strategy
+
+- 界面文案是中文、平实、操作性：说清对象、状态与下一步。
+- **状态词汇固定：** 实时 / 延迟 / 收盘 / 未获取；加载中、无结果、失败可重试、旧数据刷新中。不把未知写成成功，不把缺口填成零。
+- **方向永远带符号或文字**——红绿单独从不是信息。
+- **研究回复**就地展示引用来源，分清行情事实、用户输入、模型推断与数据缺口；发送前让人看清本次选入的材料与模型；模型不可用时，在当前操作处给出原因与设置入口。
+- **模拟盘始终标注「模拟」：** 提交前展示账户、市场、方向、数量、币种、估算金额与费用；行情报价、预估与实际模拟成交结果可区分——提示条不掩盖余额、持仓或报价问题。
+- 关键金额、必要字段标签、操作前提与未解决的阻塞信息在相关步骤直接可见；简洁不等于藏起来。
+- 设计文档更新不代表页面实现、接口对接或业务验收已完成。
+
+## Components
+
+少即是多：说明按需展示。首屏只保留完成主任务所需的信息——当前对象、关键状态与下一步。
+
+| 组件 | 用于 | 不用于 |
+| --- | --- | --- |
+| Tooltip | 解释图标、指标或字段的一句话；键盘可聚焦，触屏有可点击入口 | 阻塞原因、必要字段或操作后果 |
+| Popover / 折叠区 | 更多筛选、低频图层开关和同处的长说明 | 默认占满首屏或藏关键信息 |
+| 可展开卡片 | 同一对象的摘要与明细（研报、选股结果）；收起仍见标的、时间、关键状态与主操作 | 嵌套卡片，或把风险与错误藏进折叠区 |
+| Toast | 短暂非阻塞的确认（筛选已保存、已加自选） | 唯一的失败或待处理提示 |
+| Alert / 行内提示 | 在相关区域持续展示数据源不可用、模型未连接、余额不足等问题，并写明下一步 | 代替普通说明或成功反馈 |
+| 抽屉 | 从列表查来源、看明细或局部编辑；关闭保留筛选、滚动位置、选中项与焦点 | 独立导航的长流程，或继续叠层 |
+| 模态框 | 短任务，或继续前须明确确认的操作（模拟买卖、删除记录） | 日常浏览、普通提示、嵌套弹窗 |
+
+- **按钮**用 {rounded.control} 与 38px 档：主按钮 {colors.primary} 底 {colors.on-primary} 字；ghost 按钮透明背景坐在面板上（规格镜像 {colors.panel}），{colors.ink} 字。
+- **输入与字段**坐在 {colors.panel} 上、{colors.border} 发丝边；输入值用主文本色而非 muted——用户填的内容不能比正文还弱。
+- **徽章与筹码**用 {rounded.pill}：信号徽章 {colors.signal} 底 brand-ink 字；涨跌筹码用 *-text 色配 tinted 底——CSS 在面板上合成 rgba(217,58,85,.1) / rgba(17,156,114,.12)，规格镜像合成后的实色；状态点是 {colors.up} / {colors.down} 真圆。
+- **文字角色：** 元信息行读 {colors.muted}（微标签档）；占位符读 {colors.quiet}。
+- **分隔与强调：** 行列分隔与面板边缘是 {colors.border} 发丝线，强调态换 {colors.lighter-border}；悬浮工具栏底部发丝线是 {colors.chrome-line}；风险卡与警示列表的左侧强调条是 {colors.warning}（3px）。
+- **组件先复用，按调用方抽象：** 先用已有组件与变体；同页逻辑留本页；晋升共享业务组件需要多处真实调用方且语义一致。shadcn 或 Web 样式不复制进 Flutter。
+
+## Do's and Don'ts
+
+- **Do** 开工先打开最接近的真实页面，改完与它或改前截图对照；只验受影响的页面、状态、尺寸与交互，共享组件改动再扩到真实调用方。
+- **Do** 按端复用既有 token、颜色、字号、间距、圆角、动效与控件；Web 与 Flutter 共享业务语义，不共享代码或布局。
+- **Do** 让抽屉与模态框关闭后焦点、滚动、选中与筛选保持存活，焦点回到触发处。
+- **Do** 设计工具无法渲染时如实记录「未验证」——诚实的注记好过分数。
+- **Don't** 用静态检查、lint 分数或设计工具评分替代真实效果。
+- **Don't** 为简洁藏起阻塞信息、关键金额或操作前提；不只靠悬停、颜色或动画传达状态。
+- **Don't** 把缺失数据填成零、把未知写成成功，或让刷新重排表格、闪动整屏。
+- **Don't** 嵌套模态框或抽屉、给静态元素逐个加进场动画、为局部需求改全局主题。
+- **Don't** 把 shadcn 或 Web 样式复制进 Flutter，也不顺手承诺新终端适配。

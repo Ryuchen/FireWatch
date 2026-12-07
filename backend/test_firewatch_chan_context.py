@@ -35,22 +35,17 @@ class ChanContextTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             chart_context({**CONTEXT, "layers": {"fractals": {"count": 2, "items": []}}})
 
-    def test_research_runs_chart_only_snapshot_and_rejects_another_symbol(self):
-        with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:"}), \
+    def test_chart_snapshot_requires_a_configured_model(self):
+        with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:", "OPENAI_API_KEY": "", "OPENAI_MODEL": ""}), \
                 TestClient(app, base_url="http://localhost") as client:
-            self.assertEqual(client.put("/api/model-settings", json={"provider": "rules"}).status_code, 200)
             with client.websocket_connect("/ws/chat") as socket:
                 socket.send_json({**ASK, "symbols": ["MSFT"]})
                 self.assertIn("与研究标的不一致", socket.receive_json()["error"])
                 socket.send_json(ASK)
-                parts = []
-                while (frame := socket.receive_json())["type"] == "delta":
-                    parts.append(frame["text"])
-                self.assertEqual(frame["type"], "done", frame)
-                report = "".join(parts)
-                self.assertIn("AAPL · 日 K · 不复权", report)
-                self.assertIn("窗口末根收盘 22 · 区间上方", report)
-                self.assertNotIn("线段候选", report)
+                frame = socket.receive_json()
+                self.assertEqual(frame["type"], "error")
+                self.assertEqual(frame["code"], "model_unavailable")
+                self.assertIn("当前模型不可用", frame["error"])
 
     def test_configured_model_gets_exact_checked_snapshot(self):
         inputs = []

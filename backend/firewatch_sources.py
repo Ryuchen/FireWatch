@@ -11,7 +11,10 @@ HK = ZoneInfo("Asia/Hong_Kong")
 NY = ZoneInfo("America/New_York")
 UTC = timezone.utc
 QUOTE_URL = "https://qt.gtimg.cn/q="
-DAILY_URL = "https://ifzq.gtimg.cn/appstock/app/fqkline/get"
+# 2026-12-07: the bare ifzq host started answering fqkline/get with a Tencent WAF 501 block page
+# (waf.tencent.com/501page.html) after a warehouse-refill burst; the web host serves the same
+# qfqday/day shapes untouched. mkline stays on the bare host — web.ifzq 301-redirects it.
+DAILY_URL = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get"
 MINUTE_URL = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
 REGIONAL_INDEXES = {"N225.JP": "^N225", "NKVI.JP": "^NKVI.OS",
                     "KOSPI.KR": "^KS11", "KOSPI200.KR": "^KS200", "KOSDAQ.KR": "^KQ11",
@@ -20,7 +23,7 @@ HK_INDEXES = {"HSI.HK": "hkHSI", "HSCEI.HK": "hkHSCEI", "HSTECH.HK": "hkHSTECH"}
 INDEX_SYMBOLS = frozenset({"sh000001", "sh000300", "sh000688", "sz399001", "sz399006", "sz399107",
                            "IXIC", "DJI", "INX", *HK_INDEXES, *REGIONAL_INDEXES})
 MARKETS = {"CN": ("A 股", "CNY"), "US": ("美股", "USD"), "HK": ("港股", "HKD"),
-           "JP": ("日本 / 日经", "JPY"), "KR": ("韩国", "KRW"), "SG": ("新加坡", "SGD")}
+           "JP": ("日经", "JPY"), "KR": ("韩国", "KRW"), "SG": ("新加坡", "SGD")}
 MARKET_SUFFIXES = {"HK": "HK", "T": "JP", "JP": "JP", "KS": "KR", "KQ": "KR", "KN": "KR", "KR": "KR", "SI": "SG", "SG": "SG"}
 MARKET_TIMEZONES = {"CN": CN, "HK": HK, "US": NY, "JP": ZoneInfo("Asia/Tokyo"),
                     "KR": ZoneInfo("Asia/Seoul"), "SG": ZoneInfo("Asia/Singapore")}
@@ -99,20 +102,21 @@ def market_currency(symbol):
     return MARKETS[market_for(symbol)][1]
 
 
-def tencent_code(symbol):
+def tencent_code(symbol, realtime=False):
+    """`realtime` asks Tencent's live feed for Hong Kong and New York; mainland codes have no `r_` twin."""
     if cnkey(symbol):
         return symbol
     if symbol.endswith(".HK"):
-        if symbol in HK_INDEXES:
-            return HK_INDEXES[symbol]
-        return "hk" + symbol.split(".")[0].zfill(5)
-    if symbol in REGIONAL_INDEXES or symbol.endswith(".SI"):
+        code = HK_INDEXES[symbol] if symbol in HK_INDEXES else "hk" + symbol.split(".")[0].zfill(5)
+    elif symbol in REGIONAL_INDEXES or symbol.endswith(".SI"):
         return None
-    if symbol.endswith(".T"):
-        return "jp" + symbol.split(".")[0]
-    if symbol.endswith((".KS", ".KQ", ".KN")):
-        return "kr" + symbol.split(".")[0]
-    return "us" + symbol
+    elif symbol.endswith(".T"):
+        code = "jp" + symbol.split(".")[0]
+    elif symbol.endswith((".KS", ".KQ", ".KN")):
+        code = "kr" + symbol.split(".")[0]
+    else:
+        code = "us" + symbol
+    return "r_" + code if realtime and code.startswith(("hk", "us")) else code
 
 
 def exchange_timezone(symbol):
@@ -159,8 +163,12 @@ def parse_tencent(raw, wanted):
         code = tencent_code(symbol)
         if code:
             codes.setdefault(code, []).append(symbol)
+        twin = tencent_code(symbol, realtime=True)
+        if twin != code:
+            codes.setdefault(twin, []).append(symbol)
     out = {}
-    for code, data in re.findall(r'v_([a-zA-Z0-9-]+)="([^"]*)"', raw):
+    # Realtime codes carry an underscore (`r_hk00700`), so the code charset must include it.
+    for code, data in re.findall(r'v_([a-zA-Z0-9_-]+)="([^"]*)"', raw):
         candidates = codes.get(code)
         if not candidates:
             continue
@@ -170,8 +178,9 @@ def parse_tencent(raw, wanted):
             symbol = next((item for item in candidates if item == fields[2].upper()), None) if regional else candidates[0]
             if symbol is None:
                 continue
+            # Stamp formats are per exchange, not per code prefix: the realtime twin is `r_hk…`.
             stamp = datetime.strptime(fields[30], "%Y%m%d%H%M%S" if cnkey(symbol)
-                                      else "%Y/%m/%d %H:%M:%S" if code.startswith("hk")
+                                      else "%Y/%m/%d %H:%M:%S" if market_for(symbol) == "HK"
                                       else "%Y-%m-%d %H:%M:%S")
             stamp = stamp.replace(tzinfo=CN if regional else exchange_timezone(symbol))
             price, previous = float(fields[3]), float(fields[4])
@@ -179,7 +188,7 @@ def parse_tencent(raw, wanted):
             if not all(map(math.isfinite, (price, previous))) or min(price, previous) <= 0 or size < 0:
                 continue
             currency = market_currency(symbol)
-            quoted_currency = fields[75] if code.startswith("hk") and len(fields) > 75 else currency
+            quoted_currency = fields[75] if market_for(symbol) == "HK" and len(fields) > 75 else currency
             details = {name: field_number(fields, index) for name, index in (("open", 5), ("high", 33), ("low", 34))} if regional else quote_details(fields, symbol)
             out[symbol] = {
                 "symbol": symbol, "name": fields[1] or symbol,
@@ -188,6 +197,7 @@ def parse_tencent(raw, wanted):
                 "currency": currency,
                 "quote_currency": quoted_currency if quoted_currency in ("CNY", "HKD", "USD") else currency,
                 "source": "tencent", "source_url": QUOTE_URL + code,
+                "realtime": code.startswith("r_"),
                 "as_of": stamp.astimezone(UTC).isoformat(), "received_at": now().isoformat(),
                 **details,
             }
@@ -196,7 +206,22 @@ def parse_tencent(raw, wanted):
     return out
 
 
-async def fetch_quotes(client, symbols):
+async def fetch_quotes(client, symbols, realtime=False):
+    """Batch quote feed.  `realtime` asks Tencent's live feed, which only answers one code per request.
+
+    Measured: a batch that mixes `r_hk00700` with any other code answers with nothing at all, so the
+    live path is one solo request per Hong Kong or New York symbol and stays on a slower cadence.
+    """
+    if realtime:
+        out = {}
+        for symbol in symbols:
+            code = tencent_code(symbol, realtime=True)
+            if not code.startswith("r_"):
+                continue
+            response = await client.get(QUOTE_URL + code)
+            response.raise_for_status()
+            out.update(parse_tencent(response.content.decode("gb18030", errors="replace"), {symbol}))
+        return out
     codes = {code for symbol in symbols if (code := tencent_code(symbol))}
     if not codes:
         return {}
@@ -223,5 +248,8 @@ def present(q, at=None):
             phase = "closed_or_no_session_quote"
         else:
             phase = "session_window"
-    return dict(q, stale=age > 12 or age < -10 or (q.get("feed_delay_seconds") or 0) > 0,
+    # A realtime tick is honest for a minute: the bus only re-reads it every thirty seconds, while
+    # a plain snapshot that is twelve seconds old is genuinely behind the tape.
+    horizon = 60 if q.get("realtime") else 12
+    return dict(q, stale=age > horizon or age < -10 or (q.get("feed_delay_seconds") or 0) > 0,
                 market_state=phase or "unknown", age_seconds=round(age, 2))

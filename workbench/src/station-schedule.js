@@ -30,6 +30,7 @@ export function boardScope(value) {
 export function createStationSchedule({account, workspace, option}) {
   const form = $('station-schedule-form'), fields = form.elements;
   const status = $('station-schedule-status'), next = $('station-schedule-next');
+  const submit = form.querySelector('button[type=submit]');
   const jobs = new Map();
   let owner, loading, saving, settings, applied;
 
@@ -82,7 +83,7 @@ export function createStationSchedule({account, workspace, option}) {
       applied = null;
       settings = null;
       form.reset();
-      form.querySelector('button').disabled = false;
+      submit.disabled = false;
       status.textContent = '';
       next.textContent = '';
       populate = true;
@@ -90,8 +91,7 @@ export function createStationSchedule({account, workspace, option}) {
     if (loading || saving) return;
     const token = Symbol();
     loading = token;
-    const control = form.querySelector('button');
-    if (populate) control.disabled = true;
+    if (populate) submit.disabled = true;
     try {
       const config = await stationRequest(current, '/schedule');
       if (owner !== current || loading !== token) return;
@@ -110,7 +110,7 @@ export function createStationSchedule({account, workspace, option}) {
     } finally {
       if (loading === token) {
         loading = null;
-        control.disabled = false;
+        submit.disabled = false;
       }
     }
   }
@@ -120,8 +120,7 @@ export function createStationSchedule({account, workspace, option}) {
     if (saving) return;
     const current = owner, token = Symbol();
     saving = token;
-    const control = form.querySelector('button');
-    control.disabled = true;
+    submit.disabled = true;
     status.textContent = '正在保存…';
     const scope = scheduleScope();
     const draft = {...scope, enabled: fields.enabled.checked, pre: fields.pre.value,
@@ -139,7 +138,7 @@ export function createStationSchedule({account, workspace, option}) {
     } finally {
       if (saving === token) {
         saving = null;
-        control.disabled = false;
+        submit.disabled = false;
       }
     }
   });

@@ -1,3 +1,4 @@
+import {researchHeaders} from './identity.js';
 import {replaceSelectOptions} from './select-control.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,7 +8,8 @@ async function request(path = '', method = 'GET', body, signal) {
   try {
     response = await fetch('/api/model-settings' + path, {
       method, cache: 'no-store', signal: signal ?? AbortSignal.timeout(12000),
-      ...(body ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {}),
+      headers: {...researchHeaders(), ...(body ? {'Content-Type': 'application/json'} : {})},
+      body: body ? JSON.stringify(body) : undefined,
     });
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -62,22 +64,31 @@ export function createModelSettings(option, onActive, notify) {
 
   function activeLabel() {
     const current = configuration.providers.find(({id}) => id === configuration.active);
-    $('model-active').textContent = current.model ? `当前使用 ${current.name} · ${current.model}` : `当前使用 ${current.name}`;
-    const available = configuration.providers.filter((item) => item.id === 'rules'
-      || (item.saved_url && item.model && (!item.requires_key || item.has_key)));
-    replaceSelectOptions(dock, ...available.map((item) => option(item.id,
-      item.model ? `${item.name} · ${item.model}` : item.name)));
-    dock.value = current.id;
-    dock.title = '研究模型 · ' + dock.selectedOptions[0].textContent;
-    dock.disabled = false;
-    onActive(current);
+    // 只有保存过接口且选定模型的连接才能用于研究；没有可用连接时提示去设置配置。
+    const available = configuration.providers.filter((item) =>
+      item.saved_url && item.model && (!item.requires_key || item.has_key));
+    const options = available.map(item => option(item.id, `${item.name} · ${item.model}`));
+    const ready = available.some(item => item.id === current.id);
+    const feedback = ready ? '' : current.model ? '当前模型连接未就绪，请检查接口地址和凭证。' : '尚未配置大模型。请先配置连接，再发送研究问题。';
+    $('model-active').textContent = ready ? `当前使用 ${current.name} · ${current.model}` : feedback;
+    if (!ready) {
+      const missing = option('', current.model ? current.name + ' · 连接未就绪' : '未配置大模型');
+      missing.disabled = true;
+      options.unshift(missing);
+    }
+    replaceSelectOptions(dock, ...options);
+    dock.value = ready ? current.id : '';
+    dock.title = ready ? '研究模型 · ' + dock.selectedOptions[0].textContent : '可在设置中配置大模型 API';
+    dock.disabled = !available.length;
+    $('dock-model-feedback').textContent = feedback;
+    onActive(ready ? current : null);
   }
 
   function selectProvider(id, automatic = true) {
     const preset = configuration.providers.find((item) => item.id === id);
     const custom = id === 'custom' || id.startsWith('custom-');
     selector.value = id;
-    $('model-fields').hidden = $('model-fields').disabled = id === 'rules';
+    $('model-fields').hidden = $('model-fields').disabled = false;
     $('model-label-field').hidden = fields.label.disabled = !custom;
     fields.label.required = custom;
     fields.label.value = preset.label || (custom && preset.saved_url ? preset.model : '');
@@ -94,7 +105,7 @@ export function createModelSettings(option, onActive, notify) {
         : '接口地址可编辑，保存后会跟随此服务商。';
     resetModels();
     announce('');
-    if (automatic && id !== 'rules' && fields.base_url.value && (!preset.requires_key || preset.has_key)) void discover();
+    if (automatic && fields.base_url.value && (!preset.requires_key || preset.has_key)) void discover();
   }
 
   async function discover() {
@@ -142,7 +153,13 @@ export function createModelSettings(option, onActive, notify) {
       selectProvider(configuration.active, discoverOnLoad);
       discoveryPending = !discoverOnLoad;
       selector.disabled = saveButton.disabled = false;
-    } catch (error) { announce(error.message, true); onActive(null); }
+    } catch (error) {
+      announce(error.message, true);
+      replaceSelectOptions(dock, option('', '模型配置未取得'));
+      dock.disabled = true;
+      $('dock-model-feedback').textContent = '无法读取模型配置。请在设置中检查连接后重试。';
+      onActive(null);
+    }
     finally { loading = false; }
   }
 
@@ -156,12 +173,17 @@ export function createModelSettings(option, onActive, notify) {
         selector.value = configuration.providers.some((item) => item.id === editing) ? editing : configuration.providers.at(-1).id;
       } else selectProvider(configuration.active, false);
       activeLabel();
+      announce('研究模型已切换为' + preset.name);
       notify('研究模型已切换为' + preset.name);
     } catch (error) {
-      dock.value = configuration.active;
-      notify(error.message);
+      activeLabel();
+      const message = '模型切换失败：' + error.message + '。请检查连接后重试。';
+      $('dock-model-feedback').textContent = message;
+      $('composer-model-settings').hidden = false;
+      announce(message, true);
     } finally {
-      dock.disabled = saveButton.disabled = false;
+      dock.disabled = !Array.from(dock.options).some(item => item.value && !item.disabled);
+      saveButton.disabled = false;
     }
   });
   form.addEventListener('input', () => { editingDraft = true; });
@@ -187,8 +209,9 @@ export function createModelSettings(option, onActive, notify) {
       announce('模型设置已保存。');
     } catch (error) { announce(error.message, true); }
     finally {
-      dock.disabled = fields.provider.disabled = saveButton.disabled = false;
-      $('model-fields').disabled = selector.value === 'rules';
+      dock.disabled = !Array.from(dock.options).some(item => item.value && !item.disabled);
+      fields.provider.disabled = saveButton.disabled = false;
+      $('model-fields').disabled = $('model-fields').hidden;
     }
   });
   return {refresh};

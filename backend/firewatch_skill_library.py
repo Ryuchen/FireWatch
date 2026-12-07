@@ -113,21 +113,27 @@ def parse_skill(text, source=None):
 
 
 class SkillLibrary:
-    def __init__(self, db):
+    def __init__(self, db, owner=""):
         self.db = db
+        self.owner = owner
         with db:
-            db.execute("""CREATE TABLE IF NOT EXISTS community_skills (
-                id TEXT PRIMARY KEY, name TEXT NOT NULL, summary TEXT NOT NULL, version TEXT NOT NULL,
+            db.execute("""CREATE TABLE IF NOT EXISTS scoped_community_skills (
+                owner TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, summary TEXT NOT NULL, version TEXT NOT NULL,
                 source TEXT, license TEXT NOT NULL, compatibility TEXT NOT NULL, instructions TEXT NOT NULL,
-                enabled INTEGER NOT NULL DEFAULT 0)""")
+                enabled INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(owner,id))""")
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='community_skills'").fetchone():
+                db.execute("""INSERT OR IGNORE INTO scoped_community_skills
+                    SELECT '',id,name,summary,version,source,license,compatibility,instructions,enabled FROM community_skills""")
+                db.execute("ALTER TABLE community_skills RENAME TO legacy_community_skills")
 
     def all(self):
-        return [OpenSkill(*row) for row in self.db.execute(
-            "SELECT id,name,summary,version,source,license,compatibility,instructions,enabled FROM community_skills ORDER BY name")]
+        return [OpenSkill(*row) for row in self.db.execute("""SELECT id,name,summary,version,source,license,
+            compatibility,instructions,enabled FROM scoped_community_skills WHERE owner=? ORDER BY name""", (self.owner,))]
 
     def get(self, skill_id):
         row = self.db.execute("""SELECT id,name,summary,version,source,license,compatibility,instructions,enabled
-            FROM community_skills WHERE id=?""", (skill_id,)).fetchone()
+            FROM scoped_community_skills WHERE owner=? AND id=?""", (self.owner, skill_id)).fetchone()
         return OpenSkill(*row) if row else None
 
     def active(self, skill_id):
@@ -141,23 +147,23 @@ class SkillLibrary:
             existing = self.get(skill.id)
             if existing:
                 raise HTTPException(409, "已导入同名技能。可在研究技能页查看。")
-            if self.db.execute("SELECT COUNT(*) FROM community_skills").fetchone()[0] >= 50:
+            if self.db.execute("SELECT COUNT(*) FROM scoped_community_skills WHERE owner=?", (self.owner,)).fetchone()[0] >= 50:
                 raise HTTPException(409, "最多保存 50 个开源技能。")
-            self.db.execute("""INSERT INTO community_skills
-                (id,name,summary,version,source,license,compatibility,instructions) VALUES (?,?,?,?,?,?,?,?)""",
-                (skill.id, skill.name, skill.summary, skill.version, skill.source, skill.license,
+            self.db.execute("""INSERT INTO scoped_community_skills
+                (owner,id,name,summary,version,source,license,compatibility,instructions) VALUES (?,?,?,?,?,?,?,?,?)""",
+                (self.owner, skill.id, skill.name, skill.summary, skill.version, skill.source, skill.license,
                  skill.compatibility, skill.instructions))
         return skill.entry(detail=True)
 
     def set_enabled(self, skill_id, enabled):
         with self.db:
-            if not self.db.execute("UPDATE community_skills SET enabled=? WHERE id=?", (enabled, skill_id)).rowcount:
+            if not self.db.execute("UPDATE scoped_community_skills SET enabled=? WHERE owner=? AND id=?", (enabled, self.owner, skill_id)).rowcount:
                 raise HTTPException(404, "技能不存在。")
             return self.get(skill_id).entry(detail=True)
 
     def remove(self, skill_id):
         with self.db:
-            if not self.db.execute("DELETE FROM community_skills WHERE id=?", (skill_id,)).rowcount:
+            if not self.db.execute("DELETE FROM scoped_community_skills WHERE owner=? AND id=?", (self.owner, skill_id)).rowcount:
                 raise HTTPException(404, "技能不存在。")
 
 

@@ -1,10 +1,11 @@
 from datetime import datetime
 import unittest
+from unittest.mock import patch
 from urllib.parse import parse_qs
 
 import httpx
 
-from firewatch_market import MarketResearch, intraday_values, rollup
+from firewatch_market import MarketResearch, board_of, intraday_values, limit_violations, rollup
 from firewatch_sources import CN, normalize, quote_details, tencent_code
 
 
@@ -83,3 +84,115 @@ class MarketWorkspaceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([item["title"] for item in result["items"]], ["进展公告"])
         self.assertEqual(result["financials"], [{"title": "三季度报告", "date": "2026-11-27",
                                                "url": "https://static.cninfo.com.cn/finalpage/2026-11-27/annual.PDF"}])
+
+
+class DailyFallbackTests(unittest.IsolatedAsyncioTestCase):
+    async def test_qfq_degrades_to_raw_when_alt_channels_only_serve_raw(self):
+        calls = []
+
+        async def eastmoney(client, symbol, period, basis, cutoff):
+            calls.append(("eastmoney", basis))
+            raise httpx.ConnectError("server disconnected")
+
+        async def sina(client, symbol, period, basis, cutoff):
+            calls.append(("sina", basis))
+            if basis != "raw":
+                return [], None, None
+            row = dict(time="2026-12-04T00:00:00", open=9.0, high=11.0, low=8.0, close=10.0, volume=1000.0)
+            return [row], "raw", "https://sina.test/day"
+
+        async with httpx.AsyncClient() as client:
+            market = MarketResearch(client)
+            with patch("firewatch_market.BAR_CHANNELS", {"eastmoney": eastmoney, "sina": sina}):
+                rows, basis, source, _ = await market.daily_fallback(
+                    "sh600519", "day", "qfq", datetime(2026, 12, 5, tzinfo=CN))
+        self.assertEqual(basis, "raw")
+        self.assertEqual(rows[0]["close"], 10.0)
+        self.assertEqual(source, "https://sina.test/day")
+        self.assertEqual(calls, [("eastmoney", "qfq"), ("sina", "qfq"),
+                                 ("eastmoney", "raw"), ("sina", "raw")])
+
+    async def test_a_raw_request_tries_the_chain_once(self):
+        calls = []
+
+        async def eastmoney(client, symbol, period, basis, cutoff):
+            calls.append(("eastmoney", basis))
+            raise httpx.ConnectError("server disconnected")
+
+        async def sina(client, symbol, period, basis, cutoff):
+            calls.append(("sina", basis))
+            row = dict(time="2026-12-04T00:00:00", open=9.0, high=11.0, low=8.0, close=10.0, volume=1000.0)
+            return [row], "raw", "https://sina.test/day"
+
+        async with httpx.AsyncClient() as client:
+            market = MarketResearch(client)
+            with patch("firewatch_market.BAR_CHANNELS", {"eastmoney": eastmoney, "sina": sina}):
+                rows, basis, source, _ = await market.daily_fallback(
+                    "sh600519", "day", "raw", datetime(2026, 12, 5, tzinfo=CN))
+        self.assertEqual(basis, "raw")
+        self.assertEqual(calls, [("eastmoney", "raw"), ("sina", "raw")])
+
+    async def test_nothing_available_still_falls_back_to_the_warehouse(self):
+        async def empty(client, symbol, period, basis, cutoff):
+            return [], None, None
+
+        async with httpx.AsyncClient() as client:
+            market = MarketResearch(client)
+            with patch("firewatch_market.BAR_CHANNELS", {"eastmoney": empty, "sina": empty}):
+                rows, basis, source, _ = await market.daily_fallback(
+                    "sh600519", "day", "qfq", datetime(2026, 12, 5, tzinfo=CN))
+        self.assertEqual((rows, basis, source), ([], "qfq", None))
+
+
+class QcTests(unittest.TestCase):
+    def test_board_of_maps_cn_prefixes_and_skips_indices_bshares_foreign(self):
+        self.assertEqual(board_of("sh600519"), "main")
+        self.assertEqual(board_of("sz000001"), "main")
+        self.assertEqual(board_of("sz002815"), "main")
+        self.assertEqual(board_of("sh688111"), "star")
+        self.assertEqual(board_of("sz300750"), "chinext")
+        self.assertEqual(board_of("bj920748"), "bse")
+        self.assertEqual(board_of("bj430047"), "bse")
+        self.assertIsNone(board_of("sh000001"))  # index
+        self.assertIsNone(board_of("sz399001"))  # index
+        self.assertIsNone(board_of("sh900901"))  # B-share
+        self.assertIsNone(board_of("0700.HK"))
+        self.assertIsNone(board_of("AAPL"))
+
+    def test_main_band_flags_one_tick_over_but_not_at_limit(self):
+        rows = [{"time": "2026-12-01", "close": 10.00},
+                {"time": "2026-12-02", "close": 11.00},   # +10.00% exactly → clean
+                {"time": "2026-12-03", "close": 12.11}]   # 11×1.1=12.10, one tick over → flagged
+        self.assertEqual(limit_violations(rows, "sh600519"),
+                         [{"time": "2026-12-03", "close": 12.11, "previous_close": 11.00,
+                           "limit": 0.10, "board": "main"}])
+
+    def test_star_and_bse_bands(self):
+        star = [{"time": "d1", "close": 10.0}, {"time": "d2", "close": 12.0}, {"time": "d3", "close": 14.41}]
+        self.assertEqual([v["board"] for v in limit_violations(star, "sh688111")], ["star"])
+        bse = [{"time": "d1", "close": 10.0}, {"time": "d2", "close": 13.0}, {"time": "d3", "close": 16.91}]
+        self.assertEqual([v["board"] for v in limit_violations(bse, "bj920748")], ["bse"])
+
+    def test_exchange_rounding_edge_is_clean_at_limit_and_flagged_a_tick_over(self):
+        # prev 10.05 → exchange limit-up 11.06 (11.055 rounded); at-limit clean, then 12.18 over 11.06×1.1=12.166
+        edge = [{"time": "d1", "close": 10.05}, {"time": "d2", "close": 11.06}, {"time": "d3", "close": 12.18}]
+        self.assertEqual([v["time"] for v in limit_violations(edge, "sz000001")], ["d3"])
+        # downside: 9.90 → limit-down 8.91; at-limit 8.91 clean, one tick under 8.90 flagged
+        at_limit = [{"time": "d1", "close": 11.00}, {"time": "d2", "close": 9.90}, {"time": "d3", "close": 8.91}]
+        self.assertEqual(limit_violations(at_limit, "sz000001"), [])
+        down = [{"time": "d1", "close": 11.00}, {"time": "d2", "close": 9.90}, {"time": "d3", "close": 8.90}]
+        out = limit_violations(down, "sz000001")
+        self.assertEqual([v["time"] for v in out], ["d3"])
+        self.assertEqual(out[0]["previous_close"], 9.90)
+
+    def test_first_row_single_row_and_broken_chain_stay_quiet(self):
+        self.assertEqual(limit_violations([{"time": "d1", "close": 99.0}], "sh600519"), [])
+        broken = [{"time": "d1", "close": 10.0}, {"time": "d2", "close": None}, {"time": "d3", "close": 99.0}]
+        self.assertEqual(limit_violations(broken, "sh600519"), [])
+        flagged = [{"time": "d1", "close": True}, {"time": "d2", "close": 99.0}]
+        self.assertEqual(limit_violations(flagged, "sh600519"), [])
+
+    def test_indices_bshares_and_non_cn_symbols_are_never_qc_ed(self):
+        rows = [{"time": "d1", "close": 10.0}, {"time": "d2", "close": 99.0}]
+        for symbol in ("sh000001", "sz399001", "sh900901", "0700.HK", "AAPL", "600519.T"):
+            self.assertEqual(limit_violations(rows, symbol), [], symbol)

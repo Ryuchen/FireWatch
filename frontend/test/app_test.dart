@@ -1,6 +1,7 @@
 import 'package:firewatch/main.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,7 +38,7 @@ void main() {
     expect(find.text('Watchlist'), findsOneWidget);
     await tester.tap(find.byTooltip('Language'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('简体中文').last);
+    await tester.tap(find.widgetWithText(CheckedPopupMenuItem<String>, '简体中文'));
     await tester.pumpAndSettle();
     expect(find.text('吹哨人 / AI 选股工作台'), findsOneWidget);
     expect(find.text('自选列表'), findsOneWidget);
@@ -115,5 +116,112 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(667, 375));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+  testWidgets('uses the same watchlist sort on desktop and compact layouts',
+      (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1360, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(const App(connectOnStart: false));
+    await tester.pumpAndSettle();
+
+    void order(List<String> values) {
+      final positions = values
+          .map((value) => tester.getTopLeft(find.text(value)).dy)
+          .toList();
+      expect(positions, orderedEquals([...positions]..sort()));
+      expect(positions.toSet(), hasLength(values.length));
+    }
+
+    order(['002815.SZ', '002077.SZ', '000158.SZ', '002463.SZ']);
+    await tester.tap(find.byTooltip('Sort'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ticker'));
+    await tester.pumpAndSettle();
+    order(['000158.SZ', '002077.SZ', '002463.SZ', '002815.SZ']);
+
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await tester.pumpAndSettle();
+    expect(find.text('Ticker · Ascending'), findsOneWidget);
+    await tester.tap(find.text('Ticker · Ascending'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ticker · Ascending').last);
+    await tester.pumpAndSettle();
+    order(['002815.SZ', '002463.SZ', '002077.SZ', '000158.SZ']);
+    await tester.tap(find.text('Ticker · Descending'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Original order'));
+    await tester.pumpAndSettle();
+    order(['002815.SZ', '002077.SZ', '000158.SZ', '002463.SZ']);
+    expect(tester.takeException(), isNull);
+  });
+  testWidgets(
+      'research opens at the side and restores the stock trigger and draft',
+      (tester) async {
+    tester.view.physicalSize = const Size(1360, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const App(connectOnStart: false));
+    await tester.pumpAndSettle();
+    final stock = find.text('002463.SZ');
+    final drawer = find.byType(Drawer);
+    final input = find.descendant(of: drawer, matching: find.byType(TextField));
+
+    await tester.tap(stock);
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    expect(find.text('Watchlist'), findsOneWidget);
+    expect(
+        find.descendant(of: drawer, matching: find.textContaining('002463.SZ')),
+        findsOneWidget);
+    await tester.enterText(input, 'Draft survives closing the drawer');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    expect(tester.widget<TextField>(input).controller?.text,
+        'Draft survives closing the drawer');
+    expect(
+        find.descendant(of: drawer, matching: find.textContaining('002463.SZ')),
+        findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    expect(stock, findsOneWidget);
+  });
+
+  testWidgets('a compact research drawer closes by its button or backdrop',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const App(connectOnStart: false));
+    await tester.pumpAndSettle();
+    final drawer = find.byType(Drawer);
+    final entry = find.text('Research');
+
+    await tester.tap(entry);
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(drawer, findsOneWidget);
+    await tester.tapAt(const Offset(4, 420));
+    await tester.pumpAndSettle();
+    expect(drawer, findsNothing);
+    expect(find.text('Watchlist'), findsOneWidget);
+  });
+
+  test('defaults the backend URL to the loopback dev server', () {
+    expect(base, 'http://127.0.0.1:8765');
   });
 }

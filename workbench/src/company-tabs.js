@@ -1,3 +1,4 @@
+import {makeSortable, setSortValues} from './table-sort.js';
 import {number, percent, quantity, sign} from './market-state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -42,21 +43,26 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
     return list;
   }
 
-  function grid(title, headers, rows) {
+  const tableOrders = new Map();
+  function grid(title, headers, types, rows) {
     const result = table(el, title, headers);
-    for (const [label, ...cells] of rows) {
-      const line = el('tr');
-      const heading = el('th', '', label);
-      heading.scope = 'row';
-      line.append(heading);
-      for (const cell of cells) {
-        const [value, signed] = Array.isArray(cell) ? cell : [cell];
-        const entry = el('td', 'market-number', value ?? '—');
-        entry.dataset.sign = sign(signed);
-        line.append(entry);
-      }
-      result.body.append(line);
+    for (const cells of rows) {
+      const row = el('tr'), raw = [];
+      cells.forEach((cell, index) => {
+        const [text, value, signed] = Array.isArray(cell) ? cell : [cell, cell];
+        const node = el(index === 0 ? 'th' : 'td', types[index] === 'number' ? 'market-number' : '', text ?? '—');
+        if (index === 0) node.scope = 'row';
+        node.dataset.sign = sign(signed);
+        node.classList.toggle('market-placeholder', text == null || text === '—');
+        row.append(node);
+        raw.push(value);
+      });
+      setSortValues(row, raw);
+      result.body.append(row);
     }
+    if (!tableOrders.has(title)) tableOrders.set(title, {});
+    const columns = headers.map((key, index) => ({key, type: types[index]}));
+    makeSortable(result.table, columns, tableOrders.get(title));
     return result.scroll;
   }
 
@@ -94,8 +100,9 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
           field.endsWith('_yoy') ? latest[field] : undefined]), 'detail-metrics detail-filing-metrics'),
         el('h3', 'detail-doc-heading', '各报告期指标'),
         grid('各报告期指标', ['报告期末', '报告', '披露日期', '币种', ...available.map(([label]) => label)],
+          ['date', 'text', 'date', 'text', ...available.map(() => 'number')],
           items.map((row) => [row.date, row.kind, row.published, row.currency,
-            ...available.map(([, field, format]) => [format(row[field]), field.endsWith('_yoy') ? row[field] : undefined])])));
+            ...available.map(([, field, format]) => [format(row[field]), row[field], field.endsWith('_yoy') ? row[field] : undefined])])));
     },
     flow({items, currency}, out) {
       const latest = items[0];
@@ -124,21 +131,25 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
       const summary = el('summary', '', '查看日度资金明细');
       summary.append(el('span', '', `${days.length} 个交易日`));
       details.append(summary, grid('日度资金流向', ['交易日', '主力净额', '主力净占比', '超大单净额', '大单净额', '中单净额', '小单净额'],
-        items.map((row) => [row.date, [showAmount(row.main), row.main], [percent(row.ratios.main), row.ratios.main],
-          ...flowFields.slice(1).map(([, field]) => [showAmount(row[field]), row[field]])])));
+        ['date', 'number', 'number', 'number', 'number', 'number', 'number'],
+        items.map((row) => [row.date, [showAmount(row.main), row.main, row.main], [percent(row.ratios.main), row.ratios.main, row.ratios.main],
+          ...flowFields.slice(1).map(([, field]) => [showAmount(row[field]), row[field], row[field]])])));
       out.append(figure, details);
     },
     holders(result, out) {
       if (result.counts?.length) {
         out.append(el('h3', 'detail-doc-heading', '股东户数'),
           grid('股东户数', ['统计日期', '股东户数', '较上期', '户均流通股'],
-            result.counts.map((row) => [row.date, quantity(row.count), [percent(row.change_pct), row.change_pct], quantity(row.average_shares)])));
+            ['date', 'number', 'number', 'number'],
+            result.counts.map((row) => [row.date, [quantity(row.count), row.count], [percent(row.change_pct), row.change_pct, row.change_pct],
+              [quantity(row.average_shares), row.average_shares]])));
       }
       if (result.institutional_history?.length) {
         out.append(el('h3', 'detail-doc-heading', '机构持股趋势'),
           grid('机构持股趋势', ['报告期末', '机构家数', '合计股数', '占比', '增持机构', '减持机构'],
-            result.institutional_history.map((row) => [row.date, quantity(row.count), quantity(row.shares), showRatio(row.ratio),
-              quantity(row.added), quantity(row.reduced)])));
+            ['date', 'number', 'number', 'number', 'number', 'number'],
+            result.institutional_history.map((row) => [row.date, [quantity(row.count), row.count], [quantity(row.shares), row.shares],
+              [showRatio(row.ratio), row.ratio], [quantity(row.added), row.added], [quantity(row.reduced), row.reduced]])));
       }
       const label = result.counts ? '十大股东' : result.events ? '主要股东及董事披露权益' : '主要机构持股';
       for (const [heading, rows, event] of [[label, result.positions], ['十大流通股东', result.float_positions],
@@ -148,9 +159,12 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
         if (!event) out.append(el('p', 'market-caption', '报告期末 ' + rows[0].date));
         const columns = event ? ['变动日期', '披露人', '变动股数', '变动后股数', '变动后占比', '方向']
           : ['股东', '持股数', '持股占比', '较上期变动'];
-        out.append(grid(heading, columns, rows.map((row) => event
-          ? [row.date, row.name, [showAmount(row.change), row.change], quantity(row.shares), showRatio(row.ratio), row.note]
-          : [row.name, quantity(row.shares), showRatio(row.ratio), [row.note ?? showAmount(row.change), row.change]])));
+        const types = event ? ['date', 'text', 'number', 'number', 'number', 'text'] : ['text', 'number', 'number', 'number'];
+        out.append(grid(heading, columns, types, rows.map(row => {
+          const shares = [quantity(row.shares), row.shares], ratio = [showRatio(row.ratio), row.ratio];
+          return event ? [row.date, row.name, [showAmount(row.change), row.change, row.change], shares, ratio, row.note]
+            : [row.name, shares, ratio, [row.note ?? showAmount(row.change), row.change, row.change]];
+        })));
       }
     },
   };
@@ -175,7 +189,25 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
           render.flow({...flowData, items: rows}, fragment);
         }
       }
+      const previousScroll = flowContent.querySelector('.market-table-scroll');
+      const scrollTop = previousScroll?.scrollTop ?? 0;
+      const scrollLeft = previousScroll?.scrollLeft ?? 0;
+      const nextScroll = fragment.querySelector('.market-table-scroll');
+      const active = document.activeElement;
+      const restoreFocus = flowContent.contains(active);
+      const sortKey = restoreFocus ? active.dataset.sortKey : undefined;
+      const sortButton = sortKey && nextScroll?.querySelector(`[data-sort-key="${CSS.escape(sortKey)}"]`);
+      const nextFocus = sortButton || (active === previousScroll ? nextScroll : null)
+        || fragment.querySelector('summary') || fragment.firstElementChild;
       flowContent.replaceChildren(fragment);
+      if (nextScroll) {
+        nextScroll.scrollTop = scrollTop;
+        nextScroll.scrollLeft = scrollLeft;
+      }
+      if (restoreFocus && nextFocus) {
+        if (nextFocus.tabIndex < 0 && !nextFocus.hasAttribute('tabindex')) nextFocus.tabIndex = -1;
+        nextFocus.focus({preventScroll: true});
+      }
     });
   }
 
@@ -285,7 +317,8 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
       select(tabs[0]);
     },
     setMarketWindow(start, end) {
-      if (start && marketWindow?.start === start && marketWindow.end === end) return;
+      const sameWindow = start ? marketWindow?.start === start && marketWindow.end === end : marketWindow === undefined;
+      if (sameWindow) return;
       marketWindow = start ? {start, end} : undefined;
       renderMarketFlow();
     },

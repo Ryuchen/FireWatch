@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {reportSource, safeReportLink} from '../src/report-format.js';
-import {markdown, reportTitle} from '../src/markdown-view.js';
+import {inferMarkdownColumn, markdown, reportTitle} from '../src/markdown-view.js';
 import {researchMarkdown, researchRuns} from '../src/research-state.js';
 import {archiveDraft, archiveForReport} from '../src/report-archive.js';
 import {buildMindMap} from '../src/mind-state.js';
 
-test('presents archived rule research as sections without losing technical values or sources', () => {
-  const turn = {mode: 'rules', content: '【吹哨人 A 股选股】\n范围 · PCB\n\n1. 股票 A · 观察候选\n量比 1.52 倍\n'
+test('presents archived skill research as sections without losing technical values or sources', () => {
+  const turn = {mode: 'skill', content: '【吹哨人 A 股选股】\n范围 · PCB\n\n1. 股票 A · 观察候选\n量比 1.52 倍\n'
     + '排除 股票 B · 日期未对齐\n\n复核口径\n• 收盘 > MA5 · https://example.com/a'};
   const source = reportSource(turn);
   assert.match(source, /## 研究摘要/);
@@ -60,4 +60,17 @@ test('archives a Markdown report across sectors and stocks without duplicating i
   assert.deepEqual(archiveDraft('半导体封测, 封测', '0700.HK，错误'), {
     sectors: ['封测'], symbols: ['0700.HK'], invalid: ['错误'], invalidSectors: [],
   });
+});
+
+test('infers report sort types without interpreting mixed units or local time zones', () => {
+  assert.deepEqual(inferMarkdownColumn(['+2.01%', '—', '−1.35%']), {type: 'number', values: [2.01, null, -1.35]});
+  assert.deepEqual(inferMarkdownColumn(['¥1,100.30', '￥-2.20', '暂无']), {type: 'number', values: [1100.30, -2.20, null]});
+  assert.deepEqual(inferMarkdownColumn(['000001', '600001']), {type: 'text', values: ['000001', '600001']});
+  assert.equal(inferMarkdownColumn(['700万', '2亿']), null);
+  assert.equal(inferMarkdownColumn(['20 CNY', '3 HKD']), null);
+  assert.equal(inferMarkdownColumn(['2026-12-03 08:00', '2026-12-03T01:00Z']), null);
+  const a = '2026-12-03T08:00:00+08:00', b = '2026-12-03T01:00:00Z';
+  assert.deepEqual(inferMarkdownColumn([a, b]), {type: 'date', values: [Date.parse(a), Date.parse(b)]});
+  assert.deepEqual(inferMarkdownColumn(['2026/02/28', '2026-02-31']),
+    {type: 'text', values: ['2026/02/28', '2026-02-31']});
 });

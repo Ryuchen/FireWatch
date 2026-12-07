@@ -1,0 +1,36 @@
+/* Lucian #046 command palette and #471 keycaps. MIT © 2026 Seokwoooo. */
+#workspace-search-open { display: inline-flex; gap: 8px; align-items: center; margin-inline-start: auto; padding: 4px 7px 4px 10px; min-height: 32px; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--panel); color: var(--muted); font-size: var(--text-body-sm); white-space: nowrap; }
+#workspace-search-open:hover { border-color: var(--lighter-border); color: var(--ink); }
+#workspace-search-open svg { width: 15px; height: 15px; }
+#workspace-search-open kbd, .command-help kbd { display: inline-block; font: inherit; font-size: var(--text-micro); line-height: 1.5; padding: 0 4px; background: var(--inset); border: 1px solid var(--border); border-bottom-color: var(--lighter-border); border-radius: 3px; }
+#workspace-search-open:active kbd { transform: translateY(1px); }
+#workspace-search-dialog { padding: 0; width: min(532px, calc(100vw - 24px)); max-height: min(72dvh, 550px); margin: clamp(24px, 16dvh, 150px) auto auto; overflow: hidden; border: 1px solid var(--lighter-border); border-radius: var(--sheet-radius); background: var(--panel); color: var(--ink); box-shadow: var(--shadow-floating); }
+#workspace-search-dialog[open] { display: flex; flex-direction: column; }
+.command-field { display: flex; flex: none; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-block-end: 1px solid var(--border); }
+.command-field > svg { color: var(--accent-text); width: 22px; height: 22px; }
+#workspace-query { flex: 1; min-width: 0; margin: 0; padding: 6px 0; min-height: 34px; background: transparent; border: 0; box-shadow: none; outline: 0; font-size: var(--text-lead); }
+.command-field:has(#workspace-query:focus-visible) { border-block-end-color: var(--accent); }
+#workspace-search-close { border: 0; background: transparent; }
+.command-scroll { overflow: auto; min-height: 0; overscroll-behavior: contain; }
+#workspace-results { list-style: none; position: relative; isolation: isolate; margin: 0; padding: 6px; }
+#workspace-results:not(:empty)::before { content: ''; position: absolute; z-index: -1; top: 0; inset-inline: 6px; height: var(--command-h); transform: translateY(var(--command-y)); border-radius: var(--control-radius); background: var(--accent-dim); }
+#workspace-results li { display: flex; gap: 12px; align-items: center; min-height: 39px; padding: 5px 12px; cursor: pointer; font-size: var(--text-body); }
+#workspace-results svg { width: 16px; height: 16px; color: var(--muted); }
+#workspace-results [aria-selected='true'] svg, #workspace-results mark { color: var(--accent-text); }
+#workspace-results mark { background: transparent; font-weight: var(--weight-bold); }
+#workspace-results small { margin-inline-start: auto; color: var(--muted); font-size: var(--text-caption); }
+#workspace-no-results { padding: 24px 18px; color: var(--muted); }
+#workspace-search-dialog .command-help { display: flex; flex: none; justify-content: start; gap: 14px; padding: 8px 18px; margin: 0; border-top: 1px solid var(--border); background: var(--inset); color: var(--muted); font-size: var(--text-caption); }
+.command-help kbd { background: var(--panel); margin-inline-end: 2px; }
+@container desk (max-width: 790px) {
+  #workspace-search-open { padding: 0; justify-content: center; min-width: 36px; }
+  #workspace-search-open span, #workspace-search-open kbd { display: none; }
+}
+@media (pointer:coarse) {
+  #workspace-search-open { min-height: 44px; min-width: 44px; }
+  #workspace-results li { min-height: 44px; }
+  #workspace-search-dialog .command-help { display: none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  #workspace-results:not(:empty)::before { transition: transform .18s var(--ease); }
+}

@@ -1,72 +1,153 @@
 .station-briefs, .brief-output { min-width: 0; }
-.brief-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
-.brief-controls > label, .brief-report-switch { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; color: var(--muted); font-size: 13px; }
+.brief-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.brief-controls > label, .brief-report-switch { display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; color: var(--muted); font-size: var(--text-body-sm); }
 .brief-controls label > span, .brief-report-switch > span { flex: none; }
 .brief-controls select, .station-schedule-form select { inline-size: 10rem; }
 .brief-report-switch select { inline-size: min(17.5rem, 100%); }
 .brief-controls .workspace-actions { justify-content: start; }
 .brief-model-control input { accent-color: var(--accent); }
 #station-model-note { flex-basis: 100%; margin-bottom: 0; }
-.brief-feedback { display: grid; gap: 4px; margin-top: 9px; color: var(--muted); font-size: 13px; }
+.brief-feedback { display: grid; gap: 4px; margin-top: 8px; color: var(--muted); font-size: var(--text-body-sm); }
 .brief-feedback p[data-error='true'] { color: var(--up); }
 .brief-feedback progress { inline-size: min(100%, 210px); accent-color: var(--accent); }
 .brief-controls button[aria-disabled='true'] { cursor: wait; opacity: .65; }
-.brief-output:not(:empty) { border-top: 1px solid var(--lighter-border); margin-top: 13px; padding-top: 13px; }
-.brief-report-head { display: grid; gap: 6px; padding: 14px; border-radius: 11px; background: var(--inset); }
+.brief-output:not(:empty) { border-top: 1px solid var(--lighter-border); margin-top: 12px; padding-top: 12px; }
+.brief-report-head { display: grid; gap: 6px; padding: 16px; border-radius: var(--card-radius); background: var(--inset); }
 .brief-headline, .brief-stock-head, .brief-stock-tags { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
-.brief-headline h3 { font-size: 22px; line-height: 1.25; }
-.brief-report-head .brief-metrics { margin-block-start: 5px; }
-.brief-output small, #station-risk-output small { color: var(--muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.brief-section { border-top: 1px solid var(--border); padding-top: 15px; margin-top: 18px; }
-.brief-section h4 { margin: 0 0 10px; font-size: 16px; }
-.portfolio-risk { margin-block-start: 14px; padding-block-start: 14px; border-block-start: 1px solid var(--border); }
-.portfolio-risk > h3 { margin: 0 0 8px; font-size: 15px; }
-#station-risk-stamp:not(:empty) { margin-block: 0 10px; }
-.brief-section h5, #station-risk-output h4 { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
-.brief-note { color: var(--muted); font-size: 13px; margin-block: 7px; line-height: 1.55; }
+.brief-headline h3 { font-size: var(--text-display-sm); line-height: var(--leading-heading); }
+.brief-report-head .brief-metrics { margin: 6px; }
+.brief-output small, #station-risk-output small { color: var(--muted); font-size: var(--text-caption); line-height: var(--leading-body); overflow-wrap: anywhere; }
+.brief-section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 20px; }
+.brief-section h4 { margin: 0px 0px 12px; font-size: var(--text-lead); }
+.brief-section h5, #station-risk-output h4 { margin: 0; font-size: var(--text-body); line-height: var(--leading-heading-sm); overflow-wrap: anywhere; }
+.brief-note { color: var(--muted); font-size: var(--text-body-sm); margin-block: 8px; line-height: var(--leading-body); }
 .brief-wallet-list, .brief-observation-list, .brief-risk-list, .brief-trade-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .brief-wallet-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); margin-bottom: 8px; }
 .brief-wallet-list > * { display: grid; align-content: start; gap: 6px; background: var(--inset); border: 1px solid var(--border); padding: 12px; min-width: 0; }
-.brief-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr)); gap: 6px 9px; margin: 0; }
-.brief-metrics dt { color: var(--muted); line-height: 1.35; font-size: 11px; }
-.brief-metrics dd { margin: 3px 0 0; font-weight: 650; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
+.brief-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr)); gap: 6px 8px; margin: 0; }
+.brief-metrics dt { color: var(--muted); line-height: var(--leading-micro); font-size: var(--text-micro); }
+.brief-metrics dd { margin: 4px 0px 0px; font-weight: var(--weight-semibold); font-size: var(--text-lead); line-height: var(--leading-value); overflow-wrap: anywhere; }
 .brief-wallet .brief-metrics > div:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
-.brief-wallet .brief-metrics > div:first-child dd { font-size: 22px; }
-.brief-comparison-metrics { margin-block: 9px; }
-.brief-comparison-metrics > div { padding: 8px; background: var(--inset); border-radius: 7px; }
-.brief-observation-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 10px; }
+.brief-wallet .brief-metrics > div:first-child dd { font-size: var(--text-display-sm); }
+.brief-comparison-metrics { margin-block: 8px; }
+.brief-comparison-metrics > div { padding: 8px; background: var(--inset); border-radius: var(--control-radius); }
+.brief-observation-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr)); gap: 12px; }
 .brief-condition-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); }
 .brief-observation { display: flex; flex-direction: column; gap: 8px; min-width: 0; background: var(--panel); border: 1px solid var(--border); padding: 12px; }
-.brief-observation > .brief-metrics { padding: 8px; background: var(--inset); border-radius: 7px; }
-.brief-observation > .brief-analysis { color: var(--ink); line-height: 1.6; }
-.brief-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; margin-top: auto; padding-top: 7px; border-top: 1px solid var(--border); }
+.brief-observation > .brief-metrics { padding: 8px; background: var(--inset); border-radius: var(--control-radius); }
+.brief-observation > .brief-analysis { color: var(--ink); line-height: var(--leading-body); }
+.brief-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: auto; padding-top: 6px; border-top: 1px solid var(--border); }
 .brief-card-foot .brief-links { margin-inline-start: auto; }
-.brief-observation p, .brief-risk-list p { font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.brief-observation p, .brief-risk-list p { font-size: var(--text-body-sm); line-height: var(--leading-body); overflow-wrap: anywhere; }
 .brief-links { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.brief-links .button { min-height: 34px; padding-inline: 8px; font-size: 12px; }
-.brief-risk-list li, .brief-trade-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 7px 12px; border: 1px solid var(--border); padding: 8px 10px; }
+/* Round 533: 动作按钮标签不换行（此前 74px 宽里换到 2-3 行，同排按钮 34/58/72/86 抖动）；
+   空间不足时由 .brief-links 自身换行。与 .research-header .new-thread 同做法。 */
+.brief-links .button { min-height: 34px; padding-inline: 8px; font-size: var(--text-caption); white-space: nowrap; }
+.brief-risk-list li, .brief-trade-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; border: 1px solid var(--border); padding: 8px 12px; }
 .brief-risk-list li { border-inline-start: 3px solid var(--warning); background: color-mix(in srgb, var(--warning) 4%, var(--panel)); }
-.brief-risk-detail { display: grid; gap: 5px; }
-.brief-trade-list li > div:first-child { display: grid; gap: 3px; min-width: 0; }
-.brief-trade-list strong { font-size: 13px; }
+.brief-risk-detail { display: grid; gap: 6px; }
+.brief-trade-list li > div:first-child { display: grid; gap: 4px; min-width: 0; }
+.brief-trade-list strong { font-size: var(--text-body-sm); }
 .brief-more { margin-top: 8px; }
-.brief-more summary { color: var(--accent); padding-block: 7px; cursor: pointer; font-size: 13px; }
-.brief-narrative { white-space: pre-wrap; line-height: 1.6; max-width: 76ch; overflow-wrap: anywhere; font-size: 14px; }
-.paper-linked-fill { border: 1px solid var(--lighter-border); padding: 10px; margin-block: 10px; background: var(--inset); }
+.brief-more summary { color: var(--accent); padding-block: 8px; cursor: pointer; font-size: var(--text-body-sm); min-height: 32px; }
+.brief-narrative { white-space: pre-wrap; line-height: var(--leading-body); max-width: 76ch; overflow-wrap: anywhere; font-size: var(--text-body); }
+.paper-linked-fill { border: 1px solid var(--lighter-border); padding: 12px; margin-block: 12px; background: var(--inset); }
 @media (max-width: 730px) {
   .brief-links .button { min-height: 44px; }
 }
 .brief-history-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .brief-history-controls .brief-report-switch { flex: 0 1 auto; }
-.station-schedule { margin: 10px 0 0; border: 1px solid var(--border); background: var(--inset); padding: 0 9px 8px; }
+.station-schedule { margin: 12px 0px 0px; border: 1px solid var(--border); background: var(--inset); padding: 0px 8px 8px; }
 .station-schedule:not([open]) { padding-bottom: 0; }
-.station-schedule summary { cursor: pointer; min-height: 42px; padding: 11px 0 8px; color: var(--accent); font-size: 13px; }
+.station-schedule summary { cursor: pointer; min-height: 42px; padding: 12px 0px 8px; color: var(--accent); font-size: var(--text-body-sm); }
 .station-schedule-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 8px; }
-.station-schedule-form label { display: grid; min-width: 0; gap: 4px; color: var(--muted); font-size: 12px; }
+.station-schedule-form label { display: grid; min-width: 0; gap: 4px; color: var(--muted); font-size: var(--text-caption); }
 .station-schedule-form .station-schedule-enable { display: flex; flex-basis: 100%; align-items: center; min-height: 32px; }
 .station-schedule-enable input { accent-color: var(--accent); }
 .station-schedule .market-caption:last-child { margin-bottom: 0; }
-.brief-trigger-metrics { display: grid; gap: 5px; margin: 0; }
-.brief-trigger-metrics > div { display: flex; align-items: baseline; justify-content: space-between; gap: 5px 8px; flex-wrap: wrap; padding-block: 4px; }
-.brief-trigger-metrics dt { font-size: 12px; color: var(--muted); }
-.brief-trigger-metrics dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 0; font-weight: 650; font-size: 15px; }
+.brief-trigger-metrics { display: grid; gap: 6px; margin: 0; }
+.brief-trigger-metrics > div { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 8px; flex-wrap: wrap; padding-block: 4px; }
+.brief-trigger-metrics dt { font-size: var(--text-caption); color: var(--muted); }
+.brief-trigger-metrics dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; margin: 0; font-weight: var(--weight-semibold); font-size: var(--text-body-strong); }
+
+.station-briefs .brief-command {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-7);
+}
+.station-briefs .brief-command > section {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.station-briefs .brief-controls > label:not(.brief-model-control),
+.station-briefs .brief-report-switch {
+  display: grid;
+  gap: var(--space-1);
+}
+.station-briefs .brief-controls .workspace-actions {
+  flex-basis: 100%;
+  margin: 0;
+}
+.station-briefs .station-schedule {
+  margin-block-start: var(--space-3);
+  padding-inline: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+}
+.station-briefs .station-schedule summary { margin: 0; color: var(--ink); }
+.station-briefs .brief-observation,
+.station-briefs .brief-section .brief-wallet-list > * {
+  padding: var(--space-4);
+  border-radius: var(--control-radius);
+  box-shadow: none;
+}
+.station-briefs .brief-observation > .brief-metrics {
+  padding: 0;
+  background: transparent;
+}
+.station-briefs .brief-risk-list li { border-inline-start-width: 1px; }
+.station-briefs #station-signal:not(:empty) { border-inline-start-width: 1px; }
+
+/* Lucian UX/UI Prompt #288 · MIT © 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
+#station-briefs .brief-command {
+  align-items: stretch;
+  gap: var(--space-5);
+}
+#station-briefs .brief-command > section { min-width: 0; }
+#station-briefs .brief-command > section + section {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  background: var(--inset);
+  border-radius: var(--card-radius);
+}
+#station-briefs .station-schedule > summary {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; list-style: none;
+  padding: 4px; border-radius: var(--control-radius);
+}
+#station-briefs .station-schedule > summary::-webkit-details-marker { display: none; }
+#station-briefs .station-schedule > summary:hover { background: var(--hover); }
+#station-briefs .station-schedule > summary svg { width: 15px; height: 15px; color: var(--accent-text); }
+#station-briefs .station-schedule > summary svg:last-child {
+  margin-inline-start: auto; transition: transform .24s var(--ease);
+}
+#station-briefs .station-schedule[open] > summary svg:last-child { transform: rotate(180deg); }
+#station-briefs .station-schedule-form { padding-top: var(--space-3); }
+#station-briefs .brief-report-head { padding: var(--space-4) 0; background: transparent; border-radius: 0; }
+#station-briefs .brief-report-head .brief-metrics {
+  margin: var(--space-2) 0 0; padding-block: var(--space-3); border-block: 1px solid var(--border);
+}
+@supports (interpolate-size: allow-keywords) {
+  #station-briefs .station-schedule { interpolate-size: allow-keywords; }
+  #station-briefs .station-schedule::details-content {
+    block-size: 0; overflow: clip;
+    transition: block-size .32s cubic-bezier(.3,.8,.25,1), content-visibility .32s allow-discrete;
+  }
+  #station-briefs .station-schedule[open]::details-content { block-size: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #station-briefs .station-schedule::details-content, #station-briefs .station-schedule > summary svg:last-child { transition: none; }
+}

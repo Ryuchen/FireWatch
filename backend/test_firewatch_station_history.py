@@ -136,6 +136,7 @@ class ScheduledGenerationTests(unittest.IsolatedAsyncioTestCase):
         from types import SimpleNamespace
         from unittest.mock import patch
 
+        from firewatch_accounts import Identity
         from firewatch_paper import PaperStore
         from firewatch_station import run_due_station
 
@@ -150,20 +151,31 @@ class ScheduledGenerationTests(unittest.IsolatedAsyncioTestCase):
         tracking = TrackingStore(":memory:")
         self.addCleanup(tracking.close)
         store = StationHistory(tracking.db, TradingCalendar(None))
-        store.save_schedule("first", "paper", True, SCOPE, DEFAULT_TIMES)
-        state = SimpleNamespace(station_history=store, market_research=Market(), paper=PaperStore(tracking.db))
+        identity = Identity(tracking.db)
+        client, account = "user:first", "paper"
+        with tracking.db as db:
+            db.execute("INSERT INTO users VALUES('first','first','first',X'00',X'00')")
+            db.execute("INSERT INTO brokerage_accounts(id,user,name,broker) VALUES('paper','first','研究','示例')")
+            db.execute("INSERT INTO brokerage_watch VALUES('paper','sz002815','崇达技术','PCB')")
+        store.save_schedule(client, account, True, {**SCOPE, "watch": []}, DEFAULT_TIMES)
+        state = SimpleNamespace(station_history=store, market_research=Market(), paper=PaperStore(tracking.db), identity=identity)
         first = clock()
         with patch("firewatch_station.now", return_value=first):
             self.assertTrue(await run_due_station(state, first))
-        store.sync_scope("first", "paper", ["sh600519"], True)
+        with tracking.db as db:
+            db.execute("DELETE FROM brokerage_watch WHERE account='paper'")
+            db.execute("INSERT INTO brokerage_watch VALUES('paper','sh600519','贵州茅台','')")
+
         end = clock(hour=16, minute=30)
         with patch("firewatch_station.now", return_value=end):
             self.assertTrue(await run_due_station(state, end))
             self.assertFalse(await run_due_station(state, end))
-        history = store.list_reports("first", "paper", None)["reports"]
+        history = store.list_reports(client, account, None)["reports"]
         post, pre = history
         self.assertEqual(post["origin"], "scheduled")
-        result = store.report("first", "paper", post["id"])["comparison"]
+        review = store.report(client, account, post["id"])
+        self.assertEqual([row["symbol"] for row in review["observations"] if row["watch"]], ["sh600519"])
+        result = review["comparison"]
         self.assertEqual(result["plan_id"], pre["id"])
         stock = [row for row in result["checks"] if row["symbol"] == "sz002815"]
         self.assertEqual([row["status"] for row in stock], ["triggered", "follow", "triggered"])

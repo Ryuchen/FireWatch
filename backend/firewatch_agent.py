@@ -7,11 +7,12 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import PlainTextResponse
 
+from firewatch_accounts import research_preferences
 from firewatch_models import LOCAL_HOST
 from firewatch_tracking import body_for
 
 router = APIRouter(prefix="/api/agent")
-TEMPLATE = Path(__file__).resolve().parents[1] / "Agent.md"
+TEMPLATE = Path(__file__).resolve().parent / "Agent.md"
 LIMIT = 520
 DEFAULT_NAME = "FireWatch Agent"
 PORTABLE_FORMAT = "firewatch-agent"
@@ -110,8 +111,9 @@ def format_prompt(prompt, name=DEFAULT_NAME):
 
 
 class AgentSettings:
-    def __init__(self, db):
+    def __init__(self, db, owner=""):
         self.db = db
+        self.owner = owner
         self.default = read_template()
         with db:
             db.execute("""CREATE TABLE IF NOT EXISTS agent_settings (
@@ -120,8 +122,14 @@ class AgentSettings:
             if "name" not in {row[1] for row in db.execute("PRAGMA table_info(agent_settings)")}:
                 db.execute("ALTER TABLE agent_settings ADD COLUMN name TEXT NOT NULL DEFAULT 'FireWatch Agent'")
 
+            db.execute("""CREATE TABLE IF NOT EXISTS user_agent_settings (
+                owner TEXT PRIMARY KEY, revision INTEGER NOT NULL, prompt TEXT NOT NULL, name TEXT NOT NULL)""")
+
     def saved(self):
-        row = self.db.execute("SELECT revision,prompt,name FROM agent_settings WHERE singleton=1").fetchone()
+        if self.owner:
+            row = self.db.execute("SELECT revision,prompt,name FROM user_agent_settings WHERE owner=?", (self.owner,)).fetchone()
+        else:
+            row = self.db.execute("SELECT revision,prompt,name FROM agent_settings WHERE singleton=1").fetchone()
         return (row[0], json.loads(row[1]), row[2]) if row else (0, self.default, DEFAULT_NAME)
 
     def public(self):
@@ -139,10 +147,16 @@ class AgentSettings:
         name = agent_name(payload["name"]) if "name" in payload else self.saved()[2]
         value = json.dumps(prompt, ensure_ascii=False)
         with self.db:
-            self.db.execute("INSERT OR IGNORE INTO agent_settings(singleton,revision,prompt) VALUES(1,0,?)",
-                            (json.dumps(self.default, ensure_ascii=False),))
-            updated = self.db.execute("UPDATE agent_settings SET revision=revision+1,prompt=?,name=? WHERE singleton=1 AND revision=?",
-                                      (value, name, revision)).rowcount
+            if self.owner:
+                self.db.execute("INSERT OR IGNORE INTO user_agent_settings VALUES(?,0,?,?)",
+                                (self.owner, json.dumps(self.default, ensure_ascii=False), DEFAULT_NAME))
+                updated = self.db.execute("""UPDATE user_agent_settings SET revision=revision+1,prompt=?,name=?
+                    WHERE owner=? AND revision=?""", (value, name, self.owner, revision)).rowcount
+            else:
+                self.db.execute("INSERT OR IGNORE INTO agent_settings(singleton,revision,prompt) VALUES(1,0,?)",
+                                (json.dumps(self.default, ensure_ascii=False),))
+                updated = self.db.execute("UPDATE agent_settings SET revision=revision+1,prompt=?,name=? WHERE singleton=1 AND revision=?",
+                                          (value, name, revision)).rowcount
             if not updated:
                 raise HTTPException(409, "配置已在其他窗口更新。请重新打开设置以读取最新版本。")
         return self.public()
@@ -164,7 +178,7 @@ def local_workbench(request):
     origin = request.headers.get("origin")
     if not LOCAL_HOST.fullmatch(host) or (origin and origin != f"{request.url.scheme}://{host}"):
         raise HTTPException(403, "仅接受本地工作台同源的 Agent 配置请求")
-    return request.app.state
+    return research_preferences(request)
 
 
 @router.get("/prompt")

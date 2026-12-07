@@ -3,12 +3,15 @@ select:not([multiple], [size]) {
   min-inline-size: 0;
   max-inline-size: 100%;
   min-block-size: 44px;
-  padding: 0 11px;
+  /* Round 531: min-block-size 夹不住原生 select（13px/1.5 内容 + 上下 1px 边框实测 46），
+     定高后与 44px 按钮档一致。base-select 增强模式下内部按钮同为 44px。 */
+  block-size: 44px;
+  padding: 0px 12px;
   border: 1px solid var(--lighter-border);
   border-radius: var(--control-radius);
   background: var(--panel);
   color: var(--ink);
-  font: 500 13px/1.5 var(--typeface);
+  font-family: var(--typeface); font-size: var(--text-body-sm); line-height: var(--leading-micro); font-weight: var(--weight-medium); font-variant-numeric: lining-nums tabular-nums;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
@@ -23,7 +26,10 @@ select:not([multiple], [size]):focus-visible {
 select:not([multiple], [size]):disabled {
   background: var(--inset);
   border-color: var(--border);
-  color: var(--quiet);
+  /* Round 491: disabled text uses the text token, not the graphic --quiet
+     (light --quiet on --inset is 3.04; --quiet-text is 4.4). theme.css:1068 already
+     declares this intent but select.css loads later and was overriding it. */
+  color: var(--quiet-text);
   opacity: 1;
 }
 
@@ -33,13 +39,15 @@ select:not([multiple], [size]):disabled {
 
   select:not([multiple], [size]) {
     align-items: center;
-    gap: 10px;
+    gap: 12px;
   }
   select > button:first-child {
-    display: block;
+    display: flex;
+    align-items: center;
     flex: 1;
     min-inline-size: 0;
-    padding: 0;
+    min-block-size: 44px;
+    padding: 0 2px;
     border: 0;
     background: transparent;
     color: inherit;
@@ -48,6 +56,8 @@ select:not([multiple], [size]):disabled {
   }
   select selectedcontent {
     display: block;
+    flex: 1;
+    min-inline-size: 0;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
@@ -71,17 +81,17 @@ select:not([multiple], [size]):disabled {
     min-inline-size: min(max(10rem, anchor-size(inline, 10rem)), var(--picker-viewport-width));
     max-inline-size: min(max(30rem, anchor-size(inline, 10rem)), var(--picker-viewport-width));
     max-block-size: min(23rem, 58dvh);
-    margin-block: 5px;
-    padding: 5px;
+    margin-block: 6px;
+    padding: 6px;
     overflow: auto;
     overscroll-behavior: contain;
-    scroll-padding-block: 5px;
+    scroll-padding-block: 6px;
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--card-radius);
     background: var(--panel);
     color: var(--ink);
     box-shadow: var(--shadow-floating);
-    font: 500 13px/1.5 var(--typeface);
+    font-family: var(--typeface); font-size: var(--text-body-sm); line-height: var(--leading-micro); font-weight: var(--weight-medium); font-variant-numeric: lining-nums tabular-nums;
     white-space: normal;
   }
 
@@ -96,26 +106,26 @@ select:not([multiple], [size]):disabled {
   select option {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     min-block-size: 44px;
-    padding: 10px;
-    line-height: 1.5;
+    padding: 12px;
+    line-height: var(--leading-micro);
     border: 1px solid transparent;
-    border-radius: 7px;
+    border-radius: var(--control-radius);
     color: var(--ink);
     white-space: normal;
     overflow-wrap: anywhere;
   }
   select option:enabled { cursor: pointer; }
-  select option:disabled { color: var(--quiet); cursor: default; }
-  select option:checked { background: var(--accent-dim); font-weight: 650; }
+  select option:disabled { color: var(--quiet-text); cursor: default; }
+  select option:checked { background: var(--accent-dim); font-weight: var(--weight-semibold); }
   select option:checked:enabled { color: var(--accent); }
   select option:enabled:is(:hover, :focus) { border-color: var(--lighter-border); background: var(--hover); }
   select option:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
   select option::checkmark { order: 1; flex: none; margin-inline-start: auto; color: var(--accent); }
 
   select optgroup + optgroup { border-block-start: 1px solid var(--border); margin-block-start: 4px; padding-block-start: 4px; }
-  select optgroup::before { padding: 5px 10px; color: var(--muted); font-size: 12px; font-weight: 650; }
+  select optgroup::before { padding: 6px 12px; color: var(--muted); font-size: var(--text-caption); font-weight: var(--weight-semibold); }
 
   @media (forced-colors: active) {
     select:not([multiple], [size]),

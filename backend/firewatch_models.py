@@ -17,7 +17,6 @@ PRESETS = {
     "deepseek": {"name": "DeepSeek", "base_url": "https://api.deepseek.com", "requires_key": True},
     "ollama": {"name": "Ollama", "base_url": "http://127.0.0.1:11434", "requires_key": False},
     "custom": {"name": "自定义（OpenAI 兼容）", "base_url": "", "requires_key": False},
-    "rules": {"name": "本地规则", "base_url": "", "requires_key": False},
 }
 LOCAL_HOST = re.compile(r"(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?")
 
@@ -69,8 +68,9 @@ class ModelConfig:
 
 
 class ModelSettings:
-    def __init__(self, path=None):
+    def __init__(self, path=None, *, use_environment=True):
         self.path = Path(path) if path else None
+        self.use_environment = use_environment
         self.active = None
         self.profiles = {}
         if self.path and self.path.is_file():
@@ -78,7 +78,7 @@ class ModelSettings:
                 data = json.loads(self.path.read_text(encoding="utf-8"))
                 for provider, record in data["profiles"].items():
                     if preset_id(provider) in PRESETS:
-                        base = "" if provider == "rules" else endpoint(record["base_url"])
+                        base = endpoint(record["base_url"])
                         self.profiles[provider] = ModelConfig(provider, base, string(record["model"], 200, "模型"),
                                                               string(record["key"], 500, "API 密钥"),
                                                               string(record.get("label", ""), 80, "连接名称"))
@@ -91,12 +91,13 @@ class ModelSettings:
         if provider in self.profiles:
             return self.profiles[provider]
         preset = PRESETS[preset_id(provider)]
-        key = (os.getenv("OPENAI_API_KEY") or "").strip() if provider == "openai" else ""
+        key = (os.getenv("OPENAI_API_KEY") or "").strip() if self.use_environment and provider == "openai" else ""
         model = (os.getenv("OPENAI_MODEL") or "gpt-4.1-mini") if key else ""
         return ModelConfig(provider, preset["base_url"], model, key)
 
     def current(self):
-        return self.profile(self.active or ("openai" if os.getenv("OPENAI_API_KEY", "").strip() else "rules"))
+        # 研究正文只由已配置的大模型产出；没有可用连接时由对话层提示模型不可用。
+        return self.profile(self.active or "openai")
 
     def public(self):
         providers = dict.fromkeys((*PRESETS, *self.profiles))
@@ -110,8 +111,6 @@ class ModelSettings:
         provider = body.get("provider")
         if not isinstance(provider, str) or preset_id(provider) not in PRESETS:
             raise ValueError("请选择模型服务商")
-        if provider == "rules":
-            return ModelConfig(provider)
         base = endpoint(body.get("base_url"))
         stored = self.profile(provider)
         key = string(body.get("api_key", ""), 500, "API 密钥")
@@ -150,7 +149,9 @@ def local_settings(request):
     origin = request.headers.get("origin")
     if not LOCAL_HOST.fullmatch(host) or (origin and origin != f"{request.url.scheme}://{host}"):
         raise HTTPException(403, "仅接受本地工作台同源的模型配置请求")
-    return request.app.state.model_settings
+    from firewatch_accounts import research_preferences
+
+    return research_preferences(request).model_settings
 
 
 async def config_body(request):
@@ -262,7 +263,7 @@ async def activate_connection(provider: str, request: Request):
     if provider not in PRESETS and provider not in settings.profiles:
         raise HTTPException(404, "模型连接不存在")
     profile = settings.profile(provider)
-    if provider != "rules" and not profile.model:
+    if not profile.model:
         raise HTTPException(422, "请先在设置中保存模型")
     try:
         settings.save(profile)
@@ -278,8 +279,6 @@ async def discover_models(request: Request):
         config = settings.draft(await config_body(request))
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
-    if config.provider == "rules":
-        return {"models": []}
     try:
         async with model_client() as client:
             return {"models": await list_models(client, config)}

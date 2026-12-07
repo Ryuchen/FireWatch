@@ -1,9 +1,12 @@
+import {slidingSelection} from './research-controls.js';
+import {researchHeaders} from './identity.js';
 const $ = (id) => document.getElementById(id);
 
 async function request(path, method = 'GET', body) {
   const response = await fetch('/api/agent/' + path, {
     method, cache: 'no-store', signal: AbortSignal.timeout(15000),
-    ...(body ? {headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {}),
+    headers: {...researchHeaders(), ...(body ? {'Content-Type': 'application/json'} : {})},
+    body: body ? JSON.stringify(body) : undefined,
   }).catch(() => { throw new Error('无法连接本地 Agent 配置服务。'); });
   if (response.status === 204) return;
   const data = await response.json().catch(() => ({}));
@@ -58,7 +61,9 @@ function createAgentEditor(el, onAgent) {
       section.append(blockTitle(el('h3'), block), list);
       blocks.append(section);
     }
-    reader.replaceChildren(el('p', 'agent-read-name', 'Agent 名称 · ' + configuration.name), blocks);
+    const saved = el('details', 'settings-disclosure agent-saved');
+    saved.append(el('summary', '', '查看已保存指令 · ' + configuration.name), blocks);
+    reader.replaceChildren(saved);
     reader.hidden = edit.hidden = false;
     form.hidden = true;
     fields.clear();
@@ -198,7 +203,9 @@ function createAgentEditor(el, onAgent) {
 export function createAgentWorkbench({el, button, openSkills, openImport, useSkill, onCatalog, onAgent}) {
   const loadEditor = createAgentEditor(el, onAgent);
   const query = $('library-query');
-  const filterButtons = document.querySelectorAll('[data-skill-filter]');
+  const filters = $('skill-library-view').querySelector('.library-filters');
+  const filterButtons = [...filters.querySelectorAll('[data-skill-filter]')];
+  const syncFilter = slidingSelection(filters, '[aria-pressed="true"]');
   const list = $('library-skills');
   const removeDialog = $('library-remove-dialog');
   const opened = new Set(), previews = new Map();
@@ -280,7 +287,7 @@ export function createAgentWorkbench({el, button, openSkills, openImport, useSki
       card.append(details);
     }
     const actions = el('div', 'library-actions');
-    if (skill.enabled) actions.append(button('用于研究', 'button button-accent', null, () => useSkill(skill)));
+    if (skill.enabled) actions.append(button('用于研究', 'button', null, () => useSkill(skill)));
     if (community) actions.append(
       button(skill.enabled ? '停用' : '启用', 'button', null, (event) => toggle(skill, event.currentTarget),
         (skill.enabled ? '停用 ' : '启用 ') + skill.name),
@@ -291,7 +298,12 @@ export function createAgentWorkbench({el, button, openSkills, openImport, useSki
   }
 
   function render() {
-    for (const filter of filterButtons) filter.setAttribute('aria-pressed', String(filter.dataset.skillFilter === category));
+    for (const filter of filterButtons) {
+      const active = filter.dataset.skillFilter === category;
+      filter.setAttribute('aria-pressed', String(active));
+      filter.tabIndex = active ? 0 : -1;
+    }
+    syncFilter();
     const term = query.value.trim().toLowerCase();
     const filtered = (items ?? []).filter((item) => (category === 'all' || category === item.kind)
       && (!term || [item.name, item.summary, item.command].some((field) => field.toLowerCase().includes(term))));
@@ -351,7 +363,10 @@ export function createAgentWorkbench({el, button, openSkills, openImport, useSki
       return;
     }
     savingImport = true;
-    event.submitter.disabled = true;
+    // requestSubmit() without a submitter (keyboard Enter, scripted submit) leaves
+    // event.submitter null; disabling it blindly throws and strands savingImport.
+    const submitter = event.submitter ?? form.querySelector('button[type="submit"]');
+    if (submitter) submitter.disabled = true;
     feedback('skill-import-feedback', '正在导入技能…');
     try {
       imported = await request('skills', 'POST', file ? {text: await file.text()} : {url});
@@ -361,7 +376,10 @@ export function createAgentWorkbench({el, button, openSkills, openImport, useSki
       $('skill-import-review').hidden = false;
       feedback('skill-import-feedback', '已导入 ' + imported.name + '。在技能库查看指令后即可启用。');
     } catch (error) { feedback('skill-import-feedback', error.message, true); }
-    finally { savingImport = event.submitter.disabled = false; }
+    finally {
+      savingImport = false;
+      if (submitter) submitter.disabled = false;
+    }
   }
 
   $('library-search').addEventListener('submit', (event) => event.preventDefault());
@@ -369,6 +387,17 @@ export function createAgentWorkbench({el, button, openSkills, openImport, useSki
   for (const filter of filterButtons) filter.addEventListener('click', () => {
     category = filter.dataset.skillFilter;
     render();
+  });
+  filters.addEventListener('keydown', event => {
+    const index = filterButtons.indexOf(event.target);
+    if (index < 0) return;
+    const arrow = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+    const next = event.key === 'Home' ? filterButtons[0] : event.key === 'End' ? filterButtons.at(-1)
+      : arrow ? filterButtons[(index + arrow + filterButtons.length) % filterButtons.length] : null;
+    if (!next) return;
+    event.preventDefault();
+    next.click();
+    next.focus();
   });
   $('library-import-open').addEventListener('click', openImport);
   $('settings-library-open').addEventListener('click', openSkills);
