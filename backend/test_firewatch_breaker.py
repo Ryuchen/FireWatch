@@ -3,7 +3,7 @@
 import unittest
 
 from firewatch_breaker import (BREAKERS, CircuitBreaker, CircuitOpenError, breaker_for,
-                               reset_breakers)
+                               breaker_key_for_url, reset_breakers)
 
 
 class FakeClock:
@@ -127,6 +127,19 @@ class BreakerRegistryTests(unittest.TestCase):
         breaker = breaker_for("sina")
         self.assertEqual(breaker.failure_threshold, 3)
         self.assertEqual(breaker.cooldown_seconds, 300.0)
+
+
+class BreakerKeyTests(unittest.TestCase):
+    def test_urls_key_their_circuits_by_host(self):
+        self.assertEqual(
+            breaker_key_for_url("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh600519,day,,,540,qfq"),
+            "web.ifzq.gtimg.cn")
+        self.assertEqual(
+            breaker_key_for_url("https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get"),
+            "push2his.eastmoney.com")
+
+    def test_a_keyless_url_falls_back_to_the_url_itself(self):
+        self.assertEqual(breaker_key_for_url("/relative/path"), "/relative/path")
 
 
 if __name__ == "__main__":

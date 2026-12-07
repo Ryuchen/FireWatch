@@ -20,6 +20,7 @@ from firewatch_skills import CHANNELS, COMMAND, COMMANDS, resolve_skill
 from firewatch_universe import BASKETS, scope, sector_screen
 from firewatch_analytics import analyze_intraday
 from firewatch_data import BAR_CHANNELS, chain_for, fetch_quotes_chain
+from firewatch_breaker import CircuitOpenError, breaker_for, breaker_key_for_url
 from firewatch_regional import REGIONAL_MARKETS, closed_rows, regional_quote, regional_result, regional_source
 from firewatch_sources import (CN, DAILY_URL, MINUTE_URL, DataSources, cnkey,
                                exchange_timezone, market_for, normalize, present, tencent_code)
@@ -118,10 +119,20 @@ class Research:
                 if hit and monotonic() - hit[0] < ttl:
                     self.cache.move_to_end(tag)
                     return hit[1]
+                # Host-keyed circuit: a fresh cache above already served the degraded case;
+                # from here on the network is gated like firewatch_data.call() gates it.
+                breaker = breaker_for(breaker_key_for_url(url))
+                if breaker.is_open():
+                    raise CircuitOpenError(breaker.name)
                 async with self.slots:
-                    r = await _get_with_retry(client, url, params, headers)
-                    r.raise_for_status()
-                    value = decoder(r) if decoder else r.json()
+                    try:
+                        r = await _get_with_retry(client, url, params, headers)
+                        r.raise_for_status()
+                        value = decoder(r) if decoder else r.json()
+                    except Exception:
+                        breaker.record_failure()
+                        raise
+                    breaker.record_success()
                     self.cache[tag] = (monotonic(), value)
                     self.cache.move_to_end(tag)
                     if len(self.cache) > 256:

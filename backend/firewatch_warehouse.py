@@ -321,6 +321,10 @@ class WarehouseSync:
                 if rows and actual == basis:
                     self.store.health("tencent", True)
                     return rows, "tencent"
+            except CircuitOpenError:
+                # Same ledger principle as the alt loop below: a breaker skip is a
+                # deliberate decision, not a feed failure; the breaker logs transitions.
+                pass
             except Exception as exc:
                 self.store.health("tencent", False, type(exc).__name__)
         for provider in ("eastmoney", "yahoo"):

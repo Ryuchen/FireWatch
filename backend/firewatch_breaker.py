@@ -11,14 +11,18 @@ A success closes the circuit; a failed probe re-opens it.
 firewatch_feed, firewatch_market and firewatch_chat already treats ValueError as "this
 channel failed, fall through", so an open circuit degrades the chain with zero call-site
 changes. Coverage: everything routed through `firewatch_data.call()` (eastmoney, sina,
-yahoo and every other adapter sharing the HTTP entry). Tencent's `fetch_quotes` in
-firewatch_sources talks httpx directly and stays outside the breaker.
+yahoo and every other adapter sharing the HTTP entry), plus `Research._get`
+(firewatch_chat) — the series/company/minute primary path — keyed per host by
+`breaker_key_for_url`, because WAF blocks and protocol resets land per host: one sick
+host must not skip its healthy siblings. Tencent's `fetch_quotes` in firewatch_sources
+talks httpx directly and stays outside the breaker.
 """
 
 import logging
 import os
 import time
 from collections.abc import Callable
+from urllib.parse import urlsplit
 
 LOG = logging.getLogger("firewatch.breaker")
 
@@ -109,3 +113,14 @@ def breaker_for(provider: str) -> CircuitBreaker:
 def reset_breakers() -> None:
     """Drop every breaker (test isolation)."""
     BREAKERS.clear()
+
+
+def breaker_key_for_url(url: str) -> str:
+    """Host-level circuit key for URL-keyed fetch paths (the Research._get family).
+
+    The evidence for per-host keying: web.ifzq.gtimg.cn was WAF-blocked (501) while bare
+    ifzq.gtimg.cn and the mkline endpoint kept serving, and push2his RSTs fresh
+    connections while datacenter/emweb stay healthy. Falling back to the raw url keeps
+    keyless inputs (relative paths in tests) distinguishable.
+    """
+    return urlsplit(url).hostname or url

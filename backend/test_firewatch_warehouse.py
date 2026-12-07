@@ -146,6 +146,21 @@ class WarehouseSyncTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("eastmoney", health)
         self.assertNotIn("yahoo", health)
 
+    async def test_primary_breaker_skip_is_not_recorded_as_a_feed_failure(self):
+        store = WarehouseStore(":memory:")
+        self.addCleanup(store.close)
+        research = SimpleNamespace(
+            warehouse_page=AsyncMock(side_effect=CircuitOpenError("web.ifzq.gtimg.cn")),
+            warehouse_alt=AsyncMock(return_value=([{"time": "2026-11-20"}], "raw", None)),
+        )
+        sync = WarehouseSync(research, store, lambda: {"sh600519"})
+        rows, provider = await sync.page("sh600519", "raw", START, START)
+        self.assertEqual((rows, provider), ([{"time": "2026-11-20"}], "eastmoney"))
+        health = {row["provider"]: row for row in store.summary()["health"]}
+        # The primary circuit skip stays out of the panel; the alt channel still serves.
+        self.assertNotIn("tencent", health)
+        self.assertEqual(health["eastmoney"]["ok"], 1)
+
     def test_last_completed_session_skips_weekends_and_open_sessions(self):
         closing = time(15, 0)
         self.assertEqual(last_completed_session(datetime(2026, 12, 7, 9, 13, tzinfo=CN), closing),

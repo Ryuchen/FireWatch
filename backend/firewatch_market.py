@@ -12,6 +12,7 @@ import httpx
 
 from firewatch_chat import Research, parse_daily
 from firewatch_company import CompanyResearch, SECTIONS
+from firewatch_breaker import CircuitOpenError
 from firewatch_data import BAR_CHANNELS, INTRADAY_CHANNELS, chain_for
 from firewatch_edgar import edgar_filings
 from firewatch_financial_series import financial_series
@@ -521,7 +522,10 @@ async def constituents_route(request: Request, index: str):
         result = await constituents(request.app.state.market_research.client, key, now())
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
         # Nasdaq's list endpoint is behind Akamai and can take longer than our timeout to answer.
-        note_health(request, provider, False, type(exc).__name__)
+        if not isinstance(exc, CircuitOpenError):
+            # A breaker skip is a deliberate decision, not a feed failure (see the
+            # warehouse ledger); answer 502 without polluting the data-source panel.
+            note_health(request, provider, False, type(exc).__name__)
         raise HTTPException(502, "成分数据源暂未返回可用数据") from None
     if result is None:
         # No rows is a source limitation (top-10 only, no free table), not a broken channel.
@@ -539,7 +543,10 @@ async def disclosures(request: Request, symbol: str):
     try:
         result = await request.app.state.market_research.announcements(key)
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError) as exc:
-        note_health(request, provider, False, type(exc).__name__)
+        if not isinstance(exc, CircuitOpenError):
+            # A breaker skip is a deliberate decision, not a feed failure (see the
+            # warehouse ledger); answer 502 without polluting the data-source panel.
+            note_health(request, provider, False, type(exc).__name__)
         raise HTTPException(502, "公告源暂未返回可用数据") from None
     note_health(request, provider, True)
     return {"symbol": key, **result}
