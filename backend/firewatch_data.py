@@ -9,6 +9,7 @@ import asyncio
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from math import isfinite
+import os
 import re
 from time import monotonic
 
@@ -102,6 +103,11 @@ PROVIDERS = {
         CAPS["intraday"](frozenset({"US", "HK"})))),
 }
 
+# Chain convention: chain[0] is the primary served by MarketResearch.series/daily through _get
+# (the tencent-family endpoints); chain[1:] are fallbacks looked up in BAR_CHANNELS /
+# INTRADAY_CHANNELS. Quote chains use every provider through QUOTE_CHANNELS. The JP/KR/SG
+# primary is the US endpoint, which rejects their codes ("type error"), so their yahoo
+# fallback carries the series — keep yahoo at index 1, never at 0.
 CHAIN = {
     # Eastmoney's quote endpoint answers curl but drops httpx connections, so the verified Sina
     # feed comes first and Eastmoney stays a last resort.
@@ -114,9 +120,9 @@ CHAIN = {
     ("bars", "CN"): ("tencent", "eastmoney", "sina"),
     ("bars", "HK"): ("tencent", "eastmoney", "yahoo"),
     ("bars", "US"): ("tencent", "yahoo"),
-    ("bars", "JP"): ("yahoo", "tencent"),
-    ("bars", "KR"): ("yahoo", "tencent"),
-    ("bars", "SG"): ("yahoo",),
+    ("bars", "JP"): ("tencent", "yahoo"),
+    ("bars", "KR"): ("tencent", "yahoo"),
+    ("bars", "SG"): ("tencent", "yahoo"),
     ("intraday", "CN"): ("tencent", "eastmoney"),
     ("intraday", "HK"): ("tencent", "yahoo"),
     ("intraday", "US"): ("yahoo",),
@@ -131,9 +137,21 @@ CHAIN = {
 }
 
 
+def _provider_priority(provider):
+    """Operational lever: FIREWATCH_PRIORITY_<PROVIDER> reorders a chain without a code change."""
+    raw = os.getenv(f"FIREWATCH_PRIORITY_{provider.upper()}")
+    if raw is None:
+        return 0
+    try:
+        return int(raw)
+    except ValueError:
+        return 0
+
+
 def chain_for(capability, market):
     """Providers worth trying, primary first. Unknown markets fall back to the CN chain."""
-    return CHAIN.get((capability, market), CHAIN.get((capability, "CN"), ("tencent",)))
+    chain = CHAIN.get((capability, market), CHAIN.get((capability, "CN"), ("tencent",)))
+    return tuple(sorted(dict.fromkeys(chain), key=_provider_priority))
 
 
 class RateGate:

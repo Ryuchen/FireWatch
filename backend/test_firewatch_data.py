@@ -2,11 +2,14 @@
 
 from datetime import datetime, timezone
 import asyncio
+import os
 import unittest
+from unittest.mock import patch
 
 import httpx
 
-from firewatch_data import (BAR_CHANNELS, GATES, RateGate, call, chain_for, classify,
+from firewatch_data import (BAR_CHANNELS, CHAIN, GATES, INTRADAY_CHANNELS, QUOTE_CHANNELS,
+                            RateGate, call, chain_for, classify,
                             eastmoney_bars, eastmoney_intraday, fetch_quotes_chain,
                             parse_em_bars, parse_em_quotes, parse_sina, parse_sina_bars, parse_yahoo_bars,
                             sina_bars, sina_code, yahoo_bars, yahoo_minutes, yahoo_symbol)
@@ -276,3 +279,42 @@ class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
                                                           datetime(2026, 11, 27, 16, tzinfo=CN))
         self.assertEqual((rows, basis, source), ([], "qfq", None))
         self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo"})
+
+
+class ChainPriorityTests(unittest.TestCase):
+    def test_default_order_is_unchanged(self):
+        self.assertEqual(chain_for("quote", "CN"), ("tencent", "sina", "eastmoney"))
+        self.assertEqual(chain_for("bars", "US"), ("tencent", "yahoo"))
+
+    def test_priority_reorders_the_chain(self):
+        with patch.dict(os.environ, {"FIREWATCH_PRIORITY_TENCENT": "5"}):
+            self.assertEqual(chain_for("quote", "CN"), ("sina", "eastmoney", "tencent"))
+
+    def test_negative_priority_moves_a_provider_forward(self):
+        with patch.dict(os.environ, {"FIREWATCH_PRIORITY_SINA": "-1"}):
+            self.assertEqual(chain_for("quote", "CN"), ("sina", "tencent", "eastmoney"))
+
+    def test_invalid_priority_falls_back_to_zero(self):
+        with patch.dict(os.environ, {"FIREWATCH_PRIORITY_TENCENT": "abc"}):
+            self.assertEqual(chain_for("quote", "CN"), ("tencent", "sina", "eastmoney"))
+
+    def test_single_provider_chain_is_untouched(self):
+        with patch.dict(os.environ, {"FIREWATCH_PRIORITY_YAHOO": "9"}):
+            self.assertEqual(chain_for("quote", "SG"), ("yahoo",))
+
+
+class ChainChannelConsistencyTests(unittest.TestCase):
+    def test_every_chained_provider_has_a_channel(self):
+        # Convention pinned by the CHAIN comment: chain[0] is the _get primary, chain[1:]
+        # are channel fallbacks; quote chains use every provider. A provider without a
+        # channel is silently skipped by daily_fallback/minute_fallback — a dead entry.
+        for (capability, market), providers in CHAIN.items():
+            if capability == "quote":
+                for provider in providers:
+                    self.assertIn(provider, QUOTE_CHANNELS,
+                                    f"quote/{market} chains {provider} with no channel")
+            elif capability in ("bars", "intraday"):
+                channels = BAR_CHANNELS if capability == "bars" else INTRADAY_CHANNELS
+                for provider in providers[1:]:
+                    self.assertIn(provider, channels,
+                                    f"{capability}/{market} fallback chains {provider} with no channel")
