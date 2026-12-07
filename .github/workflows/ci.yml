@@ -39,8 +39,7 @@ jobs:
       - name: Ruff lint
         run: ruff check .
       - name: Dependency guard
-        working-directory: ../..
-        run: python scripts/dependency_guard.py
+        run: python ../../scripts/dependency_guard.py
       - name: Run backend tests
         run: python -m unittest discover -v
       - name: Compile backend
