@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `firewatch_strategy_risk.budget_fit_lots` — canonical largest-affordable-lot loop (budget with a fee callback); the portfolio backtest and paper-strategy execution buy-sizing loops now share one implementation.
 - `firewatch_retry` — canonical retry policy (`with_retry` / `with_retry_sync`): attempts, fixed/linear/exponential backoff, tuple-or-predicate `retry_on`, breaker integration, injectable sleep; the five ad-hoc attempt loops now share one implementation.
 - `apps/web/src/dom.js` — canonical DOM-primitive module (`$`, `el`, `icon`, `button`, `option`, `empty`): the single authority for element creation and lookup in the workbench; `dom-boundary.test.js` pins its export surface, leaf purity, and the no-duplicate rule.
+- `apps/web/src/format.js` — canonical numeric-display module (`money` CNY formatter, `clamp`): the single authority for currency formatting and numeric clamping in the workbench; `format-boundary.test.js` pins its export surface, leaf purity, and the no-redefinition rule.
 
 ### Changed
 
@@ -31,6 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Execution-expiry unified: `paper_strategy.expired` now delegates to `paper_orders.deadline` — one rule, one owner; strategy simulation and account controls agree by construction.
 - Retry loops unified: the five ad-hoc attempt/retry sites (data provider requests, catalog refresh, chat `_get` + `regional_data`, baostock fetch) now go through `firewatch_retry`; the `chat._get_with_retry` duplicate is deleted. Job-schedule and warehouse loops stay ad-hoc by design (DB lease, round deferral).
 - Workbench DOM primitives canonicalized: 24 modules that each re-defined the one-line `$ = id => document.getElementById(id)` now import from `dom.js` (main.js 2176→2142 LOC). Two semantically-distinct variants are kept and documented (`paper-account-controls.js` prefixed lookup; `paper-orders.js` nested button factory).
+- Workbench numeric-display primitives canonicalized: the CNY `money` formatter (re-defined verbatim in 3 trading modules) and the `clamp` helper (re-defined in 2 chart modules) now import from `format.js`. Three semantically-distinct variants are kept and documented (`paper.js` plain-decimal money; `station-brief.js` cents→string money; `mind-camera.js` single-arg clamp). The 7 per-module `request()` fetch helpers are inventoried (D-api) and left unmerged — their bespoke parts dominate a thin shared core.
 
 ### Fixed
 

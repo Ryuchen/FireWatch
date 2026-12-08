@@ -108,7 +108,7 @@ Backend persistence:
 | research bundle | research-index (root) | `reports.json` — cron-synced metadata only, read-only at runtime, raw-URL remote fallback |
 | external authorities | Tencent / Eastmoney / baostock / EDGAR / HKEX / sina | network; LLM providers OpenAI-compatible |
 
-Web (`apps/web/src`): `dom.js` (leaf DOM primitives — `$`/el/icon/button/option/empty; G006 stage 1); `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2142) orchestrator.
+Web (`apps/web/src`): `dom.js` (leaf DOM primitives — `$`/el/icon/button/option/empty; G006 stage 1); `format.js` (leaf numeric-display primitives — `money`/`clamp`; D-format); `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2142) orchestrator.
 
 Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `account_workspace` (984), `money_workspace` (809), `accounts` (447), `report_library` (292), `classic_controls` (218), `table_sort` (206). Config via `FIREWATCH_URL` dart-define (default loopback).
 
@@ -123,6 +123,8 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 | D-fund | `financial_series` vs `fundamentals` vs market `/fundamentals/{symbol}` vs `company` — **different semantics** (CN quarterly numbers vs point-in-time evidence vs route surface) | docstrings | Documented; do NOT merge (semantic ≠ formal) |
 | D-state | 5 web state modules | sizes above | **done** — ownership in §3; boundary tests G010 (batch 003: `state-boundary.test.js` ×7) |
 | D-dom | ~~24 modules each re-defined the plain `const $ = id => document.getElementById(id)`~~ → **1 authority**: `dom.js` (leaf) exports `$`/el/icon/button/option/empty; 24 modules import it | G006 stage 1 + D-dom (batch 005); `dom-boundary.test.js` ×4 pins the export surface, leaf purity, and the no-silent-duplicate rule; `paper-account-controls.js` keeps a documented prefixed variant |
+| D-format | ~~`money` (CNY `Intl.NumberFormat`) re-defined verbatim ×3, `clamp` ×2~~ → **1 authority**: `format.js` (leaf) exports `money`/`clamp`; 5 modules import it | D-format (batch 006); `format-boundary.test.js` ×4 pins the export surface, leaf purity, and the no-redefinition rule; 3 semantically-distinct variants kept + documented (`paper.js` plain-decimal money, `station-brief.js` cents→string money, `mind-camera.js` single-arg clamp) |
+| D-api | 7 per-module `request()` fetch helpers (agent-workbench / market-catalog / model-settings / data-sources / paper-strategy / paper / portfolio-backtest) | formally similar (shared core ~5 lines: fetch + `cache:'no-store'` + json + `!ok`→detail) but semantically distinct — per-site prefix / timeout / headers / query / 204+`error.field` / aborted-rethrow / empty-payload; the bespoke parts dominate | Documented; do NOT merge yet (semantic ≠ formal); revisit only if a stable shared core emerges |
 
 ## 5. Tech-Solution Inventory
 

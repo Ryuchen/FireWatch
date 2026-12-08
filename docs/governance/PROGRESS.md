@@ -19,6 +19,7 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **2026-12-08** — Batch 003: web state-boundary tests + paper-family audit/migration (PR #16); suite 470→473, web 81→88.
 - **2026-12-08** — Batch 004: canonical retry policy (`firewatch_retry`); 5 ad-hoc loops migrated; suite 473→486.
 - **2026-12-08** — Batch 005: `dom.js` DOM-primitive leaf + `$` canonicalization (G006 stage 1 / D-dom); main.js 2176→2142; web 88→92.
+- **2026-12-08** — Batch 006: `format.js` numeric-display leaf + `money`/`clamp` canonicalization (D-format); D-api (`request` ×7) inventoried, left unmerged; web 92→96.
 
 ## Batch Log
 
@@ -57,12 +58,18 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 2 (D-dom)**: 23 satellite modules import the canonical `$` from dom.js instead of re-defining it; `dom-boundary.test.js` ×4 pins the export surface, leaf purity (no src/ imports), bare-node evaluation, and the no-silent-duplicate rule (documented-variant allowlist). Web →92/92, build 231ms.
 - **Verify**: ruff clean, web 92/92 + build, CSS usage lint OK, DESIGN.md lint 0 errors; residual grep confirms `const $ = ` only in dom.js (export) + paper-account-controls.js (documented variant).
 
+### Batch 006 — `feature/gov-006-format-canon` (this MR)
+
+- **Scan**: cross-module duplicate-def survey of `apps/web/src` (grep for repeated `const <name> =` definitions). Byte-identical, mergeable: `money` (CNY `Intl.NumberFormat`) ×3 (order-risk / paper-strategy / portfolio-backtest), `clamp` ×2 (chart-annotations / chart-window). Semantically-distinct, left unmerged: `money` variants (paper.js plain-decimal; station-brief.js cents→string via `number()`), `clamp` variant (mind-camera.js single-arg against module scale constants), plus `percent` / `signedMoney` / `yuan` / `number` variants. New finding **D-api**: 7 per-module `request()` fetch helpers share a ~5-line core (fetch + `cache:'no-store'` + json + `!ok`→detail) but differ per site (prefix / timeout / headers / query / 204+`error.field` / aborted-rethrow / empty-payload) — bespoke parts dominate, so no shared core yet.
+- **Commit 1 (D-format)**: `apps/web/src/format.js` — leaf numeric-display module exporting `money`/`clamp`; the 5 duplicate-defining modules now import it (order-risk, paper-strategy, portfolio-backtest, chart-annotations, chart-window). `format-boundary.test.js` ×4 pins the export surface, leaf purity, bare-node evaluation, and the no-redefinition rule (documented-variant allowlist with markers). Web 92→96, build 257ms.
+- **Verify**: web 96/96 + build, CSS usage lint OK, DESIGN.md lint 0 errors (1 pre-existing warning/info); residual grep confirms `const money = ` / `const clamp = ` only in the 3 documented variants (paper.js / station-brief.js / mind-camera.js).
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
-| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); G006 further stages / G007 / G011 pending |
-| Every core module has clear responsibilities + public interface | in progress — G002 done; `dom.js` leaf extracted with pinned surface (batch 005); G006 further stages / G007 / G011 pending |
+| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); D-format resolved (`format.js`, batch 006); G006 further stages / G007 / G011 pending |
+| Every core module has clear responsibilities + public interface | in progress — G002 done; `dom.js` + `format.js` leaves extracted with pinned surfaces (batches 005–006); G006 further stages / G007 / G011 pending |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
 | No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
