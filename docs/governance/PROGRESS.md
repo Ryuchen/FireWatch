@@ -20,6 +20,8 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **2026-12-08** — Batch 004: canonical retry policy (`firewatch_retry`); 5 ad-hoc loops migrated; suite 473→486.
 - **2026-12-08** — Batch 005: `dom.js` DOM-primitive leaf + `$` canonicalization (G006 stage 1 / D-dom); main.js 2176→2142; web 88→92.
 - **2026-12-08** — Batch 006: `format.js` numeric-display leaf + `money`/`clamp` canonicalization (D-format); D-api (`request` ×7) inventoried, left unmerged; web 92→96.
+- **2026-12-08** — Batch 007: `quote-format.js` leaf — 4 pure quote-formatters extracted from main.js + market-catalog DI slice removed (G006 stage 2); main.js 2141→2121; web 96→101.
+- **2026-12-08** — Batch 008: vestigial `el`/`button`/`option` DI removed from 14 workspace modules (G006 stage 3); coupling/locality win, main.js LOC unchanged (2121); web 101/101.
 
 ## Batch Log
 
@@ -70,12 +72,18 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 1 (G006 stage 2)**: `apps/web/src/quote-format.js` — leaf module exporting the four pure transforms; main.js imports them, drops the local definitions and the `createMarketCatalog` DI args; market-catalog.js imports the three formatters directly and drops them from its parameter list. New `quote-format.test.js` pins leaf purity + the behavior of all four transforms. main.js 2141→2121 LOC; web 96→101, build 286ms.
 - **Verify**: web 101/101 + build, CSS usage lint OK, DESIGN.md lint 0 errors (1 pre-existing warning/info); residual grep confirms no local `function priceText/changeText/changeSign/quoteTime` remains in main.js.
 
+### Batch 008 — `feature/gov-008-di-canon` (this MR)
+
+- **Scan**: G006 stage-3 survey of the `main.js`→workspace DI layer. `main.js` forwarded the `dom.js` primitives (`el`/`button`/`option`) into 14 `create*()` signatures (plus `createModelSettings`'s positional `option`), even though every receiving module already depends on the same leaf; per-module call counts matched the forwarded params exactly (e.g. paper el=71/button=14, station-brief el=79/button=3/option=3), and `empty`/`icon` are main.js-only. Stateful/callback deps (`preferredName`, `account`, `quotes`, `persist`, `renderIcons`, `openStock`) are intentional DI and stay. No test constructs the workspace modules, so the change is pinned by build + the existing 101-test suite.
+- **Commit 1 (G006 stage 3)**: 14 workspace modules (account-reference, tracking, paper, mind-map, agent-workbench, portfolio-backtest, paper-strategy, data-sources, station-brief, candidate-screen, market-workspace [createMarketOverview + createStockDetail], market-catalog, research-space, model-settings) import `el`/`button`/`option` from `dom.js` directly and drop them from their `create*()` signatures; `main.js` removes the forwarded arguments from all 15 call sites. `model-settings.js`'s positional `option` first parameter becomes an import. Deletion Test: the forwarding layer is a shallow module — deleting it removes indirection without spreading complexity, because each module already depends on the same leaf. main.js LOC unchanged (2121 — signature shrink vs import growth is a wash); web 101/101, build 235ms.
+- **Verify**: web 101/101 + build, CSS usage lint OK, DESIGN.md lint 0 errors; no `create*()` signature retains `el`/`button`/`option`; main.js still imports the primitives because the orchestrator calls them directly.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
-| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); D-format resolved (`format.js`, batch 006); G006 stage 2 resolved (`quote-format.js`, batch 007); G006 further stages / G007 / G011 pending |
-| Every core module has clear responsibilities + public interface | in progress — G002 done; `dom.js` + `format.js` + `quote-format.js` leaves extracted with pinned surfaces (batches 005–007); G006 further stages / G007 / G011 pending |
+| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); D-format resolved (`format.js`, batch 006); G006 stage 2 resolved (`quote-format.js`, batch 007); G006 stage 3 resolved (vestigial `el`/`button`/`option` DI removed, batch 008); G006 further stages / G007 / G011 pending |
+| Every core module has clear responsibilities + public interface | in progress — G002 done; `dom.js` + `format.js` + `quote-format.js` leaves extracted with pinned surfaces (batches 005–007); workspace-module DI layer de-shallowed (batch 008); G006 further stages / G007 / G011 pending |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
 | No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |

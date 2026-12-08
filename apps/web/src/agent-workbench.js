@@ -1,6 +1,6 @@
 import {slidingSelection} from './research-controls.js';
 import {researchHeaders} from './identity.js';
-import { $ } from './dom.js';
+import { $, el, button } from './dom.js';
 
 async function request(path, method = 'GET', body) {
   const response = await fetch('/api/agent/' + path, {
@@ -200,7 +200,7 @@ function createAgentEditor(el, onAgent) {
   return load;
 }
 
-export function createAgentWorkbench({el, button, openSkills, openImport, useSkill, onCatalog, onAgent}) {
+export function createAgentWorkbench({openSkills, openImport, useSkill, onCatalog, onAgent}) {
   const loadEditor = createAgentEditor(el, onAgent);
   const query = $('library-query');
   const filters = $('skill-library-view').querySelector('.library-filters');

@@ -10,7 +10,7 @@ import {archiveDraft, archiveForReport, archiveLimit, sectorLabel} from './repor
 import {replaceSelectOptions} from './select-control.js';
 import {slidingSelection} from './research-controls.js';
 import {compareSortValues, makeSortable, setSortValues} from './table-sort.js';
-import { $ } from './dom.js';
+import { $, el, option } from './dom.js';
 
 export const reportMaxBytes = 512 * 1024;
 
@@ -31,7 +31,7 @@ function fileDownload(run) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function createResearchSpace({workspace, catalog, el, option, persist, openConversation, showEvidence, revealEvidence,
+export function createResearchSpace({workspace, catalog, persist, openConversation, showEvidence, revealEvidence,
   setTrackingSource, openMind, openStock, openSector, addWatch, stockName, reviewReport, createStrategy}) {
   const table = $('candidate-table');
   const tbody = $('research-rows');

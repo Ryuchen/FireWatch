@@ -1,6 +1,6 @@
 import {researchHeaders} from './identity.js';
 import {replaceSelectOptions} from './select-control.js';
-import { $ } from './dom.js';
+import { $, option } from './dom.js';
 
 async function request(path = '', method = 'GET', body, signal) {
   let response;
@@ -19,7 +19,7 @@ async function request(path = '', method = 'GET', body, signal) {
   return payload;
 }
 
-export function createModelSettings(option, onActive, notify) {
+export function createModelSettings(onActive, notify) {
   const form = $('model-form');
   const fields = form.elements;
   const selector = fields.provider;

@@ -6,13 +6,13 @@ import {linkedCitations, restoreReportCitations} from './report-citations.js';
 import {mindPositions} from './mind-layout.js';
 import {createMindCamera} from './mind-camera.js';
 import {replaceSelectOptions} from './select-control.js';
-import { $ } from './dom.js';
+import { $, el, button, option } from './dom.js';
 
 const statuses = {open: '待复核', verified: '已验证', invalid: '已失效'};
 const labels = {sector: '研究主题', stock: '标的', run: '研究问答', citation: '机构研报', ...branchTypes};
 const kindLabel = node => node.run?.turn.reportFile ? '调研报告' : labels[node.kind];
 
-export function createMindMap({account, threads, reportFiles, catalog, persist, el, option, button, renderIcons, showEvidence, openRun, openConversation, openFollowup, openPaper, startResearch}) {
+export function createMindMap({account, threads, reportFiles, catalog, persist, renderIcons, showEvidence, openRun, openConversation, openFollowup, openPaper, startResearch}) {
   const viewport = $('mind-viewport');
   const surface = $('mind-surface');
   const camera = createMindCamera(viewport, surface, (scale, min, max) => {

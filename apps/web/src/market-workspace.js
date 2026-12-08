@@ -7,7 +7,7 @@ import {indices, indexNames, marketBreadth, marketStamp, number, percent, price,
 import {accountPnl} from './paper-state.js';
 import {researchRuns, runTime} from './research-state.js';
 import {createCompanyTabs} from './company-tabs.js';
-import { $ } from './dom.js';
+import { $, el, button } from './dom.js';
 
 const mainland = (symbol) => /^(sh|sz|bj)\d{6}$/.test(symbol);
 const periods = {line: '分时', day: '日 K', week: '周 K', month: '月 K', m15: '15 分钟', m30: '30 分钟', m60: '60 分钟'};
@@ -88,7 +88,7 @@ function overviewReportsList(el, runs, openReport) {
   return list;
 }
 
-export function createMarketOverview({workspace, account, quotes, watchQuotes, catalog, preferredName, el, button, openStock,
+export function createMarketOverview({workspace, account, quotes, watchQuotes, catalog, preferredName, openStock,
   openReport, openPool}) {
   const watchNodes = new Map(), indexNodes = new Map(), sectorNodes = new Map();
   let reportKey;
@@ -465,7 +465,7 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
   };
 }
 
-export function createStockDetail({workspace, account, quotes, catalog, preferredName, el, button, renderIcons,
+export function createStockDetail({workspace, account, quotes, catalog, preferredName, renderIcons,
   openReport, addWatch, openMind, openResearch, openChanResearch, openTrade, paperPosition}) {
   const history = $('detail-history');
   const volumePeriod = $('detail-volume-period'), volumeStatus = $('detail-volume-status');

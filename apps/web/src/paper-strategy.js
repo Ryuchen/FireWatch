@@ -7,7 +7,7 @@ import {compareSortValues, makeSortable, setSortHeaders, setSortValues} from './
 import {orderRiskDetail} from './order-risk.js';
 import {bookEvidenceText, createOrderRegister} from './paper-orders.js';
 import {createAccountControls} from './paper-account-controls.js';
-import { $ } from './dom.js';
+import { $, el } from './dom.js';
 import { money } from './format.js';
 
 const variants = {all: '原规则', top: '集中度限制'};
@@ -66,7 +66,7 @@ async function request(account, path = '', body, query = {}) {
   return result;
 }
 
-export function createPaperStrategy({account, el, openPaper, openSource, openStock, openFill, onFill}) {
+export function createPaperStrategy({account, openPaper, openSource, openStock, openFill, onFill}) {
   const panel = $('paper-strategy-panel');
   const strategySelect = $('paper-strategy-select');
   const planSelect = $('paper-strategy-plans');

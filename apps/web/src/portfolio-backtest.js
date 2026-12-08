@@ -6,7 +6,7 @@ import {makeSortable, setSortValues} from './table-sort.js';
 import {createStrategyLibrary, ruleChanges, versionLabel, versionRef} from './strategy-library.js';
 import {orderRiskDetail} from './order-risk.js';
 import {sensitivityPanel} from './portfolio-sensitivity.js';
-import { $ } from './dom.js';
+import { $, el } from './dom.js';
 import { money } from './format.js';
 
 const variants = {all: '原规则 · 所有确认信号', top: '集中度限制 · 同日只取第一'};
@@ -34,7 +34,7 @@ async function request(account, path = '', {body, create = false} = {}) {
   return data;
 }
 
-export function createPortfolioBacktest({account, el, openStock, connectPaper, openResearch}) {
+export function createPortfolioBacktest({account, openStock, connectPaper, openResearch}) {
   const form = $('portfolio-form');
   const fields = form.elements;
   const today = Date.now();

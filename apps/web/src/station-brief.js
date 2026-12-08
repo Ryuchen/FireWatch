@@ -5,7 +5,7 @@ import {runTime} from './research-state.js';
 import {marketStamp, number, percent, price, quantity, sign} from './market-state.js';
 import {boardScope, createStationSchedule, stationRequest} from './station-schedule.js';
 import {replaceSelectOptions} from './select-control.js';
-import { $ } from './dom.js';
+import { $, el, button, option } from './dom.js';
 
 const titles = {pre: '盘前观察计划', post: '盘后复盘'};
 const marketNames = Object.fromEntries(Object.values(markets).map(([name, currency]) => [currency, name]));
@@ -13,7 +13,7 @@ const historyClock = new Intl.DateTimeFormat('zh-CN', {timeStyle: 'medium', time
 const money = (cents) => cents == null ? '—' : number(cents / 100);
 const signedMoney = (cents) => cents == null ? '—' : (cents > 0 ? '+' : '') + money(cents);
 
-export function createStationBrief({workspace, account, el, button, option, preferredName, openStock, openMind, openFill, openResearch,
+export function createStationBrief({workspace, account, preferredName, openStock, openMind, openFill, openResearch,
   runtime, refreshRuntime, quotes, signalsChanged, liveConnected, notify}) {
   const form = $('station-brief-form');
   const output = $('station-brief-output');

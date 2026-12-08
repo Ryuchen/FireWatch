@@ -1,7 +1,7 @@
 import {researchHeaders} from './identity.js';
 import {markets} from './state.js';
 import {runTime} from './research-state.js';
-import { $ } from './dom.js';
+import { $, el } from './dom.js';
 
 // 只读面板：GET /api/market/warehouse、/api/market/feeds、/api/market/calendar/{market}。
 // 后端把缺口序列化成 [from, to] 数组（Python tuple），也兼容 {from, to} 对象，两种形状都要能读。
@@ -197,7 +197,7 @@ async function request(path, signal) {
   return payload;
 }
 
-export function createDataSources({el}) {
+export function createDataSources({}) {
   const feedback = $('data-sources-feedback'), refreshButton = $('data-sources-refresh');
   const providers = $('data-source-providers'), coverage = $('data-source-coverage'),
     channels = $('data-source-channels'), gaps = $('data-source-gaps'), diverged = $('data-source-diverged');
