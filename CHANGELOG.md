@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Dependency guard (`scripts/dependency_guard.py`): AST checks for import cycles (including function-level imports), tier-0 foundation purity, module docstrings, and no test imports in production — wired into the backend CI job.
 - `firewatch_strategy_risk.budget_fit_lots` — canonical largest-affordable-lot loop (budget with a fee callback); the portfolio backtest and paper-strategy execution buy-sizing loops now share one implementation.
 - `firewatch_retry` — canonical retry policy (`with_retry` / `with_retry_sync`): attempts, fixed/linear/exponential backoff, tuple-or-predicate `retry_on`, breaker integration, injectable sleep; the five ad-hoc attempt loops now share one implementation.
+- `apps/web/src/dom.js` — canonical DOM-primitive module (`$`, `el`, `icon`, `button`, `option`, `empty`): the single authority for element creation and lookup in the workbench; `dom-boundary.test.js` pins its export surface, leaf purity, and the no-duplicate rule.
 
 ### Changed
 
@@ -29,6 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Local-origin/host regex patterns consolidated from 5 copies to 2 constants; `body_for` requires an explicit feature label, so 415/413/422 errors on account and paper endpoints now name the right operation instead of 跟踪设置.
 - Execution-expiry unified: `paper_strategy.expired` now delegates to `paper_orders.deadline` — one rule, one owner; strategy simulation and account controls agree by construction.
 - Retry loops unified: the five ad-hoc attempt/retry sites (data provider requests, catalog refresh, chat `_get` + `regional_data`, baostock fetch) now go through `firewatch_retry`; the `chat._get_with_retry` duplicate is deleted. Job-schedule and warehouse loops stay ad-hoc by design (DB lease, round deferral).
+- Workbench DOM primitives canonicalized: 24 modules that each re-defined the one-line `$ = id => document.getElementById(id)` now import from `dom.js` (main.js 2176→2142 LOC). Two semantically-distinct variants are kept and documented (`paper-account-controls.js` prefixed lookup; `paper-orders.js` nested button factory).
 
 ### Fixed
 

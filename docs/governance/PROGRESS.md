@@ -18,6 +18,7 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **2026-12-08** — Batch 002: config SSOT + http factory + dependency guard; 2 lazy-import cycles broken; suite 437→470.
 - **2026-12-08** — Batch 003: web state-boundary tests + paper-family audit/migration (PR #16); suite 470→473, web 81→88.
 - **2026-12-08** — Batch 004: canonical retry policy (`firewatch_retry`); 5 ad-hoc loops migrated; suite 473→486.
+- **2026-12-08** — Batch 005: `dom.js` DOM-primitive leaf + `$` canonicalization (G006 stage 1 / D-dom); main.js 2176→2142; web 88→92.
 
 ## Batch Log
 
@@ -49,12 +50,19 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 1 (G004)**: `firewatch_retry.py` — `with_retry` / `with_retry_sync` (attempts, fixed/linear/exponential backoff, tuple-or-predicate `retry_on`, breaker integration that records on exhaustion/return but never calls `is_open`, injectable sleep, bare re-raise preserves exception identity). Migrated 5 sites: `data.request_with_retry`, `catalog.refresh` inner retry (linear, HTTPError+ValueError), `chat._get` (deleted the `_get_with_retry` duplicate), `chat.regional_data` (custom RequestError/5xx predicate), `baostock._fetch_records` (sync twin under lock). `test_firewatch_retry.py` (14 tests) + 2 `regional_data` site pins (4xx surfaces without retry; RequestError retries once). Guard TIER0 += `firewatch_retry`. Suite 473→486.
 - **Verify**: ruff clean, guard clean (47 production modules, tier 0 = breaker/config/http/retry/sources), backend 486 OK, web 88/88.
 
+### Batch 005 — `feature/gov-005-dom-canon` (this MR)
+
+- **Scan**: main.js structure (2176 LOC, 94 top-level functions, 31 imports, single export `openLinkedView`); D-dom finding — 24 modules each re-defined the identical one-line `const $ = id => document.getElementById(id)`; two semantically-distinct variants documented and left unmerged (paper-account-controls.js prefixed `$`; paper-orders.js nested `button(label, fn, className)`); main-only helpers (uuid/wsUrl/openPanel/quote formatters) identified for later G006 stages.
+- **Commit 1 (G006 stage 1)**: `apps/web/src/dom.js` — leaf DOM-primitive module exporting `$`/el/icon/button/option/empty; main.js imports them, local copies deleted (2176→2142 LOC). Web 88/88, build 340ms.
+- **Commit 2 (D-dom)**: 23 satellite modules import the canonical `$` from dom.js instead of re-defining it; `dom-boundary.test.js` ×4 pins the export surface, leaf purity (no src/ imports), bare-node evaluation, and the no-silent-duplicate rule (documented-variant allowlist). Web →92/92, build 231ms.
+- **Verify**: ruff clean, web 92/92 + build, CSS usage lint OK, DESIGN.md lint 0 errors; residual grep confirms `const $ = ` only in dom.js (export) + paper-account-controls.js (documented variant).
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
-| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); G006/G007/G011 pending |
-| Every core module has clear responsibilities + public interface | in progress — G002/G006/G007/G011 |
+| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); G006 further stages / G007 / G011 pending |
+| Every core module has clear responsibilities + public interface | in progress — G002 done; `dom.js` leaf extracted with pinned surface (batch 005); G006 further stages / G007 / G011 pending |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
 | No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
