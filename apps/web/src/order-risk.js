@@ -1,6 +1,6 @@
 import {displayTicker} from './state.js';
+import {money} from './format.js';
 
-const money = new Intl.NumberFormat('zh-CN', {style: 'currency', currency: 'CNY'});
 const yuan = cents => cents == null ? '待核对' : money.format(cents / 100);
 
 export function orderRiskDetail(el, risk) {

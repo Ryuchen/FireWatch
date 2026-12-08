@@ -1,4 +1,4 @@
-const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+import { clamp } from './format.js';
 
 export function latestWindow(total, length) {
   const count = length ? clamp(Math.round(length), Math.min(5, total), total) : total;

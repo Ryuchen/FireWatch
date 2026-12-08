@@ -8,9 +8,9 @@ import {orderRiskDetail} from './order-risk.js';
 import {bookEvidenceText, createOrderRegister} from './paper-orders.js';
 import {createAccountControls} from './paper-account-controls.js';
 import { $ } from './dom.js';
+import { money } from './format.js';
 
 const variants = {all: '原规则', top: '集中度限制'};
-const money = new Intl.NumberFormat('zh-CN', {style: 'currency', currency: 'CNY'});
 const chinaTime = new Intl.DateTimeFormat('zh-CN', {timeZone: 'Asia/Shanghai',
   month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
 const awaitingData = job => job?.status === 'checking' || job?.status === 'waiting';
