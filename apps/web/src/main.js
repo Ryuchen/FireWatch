@@ -32,10 +32,10 @@ import {createMarketCatalog} from './market-catalog.js';
 import {indexNames} from './market-state.js';
 import {researchRuns, runTime} from './research-state.js';
 import {enhanceSelectTriggers, replaceSelectOptions} from './select-control.js';
+import { $, el, icon, button, option, empty } from './dom.js';
 
 enhanceSelectTriggers();
 
-const $ = (id) => document.getElementById(id);
 const workspace = userWorkspace();
 setMarket(workspace.market);
 const quotes = new Map();
@@ -77,37 +77,6 @@ let stockBeingEdited;
 let selectedForRemoval;
 let marketKey;
 let paperScopeKey;
-
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
-
-function icon(name) {
-  const node = el('i');
-  node.setAttribute('data-lucide', name);
-  node.setAttribute('aria-hidden', 'true');
-  return node;
-}
-
-function button(label, className, glyph, action, title = label) {
-  const node = el('button', className);
-  node.type = 'button';
-  node.title = title;
-  if (glyph) node.append(icon(glyph));
-  if (label) node.append(document.createTextNode(label));
-  else node.setAttribute('aria-label', title);
-  node.addEventListener('click', action);
-  return node;
-}
-
-function option(value, text) {
-  const result = el('option', '', text);
-  result.value = value;
-  return result;
-}
 
 const workspaceShell = mountWorkspaceShell();
 mountWorkspaceSearch({
@@ -186,10 +155,6 @@ function quoteTime(quote) {
   return Number.isNaN(at.valueOf()) ? '' : new Intl.DateTimeFormat('sv-SE', {
     dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Shanghai',
   }).format(at);
-}
-
-function empty(text) {
-  return el('p', 'empty', text);
 }
 
 function wsUrl(path) {
