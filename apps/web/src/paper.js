@@ -5,7 +5,7 @@ import {displayTicker, normalizeTicker} from './state.js';
 import {runTime} from './research-state.js';
 import {makeSortable, setSortHeaders, setSortValues} from './table-sort.js';
 import {currencies, markedPortfolio, paperFillEstimate, paperQuoteInput, tickerCurrency, walletLabel, fundMove, walletStatus} from './paper-state.js';
-import { $ } from './dom.js';
+import { $, el, button } from './dom.js';
 
 const emptyWallet = () => ({wallets: [], items: [], next: null});
 const blank = () => ({wallets: [], positions: [], fills: [], closures: [], next: null});
@@ -53,7 +53,7 @@ export function removeAccountData(owner) {
   return request(owner, '/account', {method: 'DELETE', body: {}});
 }
 
-export function createPaper({account, quotes, quotesEnabled, preferredName, el, button, renderIcons,
+export function createPaper({account, quotes, quotesEnabled, preferredName, renderIcons,
   resubscribe, openStock, openMind, openStrategy, onSnapshot, onSnapshotStatus = () => {}, onMutation}) {
   const fundDialog = $('paper-fund-dialog');
   const fundForm = $('paper-fund-form');

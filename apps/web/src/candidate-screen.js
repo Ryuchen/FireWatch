@@ -5,14 +5,14 @@ import {replaceSelectOptions} from './select-control.js';
 import {marketStamp, sign} from './market-state.js';
 import {setSortHeaders} from './table-sort.js';
 import {metrics, metricValue, rangeFields, readPoolFilters, selectPoolRows} from './pool-filters.js';
-import { $ } from './dom.js';
+import { $, el, button } from './dom.js';
 
 const batchSize = 32;
 const exchanges = {CN: {sh: '上交所', sz: '深交所', bj: '北交所'}, US: {OQ: '纳斯达克', N: '纽交所', A: 'NYSE American', P: 'NYSE Arca', PK: 'OTC'}};
 const fixedColumns = ['price', 'change_pct', 'amplitude', 'volume', 'turnover_amount'];
 const labels = {name: '证券名称', code: '代码', quote_time: '报价时间'};
 
-export function createCandidateScreen({el, button, quotes, subscribe, research, openStock, enabled, account,
+export function createCandidateScreen({quotes, subscribe, research, openStock, enabled, account,
   localData, preferredName, addStock, editStock, removeStock, renderIcons, canScreen, retryLocal}) {
   const form = $('candidate-filters'), summary = $('candidate-summary'), list = $('candidate-results');
   const nodes = new Map(), headerRow = $('candidate-extra-col').parentElement;

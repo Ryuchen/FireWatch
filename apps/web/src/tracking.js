@@ -3,7 +3,7 @@ import {inMarket, selectedMarket} from './market-scope.js';
 import {channelNames, displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
 import {planLabels} from './research-plan.js';
-import { $ } from './dom.js';
+import { $, el, button } from './dom.js';
 
 const clientKey = 'firewatcher_tracking_client_v1';
 const statusLabels = {queued: '排队中', running: '取数中', done: '完成', partial: '部分完成',
@@ -43,7 +43,7 @@ async function trackingRequest(account, path = '/tasks', {method = 'GET', body, 
   return data;
 }
 
-export function createTracking({getAccount, isVisible, el, button, renderIcons, openResult}) {
+export function createTracking({getAccount, isVisible, renderIcons, openResult}) {
   let source;
   let editing;
   let saving = false;

@@ -1,5 +1,7 @@
 // The strategy is account-scoped; holdings and cash are read from the paper ledger.
-export function createAccountReference({account, request, el}) {
+import { el } from './dom.js';
+
+export function createAccountReference({account, request}) {
   const panel = document.getElementById('account-reference');
   const status = document.getElementById('account-reference-status');
   const body = document.getElementById('account-reference-content');

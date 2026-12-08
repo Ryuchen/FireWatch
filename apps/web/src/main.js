@@ -48,7 +48,7 @@ const marketNodes = new Map();
 const recommendationCache = new Map();
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const account = () => workspace.accounts.find((item) => item.id === workspace.active);
-const accountReference = createAccountReference({account, request: identityRequest, el});
+const accountReference = createAccountReference({account, request: identityRequest});
 const thread = () => workspace.threads.find((item) => item.id === workspace.activeThreads[workspace.active]);
 const lastRun = () => thread()?.turns.findLast((turn) => turn.role === 'assistant');
 let activeView = location.hash === '#station-briefs' ? 'briefs' : 'overview';
@@ -1684,7 +1684,7 @@ const planEditor = createPlanEditor({
 $('prompt').addEventListener('input', refreshScreeningTools);
 
 const tracking = createTracking({getAccount: () => workspace.active, isVisible: () => activeView === 'research',
-  el, button, renderIcons,
+  renderIcons,
   openResult(owner, {task, run, result}) {
     if (owner !== workspace.active) return;
     const threadId = 'tracking-' + task.id;
@@ -1707,7 +1707,7 @@ const tracking = createTracking({getAccount: () => workspace.active, isVisible: 
   },
 });
 
-const paper = createPaper({account, quotes, quotesEnabled: () => workspace.sources.quotes, preferredName, el, button, renderIcons,
+const paper = createPaper({account, quotes, quotesEnabled: () => workspace.sources.quotes, preferredName, renderIcons,
   resubscribe: () => { if (['paper', 'detail', 'overview'].includes(activeView)) subscribe(); },
   openStock: openStockDetail,
   openStrategy: (strategy, plan) => paperStrategies.refresh(strategy, plan),
@@ -1747,7 +1747,7 @@ function openConversation(run) {
 }
 
 const mindMap = createMindMap({account, threads: () => workspace.threads, reportFiles: () => workspace.reportFiles,
-  catalog, persist, el, option, button, renderIcons, showEvidence: renderLedger,
+  catalog, persist, renderIcons, showEvidence: renderLedger,
   openConversation,
   openRun: ({turn}) => chooseView('research', {runId: turn.id, focus: true}),
   startResearch(symbol) {
@@ -1788,11 +1788,11 @@ async function refreshResearchRuntime() {
   } catch { /* Preserve the last visible connection until the backend responds. */ }
 }
 
-const modelSettings = createModelSettings(option, (model) => {
+const modelSettings = createModelSettings((model) => {
   setRuntimeRoute(model ? {provider: model.id, model: model.model, base_url: model.saved_url} : null, model?.name);
 }, notify);
 
-const agentWorkbench = createAgentWorkbench({el, button, useSkill,
+const agentWorkbench = createAgentWorkbench({useSkill,
   onAgent({name, revision}) { activeAgent = {name, revision}; },
   openSkills: () => chooseView('skills', {focus: true}),
   openImport() {
@@ -1809,7 +1809,7 @@ const agentWorkbench = createAgentWorkbench({el, button, useSkill,
   },
 });
 
-const portfolioBacktest = createPortfolioBacktest({account, el, openStock: openStockDetail,
+const portfolioBacktest = createPortfolioBacktest({account, openStock: openStockDetail,
   connectPaper: run => paperStrategies.openDeploy(run),
   openResearch(source) {
     const run = source && researchRuns(workspace.threads, account().id, workspace.reportFiles)
@@ -1819,15 +1819,15 @@ const portfolioBacktest = createPortfolioBacktest({account, el, openStock: openS
     chooseView('research', {runId: run.turn.id, focus: true});
     if (source.kind === 'conversation') openConversation(run);
   }});
-const paperStrategies = createPaperStrategy({account, el, openStock: openStockDetail,
+const paperStrategies = createPaperStrategy({account, openStock: openStockDetail,
   openPaper() { setMarket('CN'); chooseView('paper', {focus: true}); },
   openSource(id) { chooseView('portfolio', {focus: true}); portfolioBacktest.openSaved(id); },
   openFill: fillId => chooseView('paper', {fillId, focus: true}),
   onFill: () => paper.refresh(),
 });
-const dataSources = createDataSources({el});
+const dataSources = createDataSources({});
 
-const stationBrief = createStationBrief({workspace, account, quotes, notify, liveConnected: () => connected, signalsChanged: subscribe, el, button, option, preferredName,
+const stationBrief = createStationBrief({workspace, account, quotes, notify, liveConnected: () => connected, signalsChanged: subscribe, preferredName,
   openStock: openStockDetail, openMind: openMindStock, openFill: (fillId) => chooseView('paper', {fillId}),
   runtime: currentResearchRuntime, refreshRuntime: refreshResearchRuntime,
   openResearch(report, symbols) {
@@ -1843,12 +1843,12 @@ const stationBrief = createStationBrief({workspace, account, quotes, notify, liv
   },
 });
 
-const candidates = createCandidateScreen({el, button, quotes, subscribe, research: researchStock, openStock: openStockDetail,
+const candidates = createCandidateScreen({quotes, subscribe, research: researchStock, openStock: openStockDetail,
   account, localData: localPoolData, preferredName, addStock, editStock: openStockForm, removeStock, renderIcons,
   retryLocal: () => requestRecommendations(true), enabled: () => workspace.sources.quotes,
   canScreen: () => selectedMarket === 'CN' && skills.get(screeningId)?.workflows?.length});
 
-const marketOverview = createMarketOverview({workspace, account, quotes, watchQuotes, catalog, preferredName, el, button,
+const marketOverview = createMarketOverview({workspace, account, quotes, watchQuotes, catalog, preferredName,
   openStock: openStockDetail,
   openReport: (runId) => chooseView('research', {runId, focus: true}),
   openPool(sector) {
@@ -1857,7 +1857,7 @@ const marketOverview = createMarketOverview({workspace, account, quotes, watchQu
   },
 });
 
-const stockDetail = createStockDetail({workspace, account, quotes, catalog, preferredName, el, button, renderIcons,
+const stockDetail = createStockDetail({workspace, account, quotes, catalog, preferredName, renderIcons,
   openReport: (runId) => chooseView('research', {runId, focus: true}), openMind: openMindStock, openResearch: researchStock,
   openChanResearch: (context) => researchStock(context.symbol, context),
   openTrade: (symbol, side) => paper.openFill(symbol, null, side, {fromStock: true}), paperPosition: paper.position,
@@ -1867,7 +1867,7 @@ const stockDetail = createStockDetail({workspace, account, quotes, catalog, pref
   },
 });
 
-const marketCatalog = createMarketCatalog({account, el, option, button, persist, openStock: openStockDetail,
+const marketCatalog = createMarketCatalog({account, persist, openStock: openStockDetail,
   quotes,
   openPool: setPool,
   changed() { renderScope(); subscribe(); },
@@ -1886,7 +1886,7 @@ const marketCatalog = createMarketCatalog({account, el, option, button, persist,
   },
 });
 
-const researchSpace = createResearchSpace({workspace, catalog, el, option, persist, showEvidence: renderLedger, revealEvidence,
+const researchSpace = createResearchSpace({workspace, catalog, persist, showEvidence: renderLedger, revealEvidence,
   createStrategy(source, plan) {
     setMarket('CN');
     chooseView('portfolio', {focus: true});
