@@ -7,8 +7,8 @@ import {compareSortValues, makeSortable, setSortHeaders, setSortValues} from './
 import {orderRiskDetail} from './order-risk.js';
 import {bookEvidenceText, createOrderRegister} from './paper-orders.js';
 import {createAccountControls} from './paper-account-controls.js';
+import { $ } from './dom.js';
 
-const $ = id => document.getElementById(id);
 const variants = {all: '原规则', top: '集中度限制'};
 const money = new Intl.NumberFormat('zh-CN', {style: 'currency', currency: 'CNY'});
 const chinaTime = new Intl.DateTimeFormat('zh-CN', {timeZone: 'Asia/Shanghai',

@@ -1,7 +1,6 @@
 import {researchHeaders} from './identity.js';
 import {replaceSelectOptions} from './select-control.js';
-
-const $ = (id) => document.getElementById(id);
+import { $ } from './dom.js';
 
 async function request(path = '', method = 'GET', body, signal) {
   let response;

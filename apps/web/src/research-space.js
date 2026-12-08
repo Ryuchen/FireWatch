@@ -10,8 +10,8 @@ import {archiveDraft, archiveForReport, archiveLimit, sectorLabel} from './repor
 import {replaceSelectOptions} from './select-control.js';
 import {slidingSelection} from './research-controls.js';
 import {compareSortValues, makeSortable, setSortValues} from './table-sort.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 export const reportMaxBytes = 512 * 1024;
 
 function number(value, {signed = false, digits = 2} = {}) {

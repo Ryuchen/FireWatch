@@ -1,7 +1,7 @@
 import {makeSortable, setSortValues} from './table-sort.js';
 import {number, percent, quantity, sign} from './market-state.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const showAmount = (value) => Number.isFinite(value) ? `${value > 0 ? '+' : ''}${quantity(value)}` : '—';
 const showRatio = (value) => Number.isFinite(value) ? `${number(value)}%` : '—';
 const financialFields = [

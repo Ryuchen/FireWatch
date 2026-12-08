@@ -7,7 +7,7 @@ Scoring: **V** = value (1–5), **R** = risk (1–5, lower is safer), **E** = ef
 | ID | Task | V R E | Batch |
 |---|---|---|---|
 | G011 | Big-module governance: portfolio 1081 / paper_strategy 983 / catalog 807 — split only where a cohesive sub-responsibility exists; no moves for their own sake | 3 3 4 | 005+ |
-| G006 | `main.js` decomposition: extract workspace wiring out of the orchestrator; target ≤600 LOC | 4 3 4 | 005+ |
+| G006 | `main.js` decomposition: extract workspace wiring out of the orchestrator; target ≤600 LOC. **Stage 1 done (batch 005): `dom.js` leaf extracted + `$` canonicalized across 24 modules (2176→2142); further stages pending** | 4 3 4 | 005+ |
 | G007 | `main.dart` decomposition (same pattern as G006, after Q2) | 3 3 4 | 006+ |
 
 ## Pending Confirmation

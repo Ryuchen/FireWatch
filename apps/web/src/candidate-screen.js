@@ -5,8 +5,8 @@ import {replaceSelectOptions} from './select-control.js';
 import {marketStamp, sign} from './market-state.js';
 import {setSortHeaders} from './table-sort.js';
 import {metrics, metricValue, rangeFields, readPoolFilters, selectPoolRows} from './pool-filters.js';
+import { $ } from './dom.js';
 
-const $ = id => document.getElementById(id);
 const batchSize = 32;
 const exchanges = {CN: {sh: '上交所', sz: '深交所', bj: '北交所'}, US: {OQ: '纳斯达克', N: '纽交所', A: 'NYSE American', P: 'NYSE Arca', PK: 'OTC'}};
 const fixedColumns = ['price', 'change_pct', 'amplitude', 'volume', 'turnover_amount'];

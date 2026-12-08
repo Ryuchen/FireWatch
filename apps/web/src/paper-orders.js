@@ -1,7 +1,7 @@
 import {displayTicker} from './state.js';
 import {setSortHeaders} from './table-sort.js';
+import { $ } from './dom.js';
 
-const $ = id => document.getElementById(id);
 const states = {pending: '待确认', withdrawn: '计划已移出', cancelled: '已撤单', filled: '已成交',
   partial: '部分成交，余量已撤', unfilled: '未成交，全部已撤', blocked: '已拦截', expired: '到期未确认'};
 const columns = [{key: 'day', type: 'date', label: '执行日'}, {key: 'symbol', type: 'text', label: '股票'},

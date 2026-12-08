@@ -1,7 +1,7 @@
 import {replaceSelectOptions} from './select-control.js';
 import {runTime} from './research-state.js';
+import { $ } from './dom.js';
 
-const $ = id => document.getElementById(id);
 const entryFields = [
   {key: 'variant', label: '同日信号', options: {top: '各板块只买第一名', all: '买入全部入选标的'}},
   {key: 'require_complete_ranking', label: '排名行情', options: {false: '按可评标的', true: '等待全部成分齐备'}},

@@ -5,8 +5,8 @@ import {displayTicker, normalizeTicker} from './state.js';
 import {runTime} from './research-state.js';
 import {makeSortable, setSortHeaders, setSortValues} from './table-sort.js';
 import {currencies, markedPortfolio, paperFillEstimate, paperQuoteInput, tickerCurrency, walletLabel, fundMove, walletStatus} from './paper-state.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const emptyWallet = () => ({wallets: [], items: [], next: null});
 const blank = () => ({wallets: [], positions: [], fills: [], closures: [], next: null});
 const money = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});

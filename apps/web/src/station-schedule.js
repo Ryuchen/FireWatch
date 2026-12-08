@@ -1,8 +1,7 @@
 import {clientId} from './tracking.js';
 import {sectorNames} from './state.js';
 import {runTime} from './research-state.js';
-
-const $ = (id) => document.getElementById(id);
+import { $ } from './dom.js';
 
 export async function stationRequest(owner, path, {method = 'GET', body, signal, before, market} = {}) {
   const client = clientId(method !== 'GET');
