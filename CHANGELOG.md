@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `apps/web/src/quote-format.js` — canonical pure quote→display module (`priceText`, `changeText`, `changeSign`, `quoteTime`): the single authority for quote rendering, extracted from the `main.js` orchestrator (G006 stage 2); `quote-format.test.js` pins its leaf purity and behavior.
 - `apps/web/test/workspace-boundary.test.js` — pins the export surface and dep-injection contract of the 16 top-level workspace-module factories `main.js` instantiates, and enforces that none of them re-accept the `dom.js` primitives (`el`/`button`/`option`) as deps (G006 stage 3+).
 - `apps/web/test/workspace-pure.test.js` + `apps/web/test/account-reference.test.js` — behavior tests for the workspace modules' only business-logic-adjacent pure functions (trackingStatus, market classification) and the smallest factory (createAccountReference), driven against happy-dom fixture DOM (G012).
+- `apps/web/test/brief-signal.test.js` — behavior tests for the market-condition signal engine `conditionSignal`: all six branches (session match, same-day quote, data sufficiency, staleness window, hit computation, outcome label) pinned across the volume/upper/lower condition codes (G013).
 
 ### Changed
 
