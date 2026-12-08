@@ -1,8 +1,10 @@
 # Weekly dependency updates. Every update PR still has to pass the gates.
+# PRs target `develop` (the integration branch), not `main`.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
@@ -14,6 +16,7 @@ updates:
 
   - package-ecosystem: pip
     directory: /apps/api
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
@@ -25,6 +28,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /apps/web
+    target-branch: develop
     schedule:
       interval: weekly
       day: monday
