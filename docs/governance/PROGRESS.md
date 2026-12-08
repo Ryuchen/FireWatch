@@ -23,6 +23,8 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **2026-12-08** — Batch 007: `quote-format.js` leaf — 4 pure quote-formatters extracted from main.js + market-catalog DI slice removed (G006 stage 2); main.js 2141→2121; web 96→101.
 - **2026-12-08** — Batch 008: vestigial `el`/`button`/`option` DI removed from 14 workspace modules (G006 stage 3); coupling/locality win, main.js LOC unchanged (2121); web 101/101.
 - **2026-12-08** — Batch 009: `workspace-boundary.test.js` pins the 16 top-level workspace factories' export surface + DI contracts + the no-el/button/option rule (G006 stage 3+); G011 closed (big-module audit: no split justified); G006 stage 4 assessed deferred (Q4); web 101→104.
+- **2026-12-08** — Batch 010: workspace-module behavior tests (G012); `market-workspace.js` predicates exported; `workspace-pure.test.js` ×5 + `account-reference.test.js` ×4; web 104→113.
+- **2026-12-08** — Batch 011: `brief-signal.js` `conditionSignal` branch tests (G013); `brief-signal.test.js` ×15; web 113→128.
 
 ## Batch Log
 
@@ -92,6 +94,12 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 1 (G012)**: market-workspace.js exports its three internal predicates; new `workspace-pure.test.js` ×5 (trackingStatus label mapping + passthrough; mainland / regional / regionName market classification) and `account-reference.test.js` ×4 (createAccountReference against happy-dom fixture DOM — render, hidden-panel, error+retry, owner-change skip). Web 104→113, build 300ms.
 - **Verify**: web 113/113 + build, CSS usage lint OK, DESIGN.md lint 0 errors (1 pre-existing warning/info). The pure-function tests need no DOM (both modules import cleanly under bare node); the factory test reuses the wire.test.js happy-dom pattern.
 
+### Batch 011 — `feature/gov-011-condition-signal` (this MR)
+
+- **Scan**: web pure-function test gap (G013). Among the ~38 untested web modules, `brief-signal.js`'s `conditionSignal(condition, session, quote, now)` is the highest-value candidate — it is the market-condition signal engine with six sequential branches (session match → same-day quote → data sufficiency → staleness window → hit computation → outcome label), all pure, no state dependency, and clear input/output. The other candidates (`market-scope.js` inMarket/marketRows, `identity.js` researchViewer/researchHeaders) depend on mutable module state and would need state setup; `markdown-view.js` renderMarkdown is DOM-bound.
+- **Commit 1 (G013)**: `apps/web/test/brief-signal.test.js` ×15 — pins all six branches: missing/mismatched session (非计划交易日), quote from another day / unparseable as_of (等待当日报价), missing actual / threshold (数据不足), stale / >15s old / >10s future (延时快照 with actual), and the hit matrix (volume ≥, upper strict >, lower/default strict <) with the three outcome labels (量能达标 / 盘中触达 / 跟踪中). The tests replicate the module's per-market `Intl.DateTimeFormat('sv-SE', {timeZone, dateStyle:'short'})` clock so the `session` string matches what `brief-signal.js` computes internally from `state.js` `markets`. Web 113→128, build 233ms.
+- **Verify**: web 128/128 + build, CSS usage lint OK. No production code changed — pure test addition over an existing pure function.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
@@ -103,4 +111,4 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
 | New features land inside clear module boundaries | ✓ 12 routers + domain modules |
 | Key architecture specs have automated regression checks | ✓ ruff / drift tests / lints / gate / dependency guard (G009) |
-| Existing functionality, data compatibility, external contracts preserved | every batch runs 437 + 81 + 18 suites |
+| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 011: 486 backend + 128 web + 18 flutter |
