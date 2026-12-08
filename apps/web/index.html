@@ -618,14 +618,14 @@
             </table>
           </div>
         </section>
-        <section id="universe-view" class="catalog-pane" aria-label="证券市场目录" hidden>
+        <section id="catalog-view" class="catalog-pane" aria-label="证券市场目录" hidden>
           <header class="catalog-head">
-            <div><h2>证券市场目录</h2><p id="universe-status" class="market-caption">正在读取本地目录…</p></div>
-            <div class="workspace-actions"><button type="button" id="universe-research" class="button" disabled>研究当前结果</button><button type="button" id="universe-backtest" class="button" hidden>加入策略回测</button><button type="button" id="universe-sync" class="button">同步目录</button></div>
+            <div><h2>证券市场目录</h2><p id="catalog-status" class="market-caption">正在读取本地目录…</p></div>
+            <div class="workspace-actions"><button type="button" id="catalog-research" class="button" disabled>研究当前结果</button><button type="button" id="catalog-backtest" class="button" hidden>加入策略回测</button><button type="button" id="catalog-sync" class="button">同步目录</button></div>
           </header>
           <details class="catalog-coverage">
             <summary>数据覆盖与同步状态<span class="market-accordion-icon" aria-hidden="true"></span></summary>
-            <ul id="universe-coverage"></ul>
+            <ul id="catalog-coverage"></ul>
             <p><a href="https://stockapp.finance.qq.com/mstats/" target="_blank" rel="noopener noreferrer">腾讯财经行情中心</a></p>
           </details>
           <div class="catalog-actions">
@@ -633,27 +633,27 @@
               <button type="button" data-catalog-mode="securities" aria-pressed="true">证券</button>
               <button type="button" data-catalog-mode="boards" aria-pressed="false">概念板块</button>
             </div>
-            <label id="universe-target-field">加入到 <select id="universe-target"></select></label>
+            <label id="catalog-target-field">加入到 <select id="catalog-target"></select></label>
           </div>
-          <form id="universe-filters" class="catalog-controls" role="search" aria-label="筛选市场目录">
-            <label><span id="universe-search-label">证券名称或代码</span><input type="search" name="q" maxlength="80" placeholder="例如 600519.SH"></label>
-            <label id="universe-market-field" hidden>市场<select name="market"><option value="">全部市场</option><option value="CN">A 股</option><option value="US">美股</option><option value="HK">港股</option><option value="JP">日经</option><option value="KR">韩国</option><option value="SG">新加坡</option></select></label>
+          <form id="catalog-filters" class="catalog-controls" role="search" aria-label="筛选市场目录">
+            <label><span id="catalog-search-label">证券名称或代码</span><input type="search" name="q" maxlength="80" placeholder="例如 600519.SH"></label>
+            <label id="catalog-market-field" hidden>市场<select name="market"><option value="">全部市场</option><option value="CN">A 股</option><option value="US">美股</option><option value="HK">港股</option><option value="JP">日经</option><option value="KR">韩国</option><option value="SG">新加坡</option></select></label>
             <button type="submit" class="button">筛选</button>
           </form>
-          <button id="universe-board-clear" class="button" type="button" hidden></button>
-          <p id="universe-feedback" class="catalog-feedback" role="status"></p>
+          <button id="catalog-board-clear" class="button" type="button" hidden></button>
+          <p id="catalog-feedback" class="catalog-feedback" role="status"></p>
           <div class="catalog-table-scroll" role="region" aria-label="市场目录结果" tabindex="0">
             <table class="catalog-table">
-              <caption class="sr-only" id="universe-caption">证券目录</caption>
-              <thead><tr id="universe-columns"></tr></thead>
-              <tbody id="universe-rows"></tbody>
+              <caption class="sr-only" id="catalog-caption">证券目录</caption>
+              <thead><tr id="catalog-columns"></tr></thead>
+              <tbody id="catalog-rows"></tbody>
             </table>
           </div>
           <div class="catalog-actions catalog-page">
-            <button type="button" class="button" id="universe-prev" disabled>上一页</button>
-            <span id="universe-page"></span>
-            <button type="button" class="button" id="universe-next" disabled>下一页</button>
-            <button type="button" class="button" id="universe-lookup" hidden>按代码查找证券</button>
+            <button type="button" class="button" id="catalog-prev" disabled>上一页</button>
+            <span id="catalog-page"></span>
+            <button type="button" class="button" id="catalog-next" disabled>下一页</button>
+            <button type="button" class="button" id="catalog-lookup" hidden>按代码查找证券</button>
           </div>
         </section>
         <section id="portfolio-view" class="catalog-pane" aria-label="跨市场股票组合" hidden>

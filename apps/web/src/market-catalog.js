@@ -42,19 +42,19 @@ async function request(path, {params, body, signal} = {}) {
 }
 
 export function createMarketCatalog({account, persist, openStock, openPool, research, researchCatalog, addBacktestGroup, changed, quotes}) {
-  const filters = $('universe-filters').elements;
-  const catalog = $('universe-view'), portfolio = $('portfolio-view');
+  const filters = $('catalog-filters').elements;
+  const catalog = $('catalog-view'), portfolio = $('portfolio-view');
   mountMarketSegments($('stocks-view').querySelector('.pool-controls .pool-tabs'));
   mountMarketSegments(catalog.querySelector('.pool-tabs'));
   const selected = new Map(), quoteCells = new Map();
-  const catalogHeader = $('universe-columns');
+  const catalogHeader = $('catalog-columns');
   const portfolioBody = $('portfolio-rows'), portfolioHeader = portfolioBody.parentElement.tHead;
   const portfolioOrder = {}, portfolioReorder = $('portfolio-reorder');
   const refreshPortfolioSort = makeSortable(portfolioBody.parentElement, portfolioColumns, portfolioOrder);
   let active, owner, mode = 'securities', board, query = '', offset = 0, search, requestId = 0, refreshId = 0, statusRequest, detailId = 0, pending = false;
   let lastCoverage, displayed, previousMarket, headerMode, order = {};
-  const researchButton = $('universe-research');
-  const backtestButton = $('universe-backtest');
+  const researchButton = $('catalog-research');
+  const backtestButton = $('catalog-backtest');
   let loadingBacktestGroup = false;
   researchButton.addEventListener('click', () => { if (displayed) researchCatalog(displayed); });
   backtestButton.addEventListener('click', async () => {
@@ -66,7 +66,7 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
       const group = await request('boards/' + encodeURIComponent(from.board) + '/members');
       if (stillHere()) addBacktestGroup(group);
     } catch (error) {
-      if (stillHere()) $('universe-feedback').textContent = error.message;
+      if (stillHere()) $('catalog-feedback').textContent = error.message;
     } finally {
       loadingBacktestGroup = backtestButton.disabled = false;
     }
@@ -108,7 +108,7 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
 
   function syncGroupSelectors() {
     const currentId = current()?.id;
-    for (const control of [$('portfolio-select'), $('universe-target')]) {
+    for (const control of [$('portfolio-select'), $('catalog-target')]) {
       const key = JSON.stringify(groups().map((item) => [item.id, item.name]));
       if (control.dataset.groups !== key) {
         replaceSelectOptions(control, ...(groups().length ? groups().map((item) => option(item.id, item.name)) : [option('', '先建立组合')]));
@@ -204,9 +204,9 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
       const counts = [markets[selectedMarket][0] + ' · 已收录 ' + (data.markets[selectedMarket] ?? 0) + ' 只证券'];
       const progress = data.running || data.requested ? ` · 同步中 ${data.processed}/${data.queued || '准备目录'}` : '';
       const errors = selectedMarket === 'CN' && data.boards.errors ? ` · ${data.boards.errors} 个板块待重试` : '';
-      $('universe-status').textContent = [...counts, ...(selectedMarket === 'CN' ? [`成分股已收录 ${data.boards.synced}/${data.boards.total} 个概念`] : [])].join(' · ') + progress + errors;
-      $('universe-sync').disabled = data.running || data.requested;
-      $('universe-coverage').replaceChildren(...data.feeds.filter(feed => feed.id.startsWith(selectedMarket.toLowerCase() + '-') || (selectedMarket === 'CN' && ['hy','hy2','dy','gn'].includes(feed.id))).map((feed) => {
+      $('catalog-status').textContent = [...counts, ...(selectedMarket === 'CN' ? [`成分股已收录 ${data.boards.synced}/${data.boards.total} 个概念`] : [])].join(' · ') + progress + errors;
+      $('catalog-sync').disabled = data.running || data.requested;
+      $('catalog-coverage').replaceChildren(...data.feeds.filter(feed => feed.id.startsWith(selectedMarket.toLowerCase() + '-') || (selectedMarket === 'CN' && ['hy','hy2','dy','gn'].includes(feed.id))).map((feed) => {
         const row = el('li');
         const link = el('a', 'market-source', feed.label);
         link.href = feed.source;
@@ -216,12 +216,12 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
         return row;
       }));
       const coverage = JSON.stringify([data.boards.total, data.boards.synced, data.markets]);
-      if (active === 'catalog' && ((!$('universe-rows').childElementCount && lastCoverage && coverage !== lastCoverage)
+      if (active === 'catalog' && ((!$('catalog-rows').childElementCount && lastCoverage && coverage !== lastCoverage)
         || (!data.running && pending))) loadRows();
       lastCoverage = coverage;
       pending = data.running || data.requested;
     } catch {
-      $('universe-status').textContent = '暂时无法读取目录状态。';
+      $('catalog-status').textContent = '暂时无法读取目录状态。';
     } finally {
       statusRequest = false;
     }
@@ -242,8 +242,8 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
     for (const tab of document.querySelectorAll('[data-catalog-mode]')) {
       tab.setAttribute('aria-pressed', String(tab.dataset.catalogMode === mode));
     }
-    $('universe-market-field').hidden = true;
-    $('universe-search-label').textContent = mode === 'boards' ? '概念名称或代码' : '证券名称或代码';
+    $('catalog-market-field').hidden = true;
+    $('catalog-search-label').textContent = mode === 'boards' ? '概念名称或代码' : '证券名称或代码';
     filters.q.placeholder = mode === 'boards' ? '例如 半导体' : '例如 600519.SH';
     loadRows();
   }
@@ -263,7 +263,7 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
         header.scope = 'col';
         return header;
       }));
-      $('universe-caption').textContent = mode === 'boards' ? '概念目录' : '证券目录';
+      $('catalog-caption').textContent = mode === 'boards' ? '概念目录' : '证券目录';
     }
     setSortHeaders(catalogHeader, columns, order, changeOrder);
   }
@@ -278,13 +278,13 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
     if (order.key) Object.assign(params, {sort: order.key, direction: order.direction});
     if (!listingBoards && board) params.board = board.id;
     backtestButton.hidden = listingBoards || !board || market !== 'CN';
-    const badge = $('universe-board-clear');
+    const badge = $('catalog-board-clear');
     badge.hidden = !board;
     badge.textContent = board ? '清除概念筛选 · ' + board.name : '';
     updateCatalogHeaders();
-    $('universe-prev').disabled = $('universe-next').disabled = true;
-    $('universe-lookup').hidden = true;
-    $('universe-feedback').textContent = '正在读取目录…';
+    $('catalog-prev').disabled = $('catalog-next').disabled = true;
+    $('catalog-lookup').hidden = true;
+    $('catalog-feedback').textContent = '正在读取目录…';
     try {
       const data = await request(mode, {params, signal: AbortSignal.any([search.signal, AbortSignal.timeout(10000)])});
       if (id !== requestId) return;
@@ -299,7 +299,7 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
             cell(item.updated ? String(item.count) : '待同步'),
             cell(button('成分股', 'button', null, () => showBoard(item), '查看 ' + item.name + ' 成分股')));
         } else {
-          const add = button('加入组合', 'button', null, () => addToGroup(item, current(), $('universe-feedback')), '将 ' + item.name + ' 加入组合');
+          const add = button('加入组合', 'button', null, () => addToGroup(item, current(), $('catalog-feedback')), '将 ' + item.name + ' 加入组合');
           add.disabled = !current();
           const summary = ['market', 'hy', 'hy2'].flatMap((kind) => (item.profile?.[kind] ?? []).slice(0, 1));
           const features = el('div', 'catalog-features');
@@ -319,18 +319,18 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
         }
         return row;
       });
-      $('universe-rows').replaceChildren(...rows);
-      $('universe-prev').disabled = offset === 0;
-      $('universe-next').disabled = offset + pageSize >= data.total;
-      $('universe-page').textContent = data.total ? `${offset + 1}–${offset + rows.length} / ${data.total}` : '';
-      $('universe-feedback').textContent = rows.length ? '' : board && !board.updated && !board.count
+      $('catalog-rows').replaceChildren(...rows);
+      $('catalog-prev').disabled = offset === 0;
+      $('catalog-next').disabled = offset + pageSize >= data.total;
+      $('catalog-page').textContent = data.total ? `${offset + 1}–${offset + rows.length} / ${data.total}` : '';
+      $('catalog-feedback').textContent = rows.length ? '' : board && !board.updated && !board.count
         ? '该板块成分股正在等待同步。' : '当前筛选条件下暂无结果。';
-      $('universe-lookup').hidden = listingBoards || Boolean(board) || !normalizeTicker(q) || Boolean(data.total);
+      $('catalog-lookup').hidden = listingBoards || Boolean(board) || !normalizeTicker(q) || Boolean(data.total);
     } catch (error) {
       if (id !== requestId) return;
-      $('universe-rows').replaceChildren();
-      $('universe-page').textContent = '';
-      $('universe-feedback').textContent = error.message || '市场目录暂不可用。';
+      $('catalog-rows').replaceChildren();
+      $('catalog-page').textContent = '';
+      $('catalog-feedback').textContent = error.message || '市场目录暂不可用。';
     }
   }
 
@@ -382,13 +382,13 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
     } else if (view === 'portfolio') renderGroup();
   }
 
-  $('universe-filters').addEventListener('submit', (event) => {
+  $('catalog-filters').addEventListener('submit', (event) => {
     event.preventDefault();
     query = filters.q.value.trim();
     offset = 0;
     loadRows();
   });
-  $('universe-filters').addEventListener('change', (event) => {
+  $('catalog-filters').addEventListener('change', (event) => {
     if (event.target.tagName !== 'SELECT') return;
     if (event.target === filters.market) board = null;
     offset = 0;
@@ -398,31 +398,31 @@ export function createMarketCatalog({account, persist, openStock, openPool, rese
     filters.q.value = query = '';
     showMode(tab.dataset.catalogMode);
   }));
-  $('universe-prev').addEventListener('click', () => { offset -= pageSize; loadRows(); });
-  $('universe-next').addEventListener('click', () => { offset += pageSize; loadRows(); });
-  $('universe-board-clear').addEventListener('click', () => { board = null; offset = 0; loadRows(); });
-  $('universe-sync').addEventListener('click', async () => {
-    $('universe-sync').disabled = true;
+  $('catalog-prev').addEventListener('click', () => { offset -= pageSize; loadRows(); });
+  $('catalog-next').addEventListener('click', () => { offset += pageSize; loadRows(); });
+  $('catalog-board-clear').addEventListener('click', () => { board = null; offset = 0; loadRows(); });
+  $('catalog-sync').addEventListener('click', async () => {
+    $('catalog-sync').disabled = true;
     try {
       const state = await request('sync', {body: {}});
       pending = state.running || state.requested;
       await readStatus();
-      if (!pending) $('universe-feedback').textContent = '刚刚已同步，可稍后再试。';
+      if (!pending) $('catalog-feedback').textContent = '刚刚已同步，可稍后再试。';
     } catch (error) {
-      $('universe-feedback').textContent = error.message;
-      $('universe-sync').disabled = false;
+      $('catalog-feedback').textContent = error.message;
+      $('catalog-sync').disabled = false;
     }
   });
-  $('universe-lookup').addEventListener('click', async () => {
+  $('catalog-lookup').addEventListener('click', async () => {
     try {
       await request('lookup', {body: {symbol: query}});
       if (active === 'catalog') loadRows();
     } catch (error) {
-      $('universe-feedback').textContent = error.message;
+      $('catalog-feedback').textContent = error.message;
     }
   });
 
-  for (const control of [$('portfolio-select'), $('universe-target')]) {
+  for (const control of [$('portfolio-select'), $('catalog-target')]) {
     control.addEventListener('change', () => {
       selected.set(account().id, control.value);
       renderGroup();
