@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Workbench quote rendering canonicalized (G006 stage 2): the four pure quote→display transforms (`priceText`/`changeText`/`changeSign`/`quoteTime`) move from `main.js`-only definitions to the `quote-format.js` leaf; `market-catalog.js` imports them directly instead of receiving them as `main.js` DI parameters (main.js 2141→2121 LOC).
 - Workbench DI layer de-shallowed (G006 stage 3): 14 workspace modules now import the `dom.js` primitives (`el`/`button`/`option`) directly instead of receiving them from the `main.js` orchestrator; the forwarding layer in `main.js`'s `create*()` signatures is removed. main.js LOC is unchanged — this is a coupling/locality win, not a reduction.
 - `market-workspace.js` exports its three internal predicates (mainland / regional / regionName) so the workbench's market-classification logic is directly testable (G012).
+- Catalog API renamed `/api/universe` → `/api/catalog` (Q1, V7): the security-catalog module's router prefix now matches its name, and its 8 route handlers are renamed `universe_*` → `catalog_*`. The server's separate research-directory route moves to `/api/research-catalog` to free the prefix. All web fetch sites and tests are migrated in the same coordinated MR (monorepo — no external consumers, so no alias window). The catalog view's DOM ids `universe-*` → `catalog-*` complete the normalization at the UI layer; the distinct research-universe concept (`firewatch_universe`) is untouched.
 
 ### Fixed
 

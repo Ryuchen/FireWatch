@@ -78,10 +78,10 @@ class AgentTests(unittest.TestCase):
             item_url = "/api/agent/skills/" + skill["id"]
             self.assertFalse(skill["enabled"])
             self.assertEqual(client.post("/api/agent/skills", json={"text": SKILL}).status_code, 409)
-            self.assertNotIn(skill["id"], [item["id"] for item in client.get("/api/catalog").json()["skills"]])
+            self.assertNotIn(skill["id"], [item["id"] for item in client.get("/api/research-catalog").json()["skills"]])
             self.assertEqual(client.get(item_url).json()["instructions"], "Compare supplied evidence at the same cut-off.")
             client.put(item_url, json={"enabled": True})
-            self.assertIn(skill["id"], [item["id"] for item in client.get("/api/catalog").json()["skills"]])
+            self.assertIn(skill["id"], [item["id"] for item in client.get("/api/research-catalog").json()["skills"]])
             config = client.get("/api/agent/prompt").json()
             config["prompt"]["evolve"]["follow_up"] = "保存后使用的验证标准。"
             resp = client.put("/api/agent/prompt", json={"revision": config["revision"], "prompt": config["prompt"]})

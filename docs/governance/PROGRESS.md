@@ -100,6 +100,14 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 1 (G013)**: `apps/web/test/brief-signal.test.js` ×15 — pins all six branches: missing/mismatched session (非计划交易日), quote from another day / unparseable as_of (等待当日报价), missing actual / threshold (数据不足), stale / >15s old / >10s future (延时快照 with actual), and the hit matrix (volume ≥, upper strict >, lower/default strict <) with the three outcome labels (量能达标 / 盘中触达 / 跟踪中). The tests replicate the module's per-market `Intl.DateTimeFormat('sv-SE', {timeZone, dateStyle:'short'})` clock so the `session` string matches what `brief-signal.js` computes internally from `state.js` `markets`. Web 113→128, build 233ms.
 - **Verify**: web 128/128 + build, CSS usage lint OK. No production code changed — pure test addition over an existing pure function.
 
+### Batch 012 — `feature/gov-012-catalog-rename` (this MR)
+
+- **Scan**: Q1 product decision confirmed — execute the `/api/universe` → `/api/catalog` rename. Two distinct modules confirmed non-confusable: `firewatch_catalog.py` (security master, owns the routes) vs `firewatch_universe.py` (small transparent research universes, a pure library with no router). The naming mismatch is that the catalog module's router prefix is `/api/universe`. Also found: the server's separate research-directory route already occupied `/api/catalog`, and the catalog view's DOM ids used a `universe-*` prefix while its CSS classes were already `catalog-*`.
+- **Commit 1 (API canon)**: `firewatch_catalog.py` router prefix `/api/universe` → `/api/catalog` + 8 handlers `universe_*` → `catalog_*`; `server.py` router alias `universe_router` → `catalog_router` and the research-directory route `/api/catalog` → `/api/research-catalog` (freeing the prefix for the catalog module); 4 web fetch sites + 3 test files migrated. First backend run surfaced 4 errors — 6 `client.get("/api/catalog")` calls in the agent/skills/accounts tests were hitting the research-directory route (KeyError 'skills'); fixed by pointing them at `/api/research-catalog`. Verified: ruff clean, dependency guard clean (47 modules), backend suite green.
+- **Commit 2 (UI canon)**: catalog-view DOM ids `universe-*` → `catalog-*` across index.html (20 ids), market-catalog.js (all `$('universe-*')` lookups), market-catalog.css + market-apple.css (`#universe-*` id selectors). The research-universe concept (research.test.js `universe` variable, the `firewatch_universe` module) is a distinct semantic and is intentionally untouched. No id-namespace collisions: index.html had no `id="catalog-*"` (only classes), and same-name id/class pairs land on different elements. Verified: web 128/128, vite build, CSS usage lint OK, DESIGN.md lint 0 errors.
+- **Commit 3 (governance docs)**: MAPS.md — module table + V7 → resolved. TASKS.md — Q1 → Done. PROGRESS.md — batch 012 log. CHANGELOG.md — the rename entry.
+- **Verify**: backend suite green, web 128/128 + build, CSS usage lint OK, DESIGN.md lint 0 errors. No `universe-` token remains in the catalog view's API, DOM ids, or CSS.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
@@ -111,4 +119,4 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
 | New features land inside clear module boundaries | ✓ 12 routers + domain modules |
 | Key architecture specs have automated regression checks | ✓ ruff / drift tests / lints / gate / dependency guard (G009) |
-| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 011: 486 backend + 128 web + 18 flutter |
+| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 012: 489 backend + 128 web + 18 flutter |

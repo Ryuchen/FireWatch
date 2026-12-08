@@ -1540,7 +1540,7 @@ async function requestRecommendations(force = false) {
   recommendationCache.set(key, entry);
   const params = new URLSearchParams({market: selectedMarket, kind: poolView, sector: poolSector});
   try {
-    const response = await fetch('/api/universe/candidates?' + params, {signal: AbortSignal.timeout(12000)});
+    const response = await fetch('/api/catalog/candidates?' + params, {signal: AbortSignal.timeout(12000)});
     if (!response.ok) throw new Error();
     Object.assign(entry, await response.json(), {status: 'done'});
   } catch { entry.status = 'failed'; }
@@ -2061,7 +2061,7 @@ $('stock-form').addEventListener('submit', saveStock);
 $('motion-toggle').addEventListener('click', () => { setPaused(!workspace.paused); subscribe(); persist(); });
 motionPreference.addEventListener('change', () => setPaused(workspace.paused));
 
-fetch('/api/catalog', {headers: researchHeaders()}).then((response) => response.ok ? response.json() : null).then((data) => {
+fetch('/api/research-catalog', {headers: researchHeaders()}).then((response) => response.ok ? response.json() : null).then((data) => {
   const profiles = $('source-profiles');
   for (const profile of data?.source_profiles ?? []) {
     const item = el('li');

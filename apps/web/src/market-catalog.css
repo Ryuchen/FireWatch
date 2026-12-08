@@ -39,7 +39,7 @@
 .catalog-tag { border: 0; padding: 0; color: var(--accent); background: transparent; }
 .catalog-tag:hover { text-decoration: underline; }
 .catalog-page { justify-content: start; color: var(--muted); font-size: var(--text-body-sm); }
-#universe-board-clear { justify-self: start; }
+#catalog-board-clear { justify-self: start; }
 #portfolio-controls { display: grid; gap: 12px; }
 #portfolio-controls > :is(.catalog-actions, .catalog-controls) { justify-content: start; }
 #portfolio-controls .catalog-actions label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -168,4 +168,4 @@
 #stocks-view .catalog-table tbody tr:hover > th:first-child { background: var(--hover); }
 #portfolio-view .catalog-table td:nth-child(6) { white-space: nowrap; }
 
-#universe-rows .catalog-features:not(:empty) { min-inline-size: 15rem; }
+#catalog-rows .catalog-features:not(:empty) { min-inline-size: 15rem; }

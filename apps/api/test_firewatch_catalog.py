@@ -138,7 +138,7 @@ class CatalogStorageTests(unittest.TestCase):
             app.state.station_history = SimpleNamespace(calendar=TradingCalendar(None))
             with TestClient(app) as client, patch("firewatch_catalog.datetime", wraps=datetime) as clock:
                 clock.now.return_value = datetime(2026, 12, 1, 16, tzinfo=CN)
-                listing = "/api/universe/boards"
+                listing = "/api/catalog/boards"
                 search = client.get(listing, params={"session_start": "2026-11-08", "q": "港口"}).json()
                 self.assertEqual((search["as_of"], search["total"]), ("2026-11-09", 1))
                 early = client.get(listing, params={"session_start": "2026-10-01", "q": "港口"}).json()
@@ -203,7 +203,7 @@ class CatalogStorageTests(unittest.TestCase):
             app.include_router(router)
             app.state.catalog_sync = SimpleNamespace(store=store)
             with TestClient(app) as client:
-                listing = "/api/universe/securities"
+                listing = "/api/catalog/securities"
                 self.assertEqual(client.get(listing).json()["rows"][0]["name"], "B")
                 self.assertEqual(client.get(listing, params={"sort": "name", "direction": "asc"}).json()["rows"][0]["name"], "A")
                 self.assertEqual(client.get(listing, params={"sort": "count"}).status_code, 422)

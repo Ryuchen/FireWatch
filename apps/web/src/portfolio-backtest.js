@@ -193,7 +193,7 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
     boardFeedback.hidden = false;
     boardFeedback.textContent = '正在读取历史目录…';
     try {
-      const response = await fetch('/api/universe/boards?' + params, {signal: AbortSignal.timeout(10000)});
+      const response = await fetch('/api/catalog/boards?' + params, {signal: AbortSignal.timeout(10000)});
       const data = await response.json();
       if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '历史目录读取失败，请重试。');
       if (token !== boardSearchId) return;
