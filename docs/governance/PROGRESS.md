@@ -22,6 +22,7 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **2026-12-08** — Batch 006: `format.js` numeric-display leaf + `money`/`clamp` canonicalization (D-format); D-api (`request` ×7) inventoried, left unmerged; web 92→96.
 - **2026-12-08** — Batch 007: `quote-format.js` leaf — 4 pure quote-formatters extracted from main.js + market-catalog DI slice removed (G006 stage 2); main.js 2141→2121; web 96→101.
 - **2026-12-08** — Batch 008: vestigial `el`/`button`/`option` DI removed from 14 workspace modules (G006 stage 3); coupling/locality win, main.js LOC unchanged (2121); web 101/101.
+- **2026-12-08** — Batch 009: `workspace-boundary.test.js` pins the 16 top-level workspace factories' export surface + DI contracts + the no-el/button/option rule (G006 stage 3+); G011 closed (big-module audit: no split justified); G006 stage 4 assessed deferred (Q4); web 101→104.
 
 ## Batch Log
 
@@ -78,12 +79,19 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 1 (G006 stage 3)**: 14 workspace modules (account-reference, tracking, paper, mind-map, agent-workbench, portfolio-backtest, paper-strategy, data-sources, station-brief, candidate-screen, market-workspace [createMarketOverview + createStockDetail], market-catalog, research-space, model-settings) import `el`/`button`/`option` from `dom.js` directly and drop them from their `create*()` signatures; `main.js` removes the forwarded arguments from all 15 call sites. `model-settings.js`'s positional `option` first parameter becomes an import. Deletion Test: the forwarding layer is a shallow module — deleting it removes indirection without spreading complexity, because each module already depends on the same leaf. main.js LOC unchanged (2121 — signature shrink vs import growth is a wash); web 101/101, build 235ms.
 - **Verify**: web 101/101 + build, CSS usage lint OK, DESIGN.md lint 0 errors; no `create*()` signature retains `el`/`button`/`option`; main.js still imports the primitives because the orchestrator calls them directly.
 
+### Batch 009 — `feature/gov-009-contracts` (this MR)
+
+- **Scan**: G006 stage-4 feasibility + G011 closure. The workspace-wiring extraction (create* block main.js:1679–1913) was assessed: the block has interspersed orchestrator functions (`openConversation`, `setRuntimeRoute`/`currentResearchRuntime`/`refreshResearchRuntime`), the ~30 shared deps would need a ctx object, and a handle-usage grep shows the workspace handles are referenced across the file (though inflated by `'paper'`-style view-name string literals), so main.js would only shrink ~230 LOC (2121→~1920, a wash) while coupling stays. The ≤600 target would also require extracting the shared orchestration state — a bigger restructure. G011: the batch-003 audit already concluded portfolio/paper_strategy/catalog are cohesive-layered (portfolio is a legitimate hub; catalog splits Store/Sync) with no split justified.
+- **Commit 1 (G006 stage 3+)**: `apps/web/test/workspace-boundary.test.js` ×3 — pins the create* export surface of the 16 top-level workspace modules, their dep-injection contract (dep-name snapshot; `model-settings` positional / `data-sources` empty documented), and the stage-3 rule that none re-accept `el`/`button`/`option`. Sub-modules (built by the top-level modules) keep their own DOM-primitive deps and are out of scope. Web 101→104, build 239ms.
+- **Commit 2 (governance docs)**: TASKS.md — G011 → Done (audit conclusion), G006 stage 3+ noted, Q4 carries the stage-4 deferral assessment. PROGRESS.md — batch 009 log + acceptance update. CHANGELOG.md — workspace-boundary contract test.
+- **Verify**: web 104/104 + build, CSS usage lint OK; the contract test fails on any rename / dropped dep / re-accumulated DOM primitive.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
-| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); D-format resolved (`format.js`, batch 006); G006 stage 2 resolved (`quote-format.js`, batch 007); G006 stage 3 resolved (vestigial `el`/`button`/`option` DI removed, batch 008); G006 further stages / G007 / G011 pending |
-| Every core module has clear responsibilities + public interface | in progress — G002 done; `dom.js` + `format.js` + `quote-format.js` leaves extracted with pinned surfaces (batches 005–007); workspace-module DI layer de-shallowed (batch 008); G006 further stages / G007 / G011 pending |
+| Every core business concept has an authoritative implementation | ✓ — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); D-format resolved (`format.js`, batch 006); quote-formatters canonical (`quote-format.js`, batch 007); G011 closed (big modules cohesive, no split justified, batch 009); D-api/D-fund documented-not-merged (semantic ≠ formal) |
+| Every core module has clear responsibilities + public interface | ✓ — G002 done; `dom.js` + `format.js` + `quote-format.js` leaves extracted with pinned surfaces (batches 005–007); workspace-module DI layer de-shallowed (batch 008) and its 16 top-level factories' contracts pinned (batch 009); G006 stage 4 / G007 deferred (Q4/Q2) |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
 | No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
