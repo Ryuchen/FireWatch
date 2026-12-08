@@ -108,15 +108,24 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 3 (governance docs)**: MAPS.md — module table + V7 → resolved. TASKS.md — Q1 → Done. PROGRESS.md — batch 012 log. CHANGELOG.md — the rename entry.
 - **Verify**: backend suite green, web 128/128 + build, CSS usage lint OK, DESIGN.md lint 0 errors. No `universe-` token remains in the catalog view's API, DOM ids, or CSS.
 
+### Batch 013 — `feature/gov-013-desk-decomposition` (this MR)
+
+- **Scan**: Q2/Q4 product decisions recorded first (commit 3eedda3): Flutter = desktop/macOS companion to the web workbench, so G007 is MODERATE (extract only the `_Desk` parts that most affect maintainability); `main.js` stops at G006 stages 1–3. Structure survey (subagent): `_Desk` = main.dart:246-1944 (~1700 LOC, 24 state fields); three delegation patterns already in use — part-file extensions on `_Desk` (account_workspace `_Workspace`, money_workspace `_LedgerContent`), self-contained widgets (ReportLibrary/dialogs), and the `moneyHttp` DI seam. Candidates: C1 research ~520 / C2 money ~380 / C3 accounts ~220 / C4 ticks-WS ~85 / C5 screening-WS ~50. Plan **C2→C1→C3**; defer C4/C5 (the WS protocol has zero tests and `WebSocketChannel` is hard-wired — an injectable channel must come first).
+- **Commit C2**: the 11 money-chain methods (restoreChain … moneyPage) → `money_workspace.dart` `_MoneyContent` extension. First analyze run: 14 `invalid_use_of_protected_member` — `setState` is `@protected` on `State` and extensions are not subclasses. Fixed with a thin `updateState(VoidCallback)` mutator on `_Desk` (explicit, reusable for C3, keeps the analyzer checking instead of suppressing via ignore). main.dart 1979→1585.
+- **Commit C1**: research transport (`ask`/`_stopResearch`/`openReports`) + the 7-method research UI block → new `research_workspace.dart` `_ResearchContent`; 5 setState → updateState. main.dart 1585→1059. The research-drawer and stock-trigger/draft tests pass throughout.
+- **Commit C3**: account/stock CRUD (`loadAccounts` … `remove`, 14 methods) → `account_workspace.dart` `_AccountContent`, joining the `_Workspace` UI extension and the account/stock dialogs already in that file; `notice()` stays on `_Desk` (generic snackbar helper, also used by money_workspace). 7 setState → updateState. main.dart 1059→806.
+- **Commit (ratchet)**: `decomposition_test.dart` ×3 — main.dart under the 900-LOC orchestrator budget, the three workspace part-files exist and are wired via `part` directives. flutter 18→21.
+- **Verify**: flutter analyze 0 issues at every step; flutter test 21/21; money_chain_test + research drawer tests green throughout. G007 total: **main.dart 1978→806 (−59%)**, survey predicted ~860.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
 | Every core business concept has an authoritative implementation | ✓ — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); D-format resolved (`format.js`, batch 006); quote-formatters canonical (`quote-format.js`, batch 007); G011 closed (big modules cohesive, no split justified, batch 009); D-api/D-fund documented-not-merged (semantic ≠ formal) |
-| Every core module has clear responsibilities + public interface | ✓ — G002 done; `dom.js` + `format.js` + `quote-format.js` leaves extracted with pinned surfaces (batches 005–007); workspace-module DI layer de-shallowed (batch 008) and its 16 top-level factories' contracts pinned (batch 009); G006 stage 4 / G007 deferred (Q4/Q2) |
+| Every core module has clear responsibilities + public interface | ✓ — G002 done; `dom.js` + `format.js` + `quote-format.js` leaves extracted with pinned surfaces (batches 005–007); workspace-module DI layer de-shallowed (batch 008) and its 16 top-level factories' contracts pinned (batch 009); G006 stage 4 deferred per Q4; **G007 done** (batch 013: `_Desk` 1978→806 via C1–C3, budget ratchet pinned) |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
 | No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
 | New features land inside clear module boundaries | ✓ 12 routers + domain modules |
 | Key architecture specs have automated regression checks | ✓ ruff / drift tests / lints / gate / dependency guard (G009) |
-| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 012: 489 backend + 128 web + 18 flutter |
+| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 013: 489 backend + 128 web + 21 flutter |

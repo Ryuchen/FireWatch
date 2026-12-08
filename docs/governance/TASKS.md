@@ -4,9 +4,7 @@ Scoring: **V** = value (1–5), **R** = risk (1–5, lower is safer), **E** = ef
 
 ## Ready
 
-| ID | Task | V R E | Batch |
-|---|---|---|---|
-| G007 | `main.dart` decomposition — **MODERATE per Q2** (Flutter = desktop/macOS companion): extract only the `_Desk` god-widget parts that most affect maintainability/extensibility, not a full rewrite. Structure survey in progress (batch 013). | 3 3 4 | 013 |
+None — the pool is empty. Every task has landed (see Done). Restart conditions noted there: G006 stage 4 if multi-agent conflicts on `main.js` worsen; G007 C4/C5 (WS ticks/screening transport) if the WebSocket channel gets an injectable DI seam first.
 
 ## Pending Confirmation
 
@@ -29,3 +27,4 @@ None — all product decisions resolved (Q1 → batch 012; Q2/Q4 → batch 013).
 - **G006** `main.js` decomposition stages 1–3 (batch 005/007/008/009): `dom.js` leaf + `$` canon (2176→2141), `quote-format.js` leaf — 4 pure quote-formatters + market-catalog DI slice (2141→2121), vestigial `el`/`button`/`option` DI removed from 14 workspace modules, `workspace-boundary.test.js` pins the 16 factories' export surface + DI contracts + the no-el/button/option rule. **Stage 4 (workspace-wiring extraction) DEFERRED per Q4** — the create* block is messy + marginal (~230 LOC wash, coupling stays); main.js stays ~2121 LOC. Restart stage 4 only if multi-agent conflicts on main.js worsen.
 - **Q2** Flutter client's product role: **resolved** — Flutter = desktop/macOS companion to the web workbench (web is primary). Therefore G007 is a MODERATE `_Desk` decomposition: extract only the parts that most affect maintainability, not a full rewrite.
 - **Q4** main.js / main.dart decomposition depth: **resolved** — `main.js` stops at stages 1–3 (G006), stage 4 deferred. `main.dart` granularity per Q2 (moderate). No further product confirmation needed.
+- **G007** `main.dart` `_Desk` god-widget decomposition — MODERATE per Q2 (batch 013): C2 moved the 11 money-chain methods into `money_workspace.dart` (`_MoneyContent` extension) and added the `updateState` mutator on `_Desk` (extensions can't touch `@protected setState`); C1 moved the research-chat transport + the 7-method research UI block into the new `research_workspace.dart` (`_ResearchContent`); C3 moved the account/stock CRUD cluster (14 methods) into `account_workspace.dart` (`_AccountContent`), joining the `_Workspace` UI extension and dialogs already there. **main.dart 1978→806 (−59%)**; survey predicted ~860. C4/C5 (WebSocket ticks/screening transport, ~135 LOC) deferred — the WS protocol has zero tests and `WebSocketChannel` is hard-wired; they need an injectable channel DI precedent first. `decomposition_test.dart` ×3 pins the 900-LOC orchestrator budget + part-file wiring as a ratchet. flutter 18→21 tests. Loop closed.

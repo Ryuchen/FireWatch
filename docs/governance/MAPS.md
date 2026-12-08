@@ -91,7 +91,7 @@ Baseline: `172466a` (develop, 2026-12-08). Method: AST import graph (Tarjan SCC 
 - Fan-in hubs (foundation): sources 44 · data 16 · breaker 13 · server 13 (tests) · tracking 12 · station_history 11 · accounts 9 · chat 9 · paper 9 · universe 8 · plan 8 · market 8 · warehouse 8 · regional 7 · portfolio 7.
 - Fan-out hubs (orchestrators): server 24 · chat 15 · market 11 · paper_strategy 10 · portfolio 9.
 - Direction: wiring (server) → domains → foundation. **Tier-0 foundation** (guard-enforced purity): `firewatch_sources`, `firewatch_breaker`, `firewatch_config`, `firewatch_http`, `firewatch_retry` — internal imports stay inside the tier (`firewatch_retry` → `firewatch_breaker`). Foundation stays low fan-out (sources 0 deps, breaker 0, data 4). Tests import domains + server; hermetic via MockTransport / `_silent_baostock` stubs.
-- Frontend orchestration: web `main.js` imports 32 modules; flutter `main.dart` is a single-file orchestrator.
+- Frontend orchestration: web `main.js` imports 32 modules; flutter `main.dart` (806) orchestrates three workspace part-files (research / money / account) after the G007 `_Desk` decomposition.
 
 ## 3. State Ownership Map
 
@@ -110,7 +110,7 @@ Backend persistence:
 
 Web (`apps/web/src`): `dom.js` (leaf DOM primitives — `$`/el/icon/button/option/empty; G006 stage 1); `format.js` (leaf numeric-display primitives — `money`/`clamp`; D-format); `quote-format.js` (leaf pure quote→display transforms — `priceText`/`changeText`/`changeSign`/`quoteTime`; G006 stage 2); `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2121) orchestrator.
 
-Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `account_workspace` (984), `money_workspace` (809), `accounts` (447), `report_library` (292), `classic_controls` (218), `table_sort` (206). Config via `FIREWATCH_URL` dart-define (default loopback).
+Flutter (`apps/flutter/lib`): `main.dart` (806) orchestrator + `updateState` mutator; workspace part-files `account_workspace` (1239: `_Workspace` UI + `_AccountContent` CRUD + dialogs), `money_workspace` (1210: `_LedgerContent` + `_MoneyContent`), `research_workspace` (531: `_ResearchContent`), plus `accounts` (447), `report_library` (292), `classic_controls` (218), `table_sort` (206). G007 moved ~1170 LOC of `_Desk` god-widget behavior into the three workspaces; `decomposition_test.dart` pins the 900-LOC budget. Config via `FIREWATCH_URL` dart-define (default loopback).
 
 ## 4. Duplication Inventory
 
@@ -118,7 +118,7 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 |---|---|---|---|
 | D-httpx | ~~7 production `httpx.AsyncClient(...)` construction sites~~ → **0**: canonical factory `firewatch_http.http_client()` / `research_client()`; server market+research, chat, skill_library, models, research-index all migrated | G003 — done (batch 002) |
 | D-retry | ~~Ad-hoc attempt/retry loops in 7 modules coexisting with the breaker~~ → **5 sites migrated**: canonical `firewatch_retry.with_retry` / `with_retry_sync` + breaker integration | data.request_with_retry, catalog.refresh, chat._get (+ deleted the `_get_with_retry` duplicate), chat.regional_data, baostock._fetch_records | G004 — done (batch 004); job-schedule / warehouse loops stay ad-hoc by design (DB lease, round deferral) — not retry-policy sites |
-| D-godfile | Orchestrator concentration vs deep-module goal | main.js ~~2176~~ **2121** LOC (dom.js + quote-format.js extracted, G006 stages 1–2; stage 3 de-shallowed the `el`/`button`/`option` DI layer — coupling win, not LOC) · main.dart 1978 LOC | G006/G007 |
+| D-godfile | Orchestrator concentration vs deep-module goal | main.js ~~2176~~ **2121** LOC (dom.js + quote-format.js extracted, G006 stages 1–2; stage 3 de-shallowed the `el`/`button`/`option` DI layer — coupling win, not LOC; stage 4 deferred per Q4) · main.dart ~~1978~~ **806** LOC (G007 C1–C3: research/money/account workspaces extracted, budget ratchet pinned) | G006/G007 — closed |
 | D-paper | ~~fill/order/position/strategy concepts span 8 modules~~ → **audited**: single owner per concept, no parallel state, no web-layer leaks; 2 real duplicates migrated | G008 audit (batch 003): 6 clean + performance borrow-only; sizing loop → `budget_fit_lots`; expiry → `journal.deadline` delegation |
 | D-fund | `financial_series` vs `fundamentals` vs market `/fundamentals/{symbol}` vs `company` — **different semantics** (CN quarterly numbers vs point-in-time evidence vs route surface) | docstrings | Documented; do NOT merge (semantic ≠ formal) |
 | D-state | 5 web state modules | sizes above | **done** — ownership in §3; boundary tests G010 (batch 003: `state-boundary.test.js` ×7) |
@@ -142,7 +142,7 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 | V2 | `firewatch_research_index.py:22` bare `APIRouter()`; prefixes declared per-route inline instead of on the router | Fix — G002 (batch 001, identical URLs) |
 | V3 | Ad-hoc retries coexist with breaker; no canonical retry policy | **done** — batch 004: `firewatch_retry` canonical policy (G004) |
 | V4 | Scattered httpx client construction | **done** — batch 002: `firewatch_http` factory (G003) |
-| V5 | God files main.js / main.dart | G006/G007 (stage 3 de-shallowed DI; LOC reduction pending) |
+| V5 | God files main.js / main.dart | **done** — G006 stages 1–3 (main.js 2176→2121, stage 4 deferred per Q4); G007 C1–C3 (main.dart 1978→806, batch 013, `decomposition_test.dart` ratchet) |
 | V6 | Env reads scattered (server 7, breaker 2, models 2, chat 1) + dynamic `FIREWATCH_PRIORITY_*` | **done** — batch 002: `firewatch_config` SSOT with call-time readers (G005); `FIREWATCH_PORT`/`FIREWATCH_URL` stay dev.sh/flutter-side by design |
 | V7 | catalog module owns `/api/universe` routes (module↔prefix naming mismatch) | **done** — batch 012 (Q1): prefix → `/api/catalog`, handlers `universe_*` → `catalog_*`, web fetches + tests migrated; the server's research-directory route moved to `/api/research-catalog` to free the prefix; catalog-view DOM ids `universe-*` → `catalog-*` |
 | ✓ | Zero cycles (CI-guarded) · 46/46 docstrings (CI-guarded) · SHA-pinned actions · hermetic tests · token drift guard · ruff clean · dependency guard in CI | G009 done (batch 002) |
