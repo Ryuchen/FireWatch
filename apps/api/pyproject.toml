@@ -1,0 +1,15 @@
+# Tool configuration for apps/api. The backend is not a packaged distribution —
+# this file exists so ruff (and future tools) have a stable home.
+
+[tool.ruff]
+line-length = 140
+# The codebase's natural width is ~120-137 characters; 140 keeps the baseline
+# honest without mass rewrapping. Tightening toward 120 is a documented
+# follow-up, not a blocker.
+target-version = "py313"
+exclude = [".venv", ".hypothesis", "__pycache__"]
+
+[tool.ruff.lint]
+# Baseline: pycodestyle (E, W) + pyflakes (F).
+# Staged adoption (follow-ups): "I" isort, "B" bugbear, "UP" pyupgrade.
+select = ["E", "F", "W"]

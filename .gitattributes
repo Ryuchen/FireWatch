@@ -1,0 +1,22 @@
+# Normalize text to LF inside the repo.
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.sqlite3 binary
+
+# Generated and lock files — collapsed in diffs, excluded from language stats
+package-lock.json linguist-generated=true
+pubspec.lock linguist-generated=true
+apps/flutter/lib/l10n/app_localizations*.dart linguist-generated=true
+research-index/reports.json linguist-generated=true

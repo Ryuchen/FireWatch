@@ -20,7 +20,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: backend
+        working-directory: apps/api
     env:
       FIREWATCH_TRACKING_DB: ':memory:'
     steps:
@@ -32,10 +32,14 @@ jobs:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: |
-            backend/requirements.txt
-            backend/requirements-dev.txt
+            apps/api/requirements.txt
+            apps/api/requirements-dev.txt
       - name: Install dependencies
         run: python -m pip install -r requirements-dev.txt
+      - name: Ruff lint
+        run: ruff check .
+      - name: Dependency guard
+        run: python ../../scripts/dependency_guard.py
       - name: Run backend tests
         run: python -m unittest discover -v
       - name: Compile backend
@@ -47,7 +51,7 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
-        working-directory: workbench
+        working-directory: apps/web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,11 +60,11 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: workbench/package-lock.json
+          cache-dependency-path: apps/web/package-lock.json
       - name: CSS usage lint
-        run: python3 ../scripts/css_usage_lint.py
+        run: python3 ../../scripts/css_usage_lint.py
       - name: DESIGN.md lint
-        run: npx -y @google/design.md lint ../DESIGN.md
+        run: npx -y @google/design.md lint ../../DESIGN.md
       - name: Install dependencies
         run: npm ci
       - name: Run Web tests
@@ -74,7 +78,7 @@ jobs:
     timeout-minutes: 25
     defaults:
       run:
-        working-directory: frontend
+        working-directory: apps/flutter
     env:
       FLUTTER_SUPPRESS_ANALYTICS: 'true'
     steps:
@@ -93,7 +97,7 @@ jobs:
       - name: Analyze Flutter client
         run: flutter analyze --no-pub
       - name: Dart usage scan
-        run: python3 ../scripts/dart_usage_scan.py
+        run: python3 ../../scripts/dart_usage_scan.py
       - name: Run Flutter tests
         run: flutter test --no-pub
       - name: Build Flutter Web
@@ -119,7 +123,7 @@ jobs:
             echo ""
             echo "| Gate | Result |"
             echo "| --- | --- |"
-            echo "| Backend — unittest discover, compileall | ${BACKEND} |"
+            echo "| Backend — ruff, dependency guard, unittest discover, compileall | ${BACKEND} |"
             echo "| Web — CSS lint, DESIGN.md lint, npm test, npm run build | ${WEB} |"
             echo "| Flutter — analyze, dart scan, test, build web + macos | ${FLUTTER} |"
             echo ""

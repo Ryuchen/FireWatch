@@ -1,0 +1,67 @@
+# Contributing
+
+Thanks for helping with FireWatch. This document covers the branch flow, local setup, code style, and what the CI gates expect. [AGENTS.md](AGENTS.md) carries the same rules in short form for agent sessions.
+
+## Branch workflow
+
+- `develop` is the integration branch; `main` is the release branch.
+- New work branches use the `feature/` prefix: `feature/<topic>`, cut from `develop` and merged back into `develop` via merge request. `feature/*` never merges straight into `main`.
+- `develop` merges into `main` only after integration and packaging tests pass, via merge request.
+- No direct commits to `main` or `develop` — both are branch-protected and require the `gate` check.
+
+Rationale: [docs/adr/0001](docs/adr/0001-branch-workflow-and-release-gates.md).
+
+## Local setup
+
+Prerequisites: Python 3.13, Node.js 22, Flutter 3.50 (stable).
+
+```bash
+./dev.sh backend   # creates apps/api/.venv, installs requirements, runs the API on 127.0.0.1:8765
+./dev.sh web       # installs apps/web deps, runs the Vite dev server (proxies /api, /health)
+./dev.sh test      # runs everything the CI gates run (backend, web, flutter)
+```
+
+Environment variables are plain shell env — no dotenv loader anywhere. Copy knobs from [`.env.example`](.env.example); document any new variable there and in the README.
+
+## Code style
+
+### Python — `apps/api`
+
+- Ruff baseline: `E`, `F`, `W` at `line-length = 140` (see `apps/api/pyproject.toml`). Run from `apps/api`: `ruff check .`
+- Staged adoption (documented follow-ups, not yet enforced): `I` (isort), `B` (bugbear), `UP` (pyupgrade), a tighter line length.
+- Tests: `unittest` (`python -m unittest discover` from `apps/api` with `FIREWATCH_TRACKING_DB=:memory:`); property tests via hypothesis where invariants exist.
+
+### JavaScript — `apps/web`
+
+- Vanilla ES modules, no framework. Tests: `node --test` (`npm test` from `apps/web`).
+- Wire tests use happy-dom; property tests use fast-check.
+- CSS: every selector must have a runtime usage signal — `python3 scripts/css_usage_lint.py` fails on dead ones.
+
+### Dart — `apps/flutter`
+
+- `flutter analyze` must be clean; `python3 scripts/dart_usage_scan.py` flags unreferenced top-level declarations.
+- Localizations: edit `lib/l10n/*.arb`, regenerate with `flutter gen-l10n` (generated files are gitignored).
+
+### Design tokens
+
+`DESIGN.md` is the normative source (google-labs-code/design.md format). Token values mirror `apps/web/src/theme.css` and `apps/flutter/lib/main.dart`. When they disagree, **the code wins and DESIGN.md gets updated**. `apps/api/test_design_tokens.py` is the drift guard; CI also lints DESIGN.md itself.
+
+## What the gates run
+
+| Gate | Checks |
+| --- | --- |
+| Backend | ruff, `unittest discover`, `compileall` |
+| Web | CSS usage lint, DESIGN.md lint, `npm test`, `npm run build` |
+| Flutter | `pub get --enforce-lockfile`, `gen-l10n`, `analyze`, dart usage scan, `test`, `build web`, `build macos` |
+| gate | aggregates the three; the only required check on protected branches |
+
+## Pull requests
+
+- Fill in the PR template; keep PRs scoped to one concern.
+- Commit messages: imperative mood, explain *why* — the repo history is the audit trail.
+- The `gate` check must be green before review; a red gate means "do not merge".
+- Update docs (README / docs/architecture.md / ADRs / DESIGN.md) when layout, flows, or tokens change.
+
+## Questions?
+
+Open an issue, or read [docs/architecture.md](docs/architecture.md) first.
