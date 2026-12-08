@@ -6,6 +6,7 @@ import {replaceSelectOptions} from './select-control.js';
 import {marketStamp} from './market-state.js';
 import {compareSortValues, makeSortable, setSortHeaders, setSortValues} from './table-sort.js';
 import { $ } from './dom.js';
+import { priceText, changeText, changeSign } from './quote-format.js';
 
 const profileKinds = {market: '市场分组', dy: '地域分组', hy: '一级行业', hy2: '二级行业'};
 const pageSize = 30;
@@ -40,7 +41,7 @@ async function request(path, {params, body, signal} = {}) {
   return result;
 }
 
-export function createMarketCatalog({account, el, option, button, persist, openStock, openPool, research, researchCatalog, addBacktestGroup, changed, quotes, priceText, changeText, changeSign}) {
+export function createMarketCatalog({account, el, option, button, persist, openStock, openPool, research, researchCatalog, addBacktestGroup, changed, quotes}) {
   const filters = $('universe-filters').elements;
   const catalog = $('universe-view'), portfolio = $('portfolio-view');
   mountMarketSegments($('stocks-view').querySelector('.pool-controls .pool-tabs'));

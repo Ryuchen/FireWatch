@@ -108,7 +108,7 @@ Backend persistence:
 | research bundle | research-index (root) | `reports.json` — cron-synced metadata only, read-only at runtime, raw-URL remote fallback |
 | external authorities | Tencent / Eastmoney / baostock / EDGAR / HKEX / sina | network; LLM providers OpenAI-compatible |
 
-Web (`apps/web/src`): `dom.js` (leaf DOM primitives — `$`/el/icon/button/option/empty; G006 stage 1); `format.js` (leaf numeric-display primitives — `money`/`clamp`; D-format); `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2142) orchestrator.
+Web (`apps/web/src`): `dom.js` (leaf DOM primitives — `$`/el/icon/button/option/empty; G006 stage 1); `format.js` (leaf numeric-display primitives — `money`/`clamp`; D-format); `quote-format.js` (leaf pure quote→display transforms — `priceText`/`changeText`/`changeSign`/`quoteTime`; G006 stage 2); `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2121) orchestrator.
 
 Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `account_workspace` (984), `money_workspace` (809), `accounts` (447), `report_library` (292), `classic_controls` (218), `table_sort` (206). Config via `FIREWATCH_URL` dart-define (default loopback).
 
@@ -118,7 +118,7 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 |---|---|---|---|
 | D-httpx | ~~7 production `httpx.AsyncClient(...)` construction sites~~ → **0**: canonical factory `firewatch_http.http_client()` / `research_client()`; server market+research, chat, skill_library, models, research-index all migrated | G003 — done (batch 002) |
 | D-retry | ~~Ad-hoc attempt/retry loops in 7 modules coexisting with the breaker~~ → **5 sites migrated**: canonical `firewatch_retry.with_retry` / `with_retry_sync` + breaker integration | data.request_with_retry, catalog.refresh, chat._get (+ deleted the `_get_with_retry` duplicate), chat.regional_data, baostock._fetch_records | G004 — done (batch 004); job-schedule / warehouse loops stay ad-hoc by design (DB lease, round deferral) — not retry-policy sites |
-| D-godfile | Orchestrator concentration vs deep-module goal | main.js ~~2176~~ **2142** LOC (dom.js extracted, G006 stage 1) · main.dart 1978 LOC | G006/G007 |
+| D-godfile | Orchestrator concentration vs deep-module goal | main.js ~~2176~~ **2121** LOC (dom.js + quote-format.js extracted, G006 stages 1–2) · main.dart 1978 LOC | G006/G007 |
 | D-paper | ~~fill/order/position/strategy concepts span 8 modules~~ → **audited**: single owner per concept, no parallel state, no web-layer leaks; 2 real duplicates migrated | G008 audit (batch 003): 6 clean + performance borrow-only; sizing loop → `budget_fit_lots`; expiry → `journal.deadline` delegation |
 | D-fund | `financial_series` vs `fundamentals` vs market `/fundamentals/{symbol}` vs `company` — **different semantics** (CN quarterly numbers vs point-in-time evidence vs route surface) | docstrings | Documented; do NOT merge (semantic ≠ formal) |
 | D-state | 5 web state modules | sizes above | **done** — ownership in §3; boundary tests G010 (batch 003: `state-boundary.test.js` ×7) |

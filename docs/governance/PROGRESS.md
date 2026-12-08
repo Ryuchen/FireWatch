@@ -64,12 +64,18 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 1 (D-format)**: `apps/web/src/format.js` — leaf numeric-display module exporting `money`/`clamp`; the 5 duplicate-defining modules now import it (order-risk, paper-strategy, portfolio-backtest, chart-annotations, chart-window). `format-boundary.test.js` ×4 pins the export surface, leaf purity, bare-node evaluation, and the no-redefinition rule (documented-variant allowlist with markers). Web 92→96, build 257ms.
 - **Verify**: web 96/96 + build, CSS usage lint OK, DESIGN.md lint 0 errors (1 pre-existing warning/info); residual grep confirms `const money = ` / `const clamp = ` only in the 3 documented variants (paper.js / station-brief.js / mind-camera.js).
 
+### Batch 007 — `feature/gov-007-quote-format` (this MR)
+
+- **Scan**: G006 stage-2 candidate survey of `main.js`. The four pure quote→display transforms (`priceText`/`changeText`/`changeSign`/`quoteTime`, main.js :139–158) were defined only in the orchestrator and handed to workspace modules as DI parameters; `preferredName` is stateful (reads quotes/catalog/account) and stays. `market-catalog.js` was the only module receiving the three pure formatters via DI (plus `quotes`, still used at :184). No test constructs the workspace modules, so the extraction is pinned by a new behavior baseline rather than existing coverage.
+- **Commit 1 (G006 stage 2)**: `apps/web/src/quote-format.js` — leaf module exporting the four pure transforms; main.js imports them, drops the local definitions and the `createMarketCatalog` DI args; market-catalog.js imports the three formatters directly and drops them from its parameter list. New `quote-format.test.js` pins leaf purity + the behavior of all four transforms. main.js 2141→2121 LOC; web 96→101, build 286ms.
+- **Verify**: web 101/101 + build, CSS usage lint OK, DESIGN.md lint 0 errors (1 pre-existing warning/info); residual grep confirms no local `function priceText/changeText/changeSign/quoteTime` remains in main.js.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
 |---|---|
-| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); D-format resolved (`format.js`, batch 006); G006 further stages / G007 / G011 pending |
-| Every core module has clear responsibilities + public interface | in progress — G002 done; `dom.js` + `format.js` leaves extracted with pinned surfaces (batches 005–006); G006 further stages / G007 / G011 pending |
+| Every core business concept has an authoritative implementation | in progress — G003/G004/G005/G008 done (httpx/config/retry/sizing/expiry canonical); D-dom resolved (`dom.js`, batch 005); D-format resolved (`format.js`, batch 006); G006 stage 2 resolved (`quote-format.js`, batch 007); G006 further stages / G007 / G011 pending |
+| Every core module has clear responsibilities + public interface | in progress — G002 done; `dom.js` + `format.js` + `quote-format.js` leaves extracted with pinned surfaces (batches 005–007); G006 further stages / G007 / G011 pending |
 | No unexplained parallel implementations | inventoried — MAPS §4 |
 | No unapproved cycles between core modules | ✓ CI-guarded (G009); 2 lazy-import cycles found + broken (batch 002) |
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
