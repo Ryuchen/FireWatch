@@ -33,6 +33,7 @@ import {indexNames} from './market-state.js';
 import {researchRuns, runTime} from './research-state.js';
 import {enhanceSelectTriggers, replaceSelectOptions} from './select-control.js';
 import { $, el, icon, button, option, empty } from './dom.js';
+import { priceText, changeText, changeSign, quoteTime } from './quote-format.js';
 
 enhanceSelectTriggers();
 
@@ -134,27 +135,6 @@ function preferredName(symbol) {
     || Object.values(catalog).flat().find((item) => item.symbol === symbol)?.name
     || account().stocks.find((item) => item.symbol === symbol)?.name
     || displayTicker(symbol);
-}
-
-function priceText(quote) {
-  return Number.isFinite(quote?.price) ? quote.price.toFixed(2) : '—';
-}
-
-function changeText(quote) {
-  const change = quote?.change_pct;
-  return Number.isFinite(change) ? `${change > 0 ? '+' : ''}${change.toFixed(2)}%` : '—';
-}
-
-function changeSign(quote) {
-  return quote?.change_pct > 0 ? 'up' : quote?.change_pct < 0 ? 'down' : '';
-}
-
-function quoteTime(quote) {
-  if (!quote?.as_of) return '';
-  const at = new Date(quote.as_of);
-  return Number.isNaN(at.valueOf()) ? '' : new Intl.DateTimeFormat('sv-SE', {
-    dateStyle: 'short', timeStyle: 'short', timeZone: 'Asia/Shanghai',
-  }).format(at);
 }
 
 function wsUrl(path) {
@@ -1888,7 +1868,7 @@ const stockDetail = createStockDetail({workspace, account, quotes, catalog, pref
 });
 
 const marketCatalog = createMarketCatalog({account, el, option, button, persist, openStock: openStockDetail,
-  quotes, priceText, changeText, changeSign,
+  quotes,
   openPool: setPool,
   changed() { renderScope(); subscribe(); },
   addBacktestGroup(group) {
