@@ -258,7 +258,7 @@ export function createCandidateScreen({quotes, subscribe, research, openStock, e
     subscribe();
     try {
       const params = new URLSearchParams({market, offset, limit: batchSize, q: filters.q, concept: filters.concept, tag: filters.exchange});
-      const response = await fetch('/api/universe/securities?' + params, {signal: AbortSignal.any([current.signal, AbortSignal.timeout(10000)])});
+      const response = await fetch('/api/catalog/securities?' + params, {signal: AbortSignal.any([current.signal, AbortSignal.timeout(10000)])});
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (current !== controller) return;

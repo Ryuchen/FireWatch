@@ -71,7 +71,7 @@ class BrokerageTests(unittest.TestCase):
         self.call(prompt, {"revision": current["revision"], "name": "用户一 Agent", "prompt": current["prompt"]}, method="put")
         self.call(skill, {"text": "---\nname: user-method\ndescription: User method\n---\nPrivate instructions."}, 201)
         self.call(skill + "/community-user-method", {"enabled": True}, method="put")
-        self.assertTrue(any(item["id"] == "community-user-method" for item in self.client.get("/api/catalog").json()["skills"]))
+        self.assertTrue(any(item["id"] == "community-user-method" for item in self.client.get("/api/research-catalog").json()["skills"]))
 
         self.client.cookies.clear()
         self.call(self.url + "/register", {**self.credentials, "username": "研究员二"}, 201)
@@ -79,7 +79,7 @@ class BrokerageTests(unittest.TestCase):
         self.assertEqual(runtime["route"]["provider"], "openai")
         self.assertEqual(runtime["route"]["model"], "")
         self.assertEqual(runtime["agent"]["revision"], 0)
-        self.assertFalse(any(item["id"] == "community-user-method" for item in self.client.get("/api/catalog").json()["skills"]))
+        self.assertFalse(any(item["id"] == "community-user-method" for item in self.client.get("/api/research-catalog").json()["skills"]))
         self.assertEqual(self.client.get(skill + "/community-user-method").status_code, 404)
         with self.client.websocket_connect("/ws/chat") as ws:
             ws.send_json({"type": "ask", "message": "复核", "skill": "community-user-method", "locale": "zh"})

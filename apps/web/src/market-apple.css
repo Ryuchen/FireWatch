@@ -353,7 +353,7 @@
   border-radius: var(--card-radius);
 }
 #stocks-view .catalog-page { justify-content: center; }
-#stocks-view #universe-page {
+#stocks-view #catalog-page {
   padding: var(--space-2) var(--space-3);
   background: var(--inset);
   color: var(--ink);

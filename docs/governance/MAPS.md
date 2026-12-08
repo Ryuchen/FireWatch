@@ -25,7 +25,7 @@ Baseline: `172466a` (develop, 2026-12-08). Method: AST import graph (Tarjan SCC 
 | firewatch_hkex.py | — | HK disclosure feed (HKEXnews title search) |
 | firewatch_feed.py | — | Tencent HK/NY live feed + cross-source sanity check |
 | firewatch_indices.py | — | Index constituent lists |
-| firewatch_catalog.py | 807 | Security master + board membership; sqlite + in-memory TTL candidate cache; **owns the `/api/universe` routes** (V7) |
+| firewatch_catalog.py | 807 | Security master + board membership; sqlite + in-memory TTL candidate cache; owns the `/api/catalog` routes (V7 resolved, batch 012) |
 | firewatch_company.py | 365 | Eastmoney company research data, market-specific field mappings |
 
 ### C. Market Read Models
@@ -144,5 +144,5 @@ Flutter (`apps/flutter/lib`): `main.dart` (1978) orchestrator; workspaces `accou
 | V4 | Scattered httpx client construction | **done** — batch 002: `firewatch_http` factory (G003) |
 | V5 | God files main.js / main.dart | G006/G007 (stage 3 de-shallowed DI; LOC reduction pending) |
 | V6 | Env reads scattered (server 7, breaker 2, models 2, chat 1) + dynamic `FIREWATCH_PRIORITY_*` | **done** — batch 002: `firewatch_config` SSOT with call-time readers (G005); `FIREWATCH_PORT`/`FIREWATCH_URL` stay dev.sh/flutter-side by design |
-| V7 | catalog module owns `/api/universe` routes (module↔prefix naming mismatch) | Documented; rename = breaking → Q1 |
+| V7 | catalog module owns `/api/universe` routes (module↔prefix naming mismatch) | **done** — batch 012 (Q1): prefix → `/api/catalog`, handlers `universe_*` → `catalog_*`, web fetches + tests migrated; the server's research-directory route moved to `/api/research-catalog` to free the prefix; catalog-view DOM ids `universe-*` → `catalog-*` |
 | ✓ | Zero cycles (CI-guarded) · 46/46 docstrings (CI-guarded) · SHA-pinned actions · hermetic tests · token drift guard · ruff clean · dependency guard in CI | G009 done (batch 002) |

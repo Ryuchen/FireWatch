@@ -21,7 +21,7 @@ from firewatch_universe import BASKETS
 from firewatch_http import LOCAL_ORIGIN, body_for
 from firewatch_retry import with_retry
 
-router = APIRouter(prefix="/api/universe")
+router = APIRouter(prefix="/api/catalog")
 log = logging.getLogger(__name__)
 CENTER = "https://stockapp.finance.qq.com/mstats/"
 RANK = "https://proxy.finance.qq.com/cgi/cgi-bin/rank/"
@@ -719,12 +719,12 @@ def local_mutation(request):
 
 
 @router.get("/status")
-async def universe_status(request: Request):
+async def catalog_status(request: Request):
     return request.app.state.catalog_sync.status()
 
 
 @router.get("/candidates")
-async def universe_candidates(request: Request, market: str, kind: str, sector: str = "all"):
+async def catalog_candidates(request: Request, market: str, kind: str, sector: str = "all"):
     sync = request.app.state.catalog_sync
     key = (market, kind, sector)
     cached = sync.candidate_cache.get(key)
@@ -739,7 +739,7 @@ async def universe_candidates(request: Request, market: str, kind: str, sector: 
 
 
 @router.get("/boards")
-async def universe_boards(request: Request, market: str = "", kind: str = "", q: str = Query("", max_length=80),
+async def catalog_boards(request: Request, market: str = "", kind: str = "", q: str = Query("", max_length=80),
                           offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60),
                           as_of: date | None = None, session_start: date | None = None,
                           sort: Literal["", "name", "market", "count"] = "", direction: Literal["asc", "desc"] = "asc"):
@@ -756,13 +756,13 @@ async def universe_boards(request: Request, market: str = "", kind: str = "", q:
 
 
 @router.get("/boards/{board}/members")
-async def universe_concept_members(request: Request, board: str, limit: int = Query(100, ge=1, le=100), as_of: date | None = None):
+async def catalog_concept_members(request: Request, board: str, limit: int = Query(100, ge=1, le=100), as_of: date | None = None):
     require_closed_date(as_of)
     return request.app.state.catalog_sync.store.concept_members(board, limit, as_of)
 
 
 @router.get("/securities")
-async def universe_securities(request: Request, market: str = "", board: str = Query("", max_length=80),
+async def catalog_securities(request: Request, market: str = "", board: str = Query("", max_length=80),
                               concept: str = Query("", max_length=80), tag: str = Query("", max_length=48),
                               q: str = Query("", max_length=80),
                               offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60),
@@ -772,7 +772,7 @@ async def universe_securities(request: Request, market: str = "", board: str = Q
 
 
 @router.get("/securities/{symbol}")
-async def universe_security(request: Request, symbol: str):
+async def catalog_security(request: Request, symbol: str):
     try:
         row = request.app.state.catalog_sync.store.get_security(catalog_symbol(symbol))
     except ValueError:
@@ -783,7 +783,7 @@ async def universe_security(request: Request, symbol: str):
 
 
 @router.post("/sync", status_code=202)
-async def universe_sync(request: Request):
+async def catalog_sync(request: Request):
     local_mutation(request)
     await body_for(request, "同步请求")
     sync = request.app.state.catalog_sync
@@ -794,7 +794,7 @@ async def universe_sync(request: Request):
 
 
 @router.post("/lookup")
-async def universe_lookup(request: Request):
+async def catalog_lookup(request: Request):
     local_mutation(request)
     payload = await body_for(request, "证券查询")
     try:
