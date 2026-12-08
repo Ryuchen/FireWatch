@@ -9,10 +9,10 @@ import {researchRuns, runTime} from './research-state.js';
 import {createCompanyTabs} from './company-tabs.js';
 import { $, el, button } from './dom.js';
 
-const mainland = (symbol) => /^(sh|sz|bj)\d{6}$/.test(symbol);
+export const mainland = (symbol) => /^(sh|sz|bj)\d{6}$/.test(symbol);
 const periods = {line: '分时', day: '日 K', week: '周 K', month: '月 K', m15: '15 分钟', m30: '30 分钟', m60: '60 分钟'};
-const regional = (symbol) => ['JP', 'KR', 'SG'].includes(marketFor(symbol));
-const regionName = (symbol) => markets[marketFor(symbol)][0];
+export const regional = (symbol) => ['JP', 'KR', 'SG'].includes(marketFor(symbol));
+export const regionName = (symbol) => markets[marketFor(symbol)][0];
 
 async function fetchMarket(path, params, signal) {
   const response = await fetch(`/api/market/${path}?${new URLSearchParams(params)}`, {signal});
