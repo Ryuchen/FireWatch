@@ -29,7 +29,7 @@ class ResearchSkillTests(unittest.TestCase):
             return [{"symbol": symbol} for symbol in symbols]
 
         with patch.dict(os.environ, MODEL), TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
-            skill = next(item for item in client.get("/api/catalog").json()["skills"] if item["id"] == SCREENING_ID)
+            skill = next(item for item in client.get("/api/research-catalog").json()["skills"] if item["id"] == SCREENING_ID)
             self.assertEqual(len(skill["workflows"]), 6)
             with client.websocket_connect("/ws/chat") as socket:
                 for workflow in skill["workflows"]:
@@ -95,7 +95,7 @@ class ResearchSkillTests(unittest.TestCase):
             return [{"symbol": symbol} for symbol in symbols]
 
         with patch.dict(os.environ, MODEL), TestClient(app) as client, patch("firewatch_chat.Research.evidence", collect):
-            listing = client.get("/api/catalog").json()["skills"]
+            listing = client.get("/api/research-catalog").json()["skills"]
             self.assertEqual(len(listing), 6)
             with client.websocket_connect("/ws/chat") as socket:
                 socket.send_json({"type": "ask", "id": "selected", "locale": "zh", "events": True,

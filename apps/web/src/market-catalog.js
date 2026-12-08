@@ -32,7 +32,7 @@ const portfolioColumns = [
 ];
 
 async function request(path, {params, body, signal} = {}) {
-  const response = await fetch('/api/universe/' + path + (params ? '?' + new URLSearchParams(params) : ''), {
+  const response = await fetch('/api/catalog/' + path + (params ? '?' + new URLSearchParams(params) : ''), {
     signal: signal ?? AbortSignal.timeout(10000),
     ...(body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {}),
   });

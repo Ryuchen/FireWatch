@@ -16,7 +16,7 @@ from firewatch_research_index import ReportIndex, bibliography, citation_rows, w
 
 from firewatch_accounts import Identity, research_preferences, router as identity_router
 from firewatch_agent import AgentSettings, router as agent_router
-from firewatch_catalog import CatalogStore, CatalogSync, router as universe_router
+from firewatch_catalog import CatalogStore, CatalogSync, router as catalog_router
 from firewatch_chat import Research, register_chat
 from firewatch_config import catalog_auto, market_db, model_config, tracking_db, trust_proxy
 from firewatch_http import FIREWATCH_USER_AGENT, LOCAL_ORIGIN, http_client, research_client
@@ -205,7 +205,7 @@ app.include_router(paper_strategy_router)
 app.include_router(models_router)
 app.include_router(market_router)
 app.include_router(station_router)
-app.include_router(universe_router)
+app.include_router(catalog_router)
 app.include_router(agent_router)
 app.include_router(reports_router)
 app.include_router(backtest_router)
@@ -219,8 +219,8 @@ async def health():
             "provider_errors": dict(market.errors), "interval_seconds": 1}
 
 
-@app.get("/api/catalog")
-async def catalog(request: Request):
+@app.get("/api/research-catalog")
+async def research_catalog(request: Request):
     skills = [*skill_catalog(), *(skill.entry() for skill in research_preferences(request).skill_library.all() if skill.enabled)]
     return {"sectors": sector_catalog(), "sources": asdict(DataSources()), "skills": skills,
             "source_profiles": [
