@@ -86,6 +86,12 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit 2 (governance docs)**: TASKS.md — G011 → Done (audit conclusion), G006 stage 3+ noted, Q4 carries the stage-4 deferral assessment. PROGRESS.md — batch 009 log + acceptance update. CHANGELOG.md — workspace-boundary contract test.
 - **Verify**: web 104/104 + build, CSS usage lint OK; the contract test fails on any rename / dropped dep / re-accumulated DOM primitive.
 
+### Batch 010 — `feature/gov-010-workspace-tests` (this MR)
+
+- **Scan**: workspace-module behavior-test gap (G012). The 16 top-level workspace modules are DOM-heavy — e.g. paper.js has 98 DOM-operation lines vs 14 fetch/async lines — and their "pure logic" is mostly column definitions + Intl formatters, not business logic; the business logic lives in the backend (paper.py / paper_strategy.py). The untested pure functions are tracking.js `trackingStatus` (a statusLabels lookup) and market-workspace.js's three internal predicates (mainland / regional / regionName); the smallest factory is account-reference.js (47 LOC). No test constructs a workspace module except wire.test.js (2 modules) and workspace-boundary.test.js (export surface only).
+- **Commit 1 (G012)**: market-workspace.js exports its three internal predicates; new `workspace-pure.test.js` ×5 (trackingStatus label mapping + passthrough; mainland / regional / regionName market classification) and `account-reference.test.js` ×4 (createAccountReference against happy-dom fixture DOM — render, hidden-panel, error+retry, owner-change skip). Web 104→113, build 300ms.
+- **Verify**: web 113/113 + build, CSS usage lint OK, DESIGN.md lint 0 errors (1 pre-existing warning/info). The pure-function tests need no DOM (both modules import cleanly under bare node); the factory test reuses the wire.test.js happy-dom pattern.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
