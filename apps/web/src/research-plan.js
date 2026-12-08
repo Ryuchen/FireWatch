@@ -1,3 +1,4 @@
+import { $ } from './dom.js';
 export const screeningId = 'firewatcher-stock-screening';
 export const defaultPlan = Object.freeze({depth: 'standard', criteria: Object.freeze({})});
 const depthLabels = Object.freeze({light: '轻量', standard: '标准', deep: '深度'});
@@ -26,8 +27,6 @@ export function planLabels(plan = defaultPlan) {
   }
   return labels;
 }
-
-const $ = (id) => document.getElementById(id);
 
 export function createPlanEditor({applicable, summary}) {
   const dialog = $('plan-dialog');

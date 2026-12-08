@@ -7,8 +7,8 @@ import {indices, indexNames, marketBreadth, marketStamp, number, percent, price,
 import {accountPnl} from './paper-state.js';
 import {researchRuns, runTime} from './research-state.js';
 import {createCompanyTabs} from './company-tabs.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const mainland = (symbol) => /^(sh|sz|bj)\d{6}$/.test(symbol);
 const periods = {line: '分时', day: '日 K', week: '周 K', month: '月 K', m15: '15 分钟', m30: '30 分钟', m60: '60 分钟'};
 const regional = (symbol) => ['JP', 'KR', 'SG'].includes(marketFor(symbol));

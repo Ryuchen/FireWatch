@@ -1,9 +1,9 @@
 import {price} from './market-state.js';
+import { $ } from './dom.js';
 
 const types = {line: '线段', rectangle: '矩形'};
 const limit = 80;
 const storagePrefix = 'firewatch.chart-annotations.v1:';
-const $ = (id) => document.getElementById(id);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function chartAnnotationKey(data) {

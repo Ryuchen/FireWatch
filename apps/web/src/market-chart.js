@@ -3,8 +3,7 @@ import {latestWindow, panWindow, resizeWindow, zoomWindow} from './chart-window.
 import {priceStudies, lowerStudy} from './chart-indicators.js';
 import {chanLayerNames, chanStructure, chanWindow} from './chart-chan.js';
 import {createChartAnnotations} from './chart-annotations.js';
-
-const $ = (id) => document.getElementById(id);
+import { $ } from './dom.js';
 
 function label(time) {
   return time.length === 10 ? time : time.slice(0, 16).replace('T', ' ');

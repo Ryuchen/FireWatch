@@ -14,8 +14,8 @@ import './workspace-shell.css';
 import './table-sort.css';
 import {renderIcons} from './icons.js';
 import {identity, identityRequest, restoreSession} from './identity.js';
+import { $ } from './dom.js';
 
-const $ = id => document.getElementById(id);
 const form = $('identity-form');
 const guestKey = 'firewatch.guest';
 const changeKey = 'firewatch.identity.changed';

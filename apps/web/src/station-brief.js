@@ -5,8 +5,8 @@ import {runTime} from './research-state.js';
 import {marketStamp, number, percent, price, quantity, sign} from './market-state.js';
 import {boardScope, createStationSchedule, stationRequest} from './station-schedule.js';
 import {replaceSelectOptions} from './select-control.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const titles = {pre: '盘前观察计划', post: '盘后复盘'};
 const marketNames = Object.fromEntries(Object.values(markets).map(([name, currency]) => [currency, name]));
 const historyClock = new Intl.DateTimeFormat('zh-CN', {timeStyle: 'medium', timeZone: 'Asia/Shanghai'});

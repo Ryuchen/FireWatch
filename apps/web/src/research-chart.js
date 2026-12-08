@@ -1,6 +1,6 @@
 import {displayTicker} from './state.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const metrics = {
   rvol: {label: '量比', unit: '倍', rule: 'min_rvol', reference: 1.5},
   excess_5: {label: '近 5 期超额', unit: '个百分点', rule: 'min_excess_5', reference: 0},

@@ -3,8 +3,8 @@ import {inMarket, selectedMarket} from './market-scope.js';
 import {channelNames, displayTicker} from './state.js';
 import {runTime, screeningResult} from './research-state.js';
 import {planLabels} from './research-plan.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const clientKey = 'firewatcher_tracking_client_v1';
 const statusLabels = {queued: '排队中', running: '取数中', done: '完成', partial: '部分完成',
   stale: '无新日线', failed: '失败', interrupted: '中断'};

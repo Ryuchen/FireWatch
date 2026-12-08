@@ -6,8 +6,8 @@ import {makeSortable, setSortValues} from './table-sort.js';
 import {createStrategyLibrary, ruleChanges, versionLabel, versionRef} from './strategy-library.js';
 import {orderRiskDetail} from './order-risk.js';
 import {sensitivityPanel} from './portfolio-sensitivity.js';
+import { $ } from './dom.js';
 
-const $ = id => document.getElementById(id);
 const variants = {all: '原规则 · 所有确认信号', top: '集中度限制 · 同日只取第一'};
 const money = new Intl.NumberFormat('zh-CN', {style: 'currency', currency: 'CNY'});
 const calendar = new Intl.DateTimeFormat('sv-SE', {timeZone: 'Asia/Shanghai'});

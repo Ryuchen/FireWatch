@@ -1,10 +1,10 @@
 import {researchHeaders} from './identity.js';
 import {markets} from './state.js';
 import {runTime} from './research-state.js';
+import { $ } from './dom.js';
 
 // 只读面板：GET /api/market/warehouse、/api/market/feeds、/api/market/calendar/{market}。
 // 后端把缺口序列化成 [from, to] 数组（Python tuple），也兼容 {from, to} 对象，两种形状都要能读。
-const $ = (id) => document.getElementById(id);
 const calendarMarkets = ['CN', 'HK', 'US'];
 const requestTimeout = 12000;
 

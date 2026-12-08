@@ -5,8 +5,8 @@ import {runTime} from './research-state.js';
 import {replaceSelectOptions} from './select-control.js';
 import {marketStamp} from './market-state.js';
 import {compareSortValues, makeSortable, setSortHeaders, setSortValues} from './table-sort.js';
+import { $ } from './dom.js';
 
-const $ = (id) => document.getElementById(id);
 const profileKinds = {market: '市场分组', dy: '地域分组', hy: '一级行业', hy2: '二级行业'};
 const pageSize = 30;
 const securityColumns = [

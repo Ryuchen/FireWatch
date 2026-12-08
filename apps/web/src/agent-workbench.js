@@ -1,6 +1,6 @@
 import {slidingSelection} from './research-controls.js';
 import {researchHeaders} from './identity.js';
-const $ = (id) => document.getElementById(id);
+import { $ } from './dom.js';
 
 async function request(path, method = 'GET', body) {
   const response = await fetch('/api/agent/' + path, {

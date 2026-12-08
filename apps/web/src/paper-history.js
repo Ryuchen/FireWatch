@@ -2,8 +2,8 @@ import {displayTicker, normalizeTicker} from './state.js';
 import {marketCurrency} from './market-scope.js';
 import {runTime} from './research-state.js';
 import {setSortHeaders} from './table-sort.js';
+import { $ } from './dom.js';
 
-const $ = id => document.getElementById(id);
 const fills = [
   {key: 'time', type: 'date', label: '成交时间'}, {key: 'symbol', type: 'text', label: '标的'},
   {key: 'side', type: 'text', label: '方向'}, {key: 'quantity', type: 'number', label: '股数'},
