@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `apps/web/src/dom.js` — canonical DOM-primitive module (`$`, `el`, `icon`, `button`, `option`, `empty`): the single authority for element creation and lookup in the workbench; `dom-boundary.test.js` pins its export surface, leaf purity, and the no-duplicate rule.
 - `apps/web/src/format.js` — canonical numeric-display module (`money` CNY formatter, `clamp`): the single authority for currency formatting and numeric clamping in the workbench; `format-boundary.test.js` pins its export surface, leaf purity, and the no-redefinition rule.
 - `apps/web/src/quote-format.js` — canonical pure quote→display module (`priceText`, `changeText`, `changeSign`, `quoteTime`): the single authority for quote rendering, extracted from the `main.js` orchestrator (G006 stage 2); `quote-format.test.js` pins its leaf purity and behavior.
+- `apps/web/test/workspace-boundary.test.js` — pins the export surface and dep-injection contract of the 16 top-level workspace-module factories `main.js` instantiates, and enforces that none of them re-accept the `dom.js` primitives (`el`/`button`/`option`) as deps (G006 stage 3+).
 
 ### Changed
 
