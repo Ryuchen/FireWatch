@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `apps/web/test/workspace-boundary.test.js` — pins the export surface and dep-injection contract of the 16 top-level workspace-module factories `main.js` instantiates, and enforces that none of them re-accept the `dom.js` primitives (`el`/`button`/`option`) as deps (G006 stage 3+).
 - `apps/web/test/workspace-pure.test.js` + `apps/web/test/account-reference.test.js` — behavior tests for the workspace modules' only business-logic-adjacent pure functions (trackingStatus, market classification) and the smallest factory (createAccountReference), driven against happy-dom fixture DOM (G012).
 - `apps/web/test/brief-signal.test.js` — behavior tests for the market-condition signal engine `conditionSignal`: all six branches (session match, same-day quote, data sufficiency, staleness window, hit computation, outcome label) pinned across the volume/upper/lower condition codes (G013).
+- `apps/flutter/test/decomposition_test.dart` — ratchet for the G007 `_Desk` decomposition: `main.dart` stays under the 900-LOC orchestrator budget and the three workspace part-files (research / money / account) stay wired; re-growing the god-widget trips the test (G007).
 
 ### Changed
 
@@ -41,6 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Workbench DI layer de-shallowed (G006 stage 3): 14 workspace modules now import the `dom.js` primitives (`el`/`button`/`option`) directly instead of receiving them from the `main.js` orchestrator; the forwarding layer in `main.js`'s `create*()` signatures is removed. main.js LOC is unchanged — this is a coupling/locality win, not a reduction.
 - `market-workspace.js` exports its three internal predicates (mainland / regional / regionName) so the workbench's market-classification logic is directly testable (G012).
 - Catalog API renamed `/api/universe` → `/api/catalog` (Q1, V7): the security-catalog module's router prefix now matches its name, and its 8 route handlers are renamed `universe_*` → `catalog_*`. The server's separate research-directory route moves to `/api/research-catalog` to free the prefix. All web fetch sites and tests are migrated in the same coordinated MR (monorepo — no external consumers, so no alias window). The catalog view's DOM ids `universe-*` → `catalog-*` complete the normalization at the UI layer; the distinct research-universe concept (`firewatch_universe`) is untouched.
+- Flutter `_Desk` god-widget decomposed (G007, Q2-moderate): main.dart 1978→806 (−59%). The 11 money-chain methods move to `money_workspace.dart` (`_MoneyContent`), the research-chat transport + 7-method research UI block to the new `research_workspace.dart` (`_ResearchContent`), and the 14-method account/stock CRUD cluster to `account_workspace.dart` (`_AccountContent`). A thin `updateState` mutator on `_Desk` lets part-file extensions mutate state without tripping `invalid_use_of_protected_member` on `@protected setState`. The WebSocket ticks/screening transport (C4/C5) is deferred until an injectable channel exists.
 
 ### Fixed
 
