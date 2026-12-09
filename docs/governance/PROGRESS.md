@@ -124,6 +124,12 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit**: `docs/architecture.md` — new "Foundation modules (tier-0)" section (the five guarded modules + what the guard enforces), "Web workbench structure" section (state layer / leaf primitives / 16 workspace factories + main.js orchestrator / tests), "Flutter client structure" section (part-file decomposition + 900-LOC ratchet), dependency guard + develop-targeting dependabot in the CI section, "Governance maps" pointer. `README.md` — `dependency_guard.py` in the tools line, governance row in the docs table, guard in the gate description. Every structural claim verified against the tree (59 web src modules, 21 web test files, 47 api production modules, 8 flutter lib files, TIER0 membership, extension names, ratchet budget).
 - **Verify**: docs-only batch — no code, no suite impact; CI gate still runs the full matrix.
 
+### Batch 015 — `feature/gov-015-evidence-tests` (this MR)
+
+- **Scan**: with the pool empty, surveyed the remaining backend coverage gaps — 17 production modules have no dedicated test file. An indirect-coverage grep split them: the paper family (controls/liquidity/orders/strategy_performance) is exercised through `PaperStrategyTests` (G008 audit), and sources/server/chat/screening have test importers — but **`firewatch_workbench_context` (50 LOC) and `firewatch_fundamentals` (199 LOC) have zero test imports**, and both are pure-logic contract gates: the page-snapshot validator behind every research request, and the point-in-time evidence parsers behind screening's evidence spine.
+- **Commit**: `test_firewatch_workbench_context.py` ×21 — page_context's full ValueError matrix (None passthrough, exact key sets, ranked rows key, kind/title/text/symbols bounds, scope match + dedup, empty-symbols report/mind rule, ranked row shape + date canonicalization, symbol bounds 6/10) plus the normalize canonicalization rule (CN codes → lowercase exchange-prefixed). `test_firewatch_fundamentals.py` ×34 — `_text` whitespace-collapse/limit, `_amount` bool/string/nonfinite/nonnegative rules, `_source` https/credential/tz-offset rules, `parse_financials` (cutoff drop, period-end bound, unknown/deduped flags, market-cap source-after-close/cutoff/positive/valuation-gap), `parse_contracts` (non-list, cutoff skip, unknown stage, descending sort, negative amount), `fundamental_records` (channels/contexts, 10-cap), `_money` units, `fundamental_report` (empty defaults, PE rendering, peer median, fallback line, 25-cap).
+- **Verify**: ruff clean, dependency guard clean (47 modules), backend suite **544 OK (skipped=1)** (489→544). First run surfaced 4 expectation bugs in the tests themselves (normalize lowercases CN codes; "cash" is not a FLAGS key; 12,345 formats as 万元) — module behavior was correct throughout; test expectations fixed.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
@@ -135,4 +141,4 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
 | New features land inside clear module boundaries | ✓ 12 routers + domain modules |
 | Key architecture specs have automated regression checks | ✓ ruff / drift tests / lints / gate / dependency guard (G009) |
-| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 013: 489 backend + 128 web + 21 flutter |
+| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 015: 544 backend + 128 web + 21 flutter |
