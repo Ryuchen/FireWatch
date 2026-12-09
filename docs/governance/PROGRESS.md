@@ -130,6 +130,12 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit**: `test_firewatch_workbench_context.py` ×21 — page_context's full ValueError matrix (None passthrough, exact key sets, ranked rows key, kind/title/text/symbols bounds, scope match + dedup, empty-symbols report/mind rule, ranked row shape + date canonicalization, symbol bounds 6/10) plus the normalize canonicalization rule (CN codes → lowercase exchange-prefixed). `test_firewatch_fundamentals.py` ×34 — `_text` whitespace-collapse/limit, `_amount` bool/string/nonfinite/nonnegative rules, `_source` https/credential/tz-offset rules, `parse_financials` (cutoff drop, period-end bound, unknown/deduped flags, market-cap source-after-close/cutoff/positive/valuation-gap), `parse_contracts` (non-list, cutoff skip, unknown stage, descending sort, negative amount), `fundamental_records` (channels/contexts, 10-cap), `_money` units, `fundamental_report` (empty defaults, PE rendering, peer median, fallback line, 25-cap).
 - **Verify**: ruff clean, dependency guard clean (47 modules), backend suite **544 OK (skipped=1)** (489→544). First run surfaced 4 expectation bugs in the tests themselves (normalize lowercases CN codes; "cash" is not a FLAGS key; 12,345 formats as 万元) — module behavior was correct throughout; test expectations fixed.
 
+### Batch 016 — `feature/gov-016-paper-engine-tests` (this MR)
+
+- **Scan**: after G015 closed the two zero-coverage evidence modules, the remaining indirect-coverage family was the paper engine's pure computation core — `apply_sale`/`closing_value` (strategy_performance), `sold_basis`/`cents` (paper), `opposite_level`/`crosses_limit`/`matching_mode` (paper_liquidity), `deadline` (paper_orders). The G008 audit noted these are exercised only through `PaperStrategyTests` ×44; a regression in the P&L identity or the expiry boundary would surface as a confusing strategy-test failure rather than a direct pin.
+- **Commit**: `test_firewatch_paper_engine.py` ×39 — five test classes: MoneyMath (weighted-average floor + half-up rounding, incl. negative away-from-zero), ApplySale (full/partial/close transitions, realized accumulation, all five guard branches with no-mutation assertions), ClosingValue (all four guard reasons + the ≥0.011 drift boundary + adjustment window + half-up valuation), BookParsing (level selection, the price/size validation matrix incl. bool/NaN/Inf/fractional, side-aware inclusive crossing, mode validation), Deadline (the G008 canon: 09:45 CN, input-time ignored, inclusive boundary, tz-aware).
+- **Verify**: ruff clean, dependency guard clean (47 modules), backend suite **583 OK (skipped=1)** (544→583). First run: 4 expectation bugs in the tests themselves (`closing_value` returns cents of the yuan amount — 11.00×100 = 110000, not 1100; and a series-override that replaced the whole dict) — module behavior correct; expectations fixed.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
@@ -141,4 +147,4 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
 | New features land inside clear module boundaries | ✓ 12 routers + domain modules |
 | Key architecture specs have automated regression checks | ✓ ruff / drift tests / lints / gate / dependency guard (G009) |
-| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 015: 544 backend + 128 web + 21 flutter |
+| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 016: 583 backend + 128 web + 21 flutter |
