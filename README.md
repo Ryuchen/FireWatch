@@ -18,8 +18,9 @@ The built-in assistant follows the BROKE template (background, role, objective, 
 │   │                 fast-check property tests
 │   └── flutter/      classic Flutter client — desktop web + macOS
 ├── research-index/   reports.json — bibliographic metadata bundle (committed; cron-refreshed)
-├── scripts/          repo tools — css_usage_lint.py, dart_usage_scan.py, sync_research_index.py
-├── docs/             architecture.md + adr/ (decision records)
+├── scripts/          repo tools — css_usage_lint.py, dart_usage_scan.py, dependency_guard.py,
+│                     sync_research_index.py
+├── docs/             architecture.md + adr/ (decision records) + governance/ (living maps)
 ├── DESIGN.md         normative design tokens (google-labs-code/design.md format)
 ├── AGENTS.md         workflow rules for agents and humans
 └── dev.sh            one-shot dev runner
@@ -45,8 +46,9 @@ Configuration is plain shell environment — nothing loads `.env` automatically.
 
 | Document | Contents |
 | --- | --- |
-| [docs/architecture.md](docs/architecture.md) | topology, request flow, provider resilience, storage, CI pipeline |
+| [docs/architecture.md](docs/architecture.md) | topology, request flow, foundation modules, provider resilience, web/Flutter structure, storage, CI pipeline |
 | [docs/adr/](docs/adr/) | decision records: branch workflow, design tokens, CI gate, repo layout |
+| [docs/governance/](docs/governance/) | living maps: architecture/dependency/state ownership, task pool, batch progress |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | branch flow, setup, code style by app, gate expectations |
 | [DESIGN.md](DESIGN.md) | design tokens and visual identity (mirrors `apps/web/src/theme.css` + `apps/flutter/lib/main.dart`) |
 | [SECURITY.md](SECURITY.md) | vulnerability reporting and security scope notes |
@@ -54,7 +56,7 @@ Configuration is plain shell environment — nothing loads `.env` automatically.
 
 ## Testing & CI
 
-Every pull request and every push to `develop`/`main` runs [.github/workflows/ci.yml](.github/workflows/ci.yml): **Backend** (ruff + unittest + compileall), **Web** (CSS usage lint, DESIGN.md lint, npm test, npm run build), **Flutter** (pub get, gen-l10n, analyze, dart usage scan, test, build web + macos), aggregated by the **gate** check. `develop` and `main` are branch-protected: the `gate` check is required and changes land only through merge requests.
+Every pull request and every push to `develop`/`main` runs [.github/workflows/ci.yml](.github/workflows/ci.yml): **Backend** (ruff, dependency guard, unittest, compileall), **Web** (CSS usage lint, DESIGN.md lint, npm test, npm run build), **Flutter** (pub get, gen-l10n, analyze, dart usage scan, test, build web + macos), aggregated by the **gate** check. `develop` and `main` are branch-protected: the `gate` check is required and changes land only through merge requests.
 
 Flow: `feature/*` → MR (gate) → `develop` → integration + packaging tests → MR (gate) → `main`. Details in [AGENTS.md](AGENTS.md) and [docs/adr/0001](docs/adr/0001-branch-workflow-and-release-gates.md).
 

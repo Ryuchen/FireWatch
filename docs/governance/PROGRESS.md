@@ -117,6 +117,13 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit (ratchet)**: `decomposition_test.dart` ×3 — main.dart under the 900-LOC orchestrator budget, the three workspace part-files exist and are wired via `part` directives. flutter 18→21.
 - **Verify**: flutter analyze 0 issues at every step; flutter test 21/21; money_chain_test + research drawer tests green throughout. G007 total: **main.dart 1978→806 (−59%)**, survey predicted ~860.
 
+### Batch 014 — `feature/gov-014-docs-refresh` (this MR)
+
+- **Scan**: with the task pool empty (Q1/Q2/Q4 all decided, G000–G013 done), surveyed what remains for the "agent-parallel development" goal. Two findings: ① 17 backend production modules have no dedicated test file (several indirectly covered — the paper family via `PaperStrategyTests`, per the G008 audit); ② **the orientation docs are stale** — `docs/architecture.md` and `README.md` were last touched at batch 000 (pre-governance) and mention none of the canon: no tier-0 foundation modules, no config/http/retry, no dependency guard, no web-leaf structure, no Flutter part-file decomposition. An agent or new contributor orienting from these docs would get a pre-governance map.
+- **Decision**: docs refresh first (orientation layer, objectively stale, low risk), then reassess backend test-coverage gaps.
+- **Commit**: `docs/architecture.md` — new "Foundation modules (tier-0)" section (the five guarded modules + what the guard enforces), "Web workbench structure" section (state layer / leaf primitives / 16 workspace factories + main.js orchestrator / tests), "Flutter client structure" section (part-file decomposition + 900-LOC ratchet), dependency guard + develop-targeting dependabot in the CI section, "Governance maps" pointer. `README.md` — `dependency_guard.py` in the tools line, governance row in the docs table, guard in the gate description. Every structural claim verified against the tree (59 web src modules, 21 web test files, 47 api production modules, 8 flutter lib files, TIER0 membership, extension names, ratchet budget).
+- **Verify**: docs-only batch — no code, no suite impact; CI gate still runs the full matrix.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
