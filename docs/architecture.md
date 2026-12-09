@@ -10,7 +10,7 @@ FireWatch is a research desk, not a trading floor: three apps share one repo, on
 | `apps/web` | Vite workbench (vanilla ES modules) — the desktop research UI | `/api/*` and `/health` proxied to apps/api (dev) or served straight by apps/api (prod build) |
 | `apps/flutter` | classic Flutter client — desktop web + macOS | the API via the `FIREWATCH_URL` dart-define |
 | `research-index/` | `reports.json` — bibliographic metadata of institutional publications (AQR, Oaktree, Amundi, GIC, HKMA, BIS, …); never report bodies | refreshed by `scripts/sync_research_index.py` on a cron workflow |
-| `scripts/` | repo tools: CSS usage lint, Dart usage scan, research-index collector — all `__file__`-relative | repo tree |
+| `scripts/` | repo tools: CSS usage lint, Dart usage scan, dependency guard, research-index collector — all `__file__`-relative | repo tree |
 
 ## Request flow
 
@@ -26,13 +26,45 @@ Browser ──> Vite dev server (apps/web) ──proxy──> FastAPI (apps/api,
 
 Every market number carries its symbol, market, trading day, timestamp, currency, adjustment convention, and source URL — the evidence model is the product's spine.
 
+## Foundation modules (tier-0)
+
+Five backend modules form the dependency-guarded foundation. `scripts/dependency_guard.py` runs in CI and enforces: no import cycles (including function-level), tier-0 purity (a tier-0 module may import only stdlib, httpx, and the other tier-0 modules), a module docstring everywhere, and no test imports in production.
+
+| Module | Role |
+| --- | --- |
+| `firewatch_sources` | provider endpoint/URL construction — the fan-in hub (44 importers) |
+| `firewatch_breaker` | per-host circuit breaker; threshold/cooldown read through `firewatch_config` |
+| `firewatch_config` | single source of truth for environment reads — typed call-time readers for every `FIREWATCH_*` / `OPENAI_*` variable |
+| `firewatch_http` | canonical outbound client factory (`http_client` / `research_client`), shared local-origin patterns, bounded JSON body reader |
+| `firewatch_retry` | canonical retry policy (`with_retry` / `with_retry_sync`): attempts, backoff modes, `retry_on` tuple-or-predicate, breaker integration |
+
+Everything above tier-0 imports down, never up; the domain modules (data, catalog, chat, paper family, …) compose the foundation.
+
 ## Provider resilience
 
 - **Chains**: capability/market → ordered provider chains; `FIREWATCH_PRIORITY_<PROVIDER>` reorders a chain at runtime (ascending — lower values are tried first, default 0).
 - **Breakers**: per-host circuit breaker (`apps/api/firewatch_breaker.py`) — threshold and cooldown via env; an open circuit skips the host without polluting the ledger.
+- **Retries**: protocol-level retries go through `firewatch_retry`; job-schedule and warehouse loops stay ad-hoc by design (DB lease, round deferral).
 - **Rate gates**: per-provider token buckets plus cooldowns after throttling.
 - **baostock**: zero-dependency TCP channel (`public-api.baostock.com:10030`) for CN bars — 21-byte header, crc32, zlib, anonymous login.
 - **WAF workarounds**: browser-like user agents where plain HTTP clients get 429/RST (yahoo), `web.ifzq.gtimg.cn` for daily candles, qfq→raw degradation, empty-window negative caching.
+
+## Web workbench structure
+
+`apps/web/src` — 59 ES modules, no framework:
+
+- **State layer**: `state.js` (base constants + ticker/market helpers) plus the four workspace state modules `market-state.js` / `research-state.js` / `paper-state.js` / `mind-state.js`; import directions are pinned by `state-boundary.test.js`.
+- **Leaf primitives**: `dom.js` (`$`/`el`/`icon`/`button`/`option`/`empty`), `format.js` (`money`/`clamp`), `quote-format.js` (pure quote→display transforms) — each pinned by a boundary test (export surface, leaf purity, no-redefinition rule).
+- **Workspace modules**: 16 top-level factories (`market-workspace`, `paper`, `portfolio-backtest`, `paper-strategy`, `station-brief`, `research-space`, `market-catalog`, `agent-workbench`, `mind-map`, `candidate-screen`, `data-sources`, `tracking`, `model-settings`, `account-reference`, …) instantiated by the `main.js` orchestrator (~2121 LOC); their dependency-injection contracts are pinned by `workspace-boundary.test.js`.
+- **Tests**: 21 files under `apps/web/test` (node --test + happy-dom wire tests + fast-check property tests).
+
+## Flutter client structure
+
+`apps/flutter/lib` — 8 files after the `_Desk` god-widget decomposition (main.dart 1978→806):
+
+- `main.dart` — orchestrator + `updateState` mutator; `decomposition_test.dart` pins a 900-LOC budget ratchet so the god-widget cannot silently re-grow.
+- Workspace part-files: `research_workspace.dart` (`_ResearchContent`), `money_workspace.dart` (`_LedgerContent` + `_MoneyContent`), `account_workspace.dart` (`_Workspace` + `_AccountContent` + dialogs).
+- `accounts.dart` (book model), `report_library.dart`, `classic_controls.dart`, `table_sort.dart`.
 
 ## Storage
 
@@ -45,11 +77,15 @@ Every market number carries its symbol, market, trading day, timestamp, currency
 
 ## CI & release pipeline
 
-- `ci.yml` — Backend (ruff, unittest, compileall), Web (CSS lint, DESIGN.md lint, npm test, build), Flutter (pub get, gen-l10n, analyze, dart scan, test, build web + macos), aggregated by `gate`.
+- `ci.yml` — Backend (ruff, dependency guard, unittest, compileall), Web (CSS lint, DESIGN.md lint, npm test, build), Flutter (pub get, gen-l10n, analyze, dart scan, test, build web + macos), aggregated by `gate`.
 - Triggers: every pull request, every push to `develop`/`main`, manual dispatch.
 - Branch protection on `develop` + `main`: `gate` required, MRs only, 0 approving reviews, `enforce_admins` on.
 - `research-index.yml` — cron collector (02:17 / 14:17 UTC).
 - `codeql.yml` — weekly static analysis (python, javascript-typescript).
-- Dependabot — weekly Actions / pip / npm update PRs.
+- Dependabot — weekly Actions / pip / npm update PRs, targeting `develop`.
 
 Flow: `feature/*` → MR (gate) → `develop` → integration + packaging tests → MR (gate) → `main`. See [adr/0001](adr/0001-branch-workflow-and-release-gates.md) and [adr/0003](adr/0003-ci-gate-single-required-check.md).
+
+## Governance maps
+
+`docs/governance/` holds the living maps of the codebase: [MAPS.md](governance/MAPS.md) (architecture, dependency graph, state ownership, duplication inventory, tech-solution inventory, spec deviations), [TASKS.md](governance/TASKS.md) (the scored task pool), [PROGRESS.md](governance/PROGRESS.md) (batch log + acceptance tracking).
