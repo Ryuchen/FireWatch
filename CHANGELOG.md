@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `apps/web/test/brief-signal.test.js` — behavior tests for the market-condition signal engine `conditionSignal`: all six branches (session match, same-day quote, data sufficiency, staleness window, hit computation, outcome label) pinned across the volume/upper/lower condition codes (G013).
 - `apps/flutter/test/decomposition_test.dart` — ratchet for the G007 `_Desk` decomposition: `main.dart` stays under the 900-LOC orchestrator budget and the three workspace part-files (research / money / account) stay wired; re-growing the god-widget trips the test (G007).
 - `apps/api/test_firewatch_workbench_context.py` + `apps/api/test_firewatch_fundamentals.py` — contract tests for the research-request page-snapshot validator and the point-in-time fundamentals/contracts evidence parsers: 55 tests pinning every ValueError branch, cutoff gate, and report-formatting rule of the two previously zero-coverage evidence modules (G015).
+- `apps/api/test_firewatch_paper_engine.py` — branch-level contract pins for the simulated-trading engine's pure computation core: weighted-average cost basis, the realized-P&L identity guard, valuation guards, IOC book parsing, and the execution-expiry canon (39 tests; previously only indirectly covered) (G016).
 
 ### Changed
 
