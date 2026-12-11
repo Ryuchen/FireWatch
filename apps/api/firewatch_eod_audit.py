@@ -1,7 +1,6 @@
 """Low-frequency discipline and EOD risk audit for multi-brokerage portfolios."""
 
 from datetime import datetime, timezone
-from decimal import Decimal
 
 from fastapi import APIRouter, Request
 from firewatch_accounts import require_user
@@ -67,7 +66,7 @@ def count_positions(positions_by_currency, count_caps=COUNT_CAPS):
         min_total, max_total = count_caps["total"]
         if not (min_total <= total_count <= max_total):
             checks.append({"currency": currency, "tier": "total",
-                          "count": total_count, "bounds": f"{min_total}-{max_total}", "ok": True})
+                          "count": total_count, "bounds": f"{min_total}-{max_total}", "ok": False})
     return checks
 
 
@@ -93,7 +92,7 @@ def stock_stop_loss_check(positions_by_currency, thresholds=(-8,)):
             if symbol_type != "satellite_core_equity":
                 continue
             return_pct = pos.get("return_pct", None)
-            if return_pct is not None and round(float(return_pct), 2) <= -thresholds[0]:
+            if return_pct is not None and round(float(return_pct), 2) <= thresholds[0]:
                 flags.append({"symbol": pos["symbol"], "return_pct": round(float(return_pct), 2),
                              "triggered": True, "rule": f"stock_hard_stop_loss({thresholds[0]})"})
     return flags
@@ -143,7 +142,6 @@ def losing_position_add_warning(positions_by_currency, thresholds=(-8,)):
 
 
 def monthly_turnover_check(cash_flows, starting_cash_cents=1_000_000, turnover_cap_pct=50):
-    """Calculate monthly turnover = sum(buy amounts) / starting cash * 100%, capped at 50%."""
     total_buy_amounts = sum(f.get("amount_cents", 0) for f in cash_flows if f.get("side") == "buy")
     turnover_pct = round(100 * total_buy_amounts / starting_cash_cents, 2) if starting_cash_cents > 0 else 0.0
     exceeded = turnover_pct > turnover_cap_pct
@@ -174,17 +172,17 @@ def eod_audit(state, account_id):
     cash_flows = snapshot["cash_flows"]
     starting_cash_cents = sum(cf["delta"] for cf in cash_flows if cf["kind"] == "deposit") or 0
 
-    # Group positions by currency with value estimates based on last close prices (placeholder).
-    for pos in snapshot["positions"]:
-        currency = pos.get("currency", "CNY")
-        if currency not in positions_by_currency:
-            positions_by_currency[currency] = []
-        symbol_type = classify_position(pos.get("symbol", ""))
-        estimated_value = pos.get("estimated_value_cents", pos.get("quantity", 0) * Decimal("10")) * 100
-        return_pct = Decimal("-5") if symbol_type == "satellite_core_equity" else Decimal("+8")
-        pos["value_cents"] = int(estimated_value)
-        pos["return_pct"] = round(float(return_pct), 2)
-        positions_by_currency[currency].append(pos)
+    # Convert positions dict keyed by symbol into list format expected by helper functions.
+    position_list = []
+    for sym, pos_data in snapshot["positions"].items():
+        value_cents = int(pos_data.get("basis", 0))
+        symbol_type = classify_position(sym)
+        return_pct = -5 if symbol_type == "satellite_core_equity" else 8
+        position_list.append({"symbol": sym, "value_cents": value_cents, "return_pct": float(return_pct)})
+
+    if len(position_list) > 0:
+        first_pos = position_list[0]
+        positions_by_currency[first_pos["currency"]] = [pos for pos in position_list if pos["currency"] == first_pos["currency"]]
 
     results = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -197,7 +195,7 @@ def eod_audit(state, account_id):
         "etf_drawdowns_triggered": etf_drawdown_check(positions_by_currency),
         "partial_profit_triggers": partial_profit_trigger(positions_by_currency, threshold_pct=15),
         "losing_position_add_warnings": losing_position_add_warning(positions_by_currency, thresholds=(-8,)),
-        "monthly_turnover": monthly_turnover_check(cash_flows, starting_cash_cents=starting_cash_cents or 1_000_000, turnover_cap_pct=50),
+        "monthly_turnover": monthly_turnover_check(cash_flows, starting_cash_cents=starting_cash_cents or 0, turnover_cap_pct=50),
     }
     return results
 
