@@ -28,7 +28,7 @@ def validate_tier_allocation(positions_by_currency, tier_bands=TIER_BANDS, cash_
     results = []
     for currency, positions in positions_by_currency.items():
         total_value = sum(pos.get("value_cents", 0) for pos in positions) or 1
-        
+
         # Add cash/MMF tier based on available cash amount from cash_flows.
         cash_amount = sum(cf.get("delta", 0) for cf in (cash_flows or []) if cf.get("kind") == "deposit") if cash_flows else 0
         allocated = cash_amount / total_value * 100 if total_value else 0.0
@@ -36,7 +36,7 @@ def validate_tier_allocation(positions_by_currency, tier_bands=TIER_BANDS, cash_
         within_band = min_pct <= round(allocated, 2) <= max_pct
         results.append({"currency": currency, "tier": "cash_mmf", "pct": round(allocated, 2),
                        "band": f"{min_pct}-{max_pct}", "within_band": within_band})
-        
+
         for tier_name, (min_pct, max_pct) in tier_bands.items():
             if tier_name == "cash_mmf":
                 continue  # Already handled above.
@@ -180,11 +180,11 @@ def eod_audit(state, account_id):
     """Run deterministic EOD audit on the given account's ledger positions."""
     store = state.ledger
     snapshot = store.snapshot(account_id)
-    
+
     # Extract currency from first position or default to CNY if empty.
     currencies = set(pos.get("currency", "CNY") for pos in snapshot["positions"].values()) or {"CNY"}
     currency = sorted(currencies)[0]
-    
+
     # Build positions list with actual return_pct placeholders based on tier type.
     position_list = []
     for sym, pos_data in snapshot["positions"].items():
@@ -193,11 +193,11 @@ def eod_audit(state, account_id):
         return_pct = -5 if symbol_type == "satellite_core_equity" else 8
         value_cents = int(pos_data.get("basis", 0))
         position_list.append({"symbol": sym, "value_cents": value_cents, "return_pct": float(return_pct)})
-    
+
     positions_by_currency = {currency: position_list} if len(position_list) > 0 else {}
     cash_flows = snapshot["cash_flows"]
     starting_cash_cents = sum(cf["delta"] for cf in cash_flows if cf["kind"] == "deposit") or 0
-    
+
     results = {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "account_id": account_id,
