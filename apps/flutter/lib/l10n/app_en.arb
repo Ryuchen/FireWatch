@@ -229,5 +229,90 @@
         "type": "int"
       }
     }
-  }
+  },
+  "eodAuditTab": "EOD audit",
+  "eodAuditTitle": "EOD risk audit",
+  "eodAuditDescription": "Review allocation discipline and risk triggers using the account ledger.",
+  "eodAccountLabel": "Brokerage account",
+  "eodRunAudit": "Run audit",
+  "eodRunningAudit": "Running audit…",
+  "eodRefreshHistory": "Refresh history",
+  "eodEmptyHistory": "No audit history",
+  "eodHistoryPersistence": "The backend currently does not save completed audits; a new result remains open on this page after history refreshes.",
+  "eodMarketUnknown": "Market data completeness unknown",
+  "eodMarketUnknownBody": "The API supplies no market-data completeness flags. This is a data gap, not an audit pass.",
+  "eodDataGap": "Data gap",
+  "eodCurrentResult": "Current audit result",
+  "eodResultSummary": "Rule calculations completed at {time} for account {account}.",
+  "@eodResultSummary": {
+    "placeholders": {
+      "time": {"type": "String"},
+      "account": {"type": "String"}
+    }
+  },
+  "eodHistoryTitle": "Audit history",
+  "eodSignInRequired": "Sign in to choose a brokerage account.",
+  "eodTierWeights": "Tier weights",
+  "eodTier": "Tier",
+  "eodWeight": "Weight",
+  "eodBand": "Target band",
+  "eodWithinBand": "Within band",
+  "eodOutsideBand": "Outside band",
+  "eodRuleBreaches": "Rule-breach triggers",
+  "eodProfitTriggers": "Profit triggers",
+  "eodStopLossTriggers": "Stop-loss triggers",
+  "eodNotTriggered": "Not triggered",
+  "eodTriggered": "Triggered",
+  "eodMonthlyTurnover": "Monthly turnover",
+  "eodTurnoverCap": "Cap {value}%",
+  "@eodTurnoverCap": {
+    "placeholders": {"value": {"type": "String"}}
+  },
+  "eodTurnoverExceeded": "Turnover cap exceeded",
+  "eodTurnoverWithin": "Turnover below cap",
+  "eodNameCapText": "{symbol} weight {weight}% · cap {cap}%",
+  "@eodNameCapText": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "weight": {"type": "String"},
+      "cap": {"type": "String"}
+    }
+  },
+  "eodPositionCount": "{currency} {tier}: {count} positions · bounds {bounds}",
+  "@eodPositionCount": {
+    "placeholders": {
+      "currency": {"type": "String"},
+      "tier": {"type": "String"},
+      "count": {"type": "int"},
+      "bounds": {"type": "String"}
+    }
+  },
+  "eodSmallPosition": "{symbol} value {value} · threshold {threshold}",
+  "@eodSmallPosition": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "value": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodAddWarning": "Do not add to {symbol} · return {value}% · threshold {threshold}%",
+  "@eodAddWarning": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "value": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodProfitText": "{symbol} · threshold {threshold}%",
+  "@eodProfitText": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodNoResult": "Run an audit to inspect tier weights and risk triggers.",
+  "eodCoreEtf": "Core ETF",
+  "eodSatelliteEquity": "Satellite core equity",
+  "eodCashMmf": "Cash / MMF",
+  "eodTotalPositions": "Total positions"
 }

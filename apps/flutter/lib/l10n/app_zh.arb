@@ -229,5 +229,90 @@
         "type": "int"
       }
     }
-  }
+  },
+  "eodAuditTab": "日终审计",
+  "eodAuditTitle": "日终风险审计",
+  "eodAuditDescription": "根据账户台账检查配置纪律与风险触发项。",
+  "eodAccountLabel": "证券账户",
+  "eodRunAudit": "运行审计",
+  "eodRunningAudit": "正在审计…",
+  "eodRefreshHistory": "刷新历史",
+  "eodEmptyHistory": "暂无审计历史",
+  "eodHistoryPersistence": "当前后端不保存已完成的审计；刷新历史后，新结果仍保留在本页。",
+  "eodMarketUnknown": "行情数据完整性未知",
+  "eodMarketUnknownBody": "接口未提供行情数据完整性标记。这是数据缺口，不代表审计通过。",
+  "eodDataGap": "数据缺口",
+  "eodCurrentResult": "本次审计结果",
+  "eodResultSummary": "账户 {account} 已于 {time} 完成规则计算。",
+  "@eodResultSummary": {
+    "placeholders": {
+      "time": {"type": "String"},
+      "account": {"type": "String"}
+    }
+  },
+  "eodHistoryTitle": "审计历史",
+  "eodSignInRequired": "请登录后选择证券账户。",
+  "eodTierWeights": "层级权重",
+  "eodTier": "层级",
+  "eodWeight": "权重",
+  "eodBand": "目标区间",
+  "eodWithinBand": "区间内",
+  "eodOutsideBand": "超出区间",
+  "eodRuleBreaches": "规则违约触发项",
+  "eodProfitTriggers": "止盈触发项",
+  "eodStopLossTriggers": "止损触发项",
+  "eodNotTriggered": "未触发",
+  "eodTriggered": "已触发",
+  "eodMonthlyTurnover": "月度换手率",
+  "eodTurnoverCap": "上限 {value}%",
+  "@eodTurnoverCap": {
+    "placeholders": {"value": {"type": "String"}}
+  },
+  "eodTurnoverExceeded": "换手率超出上限",
+  "eodTurnoverWithin": "换手率低于上限",
+  "eodNameCapText": "{symbol} 权重 {weight}% · 上限 {cap}%",
+  "@eodNameCapText": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "weight": {"type": "String"},
+      "cap": {"type": "String"}
+    }
+  },
+  "eodPositionCount": "{currency} {tier}：{count} 只 · 范围 {bounds}",
+  "@eodPositionCount": {
+    "placeholders": {
+      "currency": {"type": "String"},
+      "tier": {"type": "String"},
+      "count": {"type": "int"},
+      "bounds": {"type": "String"}
+    }
+  },
+  "eodSmallPosition": "{symbol} 市值 {value} · 阈值 {threshold}",
+  "@eodSmallPosition": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "value": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodAddWarning": "请勿加仓 {symbol} · 收益率 {value}% · 阈值 {threshold}%",
+  "@eodAddWarning": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "value": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodProfitText": "{symbol} · 阈值 {threshold}%",
+  "@eodProfitText": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodNoResult": "运行审计后可查看层级权重与风险触发项。",
+  "eodCoreEtf": "核心 ETF",
+  "eodSatelliteEquity": "卫星核心股票",
+  "eodCashMmf": "现金／货币基金",
+  "eodTotalPositions": "全部持仓"
 }

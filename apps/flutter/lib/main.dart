@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'accounts.dart';
+import 'eod_audit_workspace.dart';
 import 'report_library.dart';
 import 'l10n/app_localizations.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -297,7 +298,7 @@ class _Desk extends State<Desk> {
   String? session;
   String? brokerId;
   ChainSnapshot? chain;
-  bool showMoney = false, chainBusy = false;
+  bool showMoney = false, showAudit = false, chainBusy = false;
   String chainError = '';
   bool get bound => chain?.bound == true;
   /// Bound users trade inside their server-side brokerage account; everyone
@@ -460,8 +461,12 @@ class _Desk extends State<Desk> {
       return;
     }
     final money = index == 2;
-    if (showMoney == money) return;
-    setState(() => showMoney = money);
+    final audit = index == 3;
+    if (showMoney == money && showAudit == audit) return;
+    setState(() {
+      showMoney = money;
+      showAudit = audit;
+    });
     subscribe();
     if (money) {
       unawaited(viewer.isEmpty ? restoreChain() : refreshChain());
@@ -663,6 +668,12 @@ class _Desk extends State<Desk> {
                 icon: Icons.account_balance_wallet_outlined,
                 text: l.moneyTab,
                 onPressed: () => navigateIndex(2)),
+            const SizedBox(width: 4),
+            _DeskLink(
+                selected: showAudit,
+                icon: Icons.fact_check_outlined,
+                text: l.eodAuditTab,
+                onPressed: () => navigateIndex(3)),
             const SizedBox(width: 16),
           ],
           // Lucian #448 carries the current language into the selection menu.
@@ -714,7 +725,13 @@ class _Desk extends State<Desk> {
             )),
       ),
       body: SafeArea(
-        child: showMoney
+        child: showAudit
+            ? EodAuditWorkspace(
+                key: ValueKey('eod-$viewer-$session'),
+                repository: EodAuditRepository(chainApi()),
+                onSignIn: () => unawaited(bindAccount()),
+              )
+            : showMoney
             ? Column(children: [
                 if (chainError.isNotEmpty)
                   Material(
@@ -748,7 +765,7 @@ class _Desk extends State<Desk> {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: showMoney ? 2 : 0,
+              selectedIndex: showAudit ? 3 : showMoney ? 2 : 0,
               onDestinationSelected: navigateIndex,
               destinations: [
                 NavigationDestination(
@@ -763,6 +780,9 @@ class _Desk extends State<Desk> {
                 NavigationDestination(
                     icon: const Icon(Icons.account_balance_wallet_outlined),
                     label: l.moneyTab),
+                NavigationDestination(
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: l.eodAuditTab),
               ],
             ),
     );
