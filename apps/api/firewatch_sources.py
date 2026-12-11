@@ -65,7 +65,8 @@ def normalize(value):
         return s
     if s.lower() in INDEX_SYMBOLS:
         return s.lower()
-    match = re.fullmatch(r"(?:(SH|SZ|BJ))?([036489]\d{5})(?:\.(SH|SZ|SS|BJ))?", s)
+    # Match CN stock codes (sh6*, sz0/3*, bj4/8/9*) and SZ ETFs (sz15*, sz16*).
+    match = re.fullmatch(r'(?:(SH|SZ|BJ))?([036489]\d{5}|(?:15|16)\d{4})(?:\.(SH|SZ|SS|BJ))?', s)
     if match:
         prefix, code, suffix = match.groups()
         if code[0] in "69" and not code.startswith("92"):

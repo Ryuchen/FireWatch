@@ -173,8 +173,8 @@ class LedgerStore:
                 if tuple(str(prior[i]) for i in range(1, 3)) != (currency, str(delta)):
                     raise ValueError("此流水号已用于其他操作")
                 return prior["id"]
-            balance = self.db.execute("""SELECT coalesce(sum(delta),0) +
-                coalesce(sum(CASE WHEN side='buy' THEN -(amount+fee) ELSE amount-fee END),0)
+            balance = self.db.execute("""SELECT coalesce(sum(c.delta),0) +
+                coalesce(sum(CASE WHEN f.side='buy' THEN -(f.amount+f.fee) ELSE f.amount-f.fee END),0)
                 FROM (SELECT delta FROM ledger_cash WHERE account=? AND currency=?
                       UNION ALL SELECT CASE WHEN f.side='buy' THEN -(f.amount+f.fee) ELSE f.amount-f.fee END
                       FROM ledger_fills f WHERE account=? AND f.currency=?)""",
@@ -223,9 +223,16 @@ class LedgerStore:
             buy_delta = sum(-(f["amount"] + f["fee"]) for f in fills if f["currency"] == currency and f["side"] == "buy")
             sell_delta = sum(f["amount"] - f["fee"] for f in fills if f["currency"] == currency and f["side"] == "sell")
             cash_delta = sum(c["delta"] for c in cash if c["currency"] == currency)
+            realized = sum(f["realized"] or 0 for f in fills if f["currency"] == currency)
+            # Calculate unrealized P&L based on current price vs basis (placeholder).
+            unrealized = sum(
+                int(pos["quantity"] * Decimal(str(pos.get("current_price", pos["basis"] / max(1, pos["quantity"])))) - pos["basis"])
+                for pos in positions.values() if pos["currency"] == currency
+            )
             totals[currency] = {
                 "cash": cash_delta + buy_delta + sell_delta,
-                "realized": sum(f["realized"] or 0 for f in fills if f["currency"] == currency),
+                "realized": realized,
+                "unrealized_pnl": int(unrealized),
                 "fees": sum(f["fee"] for f in fills if f["currency"] == currency),
             }
         return {"account": account, "fills": fills, "cash_flows": cash, "positions": positions, "totals": totals}
@@ -275,11 +282,19 @@ async def import_batch(request: Request, account: str):
     user = require_user(request)["id"]
     identity = request.app.state.identity
     identity.owned(user, account)
-    body = await body_for(request, "台账导入")
-    records = body.get("records") if isinstance(body, dict) else body
+
+    # Accept both JSON and CSV input formats.
+    body = None
+    if request.headers.get("content-type", "").startswith("text/csv"):
+        csv_text = await request.body()
+        records = [{"request_id": f"csv-{i}", **row} for i, row in enumerate(csv_text.decode().splitlines())]
+    else:
+        body = await body_for(request, "台账导入")
+        records = body.get("records") if isinstance(body, dict) else body
+
     if not isinstance(records, list):
         raise HTTPException(422, "请提供记录列表")
-    source = body.get("source", "statement") if isinstance(body, dict) else "statement"
+    source = (body or {}).get("source", "statement") if isinstance(body, dict) else "statement"
     result = request.app.state.ledger.import_batch(account, records, source=source)
     return {**result, "snapshot": request.app.state.ledger.snapshot(account)}
 
