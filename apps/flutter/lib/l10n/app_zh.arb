@@ -111,6 +111,71 @@
       }
     }
   },
+  "ledgerTab": "台账",
+  "ledgerTitle": "证券台账",
+  "ledgerDescription": "只读账户历史、合并费用与对账单导入。",
+  "ledgerAccount": "证券账户",
+  "ledgerAccountView": "单账户",
+  "ledgerMergedView": "合并 CNY",
+  "ledgerMergedDescription": "汇总当前登录用户的全部证券账户，仅选取 CNY 记录，不进行币种换算。",
+  "ledgerRefresh": "刷新台账",
+  "ledgerSignInRequired": "登录后可读取证券台账。",
+  "ledgerEmpty": "暂无台账数据。",
+  "ledgerNoFills": "当前视图暂无成交。",
+  "ledgerNoCashFlows": "当前视图暂无资金流水。",
+  "ledgerTotals": "分币种合计",
+  "ledgerCashAfterActivity": "台账活动后资金",
+  "ledgerFeesPaid": "已付费用",
+  "ledgerImport": "导入记录",
+  "ledgerImportAction": "导入",
+  "ledgerImportTitle": "导入对账单记录",
+  "ledgerImportHint": "CSV 必须含 request_id 表头。成交列：kind、symbol、side、quantity、price、order、note；资金列：kind、currency、amount。JSON 可填记录数组或含 records 的对象。",
+  "ledgerImportRecords": "JSON 记录",
+  "ledgerImportRecordsCsv": "CSV 记录",
+  "ledgerImportSuccess": "已接受 {count} 条记录 · {newCount} 条新增。",
+  "@ledgerImportSuccess": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "newCount": {"type": "int"}
+    }
+  },
+  "ledgerImportReplay": "幂等重放已接受 · 没有新增行。",
+  "ledgerImportConflicts": "导入冲突",
+  "ledgerImportFailed": "记录导入失败，输入内容已保留。",
+  "ledgerImportInvalid": "请检查 CSV 或 JSON 结构及必填字段。",
+  "ledgerImportInvalidDecimals": "价格和资金金额必须使用十进制字符串。",
+  "ledgerTransferFee": "过户费（CNY）",
+  "ledgerTransferFeeHint": "0.00",
+  "ledgerTransferFeeHelp": "仅对新增人民币成交生效。已配置的买入费率优先，保存后两项设置同时生效。",
+  "ledgerSaveTransferFee": "保存过户费",
+  "ledgerTransferFeeSaved": "过户费已保存：每笔 {amount}。",
+  "@ledgerTransferFeeSaved": {
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "ledgerTransferFeeInvalid": "请输入 0 至 10000.00，最多两位小数。",
+  "ledgerTotalCash": "资金合计",
+  "ledgerRealizedPnl": "已实现盈亏",
+  "ledgerFeeTotal": "费用合计",
+  "ledgerEffectiveBuy": "有效买入费率",
+  "ledgerEffectiveSell": "有效卖出费率",
+  "ledgerRoundTrip": "往返费率",
+  "ledgerCashFlows": "资金流水",
+  "ledgerSource": "来源",
+  "ledgerRequestId": "请求标识",
+  "ledgerAmount": "成交金额",
+  "ledgerBasis": "成本基础",
+  "ledgerCommission": "佣金",
+  "ledgerStamp": "印花税",
+  "ledgerTransfer": "过户费",
+  "ledgerMinTopup": "最低佣金补足",
+  "ledgerDeposit": "注资",
+  "ledgerWithdraw": "提现",
+  "ledgerDividend": "股息",
+  "ledgerDividendTax": "股息税",
+  "ledgerInterest": "利息",
+  "close": "关闭",
   "moneyTab": "模拟盘",
   "chainTitle": "模拟盘",
   "chainAnonymousHint": "模拟余额和成交归属于当前本机账户。",
@@ -229,5 +294,97 @@
         "type": "int"
       }
     }
-  }
+  },
+  "eodAuditTab": "日终审计",
+  "eodAuditTitle": "日终风险审计",
+  "eodAuditDescription": "根据账户台账检查配置纪律与风险触发项。",
+  "eodAccountLabel": "证券账户",
+  "eodRunAudit": "运行审计",
+  "eodRunningAudit": "正在审计…",
+  "eodRefreshHistory": "刷新历史",
+  "eodEmptyHistory": "暂无审计历史",
+  "eodHistoryPersistence": "按账户保留审计记录，点击查看最近 30 次结果。",
+  "eodMarketUnknown": "行情数据完整性未知",
+  "eodMarketUnknownBody": "审计采用已收盘的日线数据。缺少行情时，部分规则无法评估。",
+  "eodDataGap": "数据缺口",
+  "eodCurrentResult": "本次审计结果",
+  "eodResultSummary": "账户 {account} 已于 {time} 完成规则计算。",
+  "@eodResultSummary": {
+    "placeholders": {
+      "time": {"type": "String"},
+      "account": {"type": "String"}
+    }
+  },
+  "eodHistoryTitle": "审计历史",
+  "eodSignInRequired": "请登录后选择证券账户。",
+  "eodTierWeights": "层级权重",
+  "eodTier": "层级",
+  "eodWeight": "权重",
+  "eodBand": "目标区间",
+  "eodWithinBand": "区间内",
+  "eodOutsideBand": "超出区间",
+  "eodRuleBreaches": "规则违约触发项",
+  "eodProfitTriggers": "止盈触发项",
+  "eodStopLossTriggers": "止损触发项",
+  "eodNotTriggered": "未触发",
+  "eodTriggered": "已触发",
+  "eodMonthlyTurnover": "月度换手率",
+  "eodTurnoverCap": "上限 {value}%",
+  "@eodTurnoverCap": {
+    "placeholders": {"value": {"type": "String"}}
+  },
+  "eodTurnoverExceeded": "换手率超出上限",
+  "eodTurnoverWithin": "换手率低于上限",
+  "eodNameCapText": "{symbol} 权重 {weight}% · 上限 {cap}%",
+  "@eodNameCapText": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "weight": {"type": "String"},
+      "cap": {"type": "String"}
+    }
+  },
+  "eodPositionCount": "{currency} {tier}：{count} 只 · 范围 {bounds}",
+  "@eodPositionCount": {
+    "placeholders": {
+      "currency": {"type": "String"},
+      "tier": {"type": "String"},
+      "count": {"type": "int"},
+      "bounds": {"type": "String"}
+    }
+  },
+  "eodSmallPosition": "{symbol} 市值 {value} · 阈值 {threshold}",
+  "@eodSmallPosition": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "value": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodAddWarning": "请勿加仓 {symbol} · 收益率 {value}% · 阈值 {threshold}%",
+  "@eodAddWarning": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "value": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodProfitText": "{symbol} · 阈值 {threshold}%",
+  "@eodProfitText": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodNoResult": "运行审计后可查看层级权重与风险触发项。",
+  "eodCoreEtf": "核心 ETF",
+  "eodSatelliteEquity": "卫星核心股票",
+  "eodCashMmf": "现金／货币基金",
+  "ledgerCnyBuySchedule": "买入费率为零时启用人民币佣金规则（每单不超过 1 万元收 5 元，超过后按整单金额的 0.0245% 计算）。",
+  "eodIncomplete": "部分规则未评估",
+  "eodMissingPrices": "缺少收盘价",
+  "eodMissingHistory": "不足 20 个交易日的最高价",
+  "eodNoEquity": "净资产非正",
+  "eodNoBaseline": "缺少正数现金基准",
+  "eodSession": "中国市场交易日",
+  "eodTotalPositions": "全部持仓"
 }

@@ -65,7 +65,10 @@ class _DeskLink extends StatelessWidget {
         onPressed: onPressed,
         focusNode: focusNode,
         icon: icon == null ? null : Icon(icon, size: 18),
-        label: Text(text),
+        label: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .11),
+          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
       ),
     );
   }

@@ -111,6 +111,71 @@
       }
     }
   },
+  "ledgerTab": "Ledger",
+  "ledgerTitle": "Brokerage ledger",
+  "ledgerDescription": "Read-only account history, merged fees, and statement import.",
+  "ledgerAccount": "Brokerage account",
+  "ledgerAccountView": "Account",
+  "ledgerMergedView": "Merged CNY",
+  "ledgerMergedDescription": "All brokerage accounts in this signed-in user, converted only by selecting the CNY records.",
+  "ledgerRefresh": "Refresh ledger",
+  "ledgerSignInRequired": "Sign in to read your brokerage ledger.",
+  "ledgerEmpty": "No ledger data yet.",
+  "ledgerNoFills": "No fills in this view.",
+  "ledgerNoCashFlows": "No cash flows in this view.",
+  "ledgerTotals": "Per-currency totals",
+  "ledgerCashAfterActivity": "Cash after ledger activity",
+  "ledgerFeesPaid": "Fees paid",
+  "ledgerImport": "Import records",
+  "ledgerImportAction": "Import",
+  "ledgerImportTitle": "Import statement records",
+  "ledgerImportHint": "CSV needs a request_id header. Fill columns: kind, symbol, side, quantity, price, order, note. Cash columns: kind, currency, amount. JSON may be a records array or an object with records.",
+  "ledgerImportRecords": "JSON records",
+  "ledgerImportRecordsCsv": "CSV records",
+  "ledgerImportSuccess": "Imported {count} record · {newCount} new.",
+  "@ledgerImportSuccess": {
+    "placeholders": {
+      "count": {"type": "int"},
+      "newCount": {"type": "int"}
+    }
+  },
+  "ledgerImportReplay": "Replay accepted · no new rows.",
+  "ledgerImportConflicts": "Import conflicts",
+  "ledgerImportFailed": "Could not import these records. Your input is unchanged.",
+  "ledgerImportInvalid": "Check the CSV or JSON structure and required fields.",
+  "ledgerImportInvalidDecimals": "Use decimal strings for prices and cash amounts.",
+  "ledgerTransferFee": "Transfer fee (CNY)",
+  "ledgerTransferFeeHint": "0.00",
+  "ledgerTransferFeeHelp": "Applies to new CNY fills. Explicit buy rates take priority. Save to apply both settings.",
+  "ledgerSaveTransferFee": "Save transfer fee",
+  "ledgerTransferFeeSaved": "Transfer fee saved: {amount} per fill.",
+  "@ledgerTransferFeeSaved": {
+    "placeholders": {
+      "amount": {"type": "String"}
+    }
+  },
+  "ledgerTransferFeeInvalid": "Enter 0 to 10,000.00 with at most two decimals.",
+  "ledgerTotalCash": "Total cash",
+  "ledgerRealizedPnl": "Realized P&L",
+  "ledgerFeeTotal": "Total fees",
+  "ledgerEffectiveBuy": "Effective buy",
+  "ledgerEffectiveSell": "Effective sell",
+  "ledgerRoundTrip": "Round-trip",
+  "ledgerCashFlows": "Cash flows",
+  "ledgerSource": "Source",
+  "ledgerRequestId": "Request ID",
+  "ledgerAmount": "Amount",
+  "ledgerBasis": "Cost basis",
+  "ledgerCommission": "Commission",
+  "ledgerStamp": "Stamp duty",
+  "ledgerTransfer": "Transfer fee",
+  "ledgerMinTopup": "Minimum top-up",
+  "ledgerDeposit": "Deposit",
+  "ledgerWithdraw": "Withdrawal",
+  "ledgerDividend": "Dividend",
+  "ledgerDividendTax": "Dividend tax",
+  "ledgerInterest": "Interest",
+  "close": "Close",
   "moneyTab": "Paper trading",
   "chainTitle": "Paper trading",
   "chainAnonymousHint": "Simulated balances and fills belong to the current local account.",
@@ -229,5 +294,97 @@
         "type": "int"
       }
     }
-  }
+  },
+  "eodAuditTab": "EOD audit",
+  "eodAuditTitle": "EOD risk audit",
+  "eodAuditDescription": "Review allocation discipline and risk triggers using the account ledger.",
+  "eodAccountLabel": "Brokerage account",
+  "eodRunAudit": "Run audit",
+  "eodRunningAudit": "Running audit…",
+  "eodRefreshHistory": "Refresh history",
+  "eodEmptyHistory": "No audit history",
+  "eodHistoryPersistence": "Select a saved result from the latest 30 audits for this account.",
+  "eodMarketUnknown": "Market data completeness unknown",
+  "eodMarketUnknownBody": "The audit checks completed daily bars. Missing data can leave rules unevaluated.",
+  "eodDataGap": "Data gap",
+  "eodCurrentResult": "Current audit result",
+  "eodResultSummary": "Rule calculations completed at {time} for account {account}.",
+  "@eodResultSummary": {
+    "placeholders": {
+      "time": {"type": "String"},
+      "account": {"type": "String"}
+    }
+  },
+  "eodHistoryTitle": "Audit history",
+  "eodSignInRequired": "Sign in to choose a brokerage account.",
+  "eodTierWeights": "Tier weights",
+  "eodTier": "Tier",
+  "eodWeight": "Weight",
+  "eodBand": "Target band",
+  "eodWithinBand": "Within band",
+  "eodOutsideBand": "Outside band",
+  "eodRuleBreaches": "Rule-breach triggers",
+  "eodProfitTriggers": "Profit triggers",
+  "eodStopLossTriggers": "Stop-loss triggers",
+  "eodNotTriggered": "Not triggered",
+  "eodTriggered": "Triggered",
+  "eodMonthlyTurnover": "Monthly turnover",
+  "eodTurnoverCap": "Cap {value}%",
+  "@eodTurnoverCap": {
+    "placeholders": {"value": {"type": "String"}}
+  },
+  "eodTurnoverExceeded": "Turnover cap exceeded",
+  "eodTurnoverWithin": "Turnover below cap",
+  "eodNameCapText": "{symbol} weight {weight}% · cap {cap}%",
+  "@eodNameCapText": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "weight": {"type": "String"},
+      "cap": {"type": "String"}
+    }
+  },
+  "eodPositionCount": "{currency} {tier}: {count} positions · bounds {bounds}",
+  "@eodPositionCount": {
+    "placeholders": {
+      "currency": {"type": "String"},
+      "tier": {"type": "String"},
+      "count": {"type": "int"},
+      "bounds": {"type": "String"}
+    }
+  },
+  "eodSmallPosition": "{symbol} value {value} · threshold {threshold}",
+  "@eodSmallPosition": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "value": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodAddWarning": "Do not add to {symbol} · return {value}% · threshold {threshold}%",
+  "@eodAddWarning": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "value": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodProfitText": "{symbol} · threshold {threshold}%",
+  "@eodProfitText": {
+    "placeholders": {
+      "symbol": {"type": "String"},
+      "threshold": {"type": "String"}
+    }
+  },
+  "eodNoResult": "Run an audit to inspect tier weights and risk triggers.",
+  "eodCoreEtf": "Core ETF",
+  "eodSatelliteEquity": "Satellite core equity",
+  "eodCashMmf": "Cash / MMF",
+  "ledgerCnyBuySchedule": "Use the CNY buy schedule when the buy rate is zero (¥5 per order up to ¥10,000, then 0.0245% of the whole order).",
+  "eodIncomplete": "Incomplete evaluation",
+  "eodMissingPrices": "Missing closing prices",
+  "eodMissingHistory": "Fewer than 20 daily highs",
+  "eodNoEquity": "Nonpositive equity",
+  "eodNoBaseline": "No positive cash baseline",
+  "eodSession": "China session",
+  "eodTotalPositions": "Total positions"
 }
