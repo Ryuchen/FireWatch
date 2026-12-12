@@ -1,6 +1,8 @@
 """Contract pins for EOD audit rules: tier bands, per-name caps, count limits, stop losses, and turnover."""
 
 import unittest
+from datetime import timedelta
+from unittest.mock import patch
 from decimal import Decimal
 from uuid import uuid4
 
@@ -9,13 +11,12 @@ from server import app
 from firewatch_eod_audit import (
     validate_tier_allocation, check_per_name_caps, count_positions,
     stock_stop_loss_check, partial_profit_trigger, losing_position_add_warning,
-    monthly_turnover_check, intraday_vs_plan_comparison
+    monthly_turnover_check, intraday_vs_plan_comparison, session_day
 )
 
 
 class EODAuditTests(unittest.TestCase):
     def setUp(self):
-        from unittest.mock import patch
         import os
         self.enterContext(patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:"}))
         self.client = self.enterContext(TestClient(app, base_url="http://localhost"))
@@ -25,12 +26,64 @@ class EODAuditTests(unittest.TestCase):
         session = self.client.get(self.url + "/session").json()
         self.account_id = session["accounts"][0]["id"]
 
+    def test_live_route_uses_raw_closes_and_persists_account_history(self):
+        account = self.account_id
+        audit = f"/api/eod-audit/{account}/audit"
+        history = audit + "/history"
+        records = [{"request_id": rid, "symbol": symbol, "side": "buy", "price": "10", "quantity": 100}
+                   for rid, symbol in [("stock", "sh600001"), ("fund", "sz159915")]]
+        records.append({"request_id": "c", "kind": "deposit", "amount": "2500", "currency": "CNY"})
+        self.client.post(f"/api/ledger/{account}/import", json={"records": records})
+        self.assertEqual(self.client.get(history).json(), {"history": []})
+
+        async def series(symbol, period, basis, at):
+            self.assertEqual((period, basis), ("day", "raw"))
+            day = session_day(app.state, symbol, at)
+            price = 9 if symbol == "sh600001" else 12
+            rows = [{"time": str(day - timedelta(days=i)), "close": price, "high": 15} for i in reversed(range(20))]
+            return rows, "raw", "test", None
+
+        with patch.object(app.state.market_research, "series", series):
+            response = self.client.post(audit, json={})
+        self.assertEqual(response.status_code, 200)
+        result = response.json()
+        self.assertTrue(result.pop("ok"))
+        self.assertEqual(result["missing_quote_count"], 0)
+        self.assertEqual(result["stock_stop_losses_triggered"][0]["return_pct"], -10)
+        self.assertEqual(result["etf_drawdowns_triggered"][0]["return_pct"], -20)
+        self.assertEqual(result["partial_profit_triggers"][0]["return_pct"], 20)
+        self.assertEqual(result["monthly_turnover"]["turnover_pct"], 80)
+        allocation = {row["tier"]: row["pct"] for row in result["tier_allocation"]}
+        self.assertEqual(allocation["cash_mmf"], 19.23)
+        self.assertEqual(self.client.get(history).json()["history"], [result])
+        other = self.client.post(self.url + "/accounts", json={"name": "另一个账户", "broker": "第二证券"}).json()["id"]
+        self.assertEqual(self.client.get(f"/api/eod-audit/{other}/audit/history").json()["history"], [])
+        self.assertEqual(self.client.get("/api/eod-audit/missing/audit/history", params={"account_id": account}).status_code, 404)
+        self.assertEqual(self.client.post("/api/eod-audit/missing/audit", params={"account_id": account}).status_code, 404)
+
+    def test_stale_close_does_not_create_returns_or_partial_allocations(self):
+        account = self.account_id
+        records = [{"request_id": rid, "symbol": sym, "side": "buy", "price": "10", "quantity": 20}
+                   for rid, sym in [("stock", "sh600002"), ("fund", "sh510300")]]
+        self.client.post(f"/api/ledger/{account}/import", json={"records": records})
+
+        async def stale(symbol, period, basis, at):
+            return [{"time": "2000-01-03", "close": 1}], "raw", "test", None
+
+        with patch.object(app.state.market_research, "series", stale):
+            result = self.client.post(f"/api/eod-audit/{account}/audit").json()
+        self.assertEqual(result["missing_quote_count"], 2)
+        self.assertEqual(result["tier_allocation"], [])
+        self.assertEqual(result["stock_stop_losses_triggered"], [])
+        self.assertEqual(result["etf_drawdowns_triggered"], [])
+        self.assertFalse(result["monthly_turnover"]["available"])
+
     def test_tier_band_validation_returns_percentages(self):
         client = self.client
         acct = self.account_id
         # Use sh510300 (ETF) and sh600001 (stock).
-        etf1 = {"request_id": str(uuid4()), "symbol": "sh510300", "side": "buy", "price": "4.0", "quantity": 7_000}   # ~28M cents
-        stock1 = {"request_id": str(uuid4()), "symbol": "sh600001", "side": "buy", "price": "10.0", "quantity": 2_000} # ~20M cents
+        etf1 = {"request_id": str(uuid4()), "symbol": "sh510300", "side": "buy", "price": "4.0", "quantity": 7_000}
+        stock1 = {"request_id": str(uuid4()), "symbol": "sh600001", "side": "buy", "price": "10.0", "quantity": 2_000}
         records = [etf1, stock1]
         result = client.post(f"/api/ledger/{acct}/import", json={"records": records}).json()
         positions = []
@@ -60,7 +113,7 @@ class EODAuditTests(unittest.TestCase):
         client = self.client
         acct = self.account_id
         # Use sz0-prefixed symbols since they're classified as satellite_core_equity.
-        records = [{"request_id": str(uuid4()), "symbol": f"sz{i:05d}",
+        records = [{"request_id": str(uuid4()), "symbol": f"sz{i:06d}",
                     "side": "buy", "price": "10.0", "quantity": 1} for i in range(1, 7)]
         result = client.post(f"/api/ledger/{acct}/import", json={"records": records}).json()
         positions = []

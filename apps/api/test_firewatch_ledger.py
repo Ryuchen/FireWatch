@@ -16,7 +16,7 @@ def rid():
 class FeeBreakdownTests(unittest.TestCase):
     def test_commission_bps_and_minimum(self):
         rule = FeeRule(buy_bps=Decimal("2.5"), sell_bps=Decimal("8"), minimum_cents=500)
-        # Buy 1000 shares at 10 CNY = 100000 cents; commission = 25 cents (< min 500), so min applies.
+        # Buy 100 shares at 10 CNY = 100000 cents; commission = 25 cents (< min 500), so min applies.
         buy = fee_breakdown("sh600000", "buy", 100_000, rule)
         self.assertEqual(buy["commission"], 25)
         self.assertEqual(buy["stamp"], 0)
@@ -51,6 +51,55 @@ class LedgerImportTests(unittest.TestCase):
         self.assertEqual(self.client.post(self.url + "/register", json=self.credentials).status_code, 201)
         session = self.client.get(self.url + "/session").json()
         self.account = session["accounts"][0]["id"]
+
+    def test_cash_csv_replay_and_partial_disposal(self):
+        url = f"/api/ledger/{self.account}"
+        csv_text = ("request_id,kind,currency,amount,symbol,side,price,quantity,note\r\n"
+                    'cash,deposit,CNY,2000,,,,,\r\ntrade,fill,,,sh600000,buy,10.00,100,"a,b"\r\n'
+                    'sold,fill,,,sh600000,sell,10,20,\r\n')
+        for _ in range(2):
+            response = self.client.post(url + "/import", content=csv_text, headers={"content-type": "text/csv; charset=utf-8"})
+            self.assertEqual(response.status_code, 201)
+            result = response.json()
+            self.assertEqual(result["conflicts"], [])
+            self.assertEqual(result["imported"], 3)
+        snapshot = self.client.get(url).json()
+        self.assertEqual(len(snapshot["fills"]), 2)
+        self.assertEqual(snapshot["fills"][0]["note"], "a,b")
+        self.assertEqual(snapshot["fills"][0]["price"], "10.00")
+        self.assertEqual(snapshot["positions"]["sh600000"]["basis"], 80000)
+        self.assertEqual(snapshot["totals"]["CNY"]["cash"], 119990)
+        batch = [{"request_id": "more", "kind": "deposit", "currency": "CNY", "amount": "5"},
+                 {"request_id": "trade", "kind": "interest", "currency": "CNY", "amount": "5"},
+                 {"request_id": "exit", "symbol": "sh600000", "side": "sell", "price": "10", "quantity": 80}]
+        result = self.client.post(url + "/import", json={"records": batch}).json()
+        self.assertEqual(result["snapshot"]["cash_flows"][-1]["balance"], 120490)
+        self.assertEqual(result["conflicts"][0]["request_id"], "trade")
+        self.assertEqual(result["snapshot"]["positions"], {})
+
+    def test_invalid_csv_and_json(self):
+        url = f"/api/ledger/{self.account}/import"
+        for content in [b"bad", b"request_id,quantity\na,invalid", b"request_id,request_id\na,b", b"\xff"]:
+            response = self.client.post(url, content=content, headers={"content-type": "text/csv"})
+            self.assertEqual(response.status_code, 422)
+        self.assertEqual(self.client.post(url, json={"records": [None]}).status_code, 422)
+        self.assertEqual(self.client.post(url, content=b"x"*24001, headers={"content-type": "text/csv"}).status_code, 413)
+
+    def test_opt_in_schedule_and_order_minimum_across_batches(self):
+        url = f"/api/ledger/{self.account}"
+        fees = {"transfer_fee_cents": 2, "cny_buy_schedule": True}
+        self.assertEqual(self.client.put(url + "/fees", json=fees).json(), fees)
+        self.assertTrue(self.client.get(url).json()["cny_buy_schedule"])
+        for request_id, quantity, expected in [("a", 500, 500), ("b", 500, 500), ("c", 2000, 735)]:
+            row = {"request_id": request_id, "order": "one", "symbol": "510300", "side": "buy", "price": "10", "quantity": quantity}
+            result = self.client.post(url + "/import", json={"records": [row]}).json()
+            fills = result["snapshot"]["fills"]
+            self.assertEqual(fills[-1]["currency"], "CNY")
+            self.assertEqual(sum(f["commission"] for f in fills), expected)
+        self.assertEqual(result["snapshot"]["totals"]["CNY"]["fees"], 741)
+        self.assertEqual(fee_breakdown("sh600001", "buy", 1_000_001, FeeRule(cny_buy_schedule=True))["commission"], 245)
+        self.assertEqual(fee_breakdown("AAPL", "buy", 100, FeeRule(cny_buy_schedule=True))["commission"], 0)
+        self.assertEqual(fee_breakdown("sh600001", "buy", 100000, FeeRule(buy_bps=Decimal(3), cny_buy_schedule=True))["commission"], 30)
 
     def test_idempotent_import_and_conflict_feedback(self):
         records = [
