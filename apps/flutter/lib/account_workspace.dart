@@ -28,51 +28,11 @@ Color _quoteColor(ColorScheme colors, num? change) {
   if (change == null || change == 0) return colors.onSurfaceVariant;
   final dark = colors.brightness == Brightness.dark;
   return change > 0
-      ? (dark ? const Color(0xffffa4ae) : const Color(0xffaa2747))
-      : (dark ? const Color(0xff86dbc2) : const Color(0xff08775b));
+      ? (dark ? const Color(0xffffa4ae) : const Color(0xffb02a40))
+      : (dark ? const Color(0xff86dbc2) : const Color(0xff0a7355));
 }
 
 const _numbers = TextStyle(fontFeatures: [FontFeature.tabularFigures()]);
-
-class _DeskLink extends StatelessWidget {
-  const _DeskLink({
-    required this.selected,
-    this.icon,
-    required this.text,
-    required this.onPressed,
-    this.focusNode,
-  });
-
-  final bool selected;
-  final IconData? icon;
-  final String text;
-  final VoidCallback onPressed;
-  final FocusNode? focusNode;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Semantics(
-      selected: selected,
-      child: TextButton.icon(
-        style: TextButton.styleFrom(
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          backgroundColor: selected ? colors.primaryContainer : null,
-          foregroundColor:
-              selected ? colors.onPrimaryContainer : colors.onSurfaceVariant,
-        ),
-        onPressed: onPressed,
-        focusNode: focusNode,
-        icon: icon == null ? null : Icon(icon, size: 18),
-        label: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .11),
-          child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      ),
-    );
-  }
-}
 
 class _AccountNameDialog extends StatefulWidget {
   const _AccountNameDialog({this.initial, required this.isTaken});
@@ -268,6 +228,8 @@ extension _Workspace on _Desk {
       );
     }
     return LayoutBuilder(builder: (context, box) {
+      if (MediaQuery.sizeOf(context).width >= 1080)
+        return _marketOverview(current, box.maxWidth);
       final desktop = box.maxWidth >= 850;
       final content = _workspaceContent(current, desktop);
       if (!desktop) return content;
@@ -414,53 +376,57 @@ extension _Workspace on _Desk {
               const SizedBox(height: 16),
             ],
             _workspaceHeading(current, desktop),
-            if (savingAccount) const LinearProgressIndicator(),
-            const SizedBox(height: 16),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: SizedBox(
-                width: 430,
-                child: _SlidingSegments(
-                  items: {
-                    WatchView.watchlist: l.watchlist,
-                    WatchView.recommended: l.recommendations,
-                    WatchView.trending: l.trending,
-                  },
-                  selected: watchView,
-                  onChanged: setWatchView,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                _sectorPicker(),
-                if (watchView != WatchView.watchlist) _discoveryDetails(),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _stockBoard(),
-            if (watchView != WatchView.watchlist)
-              _Disclosure(
-                key: PageStorageKey(watchView),
-                tilePadding: EdgeInsets.zero,
-                childrenPadding: const EdgeInsets.only(bottom: 12),
-                title: Text(l.rankingMethod),
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Text(watchView == WatchView.recommended
-                      ? l.recommendationMethod
-                      : l.trendingMethod),
-                ),
-              ),
+            ..._watchWidgets(),
           ],
         ),
       ),
     );
   }
+
+  List<Widget> _watchWidgets() => [
+        if (savingAccount) const LinearProgressIndicator(),
+        const SizedBox(height: 16),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: SizedBox(
+            width: 430,
+            child: _SlidingSegments(
+              items: {
+                WatchView.watchlist: l.watchlist,
+                WatchView.recommended: l.recommendations,
+                WatchView.trending: l.trending,
+              },
+              selected: watchView,
+              onChanged: setWatchView,
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _sectorPicker(),
+            if (watchView != WatchView.watchlist) _discoveryDetails(),
+          ],
+        ),
+        const SizedBox(height: 8),
+        _stockBoard(),
+        if (watchView != WatchView.watchlist)
+          _Disclosure(
+            key: PageStorageKey(watchView),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 12),
+            title: Text(l.rankingMethod),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(watchView == WatchView.recommended
+                  ? l.recommendationMethod
+                  : l.trendingMethod),
+            ),
+          ),
+      ];
 
   Widget _workspaceHeading(ResearchAccount current, bool desktop) {
     final heading = Theme.of(context).textTheme.titleLarge;
@@ -865,6 +831,11 @@ extension _Workspace on _Desk {
             overflow: TextOverflow.ellipsis),
         if (stockName != ticker) Text(ticker, style: muted.merge(_numbers)),
         if (compact) Text(sectorLabel(l, stock.sector), style: muted),
+        if (quote != null && MediaQuery.sizeOf(context).width >= 1080)
+          Text(_stamp(quote),
+              style: muted.copyWith(fontSize: 11),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
       ],
     );
     final signalLabel = switch (signal) {
@@ -889,7 +860,14 @@ extension _Workspace on _Desk {
         Text(numText(quote?['price']),
             textAlign: TextAlign.end, style: _numbers),
         if (quote?['price'] is num)
-          Text([currencyOf(stock.symbol), if (cached) l.cached].join(' · '),
+          Text(
+              [
+                currencyOf(stock.symbol),
+                if (quote?['cached_at'] != null)
+                  l.dataOffline
+                else if (cached)
+                  l.quoteSnapshot
+              ].join(' · '),
               textAlign: TextAlign.end,
               style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
       ],

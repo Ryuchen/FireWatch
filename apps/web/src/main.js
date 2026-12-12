@@ -18,7 +18,7 @@ import {researchSymbols, runNode, stockNode} from './mind-state.js';
 import {createPaper, removeAccountData} from './paper.js';
 import {reportSource} from './report-format.js';
 import {createModelSettings} from './model-settings.js';
-import {createDataSources} from './data-sources.js';
+import {createDataSources, providerLabel} from './data-sources.js';
 import {createAgentWorkbench} from './agent-workbench.js';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
 import {removeChartAnnotations} from './chart-annotations.js';
@@ -945,7 +945,7 @@ function renderLedger(run = lastRun()) {
         anchor.append(title);
         label.append(anchor);
       } else label.append(title);
-      const provider = imported ? '导入文件' : record.provider === 'eastmoney' ? '东方财富' : record.provider === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
+      const provider = imported ? '导入文件' : providerLabel(record.provider);
       const host = imported && link ? new URL(link).hostname : '';
       const status = el('span', 'card-chip', record.status === 'available' ? imported ? '文件提供' : record.stale ? '缓存' : '已取得' : '未取得');
       row.dataset.evidenceState = record.status !== 'available' ? 'missing' : record.stale ? 'cached' : 'available';
@@ -972,7 +972,7 @@ function renderLedger(run = lastRun()) {
   }
   const data = el('div', 'ledger-data');
   const row = el('div');
-  row.append(el('span', '', '行情供应商'), el('strong', '', '腾讯财经 · Yahoo Finance'));
+  row.append(el('span', '', '内置报价来源'), el('strong', '', ['tencent', 'sina', 'eastmoney', 'yahoo'].map(providerLabel).join(' · ')));
   data.append(row);
   for (const [key, caption] of Object.entries(channelNames)) {
     const item = el('div');

@@ -74,10 +74,12 @@
 | 启动 [API](apps/api/) | `./dev.sh backend` | 同时提供已构建的 Web 页面和[健康检查](http://127.0.0.1:8765/health)。 |
 | 开发 [Web 工作台](apps/web/) | `./dev.sh web` | 保持 API 运行，在另一个终端启动 Vite。修改前端后页面自动更新。 |
 | 运行[经典客户端](apps/flutter/) | `./dev.sh classic` 或 `./dev.sh classic-web` | 分别使用 macOS 和 Chrome，需启动 API 并准备 Flutter 3.50.1。 |
+| 同源预览 Flutter | `./dev.sh build-classic-web` | 构建后启动或重启 API，访问 [Flutter 市场观察台](http://127.0.0.1:8765/classic/)。 |
 | 本地验证 | `./dev.sh test` | 运行后端单元测试、Web 测试与构建、Flutter 分析与测试。完整检查见 [CI](.github/workflows/ci.yml)。 |
 
 ### 配置与排障
 
+- **A 股数据检查**。运行 `apps/api/.venv/bin/python scripts/check_cn_data.py` 检查行情、日线、财报及本地缓存。参阅[数据来源与授权接口](docs/market-data.md)。
 - **页面能打开，行情为空**。先确认 `/health` 返回 `"ok": true`，再核对查询日期和数据源。若修改 `FIREWATCH_PORT`，启动 API 和 Vite 的两个终端需使用同一个值。
 - **临时体验**。用 `FIREWATCH_TRACKING_DB=:memory: ./dev.sh backend` 启动，进程退出后临时跟踪记录随之清除。浏览器中保存的站点数据会保留。
 - **本地数据**。默认跟踪库为 `data/tracking.sqlite3`，行情库为 `data/market.sqlite3`。配置项见[环境变量模板](.env.example)，需由启动进程传入，脚本不会自动读取 `.env`。请勿上传数据库、模型配置或密钥。

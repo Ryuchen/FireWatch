@@ -3,6 +3,7 @@ import 'dart:convert';
 // Keep the bundled Material API compatible with Flutter 3.22+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'accounts.dart';
@@ -12,9 +13,12 @@ import 'report_library.dart';
 import 'l10n/app_localizations.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:http/http.dart' as http;
+import 'package:intl/intl.dart' show NumberFormat;
 import 'package:url_launcher/url_launcher.dart';
 
 part 'account_workspace.dart';
+part 'market_overview.dart';
+part 'market_snapshot.dart';
 part 'money_workspace.dart';
 part 'ledger_workspace.dart';
 part 'table_sort.dart';
@@ -23,8 +27,10 @@ part 'research_workspace.dart';
 
 const _brandNavy = Color(0xff153d64);
 
-const base = String.fromEnvironment('FIREWATCH_URL',
-    defaultValue: 'http://127.0.0.1:8765');
+final base = kIsWeb && Uri.base.path.startsWith('/classic/')
+    ? Uri.base.origin
+    : const String.fromEnvironment('FIREWATCH_URL',
+        defaultValue: 'http://127.0.0.1:8765');
 Uri socketUri(String path) {
   final u = Uri.parse(base);
   return Uri(
@@ -49,13 +55,14 @@ String? watchSymbol(String raw) {
   }.contains(value)) {
     return value.toLowerCase();
   }
-  final mainland =
-      RegExp(r'^(?:(SH|SZ|BJ))?([036489][0-9]{5})(?:\.(SH|SS|SZ|BJ))?$')
-          .firstMatch(value);
+  final mainland = RegExp(
+          r'^(?:(SH|SZ|BJ))?([036489][0-9]{5}|(?:15|16|51|56|58)[0-9]{4})(?:\.(SH|SS|SZ|BJ))?$')
+      .firstMatch(value);
   if (mainland != null) {
     final code = mainland[2]!;
     final String exchange;
-    if (code.startsWith('6') ||
+    if (code.startsWith('5') ||
+        code.startsWith('6') ||
         code.startsWith('9') && !code.startsWith('92')) {
       exchange = 'SH';
     } else if ('489'.contains(code[0])) {
@@ -84,7 +91,7 @@ Future<void> main() async {
   try {
     saved = await SharedPreferencesAsync().getString('ui_language');
   } catch (_) {/* A settings failure must not prevent launch. */}
-  runApp(App(initialLocale: Locale(saved == 'zh' ? 'zh' : 'en')));
+  runApp(App(initialLocale: Locale(saved == 'en' ? 'en' : 'zh')));
 }
 
 class App extends StatefulWidget {
@@ -137,19 +144,19 @@ ThemeData _deskTheme(Brightness brightness) {
   ).copyWith(
     primary: dark ? const Color(0xff68aaff) : const Color(0xff0062c7),
     onPrimary: dark ? const Color(0xff071b34) : Colors.white,
-    primaryContainer: dark ? const Color(0xff213956) : const Color(0xffe6f0ff),
+    primaryContainer: dark ? const Color(0xff213956) : const Color(0xffd4e2f5),
     onPrimaryContainer:
         dark ? const Color(0xffe3efff) : const Color(0xff144873),
     surface: dark ? const Color(0xff181f29) : const Color(0xffffffff),
     surfaceContainerLow:
-        dark ? const Color(0xff202936) : const Color(0xffedf1f6),
+        dark ? const Color(0xff202936) : const Color(0xffe9edf3),
     surfaceContainer: dark ? const Color(0xff283344) : const Color(0xffe8edf3),
     surfaceContainerHigh:
         dark ? const Color(0xff334154) : const Color(0xffe1e8f0),
-    onSurface: dark ? const Color(0xffeff4fa) : const Color(0xff172332),
-    onSurfaceVariant: dark ? const Color(0xffb5c3d3) : const Color(0xff4c5c6e),
+    onSurface: dark ? const Color(0xffeff4fa) : const Color(0xff191e26),
+    onSurfaceVariant: dark ? const Color(0xffb5c3d3) : const Color(0xff4e5867),
     outline: dark ? const Color(0xff8292a7) : const Color(0xff7c8c9f),
-    outlineVariant: dark ? const Color(0xff354252) : const Color(0xffd5dde7),
+    outlineVariant: dark ? const Color(0xff354252) : const Color(0xffdce1e8),
   );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(6));
   final inputBorder = OutlineInputBorder(
@@ -160,7 +167,7 @@ ThemeData _deskTheme(Brightness brightness) {
     fontFamily: 'MiSans',
     colorScheme: scheme,
     scaffoldBackgroundColor:
-        dark ? const Color(0xff111822) : const Color(0xfff5f7fa),
+        dark ? const Color(0xff111822) : const Color(0xfff3f5f8),
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surfaceContainerLow,
       scrolledUnderElevation: 0,
@@ -275,7 +282,11 @@ class _Desk extends State<Desk> {
   final screenErrors = <String>{};
   final screenSockets = <WebSocketChannel>{};
 
+  String indexMarket = 'CN';
+  String? previewSymbol;
+  List<String> feedErrors = const [];
   Set<String> get subscribedSymbols => {
+        if (deskIndex == 0) ..._benchmarks[indexMarket]!,
         for (final stock in watch) stock.symbol,
         if (active != null) active!,
         if (deskIndex == 0 && watchView != WatchView.watchlist)
@@ -385,6 +396,11 @@ class _Desk extends State<Desk> {
           var receivedCatalog = false;
           final subscribed = subscribedSymbols;
           setState(() {
+            final status = f['status'];
+            final errors = status is Map ? status['provider_errors'] : null;
+            feedErrors = errors is Map
+                ? errors.keys.whereType<String>().toList()
+                : const [];
             if (incomingCatalog is Map<String, dynamic>) {
               for (final key in sectorIds) {
                 final rows = incomingCatalog[key];
@@ -642,132 +658,35 @@ class _Desk extends State<Desk> {
     super.dispose();
   }
 
+  Widget _languageMenu() => PopupMenuButton<String>(
+      tooltip: l.language,
+      icon: const Icon(Icons.language),
+      onSelected: widget.onLanguage,
+      itemBuilder: (context) => [
+            CheckedPopupMenuItem(
+                value: 'en',
+                checked: Localizations.localeOf(context).languageCode == 'en',
+                child: Text(l.english)),
+            CheckedPopupMenuItem(
+                value: 'zh',
+                checked: Localizations.localeOf(context).languageCode == 'zh',
+                child: Text(l.chinese)),
+          ]);
+
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 850;
-    final topNavigation = width >= 1080;
-    final showConnectionLabel = width >= 1440;
+    final desktop = width >= 1080;
+
     final title = '${l.productName} / ${l.workspace}';
-    return Scaffold(
-      key: scaffold,
-      endDrawer: _researchDrawer(width, wide),
-      drawerScrimColor: colors.scrim.withValues(alpha: wide ? .22 : .54),
-      onEndDrawerChanged: _researchDrawerChanged,
-      appBar: AppBar(
-        title: Row(children: [
-          Image.asset(
-            'assets/brand/firewatcher.png',
-            width: 26,
-            height: 26,
-            excludeFromSemantics: true,
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: LayoutBuilder(
-              builder: (context, space) => Text(
-                space.maxWidth < 320 ? l.productName : title,
-                semanticsLabel: title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ),
-        ]),
-        actions: [
-          if (topNavigation) ...[
-            _DeskLink(
-                selected: deskIndex == 0,
-                icon: Icons.space_dashboard_outlined,
-                text: l.accountDesk,
-                onPressed: () => navigateIndex(0)),
-            const SizedBox(width: 4),
-            _DeskLink(
-                selected: showResearch,
-                icon: Icons.query_stats_outlined,
-                text: l.researchTab,
-                focusNode: researchActionFocus,
-                onPressed: () => openResearch(trigger: researchActionFocus)),
-            const SizedBox(width: 4),
-            _DeskLink(
-                selected: showMoney,
-                icon: Icons.account_balance_wallet_outlined,
-                text: l.moneyTab,
-                onPressed: () => navigateIndex(2)),
-            const SizedBox(width: 4),
-            _DeskLink(
-                selected: showLedger,
-                icon: Icons.receipt_long_outlined,
-                text: l.ledgerTab,
-                onPressed: () => navigateIndex(3)),
-            const SizedBox(width: 4),
-            _DeskLink(
-                selected: showAudit,
-                icon: Icons.fact_check_outlined,
-                text: l.eodAuditTab,
-                onPressed: () => navigateIndex(4)),
-            const SizedBox(width: 16),
-          ],
-          // Lucian #448 carries the current language into the selection menu.
-          // MIT (c) Seokwoooo · https://lucianlabs.dev/uxui-prompt/#448
-          PopupMenuButton<String>(
-              tooltip: l.language,
-              icon: const Icon(Icons.language),
-              onSelected: widget.onLanguage,
-              itemBuilder: (context) => [
-                    CheckedPopupMenuItem(
-                        value: 'en',
-                        checked: Localizations.localeOf(context).languageCode ==
-                            'en',
-                        child: Text(l.english)),
-                    CheckedPopupMenuItem(
-                        value: 'zh',
-                        checked: Localizations.localeOf(context).languageCode ==
-                            'zh',
-                        child: Text(l.chinese)),
-                  ]),
-          Tooltip(
-            message: connected ? l.connected : l.disconnected,
-            excludeFromSemantics: true,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(
-                  connected ? Icons.wifi : Icons.wifi_off,
-                  color: colors.onSurfaceVariant,
-                  size: 18,
-                  semanticLabel:
-                      showConnectionLabel ? null : (connected ? l.connected : l.disconnected),
-                ),
-                if (showConnectionLabel) ...[
-                  const SizedBox(width: 8),
-                  Text(connected ? l.connected : l.disconnected,
-                      style: Theme.of(context).textTheme.labelMedium),
-                ],
-              ]),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
-        bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(1),
-            child: Divider(
-              height: 1,
-              color: Theme.of(context).colorScheme.outlineVariant,
-            )),
-      ),
-      body: SafeArea(
-        child: showAudit
-            ? EodAuditWorkspace(
-                key: ValueKey('eod-$viewer-$session'),
-                repository: EodAuditRepository(chainApi()),
-                onSignIn: () => unawaited(bindAccount()),
-              )
-            : showLedger
+    final page = showAudit
+        ? EodAuditWorkspace(
+            key: ValueKey('eod-$viewer-$session'),
+            repository: EodAuditRepository(chainApi()),
+            onSignIn: () => unawaited(bindAccount()),
+          )
+        : showLedger
             ? ledgerPage(wide)
             : showMoney
                 ? Column(children: [
@@ -799,9 +718,66 @@ class _Desk extends State<Desk> {
                       ),
                     Expanded(child: moneyPage(wide)),
                   ])
-                : workspace(),
-      ),
-      bottomNavigationBar: topNavigation
+                : workspace();
+    return Scaffold(
+      key: scaffold,
+      endDrawer: _researchDrawer(width, wide),
+      drawerScrimColor: colors.scrim.withValues(alpha: wide ? .22 : .54),
+      onEndDrawerChanged: _researchDrawerChanged,
+      appBar: desktop
+          ? null
+          : AppBar(
+              title: Row(children: [
+                Image.asset(
+                  'assets/brand/firewatcher.png',
+                  width: 26,
+                  height: 26,
+                  excludeFromSemantics: true,
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: LayoutBuilder(
+                    builder: (context, space) => Text(
+                      space.maxWidth < 320 ? l.productName : title,
+                      semanticsLabel: title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ]),
+              actions: [
+                _languageMenu(),
+                Tooltip(
+                  message: connected ? l.connected : l.disconnected,
+                  excludeFromSemantics: true,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(
+                        connected ? Icons.wifi : Icons.wifi_off,
+                        color: colors.onSurfaceVariant,
+                        size: 18,
+                        semanticLabel: connected ? l.connected : l.disconnected,
+                      ),
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(1),
+                  child: Divider(
+                    height: 1,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  )),
+            ),
+      body: SafeArea(child: desktop ? _desktopShell(page) : page),
+      bottomNavigationBar: desktop
           ? null
           : NavigationBar(
               selectedIndex: deskIndex,

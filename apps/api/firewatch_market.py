@@ -7,20 +7,21 @@ from math import isfinite
 import re
 from time import monotonic
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 import httpx
 
-from firewatch_chat import Research, parse_daily
-from firewatch_company import CompanyResearch, SECTIONS
+from firewatch_chat import Research, closing_time, parse_daily
+from firewatch_company import CompanyResearch, SECTIONS, source_link
 from firewatch_breaker import CircuitOpenError
 from firewatch_data import BAR_CHANNELS, INTRADAY_CHANNELS, chain_for
 from firewatch_edgar import edgar_filings
-from firewatch_financial_series import financial_series
+from firewatch_financial_series import SINA_GUIDE, financial_series
 from firewatch_hkex import hkex_announcements
+from firewatch_http import LOCAL_ORIGIN, LOCAL_HOST
 from firewatch_indices import HKEX_INDEXES, constituent_source, constituents
 from firewatch_pool import POOL_KINDS, eastmoney_pool
 from firewatch_regional import REGIONAL_MARKETS, regional_quote, regional_source
-from firewatch_sources import (DAILY_URL, HK_INDEXES, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone,
+from firewatch_sources import (CN, DAILY_URL, HK_INDEXES, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone,
                                market_for, normalize, now, tencent_code)
 
 router = APIRouter(prefix="/api/market")
@@ -130,10 +131,17 @@ def limit_violations(rows, symbol):
     return out
 
 
+def completed_rows(rows, symbol, cutoff):
+    local = cutoff.astimezone(exchange_timezone(symbol))
+    today = local.date().isoformat()
+    closed = local.time() >= closing_time(symbol)
+    return [row for row in rows if row["time"][:10] < today or (closed and row["time"][:10] == today)]
+
+
 def rollup(rows, period):
     groups = OrderedDict()
     for row in rows:
-        day = date.fromisoformat(row["time"])
+        day = date.fromisoformat(row["time"][:10])
         key = day.isocalendar()[:2] if period == "week" else (day.year, day.month)
         if key not in groups:
             groups[key] = dict(row)
@@ -181,6 +189,68 @@ def intraday_values(node, code, symbol, cutoff):
     return out, previous if previous and previous > 0 else None
 
 
+DATA_ERRORS = (TimeoutError, httpx.HTTPError, KeyError, ValueError, TypeError, IndexError, AttributeError, RuntimeError, OverflowError)
+
+
+def company_figures(symbol, rows):
+    """Adapt only equivalent fields. An update date is not a disclosure date."""
+    provider = rows[0]["provider"]
+    link = source_link(symbol, "financials") if provider == "eastmoney" else None
+    if provider == "sina":
+        link = SINA_GUIDE.format(code=symbol[2:], year=rows[0]["report_date"][:4])
+    items = []
+    for row in rows[:8]:
+        item = {key: row.get(key) for key in ("currency", "revenue", "roe", "gross_margin", "debt_ratio")}
+        item.update(date=row["report_date"], published=None, kind=row["period"])
+        if provider != "sina":
+            item.update(revenue_yoy=row.get("revenue_yoy"), profit=row.get("net_profit"), profit_yoy=row.get("net_profit_yoy"),
+                        adjusted_profit=row.get("deducted_profit"), eps=row.get("eps"))
+        items.append(item)
+    return {"symbol": symbol, "source": link, "provider": provider, "items": items, "fallback": True}
+
+
+async def financial_data(research, symbol, at, *, company=False):
+    """Use the F10 view when available, then the numeric feed, then a marked local copy."""
+    kind = "financials" if company else "fundamentals"
+    warehouse = getattr(research, "warehouse", None)
+    failed = False
+    if company:
+        try:
+            async with asyncio.timeout(5):
+                result = await research.company.section(symbol, "financials", at)
+            if result["items"]:
+                result.update(symbol=symbol, provider="eastmoney")
+                if warehouse:
+                    warehouse.save_snapshot(symbol, kind, result)
+                return result
+        except DATA_ERRORS:
+            failed = True
+    try:
+        async with asyncio.timeout(10):
+            rows = await financial_series(research.client, symbol, at.astimezone(CN))
+    except DATA_ERRORS:
+        failed, rows = True, []
+    if rows:
+        provider = rows[0]["provider"]
+        result = {"symbol": symbol, "source": provider, "rows": rows}
+        if warehouse:
+            warehouse.save_snapshot(symbol, "fundamentals", result)
+        if company:
+            result = company_figures(symbol, rows)
+            if warehouse:
+                warehouse.save_snapshot(symbol, kind, result)
+        return result
+    if warehouse:
+        cached = warehouse.snapshot(symbol, kind)
+        if cached:
+            return cached
+        if company and (cached := warehouse.snapshot(symbol, "fundamentals")):
+            return {**company_figures(symbol, cached["rows"]), "stale": True, "cached_at": cached["cached_at"]}
+    if failed:
+        raise HTTPException(502, "财务数据源暂未返回可用数据")
+    return {"symbol": symbol, "source": None, ("items" if company else "rows"): []}
+
+
 class MarketResearch(Research):
     def __init__(self, client):
         super().__init__()
@@ -189,6 +259,7 @@ class MarketResearch(Research):
         self.ann_cache = OrderedDict()
         self.ann_slots = asyncio.Semaphore(4)
         self.warehouse = None
+        self.chart_updates = OrderedDict()
 
     async def series(self, symbol, period, adjustment, cutoff):
         if market_for(symbol) in REGIONAL_MARKETS:
@@ -247,12 +318,32 @@ class MarketResearch(Research):
         bars = valid_rows(daily, symbol)
         if not bars:
             return await self.daily_fallback(symbol, period, adjustment, cutoff)
-        if period != "day":
-            bars = rollup(bars, period)
-        if self.warehouse is not None and actual == adjustment:
-            bars, deeper = self.warehouse.deepen(symbol, adjustment, period, bars)
-            return bars, actual, f"{url}?param={param}" + (" +warehouse" if deeper else ""), None
-        return bars, actual, f"{url}?param={param}", None
+        # Some CN listings get just the last close from Tencent. Treat it as a
+        # snapshot, and only replace it with a longer series covering that close.
+        if cnkey(symbol) and len(bars) == 1 and actual == "raw":
+            history = await self.daily_fallback(symbol, period, actual, cutoff, latest=bars[-1]["time"])
+            if history[0] and history[2] != "warehouse":
+                return history
+        return self.daily_result(symbol, period, actual, bars, "tencent", f"{url}?param={param}", cutoff)
+
+    def daily_result(self, symbol, period, basis, rows, provider, url, cutoff):
+        """Merge and store completed day bars before any weekly or monthly aggregation."""
+        if cnkey(symbol):
+            rows = [{**row, "time": row["time"][:10]} for row in rows]
+        if self.warehouse is not None:
+            if cnkey(symbol):
+                key = (symbol, basis, provider)
+                version = (rows[0], len(rows), rows[-1])
+                if self.chart_updates.get(key) != version:
+                    if self.warehouse.save_daily(symbol, basis, rows, provider):
+                        self.chart_updates[key] = version
+                    if len(self.chart_updates) > 256:
+                        self.chart_updates.popitem(last=False)
+            rows, deeper = self.warehouse.deepen(symbol, basis, "day", rows)
+            rows = completed_rows(rows, symbol, cutoff)
+            if deeper:
+                url += " +warehouse"
+        return rows if period == "day" else rollup(rows, period), basis, url, None
 
     async def warehouse_page(self, symbol, basis, start, end):
         """One dated day window from the primary feed; the US endpoint cannot page by date.
@@ -281,16 +372,19 @@ class MarketResearch(Research):
                                         datetime(end.year, end.month, end.day, 16, 0, tzinfo=exchange_timezone(symbol)))
         return [row for row in rows if str(start) <= str(row["time"])[:10] <= str(end)], actual, url
 
-    def warehouse_daily(self, symbol, adjustment, period):
+    def warehouse_daily(self, symbol, adjustment, period, cutoff=None):
         """Offline degradation: whatever we already stored, flagged so the UI can call it stale."""
         if self.warehouse is None:
             return [], adjustment, None, None
-        rows, _ = self.warehouse.deepen(symbol, adjustment, period, [])
+        rows, _ = self.warehouse.deepen(symbol, adjustment, "day", [])
+        rows = completed_rows(rows, symbol, cutoff or now())
+        if period != "day":
+            rows = rollup(rows, period)
         return rows, adjustment, "warehouse" if rows else None, None
 
-    async def daily_fallback(self, symbol, period, adjustment, cutoff):
+    async def daily_fallback(self, symbol, period, adjustment, cutoff, *, latest=None):
         """Alt channels when the primary daily feed returns nothing; rows arrive already normalised."""
-        chain = chain_for("bars", market_for(symbol))[1:]
+        chain = [p for p in chain_for("bars", market_for(symbol)) if p != "tencent"]
         # Sina serves raw CN bars only, so a qfq request that finds nothing on the first pass
         # degrades to raw instead of handing the UI an empty series.
         passes = (adjustment, "raw") if adjustment == "qfq" else (adjustment,)
@@ -300,16 +394,28 @@ class MarketResearch(Research):
                 if fetch is None:
                     continue
                 try:
-                    rows, got, url = await fetch(self.client, symbol, period, basis, cutoff)
-                except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError):
+                    async with asyncio.timeout(3):
+                        rows, got, url = await fetch(self.client, symbol, "day", basis, cutoff)
+                    if got != basis or not rows:
+                        continue
+                    rows = completed_rows(rows, symbol, cutoff)
+                except DATA_ERRORS:
                     continue
-                if rows:
-                    return rows if period == "day" else rollup(rows, period), got, url, None
-        return self.warehouse_daily(symbol, adjustment, period)
+                if rows and (not latest or (len(rows) > 1 and rows[-1]["time"][:10] >= latest[:10])):
+                    return self.daily_result(symbol, period, got, rows, provider, url, cutoff)
+        return self.cached_daily(symbol, adjustment, period, cutoff)
+
+    def cached_daily(self, symbol, adjustment, period, cutoff):
+        cached = self.warehouse_daily(symbol, adjustment, period, cutoff)
+        if not cached[0] and adjustment == "qfq" and cnkey(symbol):
+            raw = self.warehouse_daily(symbol, "raw", period, cutoff)
+            if raw[0]:
+                return raw
+        return cached
 
     async def minute_fallback(self, symbol, cutoff):
         """Minute bars from alt channels when the primary minute feed comes back empty."""
-        for provider in chain_for("intraday", market_for(symbol))[1:]:
+        for provider in chain_for("intraday", market_for(symbol)):
             fetch = INTRADAY_CHANNELS.get(provider)
             if fetch is None:
                 continue
@@ -407,14 +513,33 @@ def ticker(raw):
         raise HTTPException(422, "请输入有效的证券代码") from exc
 
 
-@router.get("/series")
+def local_chart_origin(request: Request, response: Response):
+    """Allow the local Flutter web client to read public charts, without credentials."""
+    origin = request.headers.get("origin", "")
+    if LOCAL_ORIGIN.fullmatch(origin) and LOCAL_HOST.fullmatch(request.headers.get("host", "")):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+
+
+@router.get("/series", dependencies=[Depends(local_chart_origin)])
 async def series(request: Request, symbol: str, period: str = "day", adjustment: str = "qfq"):
     key = ticker(symbol)
     if period not in PERIODS or adjustment not in ("raw", "qfq"):
         raise HTTPException(422, "不支持的行情周期或复权方式")
     try:
-        rows, actual, source, previous = await request.app.state.market_research.series(key, period, adjustment, now())
-    except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError, RuntimeError, OverflowError):
+        research = request.app.state.market_research
+        cutoff = now()
+        if cnkey(key) and period in ("day", "week", "month"):
+            try:
+                async with asyncio.timeout(14):
+                    rows, actual, source, previous = await research.series(key, period, adjustment, cutoff)
+            except TimeoutError:
+                rows, actual, source, previous = research.cached_daily(key, adjustment, period, cutoff)
+                if not rows:
+                    raise
+        else:
+            rows, actual, source, previous = await research.series(key, period, adjustment, cutoff)
+    except DATA_ERRORS:
         raise HTTPException(502, "行情源暂未返回可用数据") from None
     # Price-limit QC only makes sense on raw daily closes: qfq rows rescale around
     # ex-dates and rolled week/month bars have no daily band.
@@ -445,17 +570,13 @@ async def feeds(request: Request):
             "stored": stored, **bus.summary()}
 
 
-@router.get("/fundamentals/{symbol}")
+@router.get("/fundamentals/{symbol}", dependencies=[Depends(local_chart_origin)])
 async def fundamentals_route(request: Request, symbol: str):
     """Quarterly figures as numbers for mainland listings; other markets answer with an empty series."""
     key = ticker(symbol)
     if key in INDEX_SYMBOLS or market_for(key) != "CN":
         return {"symbol": key, "source": None, "rows": []}
-    try:
-        rows = await financial_series(request.app.state.market_research.client, key, now())
-    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
-        raise HTTPException(502, "财务数据源暂未返回可用数据") from None
-    return {"symbol": key, "source": rows[0]["provider"] if rows else None, "rows": rows}
+    return await financial_data(request.app.state.market_research, key, now())
 
 
 @router.get("/pool/{kind}")
@@ -560,6 +681,8 @@ async def company_section(request: Request, section: str, symbol: str):
         raise HTTPException(422, "请输入支持公司资料的证券与标签")
     if market_for(key) in REGIONAL_MARKETS:
         return {"symbol": key, "items": [], "source": None}
+    if section == "financials" and cnkey(key):
+        return await financial_data(request.app.state.market_research, key, now(), company=True)
     try:
         result = await request.app.state.market_research.company.section(key, section, now())
     except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError, RuntimeError, OverflowError):

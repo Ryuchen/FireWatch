@@ -16,6 +16,8 @@ void main() {
     expect(normalSymbol('0700.hk'), '0700.HK');
     expect(watchSymbol('700.hk'), '0700.HK');
     expect(watchSymbol('920001'), 'bj920001');
+    expect(watchSymbol('510300'), 'sh510300');
+    expect(watchSymbol('159915.SZ'), 'sz159915');
     expect(watchSymbol('SZ600839'), isNull);
     expect(normalSymbol('aapl'), 'AAPL');
   });
@@ -219,6 +221,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(drawer, findsNothing);
     expect(find.text('Watchlist'), findsOneWidget);
+  });
+
+  testWidgets(
+      'desktop overview switches benchmark groups without losing watchlist or native navigation',
+      (tester) async {
+    tester.view.physicalSize = const Size(1440, 940);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(
+        const App(initialLocale: Locale('zh'), connectOnStart: false));
+    await tester.pumpAndSettle();
+    expect(find.text('市场观测台'), findsNWidgets(2));
+    expect(find.text('000300.SH'), findsOneWidget);
+    expect(find.text('日 K 线'), findsOneWidget);
+    expect(find.text('财务指标'), findsOneWidget);
+    await tester.tap(find.text('美股'));
+    await tester.pumpAndSettle();
+    expect(find.text('IXIC'), findsOneWidget);
+    expect(find.text('000300.SH'), findsNothing);
+    expect(find.text('002815.SZ'), findsOneWidget);
+    await tester.tap(find.text('研究空间'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Drawer), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.text('IXIC'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   test('defaults the backend URL to the loopback dev server', () {

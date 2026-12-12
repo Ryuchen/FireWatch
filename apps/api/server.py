@@ -36,7 +36,7 @@ from firewatch_data import fetch_quotes_chain, stamp_quote_quality
 from firewatch_feed import FeedBus, prefer
 from firewatch_skill_library import SkillLibrary
 from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
-from firewatch_sources import INDEX_SYMBOLS, DataSources, market_for, normalize, present, tencent_code
+from firewatch_sources import INDEX_SYMBOLS, DataSources, cnkey, market_for, normalize, now, present, tencent_code
 from firewatch_station import router as station_router, run_station
 from firewatch_station_history import StationHistory, TradingCalendar
 from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router
@@ -51,6 +51,9 @@ class Market:
         self.client = client
         self.quotes = {}
         self.quote_history = {}
+        self.warehouse = None
+        self.last_saved = {}
+        self.offline = {}
         self.subscriptions = {}
         self.cooldown = 0
         self.errors = {}
@@ -64,6 +67,12 @@ class Market:
             return
         stamp_quote_quality(quote, symbol)
         self.quotes[symbol] = quote
+        self.offline.pop(symbol, None)
+        if self.warehouse and cnkey(symbol):
+            stamp = quote["as_of"]
+            if self.last_saved.get(symbol) != stamp[:16]:
+                self.warehouse.save_snapshot(symbol, "quote", quote)
+                self.last_saved[symbol] = stamp[:16]
         recent = self.quote_history.setdefault(symbol, {})
         recent[quote["as_of"]] = quote
         if len(recent) > 32:
@@ -76,7 +85,7 @@ class Market:
             symbols = {symbol for symbol in self.symbols() if tencent_code(symbol)}
             if symbols and started >= self.cooldown:
                 try:
-                    data = await fetch_quotes_chain(self.client, symbols, self.errors)
+                    data = await fetch_quotes_chain(self.client, symbols, self.errors, at=now())
                     if not data:
                         raise ValueError("Empty quote response from every channel")
                     for symbol, quote in data.items():
@@ -85,6 +94,8 @@ class Market:
                     self.errors["tencent"] = type(exc).__name__
                     self.cooldown = loop.time() + 5
             current = self.symbols()
+            self.offline = {s: q for s, q in self.offline.items() if s in current}
+            self.last_saved = {s: t for s, t in self.last_saved.items() if s in current}
             self.quotes = {symbol: quote for symbol, quote in self.quotes.items() if symbol in current}
             self.quote_history = {symbol: recent for symbol, recent in self.quote_history.items() if symbol in current}
             await asyncio.sleep(max(.02, 1 - (loop.time() - started)))
@@ -118,7 +129,18 @@ class Market:
         return self.quote_history.get(symbol, {}).get(stamp) if isinstance(stamp, str) else None
 
     def snapshot(self, symbols):
-        return [present(self.quotes[symbol]) for symbol in sorted(symbols) if symbol in self.quotes]
+        # Cached quotes are display-only. They never enter quote_lookup or execution history.
+        result = []
+        for symbol in sorted(symbols):
+            if symbol in self.quotes:
+                result.append(present(self.quotes[symbol]))
+            elif self.warehouse and cnkey(symbol):
+                if symbol not in self.offline:
+                    self.offline[symbol] = self.warehouse.snapshot(symbol, "quote")
+                cached = self.offline[symbol]
+                if cached:
+                    result.append({**present(cached), "stale": True, "data_quality": "cached"})
+        return result
 
     def status(self, symbols, settings):
         bus = getattr(self, "bus", None)
@@ -141,6 +163,7 @@ async def lifespan(app):
         calendar = TradingCalendar(research_http)
         warehouse = WarehouseStore(market_db_path, calendar=calendar) if market_db_path else None
         app.state.warehouse = warehouse
+        app.state.market.warehouse = warehouse
         app.state.market_research.warehouse = warehouse
         store = TrackingStore(path)
         app.state.identity = Identity(store.db)
@@ -354,6 +377,10 @@ async def ticks(ws: WebSocket):
 
 
 register_chat(app, quote_lookup=lambda symbol: app.state.market.quote_lookup(symbol))
+
+CLASSIC_WEB = WORKBENCH.parents[1] / "flutter" / "build" / "web"
+if (CLASSIC_WEB / "index.html").is_file() and '<base href="/classic/">' in (CLASSIC_WEB / "index.html").read_text(encoding="utf-8"):
+    app.mount("/classic", StaticFiles(directory=CLASSIC_WEB, html=True), name="classic_web")
 
 app.mount("/assets", StaticFiles(directory=WORKBENCH / "assets", check_dir=False), name="workbench_assets")
 

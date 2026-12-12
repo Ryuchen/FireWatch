@@ -1,3 +1,4 @@
+import {providerLabel} from './data-sources.js';
 import {makeSortable, setSortValues} from './table-sort.js';
 import {number, percent, quantity, sign} from './market-state.js';
 import { $ } from './dom.js';
@@ -91,9 +92,13 @@ export function createCompanyTabs({el, button, table, load, onDisclosures}) {
       }
       out.append(list);
     },
-    financials({items}, out) {
+    financials({items, provider, fallback, stale, cached_at: saved}, out) {
       if (!items.length) return;
       const latest = items[0];
+      if (provider) out.append(el('p', 'market-caption', [
+        providerLabel(provider), fallback && '备用数据源', stale && ('本机缓存 · 保存于 ' + saved?.slice(0, 16).replace('T', ' ')),
+        provider === 'sina' && '仅展示口径一致的比率，缺失项目请核对财报原件',
+      ].filter(Boolean).join(' · ')));
       const available = financialFields.filter(([, field]) => items.some((row) => row[field] != null));
       out.append(el('p', 'market-caption', `${latest.kind} · 截至 ${latest.date}${latest.currency ? ' · ' + latest.currency : ''}`),
         metrics(available.slice(0, 6).map(([label, field, format]) => [label, format(latest[field]),
