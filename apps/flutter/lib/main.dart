@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'accounts.dart';
+import 'eod_audit_workspace.dart';
 import 'ledger.dart';
 import 'report_library.dart';
 import 'l10n/app_localizations.dart';
@@ -277,7 +278,7 @@ class _Desk extends State<Desk> {
   Set<String> get subscribedSymbols => {
         for (final stock in watch) stock.symbol,
         if (active != null) active!,
-        if (!showMoney && !showLedger && watchView != WatchView.watchlist)
+        if (deskIndex == 0 && watchView != WatchView.watchlist)
           for (final stock in catalog[discoverySector] ?? const <SectorStock>[])
             stock.symbol,
       };
@@ -303,7 +304,11 @@ class _Desk extends State<Desk> {
   String? session;
   String? brokerId;
   ChainSnapshot? chain;
-  bool showMoney = false, showLedger = false, chainBusy = false;
+  int deskIndex = 0;
+  bool get showMoney => deskIndex == 2;
+  bool get showLedger => deskIndex == 3;
+  bool get showAudit => deskIndex == 4;
+  bool chainBusy = false;
   String chainError = '';
   List<LedgerAccount> ledgerAccounts = const [];
   String? ledgerAccountId;
@@ -484,16 +489,12 @@ class _Desk extends State<Desk> {
       openResearch(trigger: compactResearchAction);
       return;
     }
-    final money = index == 2, ledger = index == 3;
-    if (showMoney == money && showLedger == ledger) return;
-    setState(() {
-      showMoney = money;
-      showLedger = ledger;
-    });
+    if (deskIndex == index) return;
+    setState(() => deskIndex = index);
     subscribe();
-    if (money) {
+    if (showMoney) {
       unawaited(viewer.isEmpty ? restoreChain() : refreshChain());
-    } else if (ledger) {
+    } else if (showLedger) {
       unawaited(loadLedger());
     } else {
       ensureScreen();
@@ -558,7 +559,7 @@ class _Desk extends State<Desk> {
   }
 
   void ensureScreen() {
-    if (!showMoney &&
+    if (deskIndex == 0 &&
         watchView == WatchView.recommended &&
         widget.connectOnStart &&
         !signals.containsKey(discoverySector) &&
@@ -678,7 +679,7 @@ class _Desk extends State<Desk> {
         actions: [
           if (wide) ...[
             _DeskLink(
-                selected: !showMoney && !showLedger,
+                selected: deskIndex == 0,
                 icon: Icons.space_dashboard_outlined,
                 text: l.accountDesk,
                 onPressed: () => navigateIndex(0)),
@@ -701,6 +702,12 @@ class _Desk extends State<Desk> {
                 icon: Icons.receipt_long_outlined,
                 text: l.ledgerTab,
                 onPressed: () => navigateIndex(3)),
+            const SizedBox(width: 4),
+            _DeskLink(
+                selected: showAudit,
+                icon: Icons.fact_check_outlined,
+                text: l.eodAuditTab,
+                onPressed: () => navigateIndex(4)),
             const SizedBox(width: 16),
           ],
           // Lucian #448 carries the current language into the selection menu.
@@ -752,7 +759,13 @@ class _Desk extends State<Desk> {
             )),
       ),
       body: SafeArea(
-        child: showLedger
+        child: showAudit
+            ? EodAuditWorkspace(
+                key: ValueKey('eod-$viewer-$session'),
+                repository: EodAuditRepository(chainApi()),
+                onSignIn: () => unawaited(bindAccount()),
+              )
+            : showLedger
             ? ledgerPage(wide)
             : showMoney
                 ? Column(children: [
@@ -789,11 +802,7 @@ class _Desk extends State<Desk> {
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: showLedger
-                  ? 3
-                  : showMoney
-                      ? 2
-                      : 0,
+              selectedIndex: deskIndex,
               onDestinationSelected: navigateIndex,
               destinations: [
                 NavigationDestination(
@@ -811,6 +820,9 @@ class _Desk extends State<Desk> {
                 NavigationDestination(
                     icon: const Icon(Icons.receipt_long_outlined),
                     label: l.ledgerTab),
+                NavigationDestination(
+                    icon: const Icon(Icons.fact_check_outlined),
+                    label: l.eodAuditTab),
               ],
             ),
     );
