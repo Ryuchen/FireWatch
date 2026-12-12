@@ -39,6 +39,10 @@ extension _StatementLedger on _Desk {
         ledgerAccounts = accounts;
         if (!accounts.any((account) => account.id == ledgerAccountId)) {
           ledgerAccountId = accounts.firstOrNull?.id;
+          ledgerSnapshot = null;
+          ledgerMerged = null;
+          ledgerImportResult = null;
+          ledgerNotice = '';
           ledgerImportController.text = ledgerImportDrafts[ledgerAccount] ?? '';
           ledgerFeeController.text = ledgerFeeDrafts[ledgerAccount] ?? '';
         }
@@ -69,7 +73,13 @@ extension _StatementLedger on _Desk {
     } else {
       final result = await statementLedgerApi.snapshot(target);
       if (!mounted || target != ledgerAccount || ledgerMergedView) return;
-      updateState(() => ledgerSnapshot = result);
+      updateState(() {
+        ledgerSnapshot = result;
+        final cents = result.transferFeeCents;
+        if (cents != null && !ledgerFeeDrafts.containsKey(target)) {
+          ledgerFeeController.text = '${cents ~/ 100}.${(cents % 100).toString().padLeft(2, '0')}';
+        }
+      });
     }
   }
 
@@ -130,7 +140,7 @@ extension _StatementLedger on _Desk {
       ledgerError = '';
     });
     try {
-      final saved = await statementLedgerApi.setTransferFee(target, cents);
+      final saved = await statementLedgerApi.setTransferFee(target, cents, schedule: ledgerScheduleDrafts[target]);
       if (!mounted || target != ledgerAccount) return;
       updateState(() {
         ledgerNotice =
@@ -162,9 +172,12 @@ extension _StatementLedger on _Desk {
     try {
       final result = await statementLedgerApi.importRecords(target, records);
       if (!mounted || target != ledgerAccount) return;
-      final newRecords = records
-          .where((record) => !before.contains(record['request_id']))
-          .length;
+      final after = {
+        for (final fill in result.snapshot.fills) fill.request,
+        for (final cash in result.snapshot.cashFlows) cash.request,
+      };
+      final submitted = records.map((row) => row['request_id']).whereType<String>().toSet();
+      final newRecords = after.difference(before).intersection(submitted).length;
       updateState(() {
         ledgerSnapshot = result.snapshot;
         ledgerMerged = null;
@@ -507,6 +520,16 @@ extension _StatementLedger on _Desk {
                 ],
               ),
               const SizedBox(height: 8),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(l.ledgerCnyBuySchedule),
+                value: ledgerScheduleDrafts[ledgerAccount] ?? ledgerSnapshot?.cnyBuySchedule ?? false,
+                onChanged: ledgerSavingFee ? null : (value) => updateState(() {
+                  ledgerScheduleDrafts[ledgerAccount] = value ?? false;
+                  ledgerNotice = '';
+                }),
+              ),
               Text(l.ledgerTransferFeeHelp,
                   style: Theme.of(context)
                       .textTheme

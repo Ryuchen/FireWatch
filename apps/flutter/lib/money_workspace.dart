@@ -407,6 +407,17 @@ extension _MoneyContent on _Desk {
     if (!mounted) return;
     updateState(() {
       session = null;
+      ledgerAccounts = const [];
+      ledgerAccountId = null;
+      ledgerSnapshot = null;
+      ledgerMerged = null;
+      ledgerImportResult = null;
+      ledgerFeeDrafts.clear();
+      ledgerScheduleDrafts.clear();
+      ledgerImportDrafts.clear();
+      ledgerImportController.clear();
+      ledgerFeeController.clear();
+      ledgerNotice = '';
       viewer = fresh;
       userName = '';
       chain = null;

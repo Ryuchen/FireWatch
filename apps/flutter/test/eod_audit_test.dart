@@ -257,9 +257,9 @@ void main() {
     expect(find.text('EOD risk audit'), findsOneWidget);
     expect(find.text('Long term · First Securities'), findsOneWidget);
     expect(find.text('No audit history'), findsOneWidget);
-    expect(find.textContaining('does not save completed audits'), findsOneWidget);
+    expect(find.textContaining('latest 30 audits'), findsOneWidget);
     expect(find.text('Market data completeness unknown'), findsOneWidget);
-    expect(find.textContaining('not an audit pass'), findsOneWidget);
+    expect(find.textContaining('Missing data can leave rules unevaluated'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -308,7 +308,7 @@ void main() {
     expect(find.text('¥5,555.00 / ¥10,000.00'), findsOneWidget);
     expect(find.text('Triggered'), findsAtLeastNWidgets(4));
     expect(find.text('Data gap'), findsOneWidget);
-    expect(find.textContaining('remains open on this page'), findsNWidgets(2));
+    expect(find.textContaining('latest 30 audits'), findsOneWidget);
     expect(find.text('No audit history'), findsOneWidget);
   });
 
@@ -380,7 +380,7 @@ void main() {
           jsonResponse({'history': []})
         ],
         'POST /api/eod-audit/acct-1/audit': [
-          jsonResponse(auditDocument(triggers: false))
+          jsonResponse({...auditDocument(triggers: false), 'missing_quotes': <String>[]})
         ],
       });
     final sessionPending = Completer<http.Response>();
@@ -394,8 +394,26 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Not triggered'), findsAtLeastNWidgets(2));
-    expect(find.text('Data gap'), findsOneWidget);
+    expect(find.text('Data gap'), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('history shows missing prices without declaring an audit pass', (tester) async {
+    final prior = {...auditDocument(triggers: false), 'missing_quotes': ['sh600008']};
+    final client = FakeEodClient()
+      ..replies.addAll({
+        'GET /api/identity/session': [jsonResponse(jsonDecode(accountSession))],
+        'GET /api/eod-audit/acct-1/audit/history': [
+          jsonResponse({'history': [prior]})
+        ],
+      });
+    await pumpWorkspace(tester, client);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(prior['generated_at'] as String));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('sh600008'), findsOneWidget);
+    expect(find.text('Not triggered'), findsNothing);
+    expect(find.text('Data gap'), findsOneWidget);
   });
 
   testWidgets('the desk integrates the EOD audit destination', (tester) async {

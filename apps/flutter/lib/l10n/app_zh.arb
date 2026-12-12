@@ -146,7 +146,7 @@
   "ledgerImportInvalidDecimals": "价格和资金金额必须使用十进制字符串。",
   "ledgerTransferFee": "过户费（CNY）",
   "ledgerTransferFeeHint": "0.00",
-  "ledgerTransferFeeHelp": "以整数分提交。快照不提供已保存规则；历史成交行保留各自的过户费。",
+  "ledgerTransferFeeHelp": "仅对新增人民币成交生效。已配置的买入费率优先，保存后两项设置同时生效。",
   "ledgerSaveTransferFee": "保存过户费",
   "ledgerTransferFeeSaved": "过户费已保存：每笔 {amount}。",
   "@ledgerTransferFeeSaved": {
@@ -303,9 +303,9 @@
   "eodRunningAudit": "正在审计…",
   "eodRefreshHistory": "刷新历史",
   "eodEmptyHistory": "暂无审计历史",
-  "eodHistoryPersistence": "当前后端不保存已完成的审计；刷新历史后，新结果仍保留在本页。",
+  "eodHistoryPersistence": "按账户保留审计记录，点击查看最近 30 次结果。",
   "eodMarketUnknown": "行情数据完整性未知",
-  "eodMarketUnknownBody": "接口未提供行情数据完整性标记。这是数据缺口，不代表审计通过。",
+  "eodMarketUnknownBody": "审计采用已收盘的日线数据。缺少行情时，部分规则无法评估。",
   "eodDataGap": "数据缺口",
   "eodCurrentResult": "本次审计结果",
   "eodResultSummary": "账户 {account} 已于 {time} 完成规则计算。",
@@ -379,5 +379,12 @@
   "eodCoreEtf": "核心 ETF",
   "eodSatelliteEquity": "卫星核心股票",
   "eodCashMmf": "现金／货币基金",
+  "ledgerCnyBuySchedule": "买入费率为零时启用人民币佣金规则（每单不超过 1 万元收 5 元，超过后按整单金额的 0.0245% 计算）。",
+  "eodIncomplete": "部分规则未评估",
+  "eodMissingPrices": "缺少收盘价",
+  "eodMissingHistory": "不足 20 个交易日的最高价",
+  "eodNoEquity": "净资产非正",
+  "eodNoBaseline": "缺少正数现金基准",
+  "eodSession": "中国市场交易日",
   "eodTotalPositions": "全部持仓"
 }

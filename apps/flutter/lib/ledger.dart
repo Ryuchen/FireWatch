@@ -154,6 +154,8 @@ class LedgerSnapshot {
     required this.account,
     required this.fills,
     required this.cashFlows,
+    this.transferFeeCents,
+    this.cnyBuySchedule = false,
     required this.positions,
     required this.totals,
   });
@@ -161,6 +163,8 @@ class LedgerSnapshot {
   final String account;
   final List<LedgerFill> fills;
   final List<LedgerCashFlow> cashFlows;
+  final int? transferFeeCents;
+  final bool cnyBuySchedule;
   final List<LedgerPosition> positions;
   final List<LedgerTotal> totals;
 
@@ -171,6 +175,8 @@ class LedgerSnapshot {
       account: json['account'] as String,
       fills: _fills(json['fills']),
       cashFlows: _cashFlows(json['cash_flows']),
+      transferFeeCents: json['transfer_fee_cents'] as int?,
+      cnyBuySchedule: json['cny_buy_schedule'] == true,
       positions: [
         for (final entry in positions.entries)
           LedgerPosition(
@@ -465,10 +471,10 @@ class LedgerApi {
         {'records': records},
       ));
 
-  Future<int> setTransferFee(String account, int cents) async {
+  Future<int> setTransferFee(String account, int cents, {bool? schedule}) async {
     final result = await _chain.post(
       '/api/ledger/${Uri.encodeComponent(account)}/fees',
-      {'transfer_fee_cents': cents},
+      {'transfer_fee_cents': cents, if (schedule != null) 'cny_buy_schedule': schedule},
       method: 'put',
     );
     return result['transfer_fee_cents'] as int;

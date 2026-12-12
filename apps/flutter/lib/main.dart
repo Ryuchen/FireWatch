@@ -324,6 +324,7 @@ class _Desk extends State<Desk> {
   final ledgerImportController = TextEditingController();
   final ledgerFeeController = TextEditingController();
   final ledgerImportDrafts = <String, String>{};
+  final ledgerScheduleDrafts = <String, bool>{};
   final ledgerFeeDrafts = <String, String>{};
   final ledgerFeeForm = GlobalKey<FormState>();
   bool get bound => chain?.bound == true;
@@ -645,7 +646,8 @@ class _Desk extends State<Desk> {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final wide = width >= 850;
-    final showConnectionLabel = MediaQuery.sizeOf(context).width >= 1160;
+    final topNavigation = width >= 1080;
+    final showConnectionLabel = width >= 1440;
     final title = '${l.productName} / ${l.workspace}';
     return Scaffold(
       key: scaffold,
@@ -677,7 +679,7 @@ class _Desk extends State<Desk> {
           ),
         ]),
         actions: [
-          if (wide) ...[
+          if (topNavigation) ...[
             _DeskLink(
                 selected: deskIndex == 0,
                 icon: Icons.space_dashboard_outlined,
@@ -739,7 +741,7 @@ class _Desk extends State<Desk> {
                   color: colors.onSurfaceVariant,
                   size: 18,
                   semanticLabel:
-                      wide ? null : (connected ? l.connected : l.disconnected),
+                      showConnectionLabel ? null : (connected ? l.connected : l.disconnected),
                 ),
                 if (showConnectionLabel) ...[
                   const SizedBox(width: 8),
@@ -799,7 +801,7 @@ class _Desk extends State<Desk> {
                   ])
                 : workspace(),
       ),
-      bottomNavigationBar: wide
+      bottomNavigationBar: topNavigation
           ? null
           : NavigationBar(
               selectedIndex: deskIndex,

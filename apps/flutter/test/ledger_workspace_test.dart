@@ -246,6 +246,18 @@ void main() {
     expect(find.textContaining('此流水号已用于其他操作'), findsOneWidget);
   });
 
+  testWidgets('opt-in commission rule is saved with the transfer fee', (tester) async {
+    final client = await openLedger(tester);
+    final option = find.byType(CheckboxListTile);
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.enterText(find.byKey(const Key('ledger-fee-input')), '0.02');
+    client.respond('PUT /api/ledger/acct-1/fees', '{"transfer_fee_cents":2,"cny_buy_schedule":true}');
+    await tester.tap(find.text('Save transfer fee'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(client.requests.last.body), {'transfer_fee_cents': 2, 'cny_buy_schedule': true});
+  });
+
   testWidgets('fee drafts survive refresh and navigation and save exact cents',
       (tester) async {
     final client = await openLedger(tester);

@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'accounts.dart';
+import 'ledger.dart' show formatLedgerMoney;
 import 'l10n/app_localizations.dart';
 
 String _numberText(Map<String, dynamic> json, String key) {
@@ -197,6 +198,11 @@ class EodAuditResult {
     required this.profitTriggers,
     required this.addWarnings,
     required this.turnover,
+    required this.turnovers,
+    required this.missingQuotes,
+    required this.missingHistory,
+    required this.nonpositiveEquity,
+    required this.tradingDay,
   });
 
   factory EodAuditResult.fromJson(Map<String, dynamic> json) => EodAuditResult(
@@ -220,6 +226,14 @@ class EodAuditResult {
         addWarnings: _rows(json, 'losing_position_add_warnings')
             .map((row) => EodReturnTrigger.fromJson(row, thresholdKey: 'threshold'))
             .toList(),
+        missingQuotes: (json['missing_quotes'] as List?)?.cast<String>(),
+        missingHistory: (json['missing_drawdown_history'] as List? ?? const []).cast<String>(),
+        nonpositiveEquity: (json['nonpositive_equity'] as List? ?? const []).cast<String>(),
+        tradingDay: json['trading_day'] as String?,
+        turnovers: {
+          for (final entry in (json['turnover_by_currency'] as Map? ?? const {}).entries)
+            entry.key as String: EodTurnover.fromJson(entry.value as Map<String, dynamic>),
+        },
         turnover: EodTurnover.fromJson(
             json['monthly_turnover'] as Map<String, dynamic>),
       );
@@ -234,8 +248,14 @@ class EodAuditResult {
   final List<EodReturnTrigger> profitTriggers;
   final List<EodReturnTrigger> addWarnings;
   final EodTurnover turnover;
+  final Map<String, EodTurnover> turnovers;
+  final List<String>? missingQuotes;
+  final List<String> missingHistory;
+  final List<String> nonpositiveEquity;
+  final String? tradingDay;
+  bool get dataGap => missingQuotes?.isEmpty != true || missingHistory.isNotEmpty || nonpositiveEquity.isNotEmpty;
 
-  bool get hasMarketDataCompleteness => false;
+  bool get hasMarketDataCompleteness => missingQuotes != null;
 }
 
 class EodAuditRepository {
@@ -426,7 +446,7 @@ class _EodAuditWorkspaceState extends State<EodAuditWorkspace> {
             if (accountError != null) errorBanner(accountError!, loadAccounts),
             if (runError != null) errorBanner(runError!, runAudit),
             const SizedBox(height: 12),
-            marketDataNotice(),
+            if (current?.dataGap ?? true) marketDataNotice(),
             const SizedBox(height: 16),
             LayoutBuilder(builder: (context, box) {
               final result = current == null ? emptyResult() : resultPanel(current!);
@@ -545,11 +565,18 @@ class _EodAuditWorkspaceState extends State<EodAuditWorkspace> {
       );
 
   Widget marketDataNotice() {
+    final report = current;
+    final details = [
+      if (report?.missingQuotes == null) l.eodMarketUnknownBody,
+      if (report?.missingQuotes?.isNotEmpty == true) '${l.eodMissingPrices} · ${report!.missingQuotes!.join(", ")}',
+      if (report?.missingHistory.isNotEmpty == true) '${l.eodMissingHistory} · ${report!.missingHistory.join(", ")}',
+      if (report?.nonpositiveEquity.isNotEmpty == true) '${l.eodNoEquity} · ${report!.nonpositiveEquity.join(", ")}',
+    ].join('\n');
     final dark = Theme.of(context).brightness == Brightness.dark;
     final foreground = dark ? const Color(0xffffd59a) : const Color(0xff9d5312);
     return Semantics(
       container: true,
-      label: l.eodMarketUnknownBody,
+      label: details,
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
@@ -566,10 +593,10 @@ class _EodAuditWorkspaceState extends State<EodAuditWorkspace> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l.eodMarketUnknown,
+                  Text(report == null ? l.eodMarketUnknown : l.eodIncomplete,
                       style: TextStyle(color: foreground, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 4),
-                  Text(l.eodMarketUnknownBody, style: TextStyle(color: foreground)),
+                  Text(details, style: TextStyle(color: foreground)),
                 ],
               ),
             ),
@@ -602,14 +629,13 @@ class _EodAuditWorkspaceState extends State<EodAuditWorkspace> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Text(l.eodCurrentResult, style: Theme.of(context).textTheme.titleLarge),
-                  statusChip(l.eodDataGap, Icons.warning_amber_outlined, warning: true),
+                  if (result.dataGap) statusChip(l.eodDataGap, Icons.warning_amber_outlined, warning: true),
                 ],
               ),
               const SizedBox(height: 4),
               Text(l.eodResultSummary(result.generatedAt, result.accountId)),
               const SizedBox(height: 8),
-              Text(l.eodHistoryPersistence,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              if (result.tradingDay != null) Text('${l.eodSession} · ${result.tradingDay}'),
               sectionTitle(l.eodTierWeights),
               tierWeights(result.tiers),
               sectionTitle(l.eodRuleBreaches),
@@ -619,7 +645,11 @@ class _EodAuditWorkspaceState extends State<EodAuditWorkspace> {
               sectionTitle(l.eodStopLossTriggers),
               stopLosses(result.stopLosses),
               sectionTitle(l.eodMonthlyTurnover),
-              turnover(result.turnover),
+              if (result.turnovers.isEmpty)
+                turnover(result.turnover, 'CNY')
+              else
+                for (final entry in result.turnovers.entries)
+                  turnover(entry.value, entry.key),
             ],
           ),
         ),
@@ -752,12 +782,12 @@ class _EodAuditWorkspaceState extends State<EodAuditWorkspace> {
           triggered: true,
         ),
     ];
-    if (rows.isEmpty) return Text(l.eodNotTriggered);
+    if (rows.isEmpty) return Text(current?.dataGap == true ? l.eodIncomplete : l.eodNotTriggered);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: rows);
   }
 
   Widget profitTriggers(List<EodReturnTrigger> triggers) {
-    if (triggers.isEmpty) return Text(l.eodNotTriggered);
+    if (triggers.isEmpty) return Text(current?.dataGap == true ? l.eodIncomplete : l.eodNotTriggered);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -772,7 +802,7 @@ class _EodAuditWorkspaceState extends State<EodAuditWorkspace> {
   }
 
   Widget stopLosses(List<EodReturnTrigger> triggers) {
-    if (triggers.isEmpty) return Text(l.eodNotTriggered);
+    if (triggers.isEmpty) return Text(current?.dataGap == true ? l.eodIncomplete : l.eodNotTriggered);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -804,14 +834,16 @@ class _EodAuditWorkspaceState extends State<EodAuditWorkspace> {
         ),
       );
 
-  Widget turnover(EodTurnover turnover) => Wrap(
+  Widget turnover(EodTurnover turnover, String currency) => turnover.denominatorCents <= 0
+      ? Text('$currency · ${l.eodNoBaseline}')
+      : Wrap(
         spacing: 12,
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Text('${turnover.percent}%', style: Theme.of(context).textTheme.headlineSmall),
           Text(l.eodTurnoverCap(turnover.capPercent)),
-          Text('${centsText(turnover.numeratorCents)} / ${centsText(turnover.denominatorCents)}'),
+          Text('${formatLedgerMoney(turnover.numeratorCents, currency)} / ${formatLedgerMoney(turnover.denominatorCents, currency)}'),
           statusChip(
             turnover.exceeded ? l.eodTriggered : l.eodTurnoverWithin,
             turnover.exceeded ? Icons.error_outline : Icons.check_circle_outline,
