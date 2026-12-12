@@ -1,65 +1,41 @@
-# FireWatch 吹哨人
+# FireWatch · 吹哨人
 
-**A securities research workbench organized by account** — a desktop research desk with a classic Flutter client and a FastAPI backend, covering A-share, US, HK, JP, KR and SG markets. Quotes, completed candles, concept boards, screening and simulated fills all carry their source, trading day and adjustment convention; a curated research index of institutional publications (metadata only, never report bodies) backs the research workflow. Simulated positions and fills form a virtual ledger — the app never places real trades.
+FireWatch 把一项证券研究从“看见价格”延伸到“复核判断”。每个账户都有自己的跟踪记录和模拟账本。行情、已收盘 K 线和模拟成交都要结合数据来源、交易日与复权口径理解。系统不向券商发送真实订单。
 
-[![CI](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![CI](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml) · [架构](docs/architecture.md) · [设计规范](DESIGN.md) · [贡献指南](CONTRIBUTING.md)
 
-The built-in assistant follows the BROKE template (background, role, objective, key results) — a whistle-blower style research assistant, not a trading floor.
+## 走完一轮研究
 
-## Repository layout
+1. **选市场和账户。** 工作台覆盖 A 股、美股、港股、日股、韩股与新加坡市场。先确认交易日和市场时区，再从概念板块或筛选结果选出观察对象。
+2. **核实数据。** 核对报价时间与供应源。盘中快照与已完成的日线可能不同，比较历史走势时保持复权口径一致。
+3. **回看资料。** [研究索引](research-index/)收录机构出版物的书目信息。通过原始出处查阅正文。内置助手用 BROKE 模板组织研究背景、角色、目标与预期结果。
+4. **复盘模拟成交。** 在同一账户中核对持仓和成交记录。模拟账本记录假设下的结果，不能据此推断真实成交质量。
 
-```
-.
-├── apps/
-│   ├── api/          FastAPI backend (Python 3.13) — provider chains, research index,
-│   │                 tracking & warehouse stores, agent & skills library
-│   ├── web/          Vite workbench (vanilla JS) — node --test, happy-dom wire tests,
-│   │                 fast-check property tests
-│   └── flutter/      classic Flutter client — desktop web + macOS
-├── research-index/   reports.json — bibliographic metadata bundle (committed; cron-refreshed)
-├── scripts/          repo tools — css_usage_lint.py, dart_usage_scan.py, dependency_guard.py,
-│                     sync_research_index.py
-├── docs/             architecture.md + adr/ (decision records) + governance/ (living maps)
-├── DESIGN.md         normative design tokens (google-labs-code/design.md format)
-├── AGENTS.md         workflow rules for agents and humans
-└── dev.sh            one-shot dev runner
-```
+## 本地启动
 
-`research-index/` and `scripts/` stay at the root on purpose: the backend fetches the bundle from its raw GitHub URL, the cron workflow refreshes it from there, and the lint tools resolve paths from the repo root — see [docs/adr/0004](docs/adr/0004-apps-monorepo-layout.md).
-
-## Quickstart
-
-Prerequisites: Python 3.13, Node.js 22, Flutter 3.50 (stable). `dev.sh` picks up `.firewatch-tools/flutter` automatically when present.
+准备 Python 3.13、Node.js 22。经典客户端另需 Flutter 3.50 stable。从仓库根目录在两个终端分别启动 API 和 Web 工作台。
 
 ```bash
-./dev.sh backend    # API on 127.0.0.1:8765 (venv at apps/api/.venv)
-./dev.sh web        # workbench dev server; proxies /api and /health to the API
-./dev.sh build      # production build of the workbench (served by the API)
-./dev.sh classic    # run the Flutter client (classic-web for Chrome)
-./dev.sh test       # local mirror of the CI gates
+./dev.sh backend
 ```
 
-Configuration is plain shell environment — nothing loads `.env` automatically. See [`.env.example`](.env.example) for every knob: ports, database paths, provider priorities, circuit-breaker thresholds, LLM keys.
+```bash
+./dev.sh web
+```
 
-## Architecture & docs
+API 默认监听 `127.0.0.1:8765`。打开 Vite 输出的本机地址，工作台会代理 `/api` 与 `/health`。若页面可见而行情为空，先检查 API 健康状态，再核对数据源配置和查询日期。环境变量由启动进程提供，配置项见 [环境模板](.env.example)，不会自动加载本地 `.env`。
 
-| Document | Contents |
-| --- | --- |
-| [docs/architecture.md](docs/architecture.md) | topology, request flow, foundation modules, provider resilience, web/Flutter structure, storage, CI pipeline |
-| [docs/adr/](docs/adr/) | decision records: branch workflow, design tokens, CI gate, repo layout |
-| [docs/governance/](docs/governance/) | living maps: architecture/dependency/state ownership, task pool, batch progress |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | branch flow, setup, code style by app, gate expectations |
-| [DESIGN.md](DESIGN.md) | design tokens and visual identity (mirrors `apps/web/src/theme.css` + `apps/flutter/lib/main.dart`) |
-| [SECURITY.md](SECURITY.md) | vulnerability reporting and security scope notes |
-| [CHANGELOG.md](CHANGELOG.md) | release history |
+| 任务 | 入口 | 检查重点 |
+|---|---|---|
+| 调试行情与存储 | [apps/api](apps/api/) | FastAPI、数据源切换、账户数据、研究索引 |
+| 构建工作台 | `./dev.sh build` | [apps/web](apps/web/) 的静态产物由 API 提供 |
+| 运行经典客户端 | `./dev.sh classic` | [apps/flutter](apps/flutter/) 的桌面界面，浏览器版使用 `classic-web` |
+| 运行本地检查 | `./dev.sh test` | 后端依赖约束、Web 测试与构建、Flutter 检查 |
 
-## Testing & CI
+## 维护与发布
 
-Every pull request and every push to `develop`/`main` runs [.github/workflows/ci.yml](.github/workflows/ci.yml): **Backend** (ruff, dependency guard, unittest, compileall), **Web** (CSS usage lint, DESIGN.md lint, npm test, npm run build), **Flutter** (pub get, gen-l10n, analyze, dart usage scan, test, build web + macos), aggregated by the **gate** check. `develop` and `main` are branch-protected: the `gate` check is required and changes land only through merge requests.
+开发从 `develop` 建立 `feature/*` 分支。PR 通过 `gate` 后合入 `develop`，完成集成与打包验证后再通过 PR 进入 `main`。`legacy` 保存本次分支整理前的稳定版。详见[分支决策](docs/adr/0001-branch-workflow-and-release-gates.md)和 [CI](.github/workflows/ci.yml)。
 
-Flow: `feature/*` → MR (gate) → `develop` → integration + packaging tests → MR (gate) → `main`. Details in [AGENTS.md](AGENTS.md) and [docs/adr/0001](docs/adr/0001-branch-workflow-and-release-gates.md).
+[脚本目录](scripts/)与研究索引保留在根目录。定时任务和后端原始文件链接都依赖这些位置。调整路径前请查阅[仓库布局决策](docs/adr/0004-apps-monorepo-layout.md)。漏洞报告按[安全说明](SECURITY.md)处理，勿在公开工单附带数据源密钥或账户资料。
 
-## License
-
-Apache-2.0 — see [LICENSE](LICENSE). © 2026 Ryuchen.
+[Apache License 2.0](LICENSE) · © 2026 Ryuchen.
