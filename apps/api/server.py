@@ -20,6 +20,7 @@ from firewatch_catalog import CatalogStore, CatalogSync, router as catalog_route
 from firewatch_chat import Research, register_chat
 from firewatch_config import catalog_auto, market_db, model_config, tracking_db, trust_proxy
 from firewatch_http import FIREWATCH_USER_AGENT, LOCAL_ORIGIN, http_client, research_client
+from firewatch_ledger import LedgerStore, router as ledger_router
 from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
 from firewatch_plan import parse_plan
@@ -161,6 +162,7 @@ async def lifespan(app):
                                              auto=catalog_auto(path),
                                              market_research=app.state.market_research)
         app.state.paper = PaperStore(store.db)
+        app.state.ledger = LedgerStore(store.db)
         app.state.paper_strategies = PaperStrategies(app.state.paper)
         app.state.station_history = StationHistory(store.db, calendar)
         app.state.portfolio_runs = PortfolioRuns(store.db)
@@ -201,6 +203,7 @@ app = FastAPI(title="Firewatcher", lifespan=lifespan)
 app.include_router(identity_router)
 app.include_router(tracking_router)
 app.include_router(paper_router)
+app.include_router(ledger_router)
 app.include_router(paper_strategy_router)
 app.include_router(models_router)
 app.include_router(market_router)
