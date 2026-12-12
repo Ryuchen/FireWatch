@@ -1,41 +1,93 @@
-# FireWatch · 吹哨人
+<div align="center">
 
-FireWatch 把一项证券研究从“看见价格”延伸到“复核判断”。每个账户都有自己的跟踪记录和模拟账本。行情、已收盘 K 线和模拟成交都要结合数据来源、交易日与复权口径理解。系统不向券商发送真实订单。
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/firewatch-dark.svg">
+    <img src="docs/brand/firewatch-light.svg" alt="FireWatch · 吹哨人" width="360">
+  </picture>
+</p>
 
-[![CI](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml) · [架构](docs/architecture.md) · [设计规范](DESIGN.md) · [贡献指南](CONTRIBUTING.md)
+<h1>从盘前计划到盘后复盘的证券研究工作台</h1>
 
-## 走完一轮研究
+<p>为什么把一只股票加入自选？当时看了哪份研报？收盘后，哪些判断还成立？<br>
+吹哨人把六个市场的行情、研究资料和模拟成交放在一起，方便你回看每次判断的依据。</p>
 
-1. **选市场和账户。** 工作台覆盖 A 股、美股、港股、日股、韩股与新加坡市场。先确认交易日和市场时区，再从概念板块或筛选结果选出观察对象。
-2. **核实数据。** 核对报价时间与供应源。盘中快照与已完成的日线可能不同，比较历史走势时保持复权口径一致。
-3. **回看资料。** [研究索引](research-index/)收录机构出版物的书目信息。通过原始出处查阅正文。内置助手用 BROKE 模板组织研究背景、角色、目标与预期结果。
-4. **复盘模拟成交。** 在同一账户中核对持仓和成交记录。模拟账本记录假设下的结果，不能据此推断真实成交质量。
+<p>
+  <a href="https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/Ryuchen/FireWatch/ci.yml?branch=develop&amp;style=for-the-badge&amp;label=CI" alt="develop 分支 CI 状态"></a>
+  <a href="#运行入口"><img src="https://img.shields.io/badge/Web-macOS-153d64?style=for-the-badge" alt="Web 和 macOS"></a>
+  <a href="#研究流程"><img src="https://img.shields.io/badge/Markets-6-0062c7?style=for-the-badge" alt="六个市场"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-153d64?style=for-the-badge" alt="Apache 2.0"></a>
+</p>
 
-## 本地启动
+<p><strong>
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#研究流程">研究流程</a> ·
+  <a href="#运行入口">开发</a> ·
+  <a href="CONTRIBUTING.md">贡献指南</a>
+</strong></p>
 
-准备 Python 3.13、Node.js 22。经典客户端另需 Flutter 3.50 stable。从仓库根目录在两个终端分别启动 API 和 Web 工作台。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/workbench-dark.png">
+  <img src="docs/images/workbench-light.png" alt="吹哨人市场观测台，展示示例自选、行情快照和最近研究" width="920">
+</picture>
+
+<sub>市场观测台 · 示例自选与历史行情快照</sub>
+
+</div>
+
+## 快速开始
+
+准备 Python 3.13、Node.js 22 和 Bash。在仓库根目录运行以下两条命令。脚本会安装依赖、构建 Web 工作台，再由本地 API 提供页面。
 
 ```bash
+./dev.sh build
 ./dev.sh backend
 ```
 
-```bash
-./dev.sh web
-```
+打开 [127.0.0.1:8765](http://127.0.0.1:8765/)。首次体验可以选择「进入原本机工作区」。按 `Ctrl+C` 停止服务。
 
-API 默认监听 `127.0.0.1:8765`。打开 Vite 输出的本机地址，工作台会代理 `/api` 与 `/health`。若页面可见而行情为空，先检查 API 健康状态，再核对数据源配置和查询日期。环境变量由启动进程提供，配置项见 [环境模板](.env.example)，不会自动加载本地 `.env`。
+### 找到并引用第一份研报
 
-| 任务 | 入口 | 检查重点 |
-|---|---|---|
-| 调试行情与存储 | [apps/api](apps/api/) | FastAPI、数据源切换、账户数据、研究索引 |
-| 构建工作台 | `./dev.sh build` | [apps/web](apps/web/) 的静态产物由 API 提供 |
-| 运行经典客户端 | `./dev.sh classic` | [apps/flutter](apps/flutter/) 的桌面界面，浏览器版使用 `classic-web` |
-| 运行本地检查 | `./dev.sh test` | 后端依赖约束、Web 测试与构建、Flutter 检查 |
+1. 打开「研究空间」→「机构研报」，输入 `AQR` 后按回车。检索索引无需模型密钥。
+2. 选一条结果，核对机构、标题和日期。标有「收录」的日期表示进入索引的时间，引用时请到原文确认发布日期。
+3. 打开原始链接阅读正文，回到列表点「引用」。输入框里会出现研报标题和引用标记。试着记下一个待核对的问题，例如“这项研究覆盖了哪些市场和年份？”
 
-## 维护与发布
+[研究索引](research-index/)保存书目信息和原始链接。正文的访问权限与使用条款由出版机构决定。
 
-开发从 `develop` 建立 `feature/*` 分支。PR 通过 `gate` 后合入 `develop`，完成集成与打包验证后再通过 PR 进入 `main`。`legacy` 保存本次分支整理前的稳定版。详见[分支决策](docs/adr/0001-branch-workflow-and-release-gates.md)和 [CI](.github/workflows/ci.yml)。
+## 研究流程
 
-[脚本目录](scripts/)与研究索引保留在根目录。定时任务和后端原始文件链接都依赖这些位置。调整路径前请查阅[仓库布局决策](docs/adr/0004-apps-monorepo-layout.md)。漏洞报告按[安全说明](SECURITY.md)处理，勿在公开工单附带数据源密钥或账户资料。
+工作台覆盖 A 股、美股、港股、日本、韩国和新加坡市场。跨市场比较前，先确认当地交易日、时区和行情更新时间。
 
-[Apache License 2.0](LICENSE) · © 2026 Ryuchen.
+| 你想核对什么 | 从哪里开始 | 操作 |
+| --- | --- | --- |
+| 今天哪些标的值得跟踪？ | 市场观测台 → 股票池 | 查看自选与板块表现，按条件筛选候选标的。 |
+| 当初为什么选它？ | 选股脑图、研究空间 | 整理筛选思路，引用研报，在研究助手中记录支持和反对这项判断的证据。 |
+| 收盘后，盘前判断还成立吗？ | 计划与复盘 | 对照盘前观察计划和已收盘日线。比较历史价格时使用相同的复权口径。 |
+| 换一套规则会怎样？ | 策略回测、模拟盘 | 在相同区间比较规则，再回到同一账户核对模拟持仓与成交。 |
+
+每个账户都有独立的跟踪记录和模拟账本。**吹哨人不会向券商发送真实订单。** 模拟成交受数据和撮合假设影响，无法保证实盘成交价格或收益。
+
+## 运行入口
+
+| 用途 | 在仓库根目录执行 | 说明 |
+| --- | --- | --- |
+| 启动 [API](apps/api/) | `./dev.sh backend` | 同时提供已构建的 Web 页面和[健康检查](http://127.0.0.1:8765/health)。 |
+| 开发 [Web 工作台](apps/web/) | `./dev.sh web` | 保持 API 运行，在另一个终端启动 Vite。修改前端后页面自动更新。 |
+| 运行[经典客户端](apps/flutter/) | `./dev.sh classic` 或 `./dev.sh classic-web` | 分别使用 macOS 和 Chrome，需启动 API 并准备 Flutter 3.50.1。 |
+| 本地验证 | `./dev.sh test` | 运行后端单元测试、Web 测试与构建、Flutter 分析与测试。完整检查见 [CI](.github/workflows/ci.yml)。 |
+
+### 配置与排障
+
+- **页面能打开，行情为空**。先确认 `/health` 返回 `"ok": true`，再核对查询日期和数据源。若修改 `FIREWATCH_PORT`，启动 API 和 Vite 的两个终端需使用同一个值。
+- **临时体验**。用 `FIREWATCH_TRACKING_DB=:memory: ./dev.sh backend` 启动，进程退出后临时跟踪记录随之清除。浏览器中保存的站点数据会保留。
+- **本地数据**。默认跟踪库为 `data/tracking.sqlite3`，行情库为 `data/market.sqlite3`。配置项见[环境变量模板](.env.example)，需由启动进程传入，脚本不会自动读取 `.env`。请勿上传数据库、模型配置或密钥。
+
+## 开发与贡献
+
+从 `develop` 建立 `feature/*` 分支，提交 PR 到 `develop`。通过集成和打包验证后，再由 `develop` 向 `main` 发起发布 PR。根目录下的 [scripts/](scripts/) 和研究索引供定时任务和后端按固定路径访问。
+
+[架构说明](docs/architecture.md) · [仓库布局](docs/adr/0004-apps-monorepo-layout.md) · [分支与发布](docs/adr/0001-branch-workflow-and-release-gates.md) · [研究助手](apps/api/Agent.md) · [安全报告](SECURITY.md)
+
+[设计规范](DESIGN.md) · [图标](docs/brand/firewatch-mark.svg) · [浅色背景字标](docs/brand/firewatch-light.svg) · [深色背景字标](docs/brand/firewatch-dark.svg) · [MiSans 字体许可](apps/web/public/assets/fonts/misans/MiSans-LICENSE.pdf)
+
+[Apache License 2.0](LICENSE) · © 2026 Ryuchen
