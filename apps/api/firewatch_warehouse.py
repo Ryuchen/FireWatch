@@ -1,22 +1,27 @@
 """Local bar warehouse: history that survives a source outage, plus coverage and feed health.
 
-Only day bars are stored. Week and month candles are derived from them by `firewatch_market.rollup`,
-and adjusted prices are recomputed from the raw series plus per-date factors rather than persisted,
-so a corporate action can be replayed without rewriting history.
+Daily bars are keyed by symbol, adjustment basis and session. Quotes and issuer
+figures use separate, display-only snapshots. Week and month candles derive from daily bars.
 """
 
 import asyncio
+import json
+import logging
 import sqlite3
 from datetime import date, datetime, timedelta
 from time import sleep
 
 from firewatch_breaker import CircuitOpenError
 from firewatch_chat import closing_time
-from firewatch_data import PROVIDERS
+from firewatch_data import PROVIDERS, chain_for
 from firewatch_market import rollup
 from firewatch_sources import CN, cnkey, exchange_timezone, normalize
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS market_snapshots (
+  symbol TEXT NOT NULL, kind TEXT NOT NULL, payload TEXT NOT NULL, saved_at TEXT NOT NULL,
+  PRIMARY KEY (symbol, kind)
+);
 CREATE TABLE IF NOT EXISTS bars (
   symbol TEXT NOT NULL, basis TEXT NOT NULL, ts TEXT NOT NULL,
   open REAL NOT NULL, high REAL NOT NULL, low REAL NOT NULL, close REAL NOT NULL,
@@ -70,20 +75,49 @@ class WarehouseStore:
     def close(self):
         self.db.close()
 
+    def save_snapshot(self, symbol, kind, value):
+        """One last good public response per symbol and dataset, never account data."""
+        try:
+            payload = json.dumps(value, ensure_ascii=False, allow_nan=False)
+            with self.db:
+                self.db.execute("INSERT OR REPLACE INTO market_snapshots VALUES (?,?,?,?)",
+                                (normalize(symbol), kind, payload, datetime.now(CN).isoformat(timespec="seconds")))
+        except (sqlite3.Error, TypeError, ValueError):
+            logging.getLogger(__name__).warning("Could not save %s snapshot for %s", kind, symbol)
+
+    def snapshot(self, symbol, kind):
+        try:
+            row = self.db.execute("SELECT payload, saved_at FROM market_snapshots WHERE symbol=? AND kind=?",
+                                  (normalize(symbol), kind)).fetchone()
+            if row:
+                value = json.loads(row[0])
+                if isinstance(value, dict) and value.get("symbol") == symbol:
+                    return {**value, "stale": True, "cached_at": row[1]}
+        except (ValueError, sqlite3.Error):
+            logging.getLogger(__name__).warning("Could not read %s snapshot for %s", kind, symbol)
+        return None
+
+    def save_daily(self, symbol, basis, rows, provider):
+        """Persist a validated chart once per update, independently of background backfill."""
+        try:
+            self.upsert(symbol, basis, rows, provider)
+            return True
+        except sqlite3.Error:
+            logging.getLogger(__name__).warning("Could not save %s chart for %s", basis, symbol)
+            return False
+
     def upsert(self, symbol, basis, rows, provider):
         """Insert or refresh day bars; volumes arrive already counted in shares."""
-        added = 0
-        for row in rows:
-            stamp = str(row["time"])[:10]
-            values = (normalize(symbol), basis, stamp, row["open"], row["high"], row["low"], row["close"],
-                      row["volume"], row.get("amount"), provider)
-            before = self.db.execute("SELECT 1 FROM bars WHERE symbol=? AND basis=? AND ts=?",
-                                     values[:3]).fetchone()
-            self.db.execute("INSERT OR REPLACE INTO bars VALUES (?,?,?,?,?,?,?,?,?,?)", values)
-            added += 0 if before else 1
-        self.touch(symbol, basis, provider)
-        self.db.commit()
-        return added
+        symbol = normalize(symbol)
+        with self.db:
+            count = "SELECT COUNT(*) FROM bars WHERE symbol=? AND basis=?"
+            before = self.db.execute(count, (symbol, basis)).fetchone()[0]
+            self.db.executemany(
+                "INSERT OR REPLACE INTO bars VALUES (?,?,?,?,?,?,?,?,?,?)",
+                [(symbol, basis, str(r["time"])[:10], r["open"], r["high"], r["low"], r["close"],
+                  r["volume"], r.get("amount"), provider) for r in rows])
+            self.touch(symbol, basis, provider)
+            return self.db.execute(count, (symbol, basis)).fetchone()[0] - before
 
     def touch(self, symbol, basis, provider):
         span = self.db.execute("SELECT MIN(ts), MAX(ts), COUNT(*) FROM bars WHERE symbol=? AND basis=?",
@@ -331,7 +365,8 @@ class WarehouseSync:
                 self.store.health("tencent", False, type(exc).__name__)
         # Baostock serves CN sh/sz daily bars (native qfq); its channel guard no-ops for
         # HK/US/BJ symbols, so the loop order is safe for every market.
-        for provider in ("eastmoney", "baostock", "yahoo"):
+        licensed = [p for p in chain_for("bars", "CN") if PROVIDERS[p].requires_key] if cnkey(symbol) else []
+        for provider in ("eastmoney", "baostock", "yahoo", *licensed):
             try:
                 fetched, actual, _ = await self.research.warehouse_alt(symbol, basis, start, end, provider)
             except CircuitOpenError:

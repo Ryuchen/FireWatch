@@ -213,7 +213,7 @@ FireWatch 吹哨人是一个桌面 Web 研究工作台（附经典 Flutter 客�
 - **导航族（{colors.nav-surface}、{colors.nav-selected}、{colors.nav-ink}）**——侧栏比画布深一档，选中项抬到 {colors.nav-selected}。
 - **Chrome 与遮罩（{colors.chrome}、{colors.scrim}）**——悬浮工具栏轻透并带 {colors.chrome-line} 发丝线；对话框在页面后压一层 scrim。
 
-深色模式在 theme.css 的一个 `@media (prefers-color-scheme: dark)` 块里镜像同一组 token 名：canvas #15181d、panel #20242a、ink #f0f3f7、accent #68aaff（accent-ink #101d2e、accent-text #86bbff）、up #ff7d8c、green #7ee8c0、scrim rgba(5,9,16,.58)。Flutter 用 Material 3 镜像同一语义（seedColor #0062c7；primary 浅色 #0062c7 / 深色 #68aaff；primaryContainer #e6f0ff / #213956；surface #fff / #181f29）——同一业务语义，不共用代码。
+深色模式在 theme.css 的一个 `@media (prefers-color-scheme: dark)` 块里镜像同一组 token 名：canvas #15181d、panel #20242a、ink #f0f3f7、accent #68aaff（accent-ink #101d2e、accent-text #86bbff）、up #ff7d8c、green #7ee8c0、scrim rgba(5,9,16,.58)。Flutter 用 Material 3 镜像同一语义（seedColor #0062c7；primary 浅色 #0062c7 / 深色 #68aaff；primaryContainer #d4e2f5 / #213956；surface #fff / #181f29）——同一业务语义，不共用代码。
 
 ## Typography
 

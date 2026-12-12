@@ -167,7 +167,9 @@ class Research:
             rows, basis = [], "qfq"
         if rows:
             return rows, basis
-        for provider in chain_for("bars", market_for(symbol))[1:]:
+        for provider in chain_for("bars", market_for(symbol)):
+            if provider == "tencent":
+                continue
             fetch = BAR_CHANNELS.get(provider)
             if fetch is None:
                 continue

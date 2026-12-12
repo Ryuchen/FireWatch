@@ -31,7 +31,8 @@ case "${1:-}" in
  backend) setup_backend; cd apps/api; exec "$envdir/bin/python" -m uvicorn server:app --host 127.0.0.1 --port "${FIREWATCH_PORT:-8765}" ;;
  web) setup_workbench; cd apps/web; exec npm run dev -- --open ;;
  build) setup_workbench; cd apps/web; exec npm run build ;;
+ build-classic-web) cd apps/flutter; exec "$flutter_bin" build web --release --no-web-resources-cdn --base-href /classic/ ;;
  classic|classic-web) d=macos; [[ "$1" != classic-web ]] || d=chrome; cd apps/flutter; exec "$flutter_bin" run -d "$d" --dart-define="FIREWATCH_URL=${FIREWATCH_URL:-http://127.0.0.1:8765}" ;;
  test) setup_backend; (cd apps/api && FIREWATCH_TRACKING_DB=:memory: "$envdir/bin/python" -m unittest discover -v); setup_workbench; (cd apps/web && npm test && npm run build); (cd apps/flutter && "$flutter_bin" gen-l10n && "$flutter_bin" analyze && "$flutter_bin" test) ;;
- *) echo 'Usage: ./dev.sh {backend|web|build|classic|classic-web|test}' >&2; exit 2 ;;
+ *) echo 'Usage: ./dev.sh {backend|web|build|build-classic-web|classic|classic-web|test}' >&2; exit 2 ;;
 esac

@@ -1,7 +1,7 @@
 """Multi-provider market data adapters: capability registry, rate gates and fallback chains.
 
-Providers are public channels. Only the ones verified against live endpoints are enabled by
-default; keyed channels stay unavailable until a key is configured in settings. Every result
+Public channels are enabled by default. A deployment can register a licensed adapter
+after loading its own credentials on the server. Every result
 records the provider that produced it so the workbench can show provenance and degradation.
 """
 
@@ -119,11 +119,8 @@ PROVIDERS = {
         CAPS["intraday"](frozenset({"US", "HK"})))),
 }
 
-# Chain convention: chain[0] is the primary served by MarketResearch.series/daily through _get
-# (the tencent-family endpoints); chain[1:] are fallbacks looked up in BAR_CHANNELS /
-# INTRADAY_CHANNELS. Quote chains use every provider through QUOTE_CHANNELS. The JP/KR/SG
-# primary is the US endpoint, which rejects their codes ("type error"), so their yahoo
-# fallback carries the series — keep yahoo at index 1, never at 0.
+# Quotes and fundamentals walk ranked chains. Charts try the Tencent endpoint,
+# then all non-Tencent adapters in priority order, irrespective of Tencent's rank.
 CHAIN = {
     # Eastmoney's quote endpoint answers curl but drops httpx connections, so the verified Sina
     # feed comes first and Eastmoney stays a last resort.
@@ -183,8 +180,7 @@ class RateGate:
         async with self.lock:
             now = monotonic()
             if now < self.cooldown:
-                await asyncio.sleep(self.cooldown - now)
-                now = monotonic()
+                raise ValueError("Provider cooling down")
             self.tokens = min(self.burst, self.tokens + (now - self.refill) * self.rate)
             self.refill = now
             if self.tokens < 1:
@@ -229,7 +225,9 @@ async def request_with_retry(client, method, url, *, params=None, data=None, hea
     only the final outcome, so a flaky-but-alive channel does not open the circuit.
     """
     async def op():
-        return await client.request(method, url, params=params, data=data, headers=headers, timeout=timeout)
+        # Passing timeout=None explicitly disables the HTTP client's own deadline.
+        options = {} if timeout is None else {"timeout": timeout}
+        return await client.request(method, url, params=params, data=data, headers=headers, **options)
 
     return await with_retry(op, attempts=attempts, delay=PROTOCOL_RETRY_DELAY)
 
@@ -253,7 +251,8 @@ async def call(client, provider, url, params=None, *, headers=None, method="GET"
         breaker.record_failure()
         if gate and isinstance(exc, httpx.HTTPStatusError):
             kind = classify(exc)
-            gate.penalize(30 if kind == "blocked" else 10)
+            if kind == "blocked" or exc.response.status_code == 429:
+                gate.penalize(30 if kind == "blocked" else 10)
         raise
     breaker.record_success()
     return response
@@ -349,31 +348,33 @@ def em_secid(symbol):
     return None
 
 
-EM_FIELDS = "f2,f3,f5,f6,f12,f13,f14,f15,f16,f17,f18,f20,f21"
+EM_FIELDS = "f2,f3,f5,f6,f12,f13,f14,f15,f16,f17,f18,f20,f21,f124,f297"
 EM_UT = "fa5fd1943c7b34063ba97b0210095135"
 
 
 def parse_em_quotes(payload, wanted):
     """Eastmoney ulist.np rows with fltt=2: price, change pct, volume, amount in yuan.
 
-    This field set carries no quote timestamp, so the stamp is our receive time and confidence
-    stays medium; the primary Tencent feed remains the source of exact exchange clocks.
+    f124 is the feed timestamp. f297 alone identifies a session, never a live tick.
+    Match the complete requested secid: market 0 serves both Shenzhen and Beijing.
     """
     out = {}
+    requested = {em_secid(symbol): symbol for symbol in wanted}
     for row in (payload.get("data") or {}).get("diff") or []:
         code = str(row.get("f12") or "")
-        market = str(row.get("f13") or "")
+        market = str(row.get("f13", ""))
         if market == "128":
-            try:
-                key = f"{int(code):04d}.HK"
-            except ValueError:
-                continue
-        else:
-            prefix = {"1": "sh", "0": "sz"}.get(market)
-            if prefix is None:
-                continue
-            key = prefix + code
-        if key not in wanted:
+            code = code.zfill(5)
+        key = requested.get(f"{market}.{code}")
+        if not key:
+            continue
+        stamp = None
+        try:
+            if row.get("f124"):
+                stamp = datetime.fromtimestamp(int(row["f124"]), timezone.utc)
+            elif row.get("f297"):
+                stamp = datetime.strptime(str(row["f297"]), "%Y%m%d").replace(tzinfo=exchange_timezone(key))
+        except (ValueError, TypeError, OverflowError, OSError):
             continue
         price, previous = number(row.get("f2")), number(row.get("f18"))
         volume = number(row.get("f5"))
@@ -387,7 +388,8 @@ def parse_em_quotes(payload, wanted):
             "volume": volume * (100 if cnkey(key) else 1),
             "currency": currency, "quote_currency": currency,
             "source": "eastmoney", "source_url": EM_LIST,
-            "as_of": datetime.now(timezone.utc).isoformat(),
+            "as_of": stamp.astimezone(timezone.utc).isoformat() if stamp else None,
+            "timestamp_verified": bool(row.get("f124")),
             "feed_delay_seconds": 0, "confidence": "medium",
             "open": number(row.get("f17")), "high": number(row.get("f15")), "low": number(row.get("f16")),
             "turnover_amount": number(row.get("f6")), "market_cap": number(row.get("f20")),
@@ -642,6 +644,26 @@ BAR_CHANNELS = {"eastmoney": eastmoney_bars, "sina": sina_bars, "yahoo": yahoo_b
 INTRADAY_CHANNELS = {"eastmoney": eastmoney_intraday, "yahoo": yahoo_minutes}
 
 
+FINANCIAL_CHANNELS = {}
+
+
+def register_cn_provider(spec, *, quotes=None, bars=None, fundamentals=None):
+    """Install a server-side licensed adapter before startup. Credentials stay in the adapter."""
+    channels = (("quote", QUOTE_CHANNELS, quotes), ("bars", BAR_CHANNELS, bars),
+                ("fundamentals", FINANCIAL_CHANNELS, fundamentals))
+    if (not spec.requires_key or not re.fullmatch(r"[a-z][a-z0-9_]{1,39}", spec.id)
+            or spec.id in PROVIDERS or spec.rate_limit <= 0 or spec.burst < 1):
+        raise ValueError("Invalid or duplicate licensed provider")
+    enabled = [(name, registry, fetch) for name, registry, fetch in channels if fetch is not None]
+    if not enabled or any(not callable(fetch) or not spec.supports(name, "CN") for name, _, fetch in enabled):
+        raise ValueError("Declare the CN capability of each adapter")
+    PROVIDERS[spec.id] = spec
+    GATES[spec.id] = RateGate(spec.rate_limit, spec.burst)
+    for name, registry, fetch in enabled:
+        registry[spec.id] = fetch
+        CHAIN[name, "CN"] = (*CHAIN[name, "CN"], spec.id)
+
+
 def feed_delay(provider, market="CN", capability="quote"):
     """The lag this provider declares for the capability, so a fallback stamp can be labelled honestly."""
     spec = PROVIDERS.get(provider)
@@ -666,32 +688,64 @@ def stamp_quote_quality(quote, symbol):
     return quote
 
 
-async def fetch_quotes_chain(client, symbols, report=None):
-    """Quotes with provider fallback: the primary channel first, then alternates, merged by freshness.
+async def fetch_quotes_chain(client, symbols, report=None, *, at=None):
+    """Fill missing symbols from their own provider chains.
 
     `report` receives one entry per provider that failed, so the workbench can show which channel
     degraded without pretending the tick feed is dead.
     """
     out = {}
     markets = {symbol: market_for(symbol) for symbol in symbols}
-    for provider in dict.fromkeys(provider for market in markets.values()
-                                   for provider in chain_for("quote", market)):
-        missing = {symbol for symbol, market in markets.items() if symbol not in out}
-        if not missing:
-            break
-        fetcher = QUOTE_CHANNELS.get(provider)
-        if fetcher is None:
-            continue
-        try:
-            fetched = await fetcher(client, missing)
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+    # Resolve each market by rank, then batch symbols sharing a provider. A mixed
+    # watchlist must not send an unsupported code to a different market's feed.
+    chains = {s: chain_for("quote", market) for s, market in markets.items()}
+    stamps = {}
+    local = at.astimezone(CN) if at else None
+    clock = local.hour * 60 + local.minute if local else 0
+    checking = local and local.weekday() < 5 and (570 <= clock < 690 or 780 <= clock < 900)
+    for rank in range(max(map(len, chains.values()), default=0)):
+        batches = {}
+        for symbol, chain in chains.items():
+            lagging = checking and markets[symbol] == "CN" and symbol in stamps and (at - stamps[symbol]).total_seconds() > 60
+            if (symbol not in out or lagging) and rank < len(chain):
+                batches.setdefault(chain[rank], set()).add(symbol)
+        for provider, missing in batches.items():
+            fetcher = QUOTE_CHANNELS.get(provider)
+            if fetcher is None:
+                continue
+            try:
+                async with asyncio.timeout(4):
+                    fetched = await fetcher(client, missing)
+                if not isinstance(fetched, dict):
+                    raise ValueError("Malformed quote batch")
+            except (TimeoutError, httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError, OverflowError) as exc:
+                if report is not None:
+                    report[provider] = type(exc).__name__
+                continue
+            accepted = 0
+            for symbol in missing:
+                row = fetched.get(symbol)
+                if not isinstance(row, dict) or row.get("symbol") != symbol or row.get("timestamp_verified") is False:
+                    continue
+                if not row.get("as_of") or not row.get("source") or (number(row.get("price")) or 0) <= 0:
+                    continue
+                try:
+                    stamp = datetime.fromisoformat(row["as_of"])
+                    if stamp.tzinfo is None or (stamp - (at or datetime.now(timezone.utc))).total_seconds() > 10:
+                        continue
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                accepted += 1
+                if symbol in stamps and stamps[symbol] >= stamp:
+                    continue
+                stamps[symbol] = stamp
+                row["as_of"] = stamp.astimezone(timezone.utc).isoformat()
+                row["channel"] = provider
+                row["feed_delay_seconds"] = feed_delay(provider, markets[symbol])
+                out[symbol] = row
             if report is not None:
-                report[provider] = type(exc).__name__
-            continue
-        if report is not None:
-            report.pop(provider, None)
-        for symbol, row in fetched.items():
-            row["channel"] = provider
-            row["feed_delay_seconds"] = feed_delay(provider, markets[symbol])
-        out.update(fetched)
+                if accepted:
+                    report.pop(provider, None)
+                else:
+                    report[provider] = "EmptyQuote"
     return out

@@ -4,6 +4,7 @@ The East Money data centre answers with one row per report period.  Prices never
 these are the values a screening condition needs, so they carry a report date and an update date.
 """
 
+import asyncio
 import re
 from datetime import datetime
 from html import unescape
@@ -11,7 +12,7 @@ from html import unescape
 import httpx
 
 from firewatch_company import security_code
-from firewatch_data import call, number
+from firewatch_data import FINANCIAL_CHANNELS, call, chain_for, number
 from firewatch_sources import INDEX_SYMBOLS, cnkey, normalize
 
 DATACENTER = "https://datacenter.eastmoney.com/securities/api/data/v1/get"
@@ -208,18 +209,22 @@ async def financial_series(client, symbol, cutoff):
     One feed answering with an empty series is a data condition; the chain only fails when
     both feeds error, so the route keeps answering 502 for a genuinely broken pair.
     """
-    if symbol in INDEX_SYMBOLS:
-        return []
     key = normalize(symbol)
+    if key in INDEX_SYMBOLS or not cnkey(key):
+        return []
     rows, failures = [], []
-    for fetch in (eastmoney_series, sina_series):
+    adapters = {"eastmoney": eastmoney_series, "sina": sina_series, **FINANCIAL_CHANNELS}
+    chain = chain_for("fundamentals", "CN")
+    for provider in chain:
+        fetch = adapters[provider]
         try:
-            rows = await fetch(client, key, cutoff)
-        except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
+            async with asyncio.timeout(4):
+                rows = await fetch(client, key, cutoff)
+        except (TimeoutError, httpx.HTTPError, ValueError, KeyError, TypeError, IndexError, AttributeError) as exc:
             failures.append(exc)
             continue
         if rows:
             return rows
-    if len(failures) == 2:
+    if len(failures) == len(chain):
         raise failures[-1]
     return []

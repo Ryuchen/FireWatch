@@ -2,6 +2,7 @@ import {makeSortable, setSortValues} from './table-sort.js';
 import {mountMarketSegments} from './market-segments.js';
 import {selectedMarket, inMarket, marketRows, marketCurrency, marketName, runSymbols} from './market-scope.js';
 import {displayTicker, marketFor, markets, sectorNames} from './state.js';
+import {providerLabel} from './data-sources.js';
 import {createMarketChart} from './market-chart.js';
 import {indices, indexNames, marketBreadth, marketStamp, number, percent, price, quantity, relatedStockReports, sign} from './market-state.js';
 import {accountPnl} from './paper-state.js';
@@ -332,7 +333,7 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
       refs.range.title = hasRange ? `日内区间 · 最低 ${price(quote.low)}，最高 ${price(quote.high)}` : '未取得日内区间';
       refs.range.setAttribute('aria-label', refs.range.title);
       const time = marketStamp(quote);
-      const provider = quote?.source === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
+      const provider = providerLabel(quote?.source);
       if (time) sources.add(`${time.slice(0, 10)} · ${provider}`);
       indexTimes.push({stamp: refs.stamp, quote, time, provider});
     }
@@ -340,7 +341,7 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
     const shared = sources.size === 1 ? [...sources][0] : '';
     if (indexSource.textContent !== shared) indexSource.textContent = shared;
     for (const {stamp, quote, time, provider} of indexTimes) {
-      const status = quote?.stale ? ' · 快照' : '';
+      const status = quote?.cached_at ? ' · 本机缓存' : quote?.stale ? ' · 快照' : '';
       if (time) stamp.dateTime = quote.as_of;
       else stamp.removeAttribute('datetime');
       const full = time ? `${time} · ${provider}${status}` : '暂无报价';
@@ -357,8 +358,8 @@ export function createMarketOverview({workspace, account, quotes, watchQuotes, c
       refs.turnover.textContent = quantity(quote?.turnover_amount);
       const time = marketStamp(quote);
       refs.stamp.dateTime = time ? quote.as_of : '';
-      refs.stamp.textContent = time ? time.slice(5) + (quote.stale ? ' · 快照' : '') : '暂无报价';
-      refs.stamp.title = time;
+      refs.stamp.textContent = time ? time.slice(5) + (quote.cached_at ? ' · 本机缓存' : quote.stale ? ' · 快照' : '') : '暂无报价';
+      refs.stamp.title = time ? `${time} · ${providerLabel(quote.source)}` : '';
       setSortValues(refs.row, [refs.title.textContent, displayTicker(symbol), quote?.price, quote?.change_pct,
         quote?.turnover_amount, quote?.as_of]);
     }
@@ -529,9 +530,9 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     $('detail-change').textContent = quote ? `${delta > 0 ? '+' : ''}${price(delta)}　${percent(quote.change_pct)}` : '—';
     $('detail-change').dataset.sign = sign(delta);
     const stamp = marketStamp(quote);
-    const quoteStatus = stamp ? `${stamp} 当地时间${quote.stale ? ' · 最新可用快照' : ''}`
+    const quoteStatus = stamp ? `${stamp} 当地时间${quote.cached_at ? ' · 本机缓存' : quote.stale ? ' · 最新可用快照' : ''}`
       : workspace.sources.quotes ? '暂无报价时点' : '报价通道已关闭';
-    const provider = quote?.source === 'yahoo' ? 'Yahoo Finance' : '腾讯财经';
+    const provider = providerLabel(quote?.source);
     $('detail-as-of').textContent = stamp ? `${quoteStatus} · ${provider}` : quoteStatus;
     $('detail-volume-as-of').textContent = quoteStatus;
     for (const [key, {value, format}] of metricNodes) {
