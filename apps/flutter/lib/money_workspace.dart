@@ -52,7 +52,18 @@ class _MoneySection extends StatelessWidget {
       );
 }
 
-enum _LedgerTableId { balances, cash, holdings, transfers, fills }
+enum _LedgerTableId {
+  balances,
+  cash,
+  holdings,
+  transfers,
+  fills,
+  statementFills,
+  statementCash,
+  statementPositions,
+  mergedFills,
+  mergedCash,
+}
 
 class _LedgerColumn<T extends Object> {
   const _LedgerColumn(this.field, this.text, {this.numeric = false});
@@ -175,6 +186,13 @@ extension _LedgerContent on _Desk {
         _LedgerTableId.holdings => l.positionsTitle,
         _LedgerTableId.transfers => l.walletActivity,
         _LedgerTableId.fills => l.fillsTitle,
+        _LedgerTableId.statementFills ||
+        _LedgerTableId.mergedFills =>
+          l.fillsTitle,
+        _LedgerTableId.statementCash ||
+        _LedgerTableId.mergedCash =>
+          l.ledgerCashFlows,
+        _LedgerTableId.statementPositions => l.positionsTitle,
       };
 
   String _ledgerTime(DateTime? date) {
@@ -333,7 +351,8 @@ extension _MoneyContent on _Desk {
     final id = user?['id'] as String?;
     if (id == null) return;
     final accounts = workspace['accounts'] as List<dynamic>? ?? const [];
-    final first = accounts.isEmpty ? null : accounts.first as Map<String, dynamic>?;
+    final first =
+        accounts.isEmpty ? null : accounts.first as Map<String, dynamic>?;
     await saveViewer('user:$id');
     if (!mounted) return;
     updateState(() {
@@ -359,7 +378,9 @@ extension _MoneyContent on _Desk {
           'password': entered.password,
           if (register) 'broker': entered.broker,
           if (register)
-            'name': entered.accountName.isEmpty ? entered.broker : entered.accountName,
+            'name': entered.accountName.isEmpty
+                ? entered.broker
+                : entered.accountName,
         },
       );
       final token = result['session'] as String?;
@@ -386,6 +407,17 @@ extension _MoneyContent on _Desk {
     if (!mounted) return;
     updateState(() {
       session = null;
+      ledgerAccounts = const [];
+      ledgerAccountId = null;
+      ledgerSnapshot = null;
+      ledgerMerged = null;
+      ledgerImportResult = null;
+      ledgerFeeDrafts.clear();
+      ledgerScheduleDrafts.clear();
+      ledgerImportDrafts.clear();
+      ledgerImportController.clear();
+      ledgerFeeController.clear();
+      ledgerNotice = '';
       viewer = fresh;
       userName = '';
       chain = null;
@@ -425,7 +457,9 @@ extension _MoneyContent on _Desk {
           'direction': direction,
           'amount': picked.amount,
           'request_id': uuidV4(),
-        }, query: {'account': moneyAccount}));
+        }, query: {
+          'account': moneyAccount
+        }));
   }
 
   /// Wallet ⇄ brokerage cash. `route: wallet` keeps the money inside the chain
@@ -468,7 +502,8 @@ extension _MoneyContent on _Desk {
         quotes: Map.of(quotes),
         rule: chain?.broker,
         walletCash: {
-          for (final row in chain?.cash ?? const <AccountCash>[]) row.currency: row.cash
+          for (final row in chain?.cash ?? const <AccountCash>[])
+            row.currency: row.cash
         },
         holdings: {
           for (final row in holdings) row.symbol: row.quantity,
@@ -482,7 +517,9 @@ extension _MoneyContent on _Desk {
           'quantity': ticket.quantity,
           'price': ticket.price,
           'request_id': uuidV4(),
-        }, query: {'account': moneyAccount}));
+        }, query: {
+          'account': moneyAccount
+        }));
   }
 
   Widget moneyPage(bool wide) {
@@ -599,7 +636,8 @@ extension _MoneyContent on _Desk {
       ),
     );
     final activity = fills.isEmpty
-        ? _MoneySection(title: l.fillsTitle, body: Text(l.noFills, style: muted))
+        ? _MoneySection(
+            title: l.fillsTitle, body: Text(l.noFills, style: muted))
         : Card(
             child: _Disclosure(
               key: const PageStorageKey('paper-fill-history'),
