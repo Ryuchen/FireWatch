@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'accounts.dart';
+import 'ledger.dart';
 import 'report_library.dart';
 import 'l10n/app_localizations.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -14,6 +15,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 part 'account_workspace.dart';
 part 'money_workspace.dart';
+part 'ledger_workspace.dart';
 part 'table_sort.dart';
 part 'classic_controls.dart';
 part 'research_workspace.dart';
@@ -92,6 +94,7 @@ class App extends StatefulWidget {
       this.moneyClient});
   final Locale initialLocale;
   final bool connectOnStart;
+
   /// Injected in tests to drive the money chain without a live backend.
   final http.Client? moneyClient;
   @override
@@ -238,6 +241,7 @@ class Desk extends StatefulWidget {
   });
   final ValueChanged<String> onLanguage;
   final bool connectOnStart;
+
   /// Injected so tests can drive the money chain without a live backend.
   final http.Client? moneyClient;
   @override
@@ -247,10 +251,12 @@ class Desk extends StatefulWidget {
 class _Desk extends State<Desk> {
   AccountBook? book;
   ResearchAccount? get account => book?.active;
+
   /// Bound users see the brokerage watchlist stored server-side; the local book
   /// is what an unbound device watches.
-  List<WatchStock> get watch =>
-      bound ? (chain?.broker?.stocks ?? const []) : (account?.stocks ?? const []);
+  List<WatchStock> get watch => bound
+      ? (chain?.broker?.stocks ?? const [])
+      : (account?.stocks ?? const []);
   String? active;
   bool accountLoadFailed = false, savingAccount = false, showResearch = false;
   WatchView watchView = WatchView.watchlist;
@@ -271,7 +277,7 @@ class _Desk extends State<Desk> {
   Set<String> get subscribedSymbols => {
         for (final stock in watch) stock.symbol,
         if (active != null) active!,
-        if (!showMoney && watchView != WatchView.watchlist)
+        if (!showMoney && !showLedger && watchView != WatchView.watchlist)
           for (final stock in catalog[discoverySector] ?? const <SectorStock>[])
             stock.symbol,
       };
@@ -297,14 +303,33 @@ class _Desk extends State<Desk> {
   String? session;
   String? brokerId;
   ChainSnapshot? chain;
-  bool showMoney = false, chainBusy = false;
+  bool showMoney = false, showLedger = false, chainBusy = false;
   String chainError = '';
+  List<LedgerAccount> ledgerAccounts = const [];
+  String? ledgerAccountId;
+  LedgerSnapshot? ledgerSnapshot;
+  LedgerMerged? ledgerMerged;
+  LedgerImportResult? ledgerImportResult;
+  int ledgerImportNew = 0;
+  String ledgerError = '', ledgerNotice = '';
+  bool ledgerBusy = false, ledgerSavingFee = false, ledgerImporting = false;
+  bool ledgerMergedView = false;
+  LedgerRowsView ledgerRowsView = LedgerRowsView.fills;
+  LedgerImportFormat ledgerImportFormat = LedgerImportFormat.csv;
+  final ledgerImportController = TextEditingController();
+  final ledgerFeeController = TextEditingController();
+  final ledgerImportDrafts = <String, String>{};
+  final ledgerFeeDrafts = <String, String>{};
+  final ledgerFeeForm = GlobalKey<FormState>();
   bool get bound => chain?.bound == true;
+
   /// Bound users trade inside their server-side brokerage account; everyone
   /// else keeps the local book, addressed by its own id.
-  String get moneyAccount =>
-      bound || session != null ? (chain?.broker?.id ?? brokerId ?? '') : (account?.id ?? 'default');
-  ChainApi chainApi() => ChainApi(moneyHttp, base: base, viewer: viewer, token: session);
+  String get moneyAccount => bound || session != null
+      ? (chain?.broker?.id ?? brokerId ?? '')
+      : (account?.id ?? 'default');
+  ChainApi chainApi() =>
+      ChainApi(moneyHttp, base: base, viewer: viewer, token: session);
   AppLocalizations get l => AppLocalizations.of(context)!;
 
   /// Mutates state and schedules a rebuild. Part-file extensions on [_Desk]
@@ -459,12 +484,17 @@ class _Desk extends State<Desk> {
       openResearch(trigger: compactResearchAction);
       return;
     }
-    final money = index == 2;
-    if (showMoney == money) return;
-    setState(() => showMoney = money);
+    final money = index == 2, ledger = index == 3;
+    if (showMoney == money && showLedger == ledger) return;
+    setState(() {
+      showMoney = money;
+      showLedger = ledger;
+    });
     subscribe();
     if (money) {
       unawaited(viewer.isEmpty ? restoreChain() : refreshChain());
+    } else if (ledger) {
+      unawaited(loadLedger());
     } else {
       ensureScreen();
     }
@@ -604,6 +634,8 @@ class _Desk extends State<Desk> {
     researchActionFocus.dispose();
     editorFocus.dispose();
     editor.dispose();
+    ledgerImportController.dispose();
+    ledgerFeeController.dispose();
     scroll.dispose();
     super.dispose();
   }
@@ -646,7 +678,7 @@ class _Desk extends State<Desk> {
         actions: [
           if (wide) ...[
             _DeskLink(
-                selected: !showMoney,
+                selected: !showMoney && !showLedger,
                 icon: Icons.space_dashboard_outlined,
                 text: l.accountDesk,
                 onPressed: () => navigateIndex(0)),
@@ -663,6 +695,12 @@ class _Desk extends State<Desk> {
                 icon: Icons.account_balance_wallet_outlined,
                 text: l.moneyTab,
                 onPressed: () => navigateIndex(2)),
+            const SizedBox(width: 4),
+            _DeskLink(
+                selected: showLedger,
+                icon: Icons.receipt_long_outlined,
+                text: l.ledgerTab,
+                onPressed: () => navigateIndex(3)),
             const SizedBox(width: 16),
           ],
           // Lucian #448 carries the current language into the selection menu.
@@ -714,41 +752,48 @@ class _Desk extends State<Desk> {
             )),
       ),
       body: SafeArea(
-        child: showMoney
-            ? Column(children: [
-                if (chainError.isNotEmpty)
-                  Material(
-                    color: colors.errorContainer,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                      child: Row(children: [
-                        Expanded(
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(chainError,
-                                style:
-                                    TextStyle(color: colors.onErrorContainer)),
-                          ),
+        child: showLedger
+            ? ledgerPage(wide)
+            : showMoney
+                ? Column(children: [
+                    if (chainError.isNotEmpty)
+                      Material(
+                        color: colors.errorContainer,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                          child: Row(children: [
+                            Expanded(
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(chainError,
+                                    style: TextStyle(
+                                        color: colors.onErrorContainer)),
+                              ),
+                            ),
+                            if (chain != null)
+                              IconButton(
+                                tooltip: MaterialLocalizations.of(context)
+                                    .closeButtonLabel,
+                                onPressed: () =>
+                                    setState(() => chainError = ''),
+                                icon: Icon(Icons.close,
+                                    color: colors.onErrorContainer),
+                              ),
+                          ]),
                         ),
-                        if (chain != null)
-                          IconButton(
-                            tooltip: MaterialLocalizations.of(context)
-                                .closeButtonLabel,
-                            onPressed: () => setState(() => chainError = ''),
-                            icon: Icon(Icons.close,
-                                color: colors.onErrorContainer),
-                          ),
-                      ]),
-                    ),
-                  ),
-                Expanded(child: moneyPage(wide)),
-              ])
-            : workspace(),
+                      ),
+                    Expanded(child: moneyPage(wide)),
+                  ])
+                : workspace(),
       ),
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
-              selectedIndex: showMoney ? 2 : 0,
+              selectedIndex: showLedger
+                  ? 3
+                  : showMoney
+                      ? 2
+                      : 0,
               onDestinationSelected: navigateIndex,
               destinations: [
                 NavigationDestination(
@@ -763,6 +808,9 @@ class _Desk extends State<Desk> {
                 NavigationDestination(
                     icon: const Icon(Icons.account_balance_wallet_outlined),
                     label: l.moneyTab),
+                NavigationDestination(
+                    icon: const Icon(Icons.receipt_long_outlined),
+                    label: l.ledgerTab),
               ],
             ),
     );
