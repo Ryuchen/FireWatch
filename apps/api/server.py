@@ -19,6 +19,7 @@ from firewatch_agent import AgentSettings, router as agent_router
 from firewatch_catalog import CatalogStore, CatalogSync, router as catalog_router
 from firewatch_chat import Research, register_chat
 from firewatch_config import catalog_auto, market_db, model_config, tracking_db, trust_proxy
+from firewatch_eod_audit import router as eod_audit_router
 from firewatch_http import FIREWATCH_USER_AGENT, LOCAL_ORIGIN, http_client, research_client
 from firewatch_ledger import LedgerStore, router as ledger_router
 from firewatch_market import MarketResearch, router as market_router
@@ -204,6 +205,7 @@ app.include_router(identity_router)
 app.include_router(tracking_router)
 app.include_router(paper_router)
 app.include_router(ledger_router)
+app.include_router(eod_audit_router)
 app.include_router(paper_strategy_router)
 app.include_router(models_router)
 app.include_router(market_router)
