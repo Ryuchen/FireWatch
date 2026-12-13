@@ -18,7 +18,7 @@ Prerequisites: Python 3.13, Node.js 22, Flutter 3.50 (stable).
 ```bash
 ./dev.sh backend   # creates apps/api/.venv, installs requirements, runs the API on 127.0.0.1:8765
 ./dev.sh web       # installs apps/web deps, runs the Vite dev server (proxies /api, /health)
-./dev.sh test      # runs everything the CI gates run (backend, web, flutter)
+./dev.sh test      # runs local backend, web and Flutter checks
 ```
 
 Environment variables are plain shell env — no dotenv loader anywhere. Copy knobs from [`.env.example`](.env.example); document any new variable there and in the README.
@@ -53,7 +53,8 @@ Environment variables are plain shell env — no dotenv loader anywhere. Copy kn
 | Backend | ruff, `unittest discover`, `compileall` |
 | Web | CSS usage lint, DESIGN.md lint, `npm test`, `npm run build` |
 | Flutter | `pub get --enforce-lockfile`, `gen-l10n`, `analyze`, dart usage scan, `test`, `build web`, `build macos` |
-| gate | aggregates the three; the only required check on protected branches |
+| Desktop | Windows and Linux x64 tests, release builds and archive validation |
+| gate | Aggregates Backend, Web, Flutter and both Desktop jobs. Required on protected branches. |
 
 ## Pull requests
 

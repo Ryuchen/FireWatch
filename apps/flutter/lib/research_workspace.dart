@@ -1,7 +1,6 @@
 part of 'main.dart';
 
 extension _ResearchContent on _Desk {
-
   Future<void> ask(String value) async {
     final q = value.trim();
     if (busy || q.isEmpty) return;
@@ -92,14 +91,22 @@ extension _ResearchContent on _Desk {
   }
 
   Future<void> openReports() async {
-    final endpoint = Uri.parse('${base.replaceFirst(RegExp(r'/$'), '')}/api/research-index');
-    final ref = await showDialog<String>(context: context, builder: (_) => ReportLibrary(endpoint: endpoint));
+    final endpoint =
+        Uri.parse('${base.replaceFirst(RegExp(r'/$'), '')}/api/research-index');
+    final ref = await showDialog<String>(
+        context: context, builder: (_) => ReportLibrary(endpoint: endpoint));
     if (!mounted || ref == null) return;
     final draft = editor.text;
-    final text = draft.contains(ref) ? draft : [draft.trimRight(), ref].where((s) => s.isNotEmpty).join('\n');
-    if (text.length > 3000 || RegExp(r'\[\[report:').allMatches(text).length > 8) {
+    final text = draft.contains(ref)
+        ? draft
+        : [draft.trimRight(), ref].where((s) => s.isNotEmpty).join('\n');
+    if (text.length > 3000 ||
+        RegExp(r'\[\[report:').allMatches(text).length > 8) {
       final zh = Localizations.localeOf(context).languageCode == 'zh';
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(zh ? '请缩短问题，每个问题最多引用 8 篇。' : 'Shorten the question or use at most eight references.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(zh
+              ? '请缩短问题，每个问题最多引用 8 篇。'
+              : 'Shorten the question or use at most eight references.')));
       return;
     }
     openResearch();
@@ -154,7 +161,8 @@ extension _ResearchContent on _Desk {
           SizedBox(
             height: 66,
             width: double.infinity,
-            child: CustomPaint(painter: Line(values, colors.primary)),
+            child: PriceTrace(
+                key: ValueKey(symbol), values: values, color: colors.primary),
           ),
         if (quote != null)
           Text(
@@ -528,5 +536,4 @@ extension _ResearchContent on _Desk {
       ),
     );
   }
-
 }

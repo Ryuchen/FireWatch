@@ -104,10 +104,76 @@ jobs:
         run: flutter build web --release --no-pub
       - name: Build Flutter macOS
         run: flutter build macos --release --no-pub
+      - name: Verify macOS and Web archives
+        run: bash tool/package_ci.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FireWatch-clients
+          path: apps/flutter/build/ci/
+          retention-days: 7
+          if-no-files-found: error
+
+  desktop:
+    name: Desktop (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            runner: ubuntu-24.04
+          - target: windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/flutter
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ZIP tools for Flutter on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: choco install unzip -y --no-progress
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+      - name: Install Linux desktop dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-14-dev
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter gen-l10n
+      - run: flutter test --no-pub
+      - run: flutter build ${{ matrix.target }} --release --no-pub
+      - name: Package complete desktop bundle
+        run: |
+          mkdir -p build/ci
+          if [[ "${{ matrix.target }}" == linux ]]; then
+            test -x build/linux/x64/release/bundle/firewatch
+            tar -C build/linux/x64/release -czf build/ci/FireWatch-linux-x64.tar.gz bundle
+            tar -tzf build/ci/FireWatch-linux-x64.tar.gz >/dev/null
+          else
+            test -f build/windows/x64/runner/Release/firewatch.exe
+            (cd build/windows/x64/runner/Release && 7z a -tzip "../../../../ci/FireWatch-windows-x64.zip" .)
+            7z t build/ci/FireWatch-windows-x64.zip
+          fi
+          cd build/ci
+          sha256sum FireWatch-* > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FireWatch-${{ matrix.target }}-x64
+          path: apps/flutter/build/ci/
+          retention-days: 7
+          if-no-files-found: error
 
   gate:
     name: gate
-    needs: [backend, web, flutter]
+    needs: [backend, web, flutter, desktop]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -116,6 +182,7 @@ jobs:
         env:
           BACKEND: ${{ needs.backend.result }}
           WEB: ${{ needs.web.result }}
+          DESKTOP: ${{ needs.desktop.result }}
           FLUTTER: ${{ needs.flutter.result }}
         run: |
           {
@@ -125,9 +192,10 @@ jobs:
             echo "| --- | --- |"
             echo "| Backend — ruff, dependency guard, unittest discover, compileall | ${BACKEND} |"
             echo "| Web — CSS lint, DESIGN.md lint, npm test, npm run build | ${WEB} |"
+            echo "| Windows and Linux — test, build and package | ${DESKTOP} |"
             echo "| Flutter — analyze, dart scan, test, build web + macos | ${FLUTTER} |"
             echo ""
-            if [ "${BACKEND}" = "success" ] && [ "${WEB}" = "success" ] && [ "${FLUTTER}" = "success" ]; then
+            if [ "${DESKTOP}" = "success" ] && [ "${BACKEND}" = "success" ] && [ "${WEB}" = "success" ] && [ "${FLUTTER}" = "success" ]; then
               echo "All gates passed."
             else
               echo "A gate did not pass — do not merge until green."

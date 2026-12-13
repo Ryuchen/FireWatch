@@ -108,9 +108,23 @@ class _MarketSnapshotState extends State<_MarketSnapshot> {
                         painter: _DayCandles(days, selected, colors)))));
       }),
       const SizedBox(height: 8),
-      caption('${day["time"].toString().split("T").first}  ·  OHLC'),
-      Text(values.join('  /  '),
-          style: _numbers.copyWith(fontSize: 13, fontWeight: FontWeight.w600)),
+      caption(day['time'].toString().split('T').first),
+      const SizedBox(height: 6),
+      Row(children: [
+        for (final (i, label)
+            in [l.candleOpen, l.candleHigh, l.candleLow, l.candleClose].indexed)
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                caption(label),
+                FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(values[i],
+                        style: _numbers.copyWith(
+                            fontWeight: FontWeight.w600, fontSize: 14)))
+              ]))
+      ]),
     ]);
   }
 
@@ -152,7 +166,11 @@ class _MarketSnapshotState extends State<_MarketSnapshot> {
   @override
   Widget build(BuildContext context) {
     const heading = TextStyle(fontSize: 16, fontWeight: FontWeight.w700);
-    return Card(
+    final colors = Theme.of(context).colorScheme;
+    return GlassSurface(
+        base: colors.surface,
+        accent: colors.primary,
+        radius: 20,
         child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
             child: Column(
@@ -165,21 +183,37 @@ class _MarketSnapshotState extends State<_MarketSnapshot> {
                         tooltip: l.updateNow,
                         icon: const Icon(Icons.refresh, size: 18)),
                   ]),
-                  DropdownButton<String>(
-                      isExpanded: true,
-                      value: widget.symbol,
-                      items: [
-                        for (final option in widget.options.entries)
-                          DropdownMenuItem(
-                              value: option.key,
-                              child: Text(
-                                  '${option.value} · ${tickerLabel(option.key)}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis))
-                      ],
-                      onChanged: (value) {
-                        if (value != null) widget.onSelected(value);
-                      }),
+                  Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          color: colors.surface.withValues(alpha: .8),
+                          border: Border.all(color: colors.surface)),
+                      child: DropdownButton<String>(
+                          isDense: true,
+                          underline: const SizedBox.shrink(),
+                          icon: const Icon(Icons.unfold_more, size: 17),
+                          borderRadius: BorderRadius.circular(14),
+                          style: TextStyle(
+                              fontSize: 14,
+                              fontFamily: 'MiSans',
+                              color: colors.onSurface,
+                              fontWeight: FontWeight.w600),
+                          isExpanded: true,
+                          value: widget.symbol,
+                          items: [
+                            for (final option in widget.options.entries)
+                              DropdownMenuItem(
+                                  value: option.key,
+                                  child: Text(
+                                      '${option.value} · ${tickerLabel(option.key)}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis))
+                          ],
+                          onChanged: (value) {
+                            if (value != null) widget.onSelected(value);
+                          })),
                   const SizedBox(height: 12),
                   Text(l.dayK, style: heading),
                   const SizedBox(height: 5),
@@ -192,50 +226,4 @@ class _MarketSnapshotState extends State<_MarketSnapshot> {
                   ],
                 ])));
   }
-}
-
-class _DayCandles extends CustomPainter {
-  const _DayCandles(this.days, this.selected, this.colors);
-  final List<_Payload> days;
-  final int? selected;
-  final ColorScheme colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final lows = days.map((r) => (r['low'] as num).toDouble());
-    final highs = days.map((r) => (r['high'] as num).toDouble());
-    final min = lows.reduce((a, b) => a < b ? a : b);
-    final max = highs.reduce((a, b) => a > b ? a : b);
-    double y(dynamic value) => max == min
-        ? size.height / 2
-        : 4 + (max - (value as num)) / (max - min) * (size.height - 8);
-    final paint = Paint()..color = colors.outlineVariant;
-    for (final level in [0.0, 0.5, 1.0]) {
-      canvas.drawLine(Offset(0, size.height * level),
-          Offset(size.width, size.height * level), paint);
-    }
-    final step = size.width / days.length;
-    for (final (i, row) in days.indexed) {
-      final x = step * (i + .5);
-      if (selected == i) {
-        paint.color = colors.primaryContainer;
-        canvas.drawRect(
-            Rect.fromLTWH(x - step / 2, 0, step, size.height), paint);
-      }
-      final open = y(row['open']), close = y(row['close']);
-      paint.color = _quoteColor(colors, open - close);
-      canvas.drawLine(
-          Offset(x, y(row['high'])), Offset(x, y(row['low'])), paint);
-      canvas.drawRect(
-          Rect.fromCenter(
-              center: Offset(x, (open + close) / 2),
-              width: (step * .68).clamp(1, 12),
-              height: (open - close).abs().clamp(1, size.height)),
-          paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DayCandles old) =>
-      days != old.days || selected != old.selected || colors != old.colors;
 }
