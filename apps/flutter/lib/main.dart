@@ -3,7 +3,7 @@ import 'dart:convert';
 // Keep the bundled Material API compatible with Flutter 3.22+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'design/glass_surface.dart';
@@ -165,15 +165,23 @@ ThemeData _deskTheme(Brightness brightness) {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: scheme.outlineVariant),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: scheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       elevation: 3,
     ),
+    chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        side: BorderSide(color: scheme.outlineVariant),
+        selectedColor: scheme.primaryContainer,
+        backgroundColor: scheme.surface),
+    listTileTheme: ListTileThemeData(
+        iconColor: scheme.onSurfaceVariant,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
     expansionTileTheme: ExpansionTileThemeData(
       textColor: scheme.primary,
@@ -269,6 +277,7 @@ class _Desk extends State<Desk> {
   final screenSockets = <WebSocketChannel>{};
 
   String indexMarket = 'CN';
+  String? focusIndex;
   String? previewSymbol;
   List<String> get feedErrors => feed.errors;
   Set<String> get subscribedSymbols => {
@@ -353,7 +362,9 @@ class _Desk extends State<Desk> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.connectOnStart) {
+    if (widget.connectOnStart &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.macOS) {
       unawaited(_AppState.window
           .invokeMethod<void>('title', l.productName)
           .catchError((Object _) {}));

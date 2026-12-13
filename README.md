@@ -104,8 +104,8 @@
 [行情模块](apps/flutter/lib/market/)统一处理交易所代码、订阅范围和报价。过期数据仍可查看，但不会追加到价格曲线。每个标的最多保留 180 个有效价格点。在研究空间展开行情后，悬停或点击曲线即可查看对应的原始采样值。日 K 图最多显示最近 48 根，悬停或点击查看对应日期的开高低收。核对数据时请一起查看来源、时间和复权口径。
 
 <p align="center">
-  <img src="docs/images/flutter-market.png" width="920" alt="Flutter 市场观测台 · 使用模拟数据展示指数走势、部分报价缺失和日 K 线选中状态。">
-  <br><sub>Flutter 市场观测台 · 使用模拟数据展示指数走势、部分报价缺失和日 K 线选中状态。</sub>
+  <img src="docs/images/flutter-market.png" width="920" alt="Flutter 市场观测台 · 点击右侧指数切换主图，悬停查看采样价格。图中为模拟数据。">
+  <br><sub>Flutter 市场观测台 · 点击右侧指数切换主图，悬停查看采样价格。图中为模拟数据。</sub>
 </p>
 
 ### 验证构建

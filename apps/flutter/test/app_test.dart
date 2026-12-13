@@ -237,10 +237,13 @@ void main() {
     expect(find.text('000300.SH'), findsOneWidget);
     expect(find.text('日 K 线'), findsOneWidget);
     expect(find.text('财务指标'), findsOneWidget);
+    await tester.tap(find.text('000300.SH'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('·  000300.SH'), findsOneWidget);
     await tester.tap(find.text('美股'));
     await tester.pumpAndSettle();
     expect(find.text('IXIC'), findsOneWidget);
-    expect(find.text('000300.SH'), findsNothing);
+    expect(find.textContaining('000300.SH'), findsNothing);
     expect(find.text('002815.SZ'), findsOneWidget);
     await tester.tap(find.text('研究空间'));
     await tester.pumpAndSettle();
@@ -249,6 +252,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('IXIC'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('market switcher fits the smallest desktop at both locales',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    for (final locale in const [Locale('en'), Locale('zh')]) {
+      await tester.pumpWidget(App(
+          key: ValueKey(locale), initialLocale: locale, connectOnStart: false));
+      await tester.pumpAndSettle();
+      expect(find.text('000300.SH'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
   });
 
   test('defaults the backend URL to the loopback dev server', () {

@@ -64,6 +64,15 @@ class Line extends CustomPainter {
     if (v.length < 2) return;
     final lo = v.reduce((a, b) => a < b ? a : b),
         hi = v.reduce((a, b) => a > b ? a : b);
+    if (size.height > 90) {
+      final grid = Paint()
+        ..color = color.withValues(alpha: .12)
+        ..strokeWidth = .7;
+      for (final level in [0.0, .25, .5, .75, 1.0]) {
+        final y = 5 + level * (size.height - 10);
+        canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+      }
+    }
     final p = Path();
     Offset? marker;
     for (var i = 0; i < v.length; i++) {
@@ -100,6 +109,15 @@ class Line extends CustomPainter {
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round
           ..strokeWidth = 1.8);
+    if (size.height > 90 && marker == null) {
+      final end = Offset(
+          size.width,
+          lo == hi
+              ? size.height / 2
+              : 5 + (size.height - 10) * (1 - (v.last - lo) / (hi - lo)));
+      canvas.drawCircle(end, 7, Paint()..color = color.withValues(alpha: .15));
+      canvas.drawCircle(end, 3.5, Paint()..color = color);
+    }
     if (marker != null) {
       canvas.drawLine(
           Offset(marker.dx, 0),
@@ -162,18 +180,21 @@ class _DayCandles extends CustomPainter {
                   height: (open - close).abs().clamp(1, size.height)),
               const Radius.circular(1.3)),
           paint);
-      if (selected == i) {
-        final guide = Paint()
-          ..color = colors.onSurfaceVariant
-          ..strokeWidth = .8;
-        for (double dx = 0; dx < size.width; dx += 6) {
-          canvas.drawLine(Offset(dx, close),
-              Offset((dx + 3).clamp(0, size.width), close), guide);
-        }
-        canvas.drawCircle(
-            Offset(x, close), 4.5, Paint()..color = colors.surface);
-        canvas.drawCircle(Offset(x, close), 3, paint);
+    }
+    final index = selected;
+    if (index != null) {
+      final row = days[index];
+      final x = step * (index + .5), close = y(row['close']);
+      paint.color = _quoteColor(colors, y(row['open']) - close);
+      final guide = Paint()
+        ..color = colors.onSurfaceVariant
+        ..strokeWidth = .8;
+      for (double dx = 0; dx < size.width; dx += 6) {
+        canvas.drawLine(Offset(dx, close),
+            Offset((dx + 3).clamp(0, size.width), close), guide);
       }
+      canvas.drawCircle(Offset(x, close), 4.5, Paint()..color = colors.surface);
+      canvas.drawCircle(Offset(x, close), 3, paint);
     }
   }
 

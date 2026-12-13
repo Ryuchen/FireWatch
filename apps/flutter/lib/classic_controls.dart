@@ -27,8 +27,8 @@ class _SlidingSegments<T> extends StatelessWidget {
         : const Duration(milliseconds: 220);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(6),
+        color: colors.surfaceContainer.withValues(alpha: .56),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Padding(
         padding: const EdgeInsets.all(3),
@@ -60,7 +60,7 @@ class _SlidingSegments<T> extends StatelessWidget {
                             offset: const Offset(0, 1))
                       ],
                       border: Border.all(color: colors.outlineVariant),
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                 ),
@@ -74,7 +74,8 @@ class _SlidingSegments<T> extends StatelessWidget {
                     child: TextButton(
                       onPressed: () => onChanged(item.key),
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 42),
+                        minimumSize: const Size(0, 34),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 6),
                         foregroundColor: item.key == selected

@@ -71,8 +71,8 @@ The trace retains up to 180 fresh observations per symbol. Expand the quote in t
 Keep `data/tracking.sqlite3`, `data/market.sqlite3`, model settings and secrets private. Pass [configuration](.env.example) through the process environment. For temporary tracking data, start the API with `FIREWATCH_TRACKING_DB=:memory: ./dev.sh backend`. This leaves browser storage intact.
 
 <p align="center">
-  <img src="docs/images/flutter-market.png" width="920" alt="Flutter market dashboard with synthetic quotes, a missing price and a selected daily candle.">
-  <br><sub>Flutter market dashboard with synthetic quotes, a missing price and a selected daily candle.</sub>
+  <img src="docs/images/flutter-market.png" width="920" alt="Select an index on the right, then hover over the main chart to inspect individual samples. The dashboard uses synthetic data.">
+  <br><sub>Select an index on the right, then hover over the main chart to inspect individual samples. The dashboard uses synthetic data.</sub>
 </p>
 
 ## Verification
