@@ -17,6 +17,7 @@
   <a href="#运行入口"><img src="https://img.shields.io/badge/Web-macOS-153d64?style=for-the-badge" alt="Web 和 macOS"></a>
   <a href="#研究流程"><img src="https://img.shields.io/badge/Markets-6-0062c7?style=for-the-badge" alt="六个市场"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-153d64?style=for-the-badge" alt="Apache 2.0"></a>
+  <a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://img.shields.io/badge/Sponsor-♥-d45c80?style=for-the-badge" alt="赞助 Ryuchen"></a>
 </p>
 
 <p><strong>
@@ -91,5 +92,11 @@
 [架构说明](docs/architecture.md) · [仓库布局](docs/adr/0004-apps-monorepo-layout.md) · [分支与发布](docs/adr/0001-branch-workflow-and-release-gates.md) · [研究助手](apps/api/Agent.md) · [安全报告](SECURITY.md)
 
 [设计规范](DESIGN.md) · [图标](docs/brand/firewatch-mark.svg) · [浅色背景字标](docs/brand/firewatch-light.svg) · [深色背景字标](docs/brand/firewatch-dark.svg) · [MiSans 字体许可](apps/web/public/assets/fonts/misans/MiSans-LICENSE.pdf)
+
+## 开发与支持
+
+我在 **Nexus-OPC** 工作流中以 **Orca** 为基础，借助 **Codex、Antigravity 和 DeepSeek** 开发和维护 FireWatch。
+
+如果吹哨人帮你把盘前计划和盘后复盘连起来，欢迎[通过微信或支付宝赞助](https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md)，也欢迎在 [Issues](https://github.com/Ryuchen/FireWatch/issues) 分享使用反馈。
 
 [Apache License 2.0](LICENSE) · © 2026 Ryuchen
