@@ -193,7 +193,7 @@ components:
 
 ## Overview
 
-FireWatch 吹哨人是一个桌面 Web 研究工作台（附经典 Flutter 客户端）：安静 research desk，供个人投资者做行情研究——瓷白画布、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[标志母版](apps/web/public/assets/brand/firewatcher.svg) · [组合字标](apps/web/public/assets/brand/firewatcher-lockup.svg)
+FireWatch 吹哨人是一个桌面 Web 研究工作台（附经典 Flutter 客户端）：安静 research desk，供个人投资者做行情研究——瓷白画布、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[全彩母版](docs/brand/firewatch.png) · [网页图标](apps/web/public/assets/brand/firewatcher.svg) · [组合字标](apps/web/public/assets/brand/firewatcher-lockup.svg)
 
 设计意图是「研究台，不是交易大厅」：行情、表格与正文用实色底面，悬浮工具栏用轻透材质；密度服务扫读，首屏先说清标的、状态与下一步，再谈装饰。通用设计原则（层级、动效、组件用法、验收纪律）承自 XA 项目——迁移的是原则，不是它的页面布局、颜色或俱乐部业务规则。
 
@@ -312,3 +312,5 @@ Web、macOS、Windows 和 Linux 共用 [GlassSurface](apps/flutter/lib/design/gl
 桌面观测台把选中指数的价格与走势放在左边，右侧放可切换的行情列表。切换市场时重置选中指数，保留自选列表。日 K 图下分列显示开盘、最高、最低和收盘价。缺失值继续用短横线，缓存和断线行情保留状态提示。
 
 背景色带独立绘制。玻璃边缘随光标移动，减少动态效果时使用固定高光。侧栏和指数面板各做一次背景模糊，列表、迷你走势和单根蜡烛不单独使用滤镜。
+
+在仓库根目录运行 `swift apps/flutter/tool/icon.swift`，由全彩母版生成应用、网页和仓库字标。字标在 SVG 中嵌入 PNG，保留 MiSans 文字轮廓。
