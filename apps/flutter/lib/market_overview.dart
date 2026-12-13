@@ -149,7 +149,10 @@ extension _MarketOverview on _Desk {
       Expanded(
           child: Column(children: [
         if (deskIndex == 0) ...[
-          Padding(
+          GlassSurface(
+              base: colors.surface,
+              accent: colors.primary,
+              radius: 0,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 9),
               child: Row(children: [
                 Expanded(
@@ -217,6 +220,20 @@ extension _MarketOverview on _Desk {
                 style: _numbers.copyWith(
                     color: _quoteColor(colors, change),
                     fontWeight: FontWeight.w700)),
+            if (trace[code] case final samples? when samples.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: SizedBox(
+                    width: double.infinity,
+                    height: 31,
+                    child: RepaintBoundary(
+                        child: CustomPaint(
+                            painter: Line(
+                                samples,
+                                stale
+                                    ? colors.onSurfaceVariant
+                                    : _quoteColor(colors, change))))),
+              ),
             const SizedBox(height: 6),
             Text(
                 quote == null

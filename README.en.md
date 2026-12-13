@@ -70,6 +70,11 @@ The trace retains up to 180 fresh observations per symbol. Expand the quote in t
 
 Keep `data/tracking.sqlite3`, `data/market.sqlite3`, model settings and secrets private. Pass [configuration](.env.example) through the process environment. For temporary tracking data, start the API with `FIREWATCH_TRACKING_DB=:memory: ./dev.sh backend`. This leaves browser storage intact.
 
+<p align="center">
+  <img src="docs/images/flutter-market.png" width="920" alt="Flutter market dashboard with synthetic quotes, a missing price and a selected daily candle.">
+  <br><sub>Flutter market dashboard with synthetic quotes, a missing price and a selected daily candle.</sub>
+</p>
+
 ## Verification
 
 Run `./dev.sh test` locally. In `apps/flutter`, run `flutter analyze` and `flutter test`. The [required gate](.github/workflows/ci.yml) checks the API, Web and Flutter jobs, including Windows and Linux builds. Open feature PRs against `develop`. See [architecture](docs/architecture.md), [contributing](CONTRIBUTING.md) and [security](SECURITY.md).

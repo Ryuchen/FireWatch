@@ -103,6 +103,11 @@
 
 [行情模块](apps/flutter/lib/market/)统一处理交易所代码、订阅范围和报价。过期数据仍可查看，但不会追加到价格曲线。每个标的最多保留 180 个有效价格点。在研究空间展开行情后，悬停或点击曲线即可查看对应的原始采样值。日 K 图最多显示最近 48 根，悬停或点击查看对应日期的开高低收。核对数据时请一起查看来源、时间和复权口径。
 
+<p align="center">
+  <img src="docs/images/flutter-market.png" width="920" alt="Flutter 市场观测台 · 使用模拟数据展示指数走势、部分报价缺失和日 K 线选中状态。">
+  <br><sub>Flutter 市场观测台 · 使用模拟数据展示指数走势、部分报价缺失和日 K 线选中状态。</sub>
+</p>
+
 ### 验证构建
 
 [GitHub Actions](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml) 为每个 PR 测试并打包四个平台。验证包保留 7 天。下载并解开 Actions 外层压缩包，在包含 `SHA256SUMS` 的目录执行 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。Windows 可在 Git Bash 执行后一条命令。桌面包请完整解压。macOS 使用临时签名，未经 Apple 公证。
