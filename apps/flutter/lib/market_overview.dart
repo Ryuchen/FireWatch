@@ -48,7 +48,12 @@ extension _MarketOverview on _Desk {
             minimumSize: const Size.fromHeight(42),
             alignment: Alignment.centerLeft,
             foregroundColor: selected ? colors.primary : colors.onSurface,
-            backgroundColor: selected ? colors.primaryContainer : null,
+            backgroundColor:
+                selected ? colors.primary.withValues(alpha: .11) : null,
+            side: BorderSide(
+                color: selected
+                    ? colors.primary.withValues(alpha: .22)
+                    : Colors.transparent),
             padding: const EdgeInsets.symmetric(horizontal: 12)),
         label: Semantics(
             selected: selected,

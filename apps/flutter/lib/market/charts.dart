@@ -1,20 +1,77 @@
 part of '../main.dart';
 
+class PriceTrace extends StatefulWidget {
+  const PriceTrace({super.key, required this.values, required this.color});
+  final List<double> values;
+  final Color color;
+  @override
+  State<PriceTrace> createState() => _PriceTraceState();
+}
+
+class _PriceTraceState extends State<PriceTrace> {
+  double? position;
+  @override
+  Widget build(BuildContext context) {
+    final values = widget.values;
+    if (values.length < 2) return const SizedBox.shrink();
+    final index =
+        position == null ? null : (position! * (values.length - 1)).round();
+    final scheme = Theme.of(context).colorScheme;
+    return LayoutBuilder(builder: (context, box) {
+      void inspect(double x) {
+        if (box.maxWidth <= 0) return;
+        setState(() => position = (x / box.maxWidth).clamp(0, 1));
+      }
+
+      return MouseRegion(
+        cursor: SystemMouseCursors.precise,
+        onHover: (event) => inspect(event.localPosition.dx),
+        onExit: (_) => setState(() => position = null),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (details) => inspect(details.localPosition.dx),
+          child: Stack(fit: StackFit.expand, children: [
+            CustomPaint(painter: Line(values, widget.color, selected: index)),
+            if (index != null)
+              Align(
+                alignment:
+                    position! > .5 ? Alignment.topLeft : Alignment.topRight,
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: scheme.onSurface,
+                        borderRadius: BorderRadius.circular(6)),
+                    child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        child: Text(values[index].toString(),
+                            style: _numbers.copyWith(
+                                color: scheme.surface, fontSize: 12)))),
+              ),
+          ]),
+        ),
+      );
+    });
+  }
+}
+
 class Line extends CustomPainter {
   final List<double> v;
   final Color color;
-  Line(List<double> values, this.color) : v = List.of(values);
+  final int? selected;
+  Line(List<double> values, this.color, {this.selected}) : v = List.of(values);
   @override
   void paint(Canvas canvas, Size size) {
     if (v.length < 2) return;
     final lo = v.reduce((a, b) => a < b ? a : b),
         hi = v.reduce((a, b) => a > b ? a : b);
     final p = Path();
+    Offset? marker;
     for (var i = 0; i < v.length; i++) {
       final x = size.width * i / (v.length - 1);
       final y = lo == hi
           ? size.height / 2
           : 5 + (size.height - 10) * (1 - (v[i] - lo) / (hi - lo));
+      if (i == selected) marker = Offset(x, y);
       if (i == 0) {
         p.moveTo(x, y);
       } else {
@@ -43,10 +100,21 @@ class Line extends CustomPainter {
           ..strokeJoin = StrokeJoin.round
           ..strokeCap = StrokeCap.round
           ..strokeWidth = 1.8);
+    if (marker != null) {
+      canvas.drawLine(
+          Offset(marker.dx, 0),
+          Offset(marker.dx, size.height),
+          Paint()
+            ..color = color.withValues(alpha: .42)
+            ..strokeWidth = 1);
+      canvas.drawCircle(marker, 4, Paint()..color = color);
+      canvas.drawCircle(marker, 1.8, Paint()..color = Colors.white);
+    }
   }
 
   @override
   bool shouldRepaint(covariant Line oldDelegate) =>
+      selected != oldDelegate.selected ||
       color != oldDelegate.color ||
       v.length != oldDelegate.v.length ||
       v.indexed.any((value) => value.$2 != oldDelegate.v[value.$1]);

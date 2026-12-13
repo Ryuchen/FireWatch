@@ -44,7 +44,21 @@ class _SlidingSegments<T> extends StatelessWidget {
                   heightFactor: 1,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: colors.surface,
+                      gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            colors.surface,
+                            Color.alphaBlend(
+                                colors.primary.withValues(alpha: .045),
+                                colors.surface)
+                          ]),
+                      boxShadow: [
+                        BoxShadow(
+                            color: colors.shadow.withValues(alpha: .07),
+                            blurRadius: 4,
+                            offset: const Offset(0, 1))
+                      ],
                       border: Border.all(color: colors.outlineVariant),
                       borderRadius: BorderRadius.circular(4),
                     ),
