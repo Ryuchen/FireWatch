@@ -80,8 +80,10 @@ extension _MarketOverview on _Desk {
     return Row(children: [
       SizedBox(
           width: 210,
-          child: ColoredBox(
-              color: colors.surfaceContainerLow,
+          child: GlassSurface(
+              base: colors.surface,
+              accent: colors.primary,
+              radius: 0,
               child: Column(children: [
                 Padding(
                     padding: const EdgeInsets.fromLTRB(20, 18, 8, 12),

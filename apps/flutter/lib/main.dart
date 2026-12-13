@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'design/glass_surface.dart';
 import 'accounts.dart';
 import 'market/feed.dart';
 import 'market/symbols.dart';
@@ -23,6 +24,7 @@ export 'market/symbols.dart';
 part 'account_workspace.dart';
 part 'market_overview.dart';
 part 'market_snapshot.dart';
+part 'market/charts.dart';
 part 'money_workspace.dart';
 part 'ledger_workspace.dart';
 part 'table_sort.dart';
@@ -137,6 +139,27 @@ ThemeData _deskTheme(Brightness brightness) {
         statusBarBrightness: Brightness.dark,
       ),
     ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+          color: scheme.onSurface, borderRadius: BorderRadius.circular(6)),
+      textStyle:
+          TextStyle(color: scheme.surface, fontFamily: 'MiSans', fontSize: 12),
+    ),
+    dataTableTheme: DataTableThemeData(
+      headingRowColor: WidgetStatePropertyAll(
+          scheme.surfaceContainerLow.withValues(alpha: .55)),
+      headingTextStyle: TextStyle(
+          fontFamily: 'MiSans',
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+          color: scheme.onSurfaceVariant),
+      dataTextStyle: TextStyle(
+          fontFamily: 'MiSans',
+          fontSize: 13,
+          color: scheme.onSurface,
+          fontFeatures: const [FontFeature.tabularFigures()]),
+      dividerThickness: .7,
+    ),
     cardTheme: CardThemeData(
       color: scheme.surface,
       elevation: 0,
@@ -194,7 +217,9 @@ ThemeData _deskTheme(Brightness brightness) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 68,
-      backgroundColor: scheme.surfaceContainerLow,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: scheme.primary.withValues(alpha: .13),
       indicatorShape: shape,
     ),
   );
@@ -651,6 +676,12 @@ class _Desk extends State<Desk> {
       appBar: desktop
           ? null
           : AppBar(
+              backgroundColor: Colors.transparent,
+              flexibleSpace: GlassSurface(
+                  base: colors.surface,
+                  accent: colors.primary,
+                  radius: 0,
+                  child: const SizedBox.expand()),
               title: Row(children: [
                 Image.asset(
                   'assets/brand/firewatcher.png',
@@ -703,66 +734,34 @@ class _Desk extends State<Desk> {
       body: SafeArea(child: desktop ? _desktopShell(page) : page),
       bottomNavigationBar: desktop
           ? null
-          : NavigationBar(
-              selectedIndex: deskIndex,
-              onDestinationSelected: navigateIndex,
-              destinations: [
-                NavigationDestination(
-                    icon: const Icon(Icons.space_dashboard_outlined),
-                    label: l.accountDesk),
-                NavigationDestination(
-                    icon: Builder(builder: (context) {
-                      compactResearchAction = Focus.maybeOf(context);
-                      return const Icon(Icons.query_stats_outlined);
-                    }),
-                    label: l.researchTab),
-                NavigationDestination(
-                    icon: const Icon(Icons.account_balance_wallet_outlined),
-                    label: l.moneyTab),
-                NavigationDestination(
-                    icon: const Icon(Icons.receipt_long_outlined),
-                    label: l.ledgerTab),
-                NavigationDestination(
-                    icon: const Icon(Icons.fact_check_outlined),
-                    label: l.eodAuditTab),
-              ],
-            ),
+          : GlassSurface(
+              base: colors.surface,
+              accent: colors.primary,
+              radius: 0,
+              child: NavigationBar(
+                selectedIndex: deskIndex,
+                onDestinationSelected: navigateIndex,
+                destinations: [
+                  NavigationDestination(
+                      icon: const Icon(Icons.space_dashboard_outlined),
+                      label: l.accountDesk),
+                  NavigationDestination(
+                      icon: Builder(builder: (context) {
+                        compactResearchAction = Focus.maybeOf(context);
+                        return const Icon(Icons.query_stats_outlined);
+                      }),
+                      label: l.researchTab),
+                  NavigationDestination(
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                      label: l.moneyTab),
+                  NavigationDestination(
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: l.ledgerTab),
+                  NavigationDestination(
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: l.eodAuditTab),
+                ],
+              )),
     );
   }
-}
-
-class Line extends CustomPainter {
-  final List<double> v;
-  final Color color;
-  Line(List<double> values, this.color) : v = List.of(values);
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (v.length < 2) return;
-    final lo = v.reduce((a, b) => a < b ? a : b),
-        hi = v.reduce((a, b) => a > b ? a : b);
-    final p = Path();
-    for (var i = 0; i < v.length; i++) {
-      final x = size.width * i / (v.length - 1);
-      final y = lo == hi
-          ? size.height / 2
-          : 5 + (size.height - 10) * (1 - (v[i] - lo) / (hi - lo));
-      if (i == 0) {
-        p.moveTo(x, y);
-      } else {
-        p.lineTo(x, y);
-      }
-    }
-    canvas.drawPath(
-        p,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
-  }
-
-  @override
-  bool shouldRepaint(covariant Line oldDelegate) =>
-      color != oldDelegate.color ||
-      v.length != oldDelegate.v.length ||
-      v.indexed.any((value) => value.$2 != oldDelegate.v[value.$1]);
 }
