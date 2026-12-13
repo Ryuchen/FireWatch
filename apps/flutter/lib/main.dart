@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'accounts.dart';
+import 'market/feed.dart';
+import 'market/symbols.dart';
 import 'eod_audit_workspace.dart';
 import 'ledger.dart';
 import 'report_library.dart';
@@ -15,6 +17,8 @@ import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:url_launcher/url_launcher.dart';
+
+export 'market/symbols.dart';
 
 part 'account_workspace.dart';
 part 'market_overview.dart';
@@ -39,50 +43,6 @@ Uri socketUri(String path) {
       host: u.host,
       port: u.hasPort ? u.port : null,
       path: '${u.path.replaceFirst(RegExp(r'/$'), '')}/ws/$path');
-}
-
-String normalSymbol(String raw) => watchSymbol(raw) ?? raw.trim().toUpperCase();
-
-String? watchSymbol(String raw) {
-  final value = raw.trim().toUpperCase();
-  if (const {
-    'SH000001',
-    'SH000300',
-    'SH000688',
-    'SZ399001',
-    'SZ399006',
-    'SZ399107'
-  }.contains(value)) {
-    return value.toLowerCase();
-  }
-  final mainland = RegExp(
-          r'^(?:(SH|SZ|BJ))?([036489][0-9]{5}|(?:15|16|51|56|58)[0-9]{4})(?:\.(SH|SS|SZ|BJ))?$')
-      .firstMatch(value);
-  if (mainland != null) {
-    final code = mainland[2]!;
-    final String exchange;
-    if (code.startsWith('5') ||
-        code.startsWith('6') ||
-        code.startsWith('9') && !code.startsWith('92')) {
-      exchange = 'SH';
-    } else if ('489'.contains(code[0])) {
-      exchange = 'BJ';
-    } else {
-      exchange = 'SZ';
-    }
-    for (final provided in [mainland[1], mainland[3]]) {
-      if (provided != null &&
-          (provided == 'SS' ? 'SH' : provided) != exchange) {
-        return null;
-      }
-    }
-    return '${exchange.toLowerCase()}$code';
-  }
-  if (RegExp(r'^[0-9]{1,5}\.HK$').hasMatch(value)) {
-    return '${value.split('.').first.padLeft(4, '0')}.HK';
-  }
-  if (RegExp(r'^[A-Z][A-Z0-9-]{0,9}$').hasMatch(value)) return value;
-  return null;
 }
 
 Future<void> main() async {
@@ -273,7 +233,8 @@ class _Desk extends State<Desk> {
   final ledgerOrders = <_LedgerTableId, _SortChoice>{};
   String? sectorFilter;
   String discoverySector = 'PCB';
-  final catalog = <String, List<SectorStock>>{};
+  final feed = MarketFeed();
+  Map<String, List<SectorStock>> get catalog => feed.catalog;
   Iterable<SectorStock> get sectorStocks =>
       catalog.values.expand((list) => list);
   final signals = <String, List<SectorSignal>>{};
@@ -284,7 +245,7 @@ class _Desk extends State<Desk> {
 
   String indexMarket = 'CN';
   String? previewSymbol;
-  List<String> feedErrors = const [];
+  List<String> get feedErrors => feed.errors;
   Set<String> get subscribedSymbols => {
         if (deskIndex == 0) ..._benchmarks[indexMarket]!,
         for (final stock in watch) stock.symbol,
@@ -293,8 +254,8 @@ class _Desk extends State<Desk> {
           for (final stock in catalog[discoverySector] ?? const <SectorStock>[])
             stock.symbol,
       };
-  final quotes = <String, Map<String, dynamic>>{};
-  final trace = <String, List<double>>{};
+  Map<String, Map<String, dynamic>> get quotes => feed.quotes;
+  Map<String, List<double>> get trace => feed.trace;
   final messages = <Map<String, String>>[];
   final editor = TextEditingController();
   final scaffold = GlobalKey<ScaffoldState>();
@@ -389,47 +350,11 @@ class _Desk extends State<Desk> {
       });
       ws.stream.listen((event) {
         if (!mounted || ticks != ws) return;
-        try {
-          final f = jsonDecode(event as String);
-          if (f is! Map || f['type'] != 'ticks' || f['quotes'] is! List) return;
-          final incomingCatalog = f['sectors'];
-          var receivedCatalog = false;
-          final subscribed = subscribedSymbols;
-          setState(() {
-            final status = f['status'];
-            final errors = status is Map ? status['provider_errors'] : null;
-            feedErrors = errors is Map
-                ? errors.keys.whereType<String>().toList()
-                : const [];
-            if (incomingCatalog is Map<String, dynamic>) {
-              for (final key in sectorIds) {
-                final rows = incomingCatalog[key];
-                if (rows is! List) continue;
-                catalog[key] = [
-                  for (final row in rows.whereType<Map<String, dynamic>>())
-                    if (row['symbol'] is String && row['name'] is String)
-                      SectorStock.fromJson(row),
-                ];
-              }
-              receivedCatalog = true;
-            }
-            for (final q in f['quotes'] as List) {
-              if (q is! Map || q['symbol'] is! String) continue;
-              final s = normalSymbol(q['symbol'] as String);
-              if (!subscribed.contains(s)) continue;
-              final old = quotes[s], price = q['price'];
-              quotes[s] = Map<String, dynamic>.from(q);
-              if (price is num &&
-                  q['stale'] != true &&
-                  (old?['as_of'] != q['as_of'] || old?['price'] != price)) {
-                final line = trace.putIfAbsent(s, () => []);
-                line.add(price.toDouble());
-                if (line.length > 180) line.removeAt(0);
-              }
-            }
-          });
-          if (receivedCatalog) subscribe();
-        } on FormatException {/* Ignore malformed frame. */}
+        final frame = TickFrame.parse(event);
+        if (frame == null) return;
+        final subscribed = subscribedSymbols;
+        setState(() => feed.apply(frame, subscribed));
+        if (frame.catalog != null) subscribe();
       }, onDone: () => lost(ws), onError: (Object _) => lost(ws));
       subscribe();
     } catch (_) {
@@ -452,8 +377,7 @@ class _Desk extends State<Desk> {
 
   void subscribe() {
     final symbols = subscribedSymbols;
-    quotes.removeWhere((symbol, _) => !symbols.contains(symbol));
-    trace.removeWhere((symbol, _) => !symbols.contains(symbol));
+    feed.retain(symbols);
     if (connected) {
       ticks?.sink
           .add(jsonEncode({'type': 'subscribe', 'symbols': symbols.toList()}));
