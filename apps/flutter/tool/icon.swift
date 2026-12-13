@@ -1,4 +1,5 @@
 import Foundation
+import QuartzCore
 import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
@@ -27,11 +28,39 @@ func png(_ size: Int, inset: CGFloat = 0, opaque: Bool = false) -> Data {
     }
     let padding = (bounds.width * inset).rounded()
     bitmap.draw(image, in: bounds.insetBy(dx: padding, dy: padding))
+    return encodePNG(bitmap)
+}
+
+func encodePNG(_ bitmap: CGContext) -> Data {
     let data = NSMutableData()
     let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil)!
     CGImageDestinationAddImage(destination, bitmap.makeImage()!, nil)
     precondition(CGImageDestinationFinalize(destination))
     return data as Data
+}
+
+// A regular, opaque tile inside a continuous silhouette prevents a second
+// backing plate in the Dock. Coordinates refer to the 1254 px source artwork.
+func macIcon(_ size: Int) -> Data {
+    let scale = CGFloat(image.width) / 1254
+    let artwork = CGRect(x: 51, y: 69, width: 1140, height: 1123)
+        .applying(CGAffineTransform(scaleX: scale, y: scale))
+    let inset = CGFloat(size) * 100 / 1024
+    let width = CGFloat(size) - 2 * inset
+    let tile = CALayer()
+    tile.frame = CGRect(x: 0, y: 0, width: width, height: width)
+    tile.cornerCurve = .continuous
+    tile.cornerRadius = width * 0.223
+    tile.masksToBounds = true
+    tile.backgroundColor = CGColor(red: 0.03, green: 0.15, blue: 0.68, alpha: 1)
+    tile.contents = image.cropping(to: artwork)!
+    tile.contentsGravity = .resize
+    let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8,
+                            bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.translateBy(x: inset, y: inset)
+    tile.render(in: context)
+    return encodePNG(context)
 }
 
 // ICO permits embedded PNG frames. A zero width/height byte denotes 256 px.
@@ -52,7 +81,7 @@ func ico(_ sizes: [Int]) -> Data {
 
 try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: true)
 for size in [16, 32, 64, 128, 256, 512, 1024] {
-    try png(size, inset: 0.06).write(to: catalog.appendingPathComponent("app_icon_\(size).png"))
+    try macIcon(size).write(to: catalog.appendingPathComponent("app_icon_\(size).png"))
 }
 if !args.isEmpty { exit(0) }
 
