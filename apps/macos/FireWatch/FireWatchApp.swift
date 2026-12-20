@@ -107,6 +107,7 @@ struct RootView: View {
                     case .skills: SkillsView(model: model)
                     case .paper: PaperView(model: model)
                     case .portfolio: BacktestView(model: model)
+                    case .tracking: TrackingView(model: model)
                     case .dataSources: DataSourcesView(model: model)
                     case .settings: SettingsView(model: model)
                     }

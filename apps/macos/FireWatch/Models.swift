@@ -111,7 +111,7 @@ enum Money {
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
-    case overview, stocks, briefs, research, mind, skills, paper, portfolio, dataSources, settings
+    case overview, stocks, briefs, research, mind, skills, paper, portfolio, tracking, dataSources, settings
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -123,6 +123,7 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
         case .skills: "技能库"
         case .paper: "模拟盘"
         case .portfolio: "策略回测"
+        case .tracking: "跟踪任务"
         case .dataSources: "数据源"
         case .settings: "设置"
         }
@@ -137,6 +138,7 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
         case .skills: "point.3.connected.trianglepath.dotted"
         case .paper: "wallet.pass"
         case .portfolio: "chart.line.uptrend.xyaxis"
+        case .tracking: "clock.arrow.2.circlepath"
         case .dataSources: "antenna.radiowaves.left.and.right"
         case .settings: "gearshape.2"
         }
@@ -386,4 +388,81 @@ struct Provider: Identifiable, Equatable {
         burst = value["burst"]?.intValue ?? 1
         capabilities = value["capabilities"]?.arrayValue?.compactMap(ProviderCapability.init(value:)) ?? []
     }
+}
+
+struct TrackingSchedule: Equatable {
+    let frequency: String
+    let time: String
+    let weekday: Int?
+
+    init?(value: JSONValue) {
+        guard let frequency = value["frequency"]?.stringValue, let time = value["time"]?.stringValue else { return nil }
+        self.frequency = frequency
+        self.time = time
+        self.weekday = value["weekday"]?.intValue
+    }
+}
+
+struct TrackingRun: Identifiable, Equatable {
+    let id: Int
+    let trigger: String
+    let status: String
+    let dueAt: String?
+    let startedAt: String?
+    let finishedAt: String?
+    let tradingDate: String?
+    let error: String?
+    let hasResult: Bool
+
+    init?(value: JSONValue) {
+        guard let id = value["id"]?.intValue else { return nil }
+        self.id = id
+        self.trigger = value["trigger"]?.stringValue ?? ""
+        self.status = value["status"]?.stringValue ?? ""
+        self.dueAt = value["due_at"]?.stringValue
+        self.startedAt = value["started_at"]?.stringValue
+        self.finishedAt = value["finished_at"]?.stringValue
+        self.tradingDate = value["trading_date"]?.stringValue
+        self.error = value["error"]?.stringValue
+        self.hasResult = value["has_result"]?.boolValue ?? false
+    }
+
+    var triggerLabel: String { trigger == "scheduled" ? "定时" : "手动" }
+}
+
+struct TrackingTask: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let question: String
+    let symbols: [String]
+    let schedule: TrackingSchedule
+    let enabled: Bool
+    let nextAt: String?
+    let lastDate: String
+    let lastRun: TrackingRun?
+
+    init?(value: JSONValue) {
+        guard let id = value["id"]?.stringValue, let title = value["title"]?.stringValue,
+              let schedule = TrackingSchedule(value: value["schedule"] ?? .null) else { return nil }
+        self.id = id
+        self.title = title
+        self.question = value["question"]?.stringValue ?? ""
+        self.symbols = value["symbols"]?.arrayValue?.compactMap(\.stringValue) ?? []
+        self.schedule = schedule
+        self.enabled = value["enabled"]?.boolValue ?? false
+        self.nextAt = value["next_at"]?.stringValue
+        self.lastDate = value["last_date"]?.stringValue ?? ""
+        self.lastRun = value["last_run"].map(TrackingRun.init(value:)) ?? nil
+    }
+
+    var frequencyLabel: String {
+        if schedule.frequency == "weekdays" { return "工作日" }
+        let week = ["周一", "周二", "周三", "周四", "周五"]
+        if let weekday = schedule.weekday, (0..<week.count).contains(weekday) {
+            return "每\(week[weekday])"
+        }
+        return "每周"
+    }
+
+    var status: String { lastRun?.status ?? (enabled ? "等待运行" : "已暂停") }
 }
