@@ -8,7 +8,7 @@ apilot
 
 # quant-trading-math: tested statistical/risk/math functions.
 # https://github.com/51bodila/quant-trading-math
-qtmath @ git+https://github.com/51bodila/quant-trading-math
+quant-trading-math @ git+https://github.com/51bodila/quant-trading-math
 
 # Kronos foundation-model dependencies.
 # Kronos itself is not pip-installable; clone https://github.com/shiyu-coder/Kronos

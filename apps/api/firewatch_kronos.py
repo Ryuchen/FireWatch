@@ -6,6 +6,8 @@ into a predicted future series.  All heavy dependencies (torch, transformers, pa
 are imported lazily so the backend starts without them.
 """
 
+import os
+import sys
 from datetime import datetime, timezone
 from math import isfinite
 
@@ -15,8 +17,29 @@ DEFAULT_TOKENIZER = "NeoQuasar/Kronos-Tokenizer-base"
 DEFAULT_MAX_CONTEXT = 512
 
 
+def _kronos_repo_path():
+    """Return the Kronos repository root used by this adapter.
+
+    The lookup order is:
+      1. ``KRONOS_REPO_PATH`` environment variable.
+      2. ``apps/api/vendor/Kronos`` next to this file.
+    """
+    env = os.environ.get("KRONOS_REPO_PATH")
+    if env:
+        return env
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor", "Kronos")
+
+
+def _ensure_kronos_on_path():
+    """Add the Kronos repo root to ``sys.path`` if it exists."""
+    path = _kronos_repo_path()
+    if path and path not in sys.path and os.path.isdir(path):
+        sys.path.insert(0, path)
+
+
 def _import_kronos():
     """Locate Kronos classes from the repo when it is on PYTHONPATH."""
+    _ensure_kronos_on_path()
     errors = []
     for module_path in ("model", "kronos.model"):
         try:
@@ -29,6 +52,17 @@ def _import_kronos():
         "and add its root to PYTHONPATH, then install its requirements.txt. "
         f"Tried: {'; '.join(errors)}"
     )
+
+
+def kronos_ready():
+    """Return True only when both the Kronos repo and its heavy deps are importable."""
+    try:
+        import pandas as _  # noqa: F401
+        import torch as _  # noqa: F401
+        _import_kronos()
+        return True
+    except Exception:  # noqa: BLE001
+        return False
 
 
 def _import_pandas():

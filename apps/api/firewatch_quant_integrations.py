@@ -23,8 +23,8 @@ def _qtmath_available():
 
 def _kronos_available():
     try:
-        from firewatch_kronos import _import_kronos  # noqa: F401
-        return True
+        from firewatch_kronos import kronos_ready  # noqa: F401
+        return kronos_ready()
     except Exception:  # pragma: no cover
         return False
 
