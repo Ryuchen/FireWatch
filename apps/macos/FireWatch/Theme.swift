@@ -82,7 +82,7 @@ struct StartupSkeleton: View {
                     RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 36)
                 }
             }
-            .padding(24)
+            .padding(FWSpacing.xxl)
             .frame(width: 204)
             .background(.regularMaterial)
             VStack(spacing: 24) {
@@ -104,7 +104,7 @@ struct StartupSkeleton: View {
                             RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 48)
                         }
                     }
-                    .padding(24)
+                    .padding(FWSpacing.xxl)
                     .frame(maxWidth: .infinity)
                     .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                     VStack(spacing: 16) {

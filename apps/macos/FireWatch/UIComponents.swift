@@ -92,7 +92,7 @@ struct RecordTable: View {
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
             Divider()
             if rows.isEmpty {
-                Text("暂无记录").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(24)
+                Text("暂无记录").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(FWSpacing.xxl)
             } else {
                 ForEach(Array(rows.prefix(limit).enumerated()), id: \.offset) { _, row in
                     Button { onSelect?(row) } label: {

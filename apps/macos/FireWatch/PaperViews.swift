@@ -187,7 +187,7 @@ struct CashOperationSheet: View {
             LabeledContent(operation == "fund" ? "期初资金（元）" : "金额（元）") { TextField("0.00", text: $amount).textFieldStyle(GlassTextFieldStyle()) }
             if let error { ErrorBanner(text: error) }
             HStack { Spacer(); Button("取消") { dismiss() }; Button("确认") { Task { await submit() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
-        }.padding(24).frame(width: 500).onChange(of: operation) { _, value in direction = value == "wallet" ? "topup" : "deposit"; error = nil }
+        }.padding(FWSpacing.xxl).frame(width: 500).onChange(of: operation) { _, value in direction = value == "wallet" ? "topup" : "deposit"; error = nil }
     }
     var valid: Bool { guard let cents = Money.cents(from: amount) else { return false }; return operation == "fund" || cents > 0 }
     func submit() async {
@@ -237,7 +237,7 @@ struct FillEntrySheet: View {
             }.font(.callout).glassInset()
             if let error { ErrorBanner(text: error) }
             HStack { Spacer(); Button("取消") { dismiss() }; Button("记录模拟成交") { Task { await submit() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
-        }.padding(24).frame(width: 520).onAppear { symbol = model.account.stocks.first?.symbol ?? ""; if let current = model.quotes[symbol]?.price { price = String(current) } }
+        }.padding(FWSpacing.xxl).frame(width: 520).onAppear { symbol = model.account.stocks.first?.symbol ?? ""; if let current = model.quotes[symbol]?.price { price = String(current) } }
     }
     var valid: Bool { !symbol.isEmpty && Int(quantity) != nil && Double(price) != nil && Money.cents(from: fee) != nil }
     var estimatedAmount: String {
@@ -359,7 +359,7 @@ struct PaperStrategyWorkspace: View {
             Picker("执行版本", selection: $deployVariant) { Text("所有确认信号").tag("all"); Text("同日第一名 / 集中度限制").tag("top") }.pickerStyle(.segmented)
             if let error { ErrorBanner(text: error) }
             HStack { Spacer(); Button("取消") { deployOpen = false }; Button("接入") { Task { await deploy() } }.buttonStyle(.borderedProminent).disabled(deployRun.isEmpty || busy) }
-        }.padding(24).frame(width: 560)
+        }.padding(FWSpacing.xxl).frame(width: 560)
     }
 
     func load() async {

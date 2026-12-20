@@ -846,7 +846,7 @@ struct StockDetailView: View {
             case .annotations: annotationsTab
             }
         }
-        .padding(24)
+        .padding(FWSpacing.xxl)
         .frame(minWidth: 820, minHeight: 650)
         .task(id: "\(tab)-\(period)-\(adjustment)-\(symbol)") { model.focus(on: symbol); await load() }
     }

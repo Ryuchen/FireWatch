@@ -205,11 +205,11 @@ struct ResearchView: View {
                                             } else {
                                                 Text(message.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                             }
-                                        }.padding(16).background(message.role == .user ? Color.accentColor.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
+                                        }.padding(FWSpacing.lg).background(message.role == .user ? Color.accentColor.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
                                         if message.role == .assistant { Spacer(minLength: 32) }
                                     }.id(message.id)
                                 }
-                            }.padding(16)
+                            }.padding(FWSpacing.lg)
                         }.onChange(of: model.messages.count) { _, _ in
                             if let last = model.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
                         }
@@ -217,7 +217,7 @@ struct ResearchView: View {
                     Divider()
                     VStack(alignment: .leading, spacing: 12) {
                         TextEditor(text: $draft).font(.body).frame(minHeight: 76, maxHeight: 120)
-                            .overlay(alignment: .topLeading) { if draft.isEmpty { Text("输入研究问题，支持 /reports 检索与引用研报").foregroundStyle(.tertiary).padding(8).allowsHitTesting(false) } }
+                            .overlay(alignment: .topLeading) { if draft.isEmpty { Text("输入研究问题，支持 /reports 检索与引用研报").foregroundStyle(.tertiary).padding(FWSpacing.sm).allowsHitTesting(false) } }
                         HStack {
                             Text("\(model.account.stocks.count) 只自选作为研究范围").font(.caption).foregroundStyle(.secondary)
                             Spacer()
@@ -229,7 +229,7 @@ struct ResearchView: View {
                                     .keyboardShortcut(.return, modifiers: .command)
                             }
                         }
-                    }.padding(16).background(.regularMaterial)
+                    }.padding(FWSpacing.lg).background(.regularMaterial)
                 }.frame(minWidth: 480)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
@@ -244,7 +244,7 @@ struct ResearchView: View {
                                 }.glassInset()
                             }
                         }
-                    }.padding(16)
+                    }.padding(FWSpacing.lg)
                 }.frame(minWidth: 240, maxWidth: 320)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
         }.sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
@@ -299,7 +299,7 @@ struct ReportLibraryView: View {
             HStack { Button("上一页") { Task { await search(max(0, offset - 10)) } }.disabled(offset == 0 || loading)
                 Spacer(); Text("第 \(offset / 10 + 1) 页").foregroundStyle(.secondary); Spacer()
                 Button("下一页") { Task { await search(offset + 10) } }.disabled(offset + reports.count >= total || loading) }
-        }.padding(24).frame(minWidth: 820, minHeight: 620).task { await search(0) }
+        }.padding(FWSpacing.xxl).frame(minWidth: 820, minHeight: 620).task { await search(0) }
     }
 
     func search(_ start: Int) async {
@@ -396,7 +396,7 @@ struct SkillsView: View {
                                 }
                             }
                             Spacer(); Text(skill.enabled ? "已启用" : "未启用").font(.caption).foregroundStyle(.secondary)
-                        }.padding(16).background(selected?.id == skill.id ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+                        }.padding(FWSpacing.lg).background(selected?.id == skill.id ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
                 if !loading && filteredSkills.isEmpty { EmptyState(title: skills.isEmpty ? "还没有技能" : "无匹配技能", detail: skills.isEmpty ? "从 GitHub 的 SKILL.md 导入研究流程。" : "尝试更换搜索词或筛选条件。") }
@@ -425,7 +425,7 @@ struct SkillsView: View {
             Text("支持 GitHub 文件链接、raw 地址，或直接粘贴技能文本。").foregroundStyle(.secondary)
             TextEditor(text: $source).frame(height: 260).border(.quaternary)
             HStack { Spacer(); Button("取消") { importer = false }; Button("导入") { Task { await importSkill() } }.buttonStyle(.borderedProminent).disabled(source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
-        }.padding(24).frame(width: 620)
+        }.padding(FWSpacing.xxl).frame(width: 620)
     }
 
     func load() async {

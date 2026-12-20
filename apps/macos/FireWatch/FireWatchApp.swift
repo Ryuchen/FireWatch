@@ -68,9 +68,9 @@ struct RootView: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
-                .padding(12)
+                .padding(FWSpacing.md)
             }
-            .padding(12)
+            .padding(FWSpacing.md)
             .background(.regularMaterial)
             .navigationSplitViewColumnWidth(204)
         } detail: {
@@ -113,7 +113,7 @@ struct RootView: View {
                     }
                 }
             }
-            .padding(24)
+            .padding(FWSpacing.xxl)
             .background(Color(nsColor: .windowBackgroundColor))
         }
         .sheet(isPresented: $commandPalette) {
