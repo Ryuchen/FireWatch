@@ -29,7 +29,7 @@ struct BriefsView: View {
                 }
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
-                if loading && history.isEmpty { GlassPanel { LoadingBlock(rows: 5) } }
+                if loading && history.isEmpty { BriefsSkeletonView() }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "生成观测报告", subtitle: model.market.title)
@@ -170,6 +170,15 @@ struct BriefsView: View {
             status = "交易日定时已保存。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
+    }
+}
+
+struct BriefsSkeletonView: View {
+    var body: some View {
+        HStack(alignment: .top, spacing: FWSpacing.xl) {
+            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "报告历史"); LoadingBlock(rows: 6) } }.frame(width: 300)
+            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "报告详情"); LoadingBlock(rows: 8) } }.frame(maxWidth: .infinity)
+        }
     }
 }
 
