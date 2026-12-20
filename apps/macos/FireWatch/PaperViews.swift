@@ -31,11 +31,13 @@ struct PaperView: View {
                 .pickerStyle(.segmented).labelsHidden()
             if let error { ErrorBanner(text: error) { Task { await load() } } }
             if let status { StatusMessage(text: status) }
-            if loading && chain == nil { GlassPanel { LoadingBlock(rows: 7) } }
-            switch tab {
-            case .ledger: LedgerView(model: model, paper: account)
-            case .strategy: PaperStrategyWorkspace(model: model, changed: { await load() })
-            case .cash: CashWorkspace(model: model, chain: chain, refresh: { await load() })
+            if loading && chain == nil { PaperSkeletonView() }
+            else {
+                switch tab {
+                case .ledger: LedgerView(model: model, paper: account)
+                case .strategy: PaperStrategyWorkspace(model: model, changed: { await load() })
+                case .cash: CashWorkspace(model: model, chain: chain, refresh: { await load() })
+                }
             }
         }
         .task(id: model.activeAccountID) { await load() }
@@ -52,6 +54,24 @@ struct PaperView: View {
         do { chain = try await model.api.request("/api/paper/chain", account: model.activeAccountID) }
         catch { self.error = error.fireWatchMessage }
         loading = false
+    }
+}
+
+struct PaperSkeletonView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { LoadingBlock(rows: 3) } }
+                    }
+                }
+                HStack(alignment: .top, spacing: FWSpacing.xl) {
+                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "当前持仓"); LoadingBlock(rows: 4) } }
+                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "成交台账"); LoadingBlock(rows: 5) } }.frame(width: 280)
+                }
+            }
+        }
     }
 }
 
