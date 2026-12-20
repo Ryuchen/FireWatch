@@ -809,6 +809,7 @@ struct StockDetailView: View {
     @State private var priceStudy: PriceStudy = .ma
     @State private var lowerStudy: LowerStudy = .macd
     @State private var bars: [Bar] = []
+    @State private var loadingBars = false
     @State private var fundamentals: JSONValue?
     @State private var factors: JSONValue?
     @State private var profile: JSONValue?
@@ -887,8 +888,10 @@ struct StockDetailView: View {
                 Spacer()
             }
             GlassPanel {
-                if bars.isEmpty {
-                    ProgressView("正在读取历史行情…").frame(maxWidth: .infinity, minHeight: 360)
+                if loadingBars {
+                    LoadingBlock(rows: 6).frame(maxWidth: .infinity, minHeight: 360)
+                } else if bars.isEmpty {
+                    Text("暂无行情数据。").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 360)
                 } else {
                     let displayed = Array(bars.suffix(120))
                     CandlestickChart(bars: displayed, priceStudy: Indicators.priceStudy(bars: displayed, kind: priceStudy), lowerStudy: Indicators.lowerStudy(bars: displayed, kind: lowerStudy))
@@ -1010,7 +1013,7 @@ struct StockDetailView: View {
     }
 
     func load() async {
-        error = nil; factorError = nil; loadingCompany = true
+        error = nil; factorError = nil; loadingCompany = true; loadingBars = true
         do {
             async let barsTask = model.bars(for: symbol, period: period, adjustment: adjustment)
             async let fundamentalsTask = model.api.request("/api/market/fundamentals/\(symbol)")
@@ -1033,7 +1036,7 @@ struct StockDetailView: View {
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
-        loadingCompany = false
+        loadingCompany = false; loadingBars = false
     }
 }
 
