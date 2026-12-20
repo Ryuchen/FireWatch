@@ -3,28 +3,28 @@
   --brand-ink: #153d64;
   --brand-blue: #0062c7;
   --brand-signal: #ffbf5d;
-  --canvas: #f3f5f8;
-  --panel: #fff;
-  --inset: #f3f5f8;
-  --hover: #e9edf3;
-  --border: #dce1e8;
-  --lighter-border: #bac3cf;
+  --canvas: #edf1f6;
+  --panel: rgba(255, 255, 255, .76);
+  --inset: rgba(244, 247, 251, .82);
+  --hover: rgba(226, 233, 241, .82);
+  --border: rgba(151, 165, 182, .24);
+  --lighter-border: rgba(130, 146, 165, .42);
   --ink: #191e26;
   --muted: #4e5867;
-  --quiet: #737f90;
+  --quiet: #687587;
   --accent: var(--brand-blue);
   --accent-hover: #004fa6;
   --accent-ink: #fff;
   --accent-dim: #e5effc;
-  --track: #e4e8ee;
-  --nav-surface: #e9edf3;
-  --nav-raised: #f7f9fc;
-  --nav-hover: #dfe5ec;
+  --track: rgba(211, 218, 228, .72);
+  --nav-surface: rgba(235, 240, 246, .78);
+  --nav-raised: rgba(255, 255, 255, .68);
+  --nav-hover: rgba(218, 226, 235, .8);
   --nav-selected: #d4e2f5;
   --nav-ink: #202b39;
   --nav-muted: #465466;
-  --nav-line: #cbd3dd;
-  --nav-mark: #005cb8;
+  --nav-line: rgba(151, 165, 182, .24);
+  --nav-mark: #0062c7;
   --nav-connected: #187856;
   --green: #119c72;
   --up: #d93a55;
@@ -36,38 +36,30 @@
   --chart-2: #8660aa;
   --chart-3: #d6731e;
   --chart-selection: rgba(34, 114, 198, .13);
-  --chrome: rgba(244, 246, 249, .91);
-  --chrome-line: rgba(29, 48, 73, .13);
+  --chrome: rgba(244, 247, 251, .72);
+  --chrome-line: rgba(112, 130, 151, .18);
+  --glass-blur: 18px;
+  --glass-saturate: 1.35;
   --grad: linear-gradient(105deg, var(--accent), var(--chart-1));
   --ease: cubic-bezier(.2, .8, .2, 1);
   --spring: cubic-bezier(.34, 1.45, .64, 1);
-/* Round 604: 行高档——微标签 1.5 / 正文 1.6 / 标题 1.25（小标题 1.35）/ 数值 1.3。
-   散值 1.35(标签)、1.4、1.55、1.65、1.7 全部并入这四档。 */
   --leading-micro: 1.5;
   --leading-body: 1.6;
   --leading-heading: 1.25;
   --leading-heading-sm: 1.35;
   --leading-value: 1.3;
-/* Round 632: 字重档——500 次级、650 半粗（标签/表头/强调）、700 粗（标题）。
-   此前 500/600/650/700 混用，且 <strong> 继承 bolder 会在粗体容器里变成 900。 */
   --weight-medium: 500;
   --weight-semibold: 650;
   --weight-bold: 700;
-/* Round 759: 时长档——.16s 控件微反馈 / .2s 面板与状态 / .22s 弹出与 spring 入场 /
-   1.9s 状态点呼吸。toast 此前用 .24s（与 dialog-in 的 .22s 只差 2ms），已并入 .22s。 */
   --dur-micro: .16s;
   --dur-panel: .2s;
   --dur-enter: .22s;
   --dur-pulse: 1.9s;
-/* Round 613: 标题字距档——展示级 -.035em / 20–27px 标题 -.02em / 18–19px -.015em / ≤17px -.01em / 眉标 +.02em。 */
   --tracking-display: -.035em;
   --tracking-title: -.02em;
   --tracking-heading: -.015em;
   --tracking-subhead: -.01em;
   --tracking-eyebrow: .02em;
-/* Round 742: 字号档。clamp 的端点必须落在这些档上（此前端点是 22/23/25/27/30/33/34/35/43/50
-   这类散值，1440 下算出 33.1 / 29 / 26 / 23 等不在档上的值）。流式插值允许落在两档之间，
-   但端点必须是个档。展示级行高另见 --leading-display。 */
   --text-nano: 10px;
   --text-micro: 11px;
   --text-caption: 12px;
@@ -83,50 +75,51 @@
   --text-display-lg: 32px;
   --text-display-xl: 40px;
   --leading-display: 1.15;
-  --card-radius: 10px;
-  --sheet-radius: 12px;
-  --control-radius: 6px;
-  --pill-radius: 4px;
-  --shadow: 0 1px 3px rgba(30, 48, 70, .12);
-  --shadow-floating: 0 16px 38px -12px rgba(24, 42, 64, .25), 0 3px 8px rgba(24, 42, 64, .08);
+  --card-radius: 16px;
+  --sheet-radius: 20px;
+  --control-radius: 8px;
+  --pill-radius: 6px;
+  --code-radius: 8px;
+  --shadow: 0 1px 2px rgba(31, 50, 73, .04), 0 8px 24px rgba(31, 50, 73, .06);
+  --shadow-floating: 0 20px 60px -16px rgba(24, 42, 64, .22), 0 4px 16px rgba(24, 42, 64, .06);
   --scrim: rgba(21, 33, 49, .30);
-  --code-radius: 6px;
-  /* Round 674: 留白档（spacing scale）。散值全部并到这些档上。 */
   --space-1: 4px;
-  --space-2: 6px;
-  --space-3: 8px;
-  --space-4: 12px;
-  --space-5: 16px;
-  --space-6: 20px;
-  --space-7: 24px;
-  /* Base spacing rhythm. Desktop overrides these on .shell (see the min-width
-     media block); narrow screens need values too, otherwise rules outside that
-     media — #pool-alert/#detail-alert, .observation-market > h3 — resolve to nothing. */
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-9: 36px;
+  --space-10: 40px;
+  --space-11: 44px;
+  --space-12: 48px;
   --section-space: var(--space-4);
   --card-space: var(--space-4);
   --control-gap: var(--space-2);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #15181d;
-    --panel: #20242a;
-    --inset: #282d34;
-    --hover: #303740;
-    --border: #353d47;
-    --lighter-border: #505c69;
+    --canvas: #0c0f14;
+    --panel: rgba(28, 32, 39, .76);
+    --inset: rgba(36, 42, 51, .72);
+    --hover: rgba(49, 58, 69, .78);
+    --border: rgba(151, 165, 182, .18);
+    --lighter-border: rgba(151, 165, 182, .34);
     --ink: #f0f3f7;
     --muted: #acb6c3;
     --quiet: #919ca9;
     --accent: #68aaff;
     --accent-hover: #91c1ff;
     --accent-ink: #101d2e;
-    --accent-dim: #253c57;
-    --track: #30363f;
-    --nav-surface: #1c2128;
-    --nav-raised: #2a3039;
-    --nav-line: #353d47;
-    --nav-hover: #303842;
-    --nav-selected: #2b425e;
+    --accent-dim: rgba(104, 170, 255, .18);
+    --track: rgba(56, 64, 75, .72);
+    --nav-surface: rgba(19, 24, 31, .8);
+    --nav-raised: rgba(40, 47, 58, .72);
+    --nav-line: rgba(151, 165, 182, .18);
+    --nav-hover: rgba(49, 58, 69, .78);
+    --nav-selected: rgba(104, 170, 255, .2);
     --nav-ink: #edf2f7;
     --nav-muted: #b0bdcb;
     --nav-mark: #84b9ff;
@@ -141,9 +134,9 @@
     --chart-2: #c1a6dd;
     --chart-3: var(--brand-signal);
     --chart-selection: rgba(104, 170, 255, .16);
-    --chrome: rgba(25, 30, 37, .92);
-    --chrome-line: rgba(196, 209, 224, .15);
-    --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 8px 26px -16px rgba(0, 0, 0, .75);
+    --chrome: rgba(19, 24, 31, .74);
+    --chrome-line: rgba(196, 209, 224, .14);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 10px 28px -14px rgba(0, 0, 0, .65);
     --shadow-floating: 0 22px 58px -14px rgba(0, 0, 0, .75), 0 3px 12px rgba(0, 0, 0, .5);
   }
 }

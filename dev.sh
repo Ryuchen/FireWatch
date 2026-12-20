@@ -21,6 +21,10 @@ setup_backend() {
     cp "$root/apps/api/requirements.txt" "$envdir/.requirements"
   fi
 }
+build_native() {
+  xcodebuild -project "$root/apps/macos/FireWatch.xcodeproj" -scheme FireWatch -destination 'platform=macOS' \
+    -derivedDataPath "$root/apps/macos/build/DerivedData" CODE_SIGNING_ALLOWED="${CODE_SIGNING_ALLOWED:-NO}" build
+}
 setup_workbench() {
   if [[ ! -f "$root/apps/web/node_modules/.firewatch-lock" ]] || ! cmp -s "$root/apps/web/package-lock.json" "$root/apps/web/node_modules/.firewatch-lock"; then
     npm --prefix "$root/apps/web" ci
@@ -33,6 +37,9 @@ case "${1:-}" in
  build) setup_workbench; cd apps/web; exec npm run build ;;
  build-classic-web) cd apps/flutter; exec "$flutter_bin" build web --release --no-web-resources-cdn --base-href /classic/ ;;
  classic|classic-web) d=macos; [[ "$1" != classic-web ]] || d=chrome; cd apps/flutter; exec "$flutter_bin" run -d "$d" --dart-define="FIREWATCH_URL=${FIREWATCH_URL:-http://127.0.0.1:8765}" ;;
- test) setup_backend; (cd apps/api && FIREWATCH_TRACKING_DB=:memory: "$envdir/bin/python" -m unittest discover -v); setup_workbench; (cd apps/web && npm test && npm run build); (cd apps/flutter && "$flutter_bin" gen-l10n && "$flutter_bin" analyze && "$flutter_bin" test) ;;
- *) echo 'Usage: ./dev.sh {backend|web|build|build-classic-web|classic|classic-web|test}' >&2; exit 2 ;;
+ native) build_native; export FIREWATCH_URL="${FIREWATCH_URL:-http://127.0.0.1:${FIREWATCH_PORT:-8765}}"; open "$root/apps/macos/build/DerivedData/Build/Products/Debug/FireWatch.app" ;;
+ build-native) build_native ;;
+ test-native) (cd apps/macos && swift test) ;;
+ test) setup_backend; (cd apps/api && FIREWATCH_TRACKING_DB=:memory: "$envdir/bin/python" -m unittest discover -v); setup_workbench; (cd apps/web && npm test && npm run build); (cd apps/flutter && "$flutter_bin" gen-l10n && "$flutter_bin" analyze && "$flutter_bin" test); (cd apps/macos && swift test); build_native ;;
+ *) echo 'Usage: ./dev.sh {backend|web|build|build-classic-web|classic|classic-web|native|build-native|test-native|test}' >&2; exit 2 ;;
 esac

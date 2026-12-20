@@ -75,6 +75,8 @@ Baseline: `172466a` (develop, 2026-12-08). Method: AST import graph (Tarjan SCC 
 | firewatch_strategy_risk.py | — | Opening-buy sizing vs cash budget + CNY exposure |
 | firewatch_portfolio.py | 1081 | Deterministic account-scoped A-share portfolio comparisons (**largest module**) |
 | firewatch_backtest.py | — | Condition checks against the local warehouse |
+| firewatch_factors.py | — | Shared technical indicators, 27-factor snapshots and declarative EMA/RSI/BOLL strategy templates; default breakout output stays compatible |
+| firewatch_performance.py | — | Stdlib-only derived period, benchmark and closed-trade analytics; API-only decoration preserves archived results and replay hashes |
 | firewatch_sensitivity.py | — | Single-factor experiments on frozen replays |
 | firewatch_tracking.py | 387 | Persistent account-scoped follow-up runs of saved pools |
 | firewatch_station.py | 417 | Dated market briefs with paper valuation + navigable evidence |
@@ -108,9 +110,11 @@ Backend persistence:
 | research bundle | research-index (root) | `reports.json` — cron-synced metadata only, read-only at runtime, raw-URL remote fallback |
 | external authorities | Tencent / Eastmoney / baostock / EDGAR / HKEX / sina | network; LLM providers OpenAI-compatible |
 
-Web (`apps/web/src`): `dom.js` (leaf DOM primitives — `$`/el/icon/button/option/empty; G006 stage 1); `format.js` (leaf numeric-display primitives — `money`/`clamp`; D-format); `quote-format.js` (leaf pure quote→display transforms — `priceText`/`changeText`/`changeSign`/`quoteTime`; G006 stage 2); `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2121) orchestrator.
+Web (`apps/web/src`): `dom.js` (leaf DOM primitives — `$`/el/icon/button/option/empty; G006 stage 1); `format.js` (leaf numeric-display primitives — `money`/`clamp`; D-format); `quote-format.js` (leaf pure quote→display transforms — `priceText`/`changeText`/`changeSign`/`quoteTime`; G006 stage 2); `portfolio-performance.js` (derived-report rendering + offline HTML, G017); `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2121) orchestrator.
 
 Flutter (`apps/flutter/lib`): `main.dart` (806) orchestrator + `updateState` mutator; workspace part-files `account_workspace` (1239: `_Workspace` UI + `_AccountContent` CRUD + dialogs), `money_workspace` (1210: `_LedgerContent` + `_MoneyContent`), `research_workspace` (531: `_ResearchContent`), plus `accounts` (447), `report_library` (292), `classic_controls` (218), `table_sort` (206). G007 moved ~1170 LOC of `_Desk` god-widget behavior into the three workspaces; `decomposition_test.dart` pins the 900-LOC budget. Config via `FIREWATCH_URL` dart-define (default loopback).
+
+Native macOS (`apps/macos/FireWatch`): `APIClient` is the single HTTP boundary; `AppModel` owns account/market state, native WebSockets and account-scoped local research history; feature files separate market, research, paper, backtest and settings views. `DesignTokens.swift` maps shared semantic tokens to SwiftUI. No WKWebView or duplicate financial engine.
 
 ## 4. Duplication Inventory
 
@@ -129,7 +133,7 @@ Flutter (`apps/flutter/lib`): `main.dart` (806) orchestrator + `updateState` mut
 ## 5. Tech-Solution Inventory
 
 - **Backend**: FastAPI + uvicorn; httpx (async) for all HTTP; sqlite3 stdlib for persistence; raw TCP (baostock wire protocol); canonical retry policy (`firewatch_retry` — `with_retry` / `with_retry_sync`, breaker-integrated); hypothesis ×14 property tests; unittest + MockTransport hermetic pattern; `_silent_baostock` stubs.
-- **Web**: Vite + vanilla JS (no framework); `node --test`; happy-dom wire tests; fast-check ×6 property tests; `css_usage_lint.py`; DESIGN.md tokens (google design.md format) + drift tests ×9 (`test_design_tokens.py`).
+- **Web**: Vite + vanilla JS (no framework); `node --test`; happy-dom wire tests; fast-check ×6 property tests; `css_usage_lint.py`; Apple Liquid Glass tokens/materials + critical inline startup skeleton and async MiSans; DESIGN.md tokens (google design.md format) + drift tests ×9 (`test_design_tokens.py`).
 - **Flutter**: classic Flutter; gen-l10n (en/zh arb); `dart_usage_scan.py`; 18 tests.
 - **Tooling**: ruff E,F,W @140 (`apps/api/pyproject.toml`); actionlint; CI `gate` job (single required check); dependabot; CodeQL.
 - **Root scripts**: `sync_research_index.py` (cron), `css_usage_lint.py`, `dart_usage_scan.py`.

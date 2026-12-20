@@ -3,6 +3,8 @@ import {runTime} from './research-state.js';
 import { $ } from './dom.js';
 
 const entryFields = [
+  {key: 'strategy.template', label: '策略模板', options: {breakout: '放量突破', ma_cross: 'EMA 趋势交叉',
+    rsi_reversion: 'RSI 均值回归', boll_reversion: 'BOLL 均值回归'}},
   {key: 'variant', label: '同日信号', options: {top: '各板块只买第一名', all: '买入全部入选标的'}},
   {key: 'require_complete_ranking', label: '排名行情', options: {false: '按可评标的', true: '等待全部成分齐备'}},
   {key: 'plan.criteria.breakout', label: '突破条件', options: {confirmed: '收盘突破且量比 ≥ 1.5', close: '收盘突破'}},
@@ -32,7 +34,15 @@ const costFields = [
   {key: 'rules.sell_tax_bps', label: '卖出税费（基点）'},
   {key: 'rules.slippage_bps', label: '双边滑点（基点）'},
 ];
-const allFields = [...entryFields, ...riskFields, ...exposureFields, ...costFields];
+const parameterFields = [
+  {key: 'strategy.parameters.fast', label: '快速 EMA', min: 2, max: 100, step: 1, optional: true},
+  {key: 'strategy.parameters.slow', label: '慢速 EMA', min: 3, max: 200, step: 1, optional: true},
+  {key: 'strategy.parameters.period', label: '指标周期', min: 2, max: 100, step: 1, optional: true},
+  {key: 'strategy.parameters.oversold', label: '超卖阈值', min: 1, max: 49, optional: true},
+  {key: 'strategy.parameters.exit_rsi', label: '回归阈值', min: 50, max: 99, optional: true},
+  {key: 'strategy.parameters.multiple', label: '标准差倍数', min: .5, max: 4, optional: true},
+];
+const allFields = [...entryFields, ...parameterFields, ...riskFields, ...exposureFields, ...costFields];
 
 export const versionLabel = item => item.name + ' · V' + item.revision;
 export const versionRef = item => ({id: item.id, revision: item.revision});
@@ -58,11 +68,11 @@ export function ruleChanges(before, after) {
 export function createStrategyLibrary({account, request, el, onSelect, onVersions, openResearch}) {
   const select = $('strategy-version'), form = $('strategy-editor-form'), dialog = $('strategy-editor');
   const status = $('strategy-library-status');
-  let versions = [], defaults, owner, token = 0, loading, draft;
+  let versions = [], defaults, templates = {}, owner, token = 0, loading, draft;
 
   for (const [section, fields] of [['entry', entryFields], ['risk', riskFields], ['exposure', exposureFields], ['cost', costFields]]) {
     const container = $('strategy-' + section + '-fields');
-    for (const field of fields) {
+    for (const field of [...fields, ...(section === 'entry' ? parameterFields : [])]) {
       const label = el('label', 'field', field.label);
       const control = el(field.options ? 'select' : 'input');
       control.name = field.key;
@@ -137,6 +147,7 @@ export function createStrategyLibrary({account, request, el, onSelect, onVersion
         if (serial !== token || account()?.id !== id) return false;
         const active = select.value;
         defaults = data.defaults;
+        templates = data.templates ?? {};
         versions = data.versions;
         populate(select, active);
         message(''); showSelection(false); onVersions();
@@ -157,12 +168,40 @@ export function createStrategyLibrary({account, request, el, onSelect, onVersion
     const strict = f.require_complete_ranking;
     strict.disabled = f.variant.value === 'all';
     if (strict.disabled) strict.value = 'false';
+    const template = f['strategy.template'].value;
+    const parameters = templates[template]?.parameters ?? {};
+    for (const field of parameterFields) {
+      const key = field.key.split('.').pop();
+      const control = f[field.key];
+      const active = Boolean(parameters[key]);
+      control.disabled = !active;
+      control.closest('label').hidden = !active;
+      if (active) {
+        const rule = parameters[key];
+        control.min = rule.min;
+        control.max = rule.max;
+        control.step = rule.integer ? '1' : 'any';
+        control.closest('label').firstChild.textContent = rule.label;
+      }
+    }
+    $('strategy-template-note').textContent = templates[template]?.description ?? '收盘评估，下个交易日开盘先卖后买。';
+  }
+
+  function applyTemplateDefaults() {
+    const parameters = templates[form.elements['strategy.template'].value]?.parameters ?? {};
+    for (const field of parameterFields) {
+      const key = field.key.split('.').pop();
+      form.elements[field.key].value = parameters[key]?.default ?? '';
+    }
+    syncFields();
   }
 
   async function edit(item, source, plan) {
     const id = account()?.id;
     if (!id || !await refresh(id) || account()?.id !== id) return;
     const spec = structuredClone(item?.spec ?? defaults);
+    spec.strategy ??= {template: 'breakout', parameters: {}};
+    spec.strategy.parameters ??= {};
     if (plan) spec.plan = structuredClone(plan);
     draft = {owner: id, id: item?.id ?? crypto.randomUUID(), base_revision: item?.revision ?? 0,
       source: item?.source ?? source, spec};
@@ -182,6 +221,8 @@ export function createStrategyLibrary({account, request, el, onSelect, onVersion
 
   function readSpec() {
     const spec = structuredClone(draft.spec);
+    spec.strategy ??= {template: 'breakout', parameters: {}};
+    spec.strategy.parameters ??= {};
     spec.plan.criteria = {};
     for (const field of allFields) {
       const control = form.elements[field.key];
@@ -201,6 +242,7 @@ export function createStrategyLibrary({account, request, el, onSelect, onVersion
   }
 
   select.addEventListener('change', () => showSelection(true));
+  form.elements['strategy.template'].addEventListener('change', applyTemplateDefaults);
   $('strategy-new').addEventListener('click', () => edit());
   $('strategy-revise').addEventListener('click', () => edit(selected()));
   $('strategy-source').addEventListener('click', () => openResearch(selected()?.source));

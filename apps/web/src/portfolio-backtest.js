@@ -6,6 +6,8 @@ import {makeSortable, setSortValues} from './table-sort.js';
 import {createStrategyLibrary, ruleChanges, versionLabel, versionRef} from './strategy-library.js';
 import {orderRiskDetail} from './order-risk.js';
 import {sensitivityPanel} from './portfolio-sensitivity.js';
+import {robustnessPanel} from './portfolio-robustness.js';
+import {createPortfolioPerformance} from './portfolio-performance.js';
 import { $, el } from './dom.js';
 import { money } from './format.js';
 
@@ -55,6 +57,7 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
   const walkFields = $('portfolio-walk-fields');
   const sortByRun = new Map();
   let owner, revision = 0, boardSearchId = 0, tableSorts;
+  const performanceReport = createPortfolioPerformance({table, disclosure, yuan, percent});
   const library = createStrategyLibrary({account, request, el, openResearch,
     onSelect(item, applySample) {
       const strict = fields.require_complete_ranking;
@@ -348,6 +351,41 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
     return sortCell(ranks.length ? Math.min(...ranks) : null, labels.join(' · ') || '—');
   }
 
+  function factorCell(factors, key, suffix = '') {
+    const value = factors?.[key];
+    return sortCell(value, Number.isFinite(value) ? value.toFixed(2) + suffix : '—');
+  }
+
+  function signalTable(run, confirmed, grouped) {
+    const template = run.definition?.spec?.strategy?.template ?? 'breakout';
+    if (template !== 'breakout') {
+      return table([['信号日', 'date'], '标的', ['总排名', 'number', 'asc'], '入场依据', ['RSI14', 'number'],
+        ['DIF', 'number'], ['BOLL下轨', 'number'], ['ATR%', 'number'], ['ROC20%', 'number'], ['量比', 'number'],
+        ...(grouped ? [['板块最佳名次', 'number', 'asc']] : [])],
+      confirmed.map(row => [row.date, stockLink(run, row.symbol), row.rank, row.signal_reason || '—',
+        factorCell(row.factors, 'strategy_rsi'), factorCell(row.factors, 'strategy_macd_dif'),
+        factorCell(row.factors, 'strategy_boll_lower'), factorCell(row.factors, 'atr14_pct', '%'),
+        factorCell(row.factors, 'roc20', '%'), factorCell(row.factors, 'rvol20', ' 倍'),
+        ...(grouped ? [groupRank(row)] : [])]), '策略模板信号与因子');
+    }
+    return table([['信号日', 'date'], '标的', ['总排名', 'number', 'asc'], ['收盘', 'number'], ['突破位', 'number'], ['量比', 'number'],
+      ...(grouped ? [['板块最佳名次', 'number', 'asc']] : [])],
+    confirmed.map(row => [row.date, stockLink(run, row.symbol), row.rank, sortCell(row.close, row.close.toFixed(2)),
+      sortCell(row.prior_high, row.prior_high.toFixed(2)), sortCell(row.rvol, `${row.rvol.toFixed(2)} 倍`),
+      ...(grouped ? [groupRank(row)] : [])]), '确认放量突破信号');
+  }
+
+  function factorGuide(run) {
+    if (!run.factor_catalog) return null;
+    const content = el('div', 'portfolio-detail-content');
+    const groups = Object.groupBy(run.factor_catalog, factor => factor.group);
+    for (const [group, factors] of Object.entries(groups)) {
+      content.append(el('h3', '', group), table(['指标 / 因子', '单位', '计算口径'],
+        factors.map(factor => [factor.label, factor.unit, factor.description]), `${group}指标与因子`));
+    }
+    return disclosure(`指标与因子字典（${run.factor_catalog.length} 项）`, content);
+  }
+
   function trades(run, variant, label) {
     const grouped = Boolean(run.groups?.length);
     const rankHeader = grouped ? [['板块最佳名次', 'number', 'asc']] : [];
@@ -474,17 +512,14 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
     children.push(versionComparison(run));
     if (run.walk_forward) children.push(renderWalkForward(run, captions), el('h3', 'portfolio-full-result-title', '全区间对比'));
     if (run.comparison_base) children.push(el('h3', 'portfolio-full-result-title', '本次版本的同日入场规则对照'));
-    children.push(summary, context, sensitivityPanel({run, el, table, stockLink, trades, disclosure, yuan, percent,
+    children.push(summary, context, performanceReport.render(run, captions), sensitivityPanel({run, el, table, stockLink, trades, disclosure, yuan, percent,
+      isCurrent: () => savedOwner === owner, fetchRun: (path, options) => request(savedOwner, path, options)}));
+    if (run.walk_forward) children.push(robustnessPanel({run, el, table, disclosure, yuan, percent,
       isCurrent: () => savedOwner === owner, fetchRun: (path, options) => request(savedOwner, path, options)}));
     const confirmed = Object.values(run.signals).flat();
-    if (confirmed.length) {
-      children.push(disclosure(`选股信号（${confirmed.length} 条）`, table(
-        [['信号日', 'date'], '标的', ['总排名', 'number', 'asc'], ['收盘', 'number'], ['突破位', 'number'], ['量比', 'number'],
-          ...(grouped ? [['板块最佳名次', 'number', 'asc']] : [])],
-        confirmed.map(row => [row.date, stockLink(run, row.symbol), row.rank, sortCell(row.close, row.close.toFixed(2)),
-          sortCell(row.prior_high, row.prior_high.toFixed(2)), sortCell(row.rvol, `${row.rvol.toFixed(2)} 倍`),
-          ...(grouped ? [groupRank(row)] : [])]), '确认放量突破信号')));
-    }
+    if (confirmed.length) children.push(disclosure(`策略信号与因子（${confirmed.length} 条）`, signalTable(run, confirmed, grouped)));
+    const guide = factorGuide(run);
+    if (guide) children.push(guide);
     const [baseline, alternative] = run.variants;
     children.push(disclosure('每日净值与回撤', table([['交易日', 'date'], ['原规则资产', 'number'], ['原规则回撤', 'number'],
       ['第一名规则资产', 'number'], ['第一名规则回撤', 'number']],

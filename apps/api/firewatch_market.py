@@ -16,6 +16,7 @@ from firewatch_breaker import CircuitOpenError
 from firewatch_data import BAR_CHANNELS, INTRADAY_CHANNELS, chain_for
 from firewatch_edgar import edgar_filings
 from firewatch_financial_series import SINA_GUIDE, financial_series
+from firewatch_factors import factor_snapshot
 from firewatch_hkex import hkex_announcements
 from firewatch_http import LOCAL_ORIGIN, LOCAL_HOST
 from firewatch_indices import HKEX_INDEXES, constituent_source, constituents
@@ -546,6 +547,16 @@ async def series(request: Request, symbol: str, period: str = "day", adjustment:
     qc = limit_violations(rows, key) if period == "day" and actual == "raw" else []
     return {"symbol": key, "period": period, "adjustment": actual, "source": source, "previous_close": previous,
             "stale": source == "warehouse", "rows": rows, "qc_violations": qc}
+
+
+@router.get("/factors/{symbol}", dependencies=[Depends(local_chart_origin)])
+async def factors_route(request: Request, symbol: str):
+    """Expose the shared point-in-time factor snapshot with its market evidence."""
+    result = await series(request, symbol, "day", "qfq")
+    rows = [{**row, "date": row["time"]} for row in result["rows"][-260:]]
+    return {"symbol": result["symbol"], "as_of": rows[-1]["date"] if rows else None,
+            "source": result["source"], "adjustment": result["adjustment"], "stale": result["stale"],
+            "factors": factor_snapshot(rows) if rows else {}}
 
 
 @router.get("/warehouse")

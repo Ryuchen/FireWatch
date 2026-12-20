@@ -20,6 +20,7 @@ The repo grew three apps at the root (`backend/`, `workbench/`, `frontend/`) mix
 
 ## Consequences
 
-- The root reads as a monorepo: three apps, shared tooling, shared design system.
+- The root reads as a monorepo: shared tooling and design system across the app targets.
+- Amendment (2026-12-17): `apps/macos` adds a native SwiftUI macOS 14+ target alongside the three original apps. It keeps the root scripts and research index stable, has both Swift Package tests and an Xcode app project, and joins the same CI gate without replacing the classic Flutter client.
 - Moving directories again is cheap; the `parents[N]` assumptions are now documented here and in the code.
 - The raw research-index URL and the cron workflow needed no changes.

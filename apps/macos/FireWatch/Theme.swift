@@ -1,0 +1,137 @@
+import SwiftUI
+
+struct GlassPanel<Content: View>: View {
+    let content: Content
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        content
+            .padding(FWSpacing.lg)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous)
+                .stroke(Color.primary.opacity(0.08), lineWidth: 1))
+            .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 8)
+    }
+}
+
+struct SectionHeader: View {
+    let title: String
+    var subtitle: String? = nil
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.title2.bold())
+            Spacer()
+            if let subtitle { Text(subtitle).font(.callout).foregroundStyle(.secondary) }
+        }
+    }
+}
+
+struct MetricView: View {
+    let label: String
+    let value: String
+    var tone: Color? = nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.headline).foregroundStyle(tone ?? .primary)
+                .monospacedDigit()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct ErrorBanner: View {
+    let text: String
+    var retry: (() -> Void)? = nil
+    var body: some View {
+        HStack(alignment: .top) {
+            Image(systemName: "exclamationmark.triangle.fill")
+            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            if let retry { Button("重试", action: retry).buttonStyle(.bordered) }
+        }
+        .padding(FWSpacing.md)
+        .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.control))
+        .foregroundStyle(.red)
+    }
+}
+
+struct EmptyState: View {
+    let title: String
+    let detail: String
+    var systemImage = "tray"
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: systemImage).font(.largeTitle).foregroundStyle(.secondary)
+            Text(title).font(.headline)
+            Text(detail).font(.callout).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(FWSpacing.xxxl)
+        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: FWRadius.card))
+    }
+}
+
+struct StartupSkeleton: View {
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 16) {
+                RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 96, height: 28)
+                ForEach(0..<6, id: \.self) { _ in
+                    RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 36)
+                }
+            }
+            .padding(24)
+            .frame(width: 204)
+            .background(.regularMaterial)
+            VStack(spacing: 24) {
+                HStack {
+                    RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 240, height: 36)
+                    Spacer()
+                    RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 112, height: 36)
+                }
+                Text("正在恢复会话并准备工作台…").foregroundStyle(.secondary)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 6), spacing: 12) {
+                    ForEach(0..<6, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 128)
+                    }
+                }
+                HStack(alignment: .top, spacing: 24) {
+                    VStack(spacing: 20) {
+                        RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 180, height: 24)
+                        ForEach(0..<4, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 48)
+                        }
+                    }
+                    .padding(24)
+                    .frame(maxWidth: .infinity)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    VStack(spacing: 16) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            RoundedRectangle(cornerRadius: 16).fill(.quaternary).frame(height: 96)
+                        }
+                    }
+                    .frame(width: 240)
+                }
+            }
+            .padding(FWSpacing.xxl)
+        }
+    }
+}
+
+struct SymbolText: View {
+    let symbol: String
+    var body: some View {
+        Text(symbol.replacingOccurrences(of: "sh", with: "").replacingOccurrences(of: "sz", with: "")
+            .replacingOccurrences(of: "bj", with: ""))
+            .monospacedDigit()
+    }
+}
+
+extension View {
+    func glassInset() -> some View {
+        padding(FWSpacing.md)
+            .background(.quaternary.opacity(0.32), in: RoundedRectangle(cornerRadius: FWRadius.control))
+    }
+}

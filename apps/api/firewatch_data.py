@@ -14,6 +14,7 @@ from time import monotonic
 
 import httpx
 
+from firewatch_apilot import apilot_bars
 from firewatch_baostock import baostock_bars
 from firewatch_breaker import CircuitOpenError, breaker_for
 from firewatch_config import provider_priority
@@ -117,6 +118,10 @@ PROVIDERS = {
     "yahoo": ProviderSpec("yahoo", "Yahoo Finance", "公开接口", False, False, 2.0, 4, (
         CAPS["quote"](frozenset({"US", "HK", "JP", "KR", "SG"}), 15), CAPS["bars"](ALL_MARKETS, "20y"),
         CAPS["intraday"](frozenset({"US", "HK"})))),
+    # AlphaPilot/apilot serves free split-adjusted daily/hourly bars for US stocks, A-shares and
+    # crypto perpetuals.  It is an optional dependency; the adapter degrades gracefully when absent.
+    "apilot": ProviderSpec("apilot", "AlphaPilot/apilot", "公开数据目录", False, False, 1.0, 2, (
+        CAPS["bars"](frozenset({"US", "CN"}), "10y"),)),
 }
 
 # Quotes and fundamentals walk ranked chains. Charts try the Tencent endpoint,
@@ -132,9 +137,9 @@ CHAIN = {
     ("quote", "SG"): ("yahoo",),
     # Baostock is the last-resort CN bars fallback: the wire protocol is the most fragile
     # channel, but besides eastmoney it is a native qfq source.
-    ("bars", "CN"): ("tencent", "eastmoney", "sina", "baostock"),
+    ("bars", "CN"): ("tencent", "eastmoney", "sina", "baostock", "apilot"),
     ("bars", "HK"): ("tencent", "eastmoney", "yahoo"),
-    ("bars", "US"): ("tencent", "yahoo"),
+    ("bars", "US"): ("tencent", "yahoo", "apilot"),
     ("bars", "JP"): ("tencent", "yahoo"),
     ("bars", "KR"): ("tencent", "yahoo"),
     ("bars", "SG"): ("tencent", "yahoo"),
@@ -640,7 +645,7 @@ async def eastmoney_intraday(client, symbol, cutoff):
 QUOTE_CHANNELS = {"tencent": fetch_quotes, "sina": sina_quotes, "eastmoney": eastmoney_quotes,
                   "yahoo": yahoo_quotes}
 BAR_CHANNELS = {"eastmoney": eastmoney_bars, "sina": sina_bars, "yahoo": yahoo_bars,
-                "baostock": baostock_bars}
+                "baostock": baostock_bars, "apilot": apilot_bars}
 INTRADAY_CHANNELS = {"eastmoney": eastmoney_intraday, "yahoo": yahoo_minutes}
 
 

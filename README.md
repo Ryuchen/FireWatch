@@ -63,7 +63,7 @@
 | 今天哪些标的值得跟踪？ | 市场观测台 → 股票池 | 查看自选与板块表现，按条件筛选候选标的。 |
 | 当初为什么选它？ | 选股脑图、研究空间 | 整理筛选思路，引用研报，在研究助手中记录支持和反对这项判断的证据。 |
 | 收盘后，盘前判断还成立吗？ | 计划与复盘 | 对照盘前观察计划和已收盘日线。比较历史价格时使用相同的复权口径。 |
-| 换一套规则会怎样？ | 策略回测、模拟盘 | 在相同区间比较规则，再回到同一账户核对模拟持仓与成交。 |
+| 换一套规则会怎样？ | 策略回测、模拟盘 | 选择放量突破、EMA 趋势交叉、RSI 或 BOLL 均值回归，比较 27 项指标因子与绩效，导出离线 HTML 报告，再核对模拟持仓与成交。 |
 
 每个账户都有独立的跟踪记录和模拟账本。**吹哨人不会向券商发送真实订单。** 模拟成交受数据和撮合假设影响，无法保证实盘成交价格或收益。
 
@@ -73,6 +73,7 @@
 | --- | --- | --- |
 | 启动 [API](apps/api/) | `./dev.sh backend` | 同时提供已构建的 Web 页面和[健康检查](http://127.0.0.1:8765/health)。 |
 | 开发 [Web 工作台](apps/web/) | `./dev.sh web` | 保持 API 运行，在另一个终端启动 Vite。修改前端后页面自动更新。 |
+| 运行[原生 macOS 工作台](apps/macos/) | `./dev.sh native` 或 `open apps/macos/FireWatch.xcodeproj` | SwiftUI 原生 App，需 macOS 14+ 与 Xcode；先启动 API。`./dev.sh test-native` 运行模型测试。 |
 | 运行[经典客户端](apps/flutter/) | `./dev.sh classic` 或 `./dev.sh classic-web` | 分别使用 macOS 和 Chrome，需启动 API 并准备 Flutter 3.50.1。 |
 | 同源预览 Flutter | `./dev.sh build-classic-web` | 构建后启动或重启 API，访问 [Flutter 市场观察台](http://127.0.0.1:8765/classic/)。 |
 | 本地验证 | `./dev.sh test` | 运行后端单元测试、Web 测试与构建、Flutter 分析与测试。完整检查见 [CI](.github/workflows/ci.yml)。 |
@@ -88,8 +89,8 @@
 
 从 `develop` 建立 `feature/*` 分支，提交 PR 到 `develop`。通过集成和打包验证后，再由 `develop` 向 `main` 发起发布 PR。根目录下的 [scripts/](scripts/) 和研究索引供定时任务和后端按固定路径访问。
 
-[架构说明](docs/architecture.md) · [仓库布局](docs/adr/0004-apps-monorepo-layout.md) · [分支与发布](docs/adr/0001-branch-workflow-and-release-gates.md) · [研究助手](apps/api/Agent.md) · [安全报告](SECURITY.md)
+[架构说明](docs/architecture.md) · [量化开源生态调研](docs/quant-open-source-research.md) · [指标、因子与策略口径](docs/indicators-factors-strategies.md) · [仓库布局](docs/adr/0004-apps-monorepo-layout.md) · [分支与发布](docs/adr/0001-branch-workflow-and-release-gates.md) · [研究助手](apps/api/Agent.md) · [安全报告](SECURITY.md)
 
-[设计规范](DESIGN.md) · [图标](docs/brand/firewatch-mark.svg) · [浅色背景字标](docs/brand/firewatch-light.svg) · [深色背景字标](docs/brand/firewatch-dark.svg) · [MiSans 字体许可](apps/web/public/assets/fonts/misans/MiSans-LICENSE.pdf)
+[Apple Liquid Glass 设计规范](DESIGN.md) · [图标](docs/brand/firewatch-mark.svg) · [浅色背景字标](docs/brand/firewatch-light.svg) · [深色背景字标](docs/brand/firewatch-dark.svg) · [MiSans 字体许可](apps/web/public/assets/fonts/misans/MiSans-LICENSE.pdf)
 
 [Apache License 2.0](LICENSE) · © 2026 Ryuchen

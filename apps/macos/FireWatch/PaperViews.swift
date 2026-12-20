@@ -1,0 +1,450 @@
+import SwiftUI
+
+private enum PaperTab: String, CaseIterable, Identifiable {
+    case ledger, strategy, cash
+    var id: String { rawValue }
+    var title: String { switch self { case .ledger: "持仓与成交"; case .strategy: "策略执行"; case .cash: "钱包与流水" } }
+}
+
+struct PaperView: View {
+    @ObservedObject var model: AppModel
+    @State private var tab = PaperTab.ledger
+    @State private var chain: JSONValue?
+    @State private var loading = true
+    @State private var error: String?
+    @State private var status: String?
+    @State private var sheet: PaperSheet?
+
+    var account: JSONValue? { chain?["account"] }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
+                SectionHeader(title: "模拟盘", subtitle: "仅记录模拟资金与模拟成交")
+                Spacer()
+                Button("资金操作") { sheet = .cash }.buttonStyle(.bordered)
+                Button("录入模拟成交") { sheet = .fill }.buttonStyle(.borderedProminent)
+                Button("刷新") { Task { await load() } }
+            }
+            Label("所有交易均为本地模拟，不会向证券公司发送订单。", systemImage: "info.circle")
+                .font(.callout).foregroundStyle(.secondary)
+            Picker("模拟盘视图", selection: $tab) { ForEach(PaperTab.allCases) { Text($0.title).tag($0) } }
+                .pickerStyle(.segmented).labelsHidden()
+            if let error { ErrorBanner(text: error) { Task { await load() } } }
+            if let status { StatusMessage(text: status) }
+            if loading && chain == nil { GlassPanel { LoadingBlock(rows: 7) } }
+            switch tab {
+            case .ledger: LedgerView(model: model, paper: account)
+            case .strategy: PaperStrategyWorkspace(model: model, changed: { await load() })
+            case .cash: CashWorkspace(model: model, chain: chain, refresh: { await load() })
+            }
+        }
+        .task(id: model.activeAccountID) { await load() }
+        .sheet(item: $sheet) { item in
+            switch item {
+            case .cash: CashOperationSheet(model: model, paper: account) { message in status = message; await load() }
+            case .fill: FillEntrySheet(model: model) { status = "模拟成交已记入台账。"; await load() }
+            }
+        }
+    }
+
+    func load() async {
+        loading = true; error = nil
+        do { chain = try await model.api.request("/api/paper/chain", account: model.activeAccountID) }
+        catch { self.error = error.fireWatchMessage }
+        loading = false
+    }
+}
+
+private enum PaperSheet: String, Identifiable { case cash, fill; var id: String { rawValue } }
+
+struct LedgerView: View {
+    @ObservedObject var model: AppModel
+    let paper: JSONValue?
+    @State private var selected: JSONValue?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                let wallets = paper?["wallets"]?.arrayValue ?? []
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    ForEach(Array(wallets.enumerated()), id: \.offset) { _, wallet in
+                        let currency = wallet["currency"]?.stringValue ?? "CNY"
+                        GlassPanel {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Label(currency, systemImage: "banknote").font(.headline)
+                                Text(Money.format(wallet["cash"]?.intValue ?? 0, currency: currency)).font(.title2.bold()).monospacedDigit()
+                                Text("可用模拟资金").font(.caption).foregroundStyle(.secondary)
+                                HStack { MetricView(label: "净入金", value: RecordText.value(wallet["net_contributions"], key: "net_contributions", currency: currency))
+                                    MetricView(label: "已实现", value: RecordText.value(wallet["realized"], key: "realized", currency: currency)) }
+                            }
+                        }
+                    }
+                }
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "当前持仓")
+                        RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 112),
+                            RecordColumn(key: "currency", title: "币种", width: 64), RecordColumn(key: "quantity", title: "数量（股）"),
+                            RecordColumn(key: "basis", title: "含费成本")], rows: paper?["positions"]?.arrayValue ?? [])
+                    }
+                }
+                HStack(alignment: .top, spacing: 20) {
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: "成交台账")
+                            RecordTable(columns: [RecordColumn(key: "filled_at", title: "时间", width: 168),
+                                RecordColumn(key: "symbol", title: "证券代码", width: 96), RecordColumn(key: "side", title: "方向", width: 56),
+                                RecordColumn(key: "quantity", title: "股数", width: 72), RecordColumn(key: "price", title: "价格", width: 80),
+                                RecordColumn(key: "amount", title: "金额"), RecordColumn(key: "realized", title: "已实现")],
+                                rows: paper?["fills"]?.arrayValue ?? [], onSelect: { selected = $0 })
+                        }
+                    }
+                    if selected != nil {
+                        GlassPanel { VStack(alignment: .leading, spacing: 12) { SectionHeader(title: "成交凭据"); RecordInspector(value: selected) } }.frame(width: 280)
+                    }
+                }
+            }
+        }
+    }
+}
+
+struct CashWorkspace: View {
+    @ObservedObject var model: AppModel
+    let chain: JSONValue?
+    let refresh: () async -> Void
+    @State private var transfers: [JSONValue] = []
+    @State private var currency = "CNY"
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(alignment: .top, spacing: 20) {
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: "个人钱包", subtitle: "外部虚拟资金与账户资金分层管理")
+                            RecordTable(columns: [RecordColumn(key: "currency", title: "币种"), RecordColumn(key: "balance", title: "钱包余额"),
+                                RecordColumn(key: "contributed", title: "累计充值")], rows: chain?["wallet"]?["wallets"]?.arrayValue ?? [])
+                        }
+                    }
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: "账户绑定与费率")
+                            if chain?["bound"]?.boolValue == true { RecordInspector(value: chain?["broker"]) }
+                            else { Text("本机研究账户使用手工费用；登录账户可配置证券公司费率。").foregroundStyle(.secondary) }
+                        }
+                    }
+                }
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack { SectionHeader(title: "钱包流水"); Spacer(); Picker("币种", selection: $currency) {
+                            ForEach(["CNY", "USD", "HKD", "JPY", "KRW", "SGD"], id: \.self) { Text($0).tag($0) }
+                        }.frame(width: 120) }
+                        RecordTable(columns: [RecordColumn(key: "created_at", title: "时间", width: 180), RecordColumn(key: "route", title: "方向"),
+                            RecordColumn(key: "currency", title: "币种", width: 72), RecordColumn(key: "delta", title: "变动"),
+                            RecordColumn(key: "balance", title: "余额")], rows: chain?["wallet"]?["items"]?.arrayValue ?? [], currency: currency)
+                        SectionHeader(title: "账户资金流水")
+                        RecordTable(columns: [RecordColumn(key: "created_at", title: "时间", width: 180), RecordColumn(key: "kind", title: "类型"),
+                            RecordColumn(key: "delta", title: "变动"), RecordColumn(key: "balance", title: "余额")], rows: transfers, currency: currency)
+                    }
+                }
+                if let error { ErrorBanner(text: error) { Task { await loadTransfers() } } }
+            }
+        }.task(id: "\(model.activeAccountID)-\(currency)") { await loadTransfers() }
+    }
+
+    func loadTransfers() async {
+        do { transfers = try await model.api.request("/api/paper/transfers?currency=\(currency)", account: model.activeAccountID)["items"]?.arrayValue ?? [] }
+        catch { self.error = error.fireWatchMessage }
+    }
+}
+
+struct CashOperationSheet: View {
+    @ObservedObject var model: AppModel
+    let paper: JSONValue?
+    let done: (String) async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var operation = "transfer"
+    @State private var currency = "CNY"
+    @State private var direction = "deposit"
+    @State private var amount = "10000"
+    @State private var route = "external"
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("模拟资金操作").font(.title2.bold())
+            Picker("操作", selection: $operation) { Text("账户划转").tag("transfer"); Text("钱包充值/提取").tag("wallet"); Text("初始化资金").tag("fund") }.pickerStyle(.segmented)
+            LabeledContent("币种") { Picker("币种", selection: $currency) { ForEach(["CNY", "USD", "HKD", "JPY", "KRW", "SGD"], id: \.self) { Text($0).tag($0) } }.labelsHidden() }
+            if operation != "fund" {
+                LabeledContent("方向") { Picker("方向", selection: $direction) {
+                    if operation == "wallet" { Text("充值").tag("topup"); Text("提取").tag("withdraw") }
+                    else { Text("转入账户").tag("deposit"); Text("转出账户").tag("withdraw") }
+                }.labelsHidden() }
+            }
+            if operation == "transfer" { Picker("来源", selection: $route) { Text("外部虚拟资金").tag("external"); Text("个人钱包").tag("wallet") }.pickerStyle(.segmented) }
+            LabeledContent(operation == "fund" ? "期初资金（元）" : "金额（元）") { TextField("0.00", text: $amount).textFieldStyle(.roundedBorder) }
+            if let error { ErrorBanner(text: error) }
+            HStack { Spacer(); Button("取消") { dismiss() }; Button("确认") { Task { await submit() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
+        }.padding(24).frame(width: 500).onChange(of: operation) { _, value in direction = value == "wallet" ? "topup" : "deposit"; error = nil }
+    }
+    var valid: Bool { guard let cents = Money.cents(from: amount) else { return false }; return operation == "fund" || cents > 0 }
+    func submit() async {
+        guard valid, let cents = Money.cents(from: amount) else { error = "请输入有效的金额，最多两位小数。"; return }
+        busy = true; error = nil
+        let body = JSONValue.object(operation == "fund" ? ["currency": .text(currency), "initial": .text(amount)] :
+            ["currency": .text(currency), "direction": .text(direction), "amount": .text(amount), "route": .text(route), "request_id": .text(UUID().uuidString.lowercased())])
+        do {
+            _ = try await model.api.request("/api/paper/\(operation)", method: "POST", body: operation == "fund" ? body : body, account: model.activeAccountID)
+            await done("已处理 \(Money.format(cents, currency: currency)) 的模拟资金操作。"); dismiss()
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+}
+
+struct FillEntrySheet: View {
+    @ObservedObject var model: AppModel
+    let done: () async -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var symbol = ""
+    @State private var side = "buy"
+    @State private var quantity = "100"
+    @State private var price = ""
+    @State private var fee = "0"
+    @State private var note = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("录入模拟成交").font(.title2.bold())
+            Text("用于复盘与验证，不会下单。数量须为整数，价格最多四位小数。").foregroundStyle(.secondary)
+            LabeledContent("证券代码") { TextField("例如 sh600519", text: $symbol).textFieldStyle(.roundedBorder).onChange(of: symbol) { _, value in
+                if let quote = model.quotes[value], let current = quote.price { price = String(current) }
+            } }
+            LabeledContent("方向") { Picker("方向", selection: $side) { Text("买入").tag("buy"); Text("卖出").tag("sell") }.pickerStyle(.segmented) }
+            LabeledContent("成交数量（股）") { TextField("100", text: $quantity).textFieldStyle(.roundedBorder) }
+            LabeledContent("成交单价") { TextField("0.0000", text: $price).textFieldStyle(.roundedBorder) }
+            if model.account.id == "default" { LabeledContent("费用") { TextField("0.00", text: $fee).textFieldStyle(.roundedBorder) } }
+            LabeledContent("交易笔记") { TextEditor(text: $note).frame(height: 88).border(.quaternary) }
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                Text("确认前核对").font(.headline)
+                Text("账户：\(model.account.name) · 市场：\(model.market.title) · 币种：\(model.quotes[symbol]?.currency ?? model.market.currency)")
+                Text("方向：\(side == "buy" ? "买入" : "卖出") · 数量：\(quantity) 股")
+                Text("预估成交额：\(estimatedAmount) · 预估费用：\(Money.format(Money.cents(from: fee) ?? 0, currency: model.quotes[symbol]?.currency ?? model.market.currency))")
+                if model.userID != nil { Text("登录账户的实际费用由后端按已保存费率计算。").font(.caption).foregroundStyle(.secondary) }
+            }.font(.callout).glassInset()
+            if let error { ErrorBanner(text: error) }
+            HStack { Spacer(); Button("取消") { dismiss() }; Button("记录模拟成交") { Task { await submit() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
+        }.padding(24).frame(width: 520).onAppear { symbol = model.account.stocks.first?.symbol ?? ""; if let current = model.quotes[symbol]?.price { price = String(current) } }
+    }
+    var valid: Bool { !symbol.isEmpty && Int(quantity) != nil && Double(price) != nil && Money.cents(from: fee) != nil }
+    var estimatedAmount: String {
+        guard let price = Double(price), let count = Int(quantity), price > 0, count > 0 else { return "—" }
+        let cents = Int((price * Double(count) * 100).rounded())
+        return Money.format(cents, currency: model.quotes[symbol]?.currency ?? model.market.currency)
+    }
+    func submit() async {
+        guard let count = Int(quantity), count > 0 else { error = "数量须为正整数。"; return }
+        busy = true; error = nil
+        let body = JSONValue.object(["request_id": .text(UUID().uuidString.lowercased()), "symbol": .text(symbol), "side": .text(side),
+            "quantity": .number(Double(count)), "price": .text(price), "fee": .text(fee), "note": .text(note)])
+        do { _ = try await model.api.request("/api/paper/fills", method: "POST", body: body, account: model.activeAccountID); await done(); dismiss() }
+        catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+}
+
+struct PaperStrategyWorkspace: View {
+    @ObservedObject var model: AppModel
+    let changed: () async -> Void
+    @State private var strategies: [JSONValue] = []
+    @State private var runs: [JSONValue] = []
+    @State private var plans: [JSONValue] = []
+    @State private var strategyID = ""
+    @State private var planID = ""
+    @State private var controls: JSONValue?
+    @State private var performance: JSONValue?
+    @State private var preview: JSONValue?
+    @State private var matching = "open"
+    @State private var loading = true
+    @State private var busy = false
+    @State private var error: String?
+    @State private var status: String?
+    @State private var deployOpen = false
+    @State private var deployRun = ""
+    @State private var deployVariant = "top"
+    @State private var reason = ""
+
+    var strategy: JSONValue? { strategies.first { $0["id"]?.stringValue == strategyID } }
+    var plan: JSONValue? { plans.first { $0["id"]?.stringValue == planID } }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                if let error { ErrorBanner(text: error) { Task { await load() } } }
+                if let status { StatusMessage(text: status) }
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack { SectionHeader(title: "策略与计划"); Spacer(); Button("从回测接入") { Task { await prepareDeploy() } }.buttonStyle(.borderedProminent) }
+                        if strategies.isEmpty && !loading { EmptyState(title: "尚未接入策略", detail: "选择一条已保存的回测记录，生成下一交易日模拟计划。") }
+                        if !strategies.isEmpty {
+                            Picker("已接入策略", selection: $strategyID) { ForEach(Array(strategies.enumerated()), id: \.offset) { _, row in
+                                Text("\(row["definition"]?["name"]?.stringValue ?? row["label"]?.stringValue ?? "回测策略") · \(row["variant"]?.stringValue ?? "top")").tag(row["id"]?.stringValue ?? "")
+                            } }.onChange(of: strategyID) { _, _ in planID = ""; preview = nil; Task { await loadPlans() } }
+                            Picker("模拟计划", selection: $planID) { ForEach(Array(plans.enumerated()), id: \.offset) { _, row in
+                                Text("\(row["signal_day"]?.stringValue ?? "—") → \(row["execution_day"]?.stringValue ?? "—")").tag(row["id"]?.stringValue ?? "")
+                            } }.onChange(of: planID) { _, _ in preview = nil }
+                        }
+                    }
+                }
+                if model.market != .CN {
+                    GlassPanel { EmptyState(title: "策略执行目前面向 A 股", detail: "切换至 A 股市场后可生成和确认模拟计划。") }
+                } else if !strategies.isEmpty {
+                    ControlPanel(controls: controls, reason: $reason, busy: busy, action: control)
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: "开盘计划", subtitle: plan?["can_execute"]?.boolValue == true ? "可确认执行" : "等待执行窗口")
+                            HStack {
+                                Button("生成下一交易日计划") { Task { await action("prepare") } }.disabled(busy)
+                                Picker("撮合", selection: $matching) { Text("开盘价").tag("open"); Text("对手一档 IOC").tag("book_ioc") }.frame(width: 180)
+                                Button("开盘预检") { Task { await action("preview") } }.disabled(busy || plan == nil)
+                                Button("确认模拟执行") { Task { await action("execute") } }.buttonStyle(.borderedProminent).disabled(busy || plan?["can_execute"]?.boolValue != true)
+                            }
+                            if busy { ProgressView().controlSize(.small) }
+                            if let plan {
+                                Text("信号日 \(plan["signal_day"]?.stringValue ?? "—") · 执行日 \(plan["execution_day"]?.stringValue ?? "—") · 资金基准 \(RecordText.value(plan["capital"], key: "capital"))")
+                                    .font(.callout).foregroundStyle(.secondary)
+                                RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100), RecordColumn(key: "side", title: "方向", width: 56),
+                                    RecordColumn(key: "rank", title: "排名", width: 56), RecordColumn(key: "reference", title: "参考昨收"),
+                                    RecordColumn(key: "reason", title: "信号依据"), RecordColumn(key: "state", title: "状态")],
+                                    rows: plan["outcome"]?.arrayValue ?? plan["orders"]?.arrayValue ?? [])
+                                let skipped = plan["skipped"]?.arrayValue ?? []
+                                if !skipped.isEmpty { DisclosureGroup("计划筛除记录（\(skipped.count)）") { RecordTable(columns: [RecordColumn(key: "symbol", title: "代码"), RecordColumn(key: "reason", title: "原因")], rows: skipped) } }
+                            } else { Text("尚无模拟计划，请先生成。").foregroundStyle(.secondary) }
+                        }
+                    }
+                    if let preview {
+                        GlassPanel { VStack(alignment: .leading, spacing: 12) { SectionHeader(title: "预检结果", subtitle: "执行时将重新核对行情与账户余额")
+                            HStack { MetricView(label: "预检前现金", value: RecordText.value(preview["cash_before"], key: "cash")); MetricView(label: "预检后现金", value: RecordText.value(preview["cash_after"], key: "cash")) }
+                            RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "state", title: "预检结果"),
+                                RecordColumn(key: "quantity", title: "预计股数"), RecordColumn(key: "price", title: "预计价格"),
+                                RecordColumn(key: "amount", title: "成交金额"), RecordColumn(key: "fee", title: "预计费用")], rows: preview["orders"]?.arrayValue ?? [])
+                        } }
+                    }
+                    if let performance { StrategyPerformanceView(report: performance) }
+                }
+                if loading && strategies.isEmpty { GlassPanel { LoadingBlock(rows: 4) } }
+            }
+        }.task(id: model.activeAccountID) { await load() }.sheet(isPresented: $deployOpen) { deploySheet }
+    }
+
+    var deploySheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("从回测接入模拟盘").font(.title2.bold())
+            Picker("回测记录", selection: $deployRun) { ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
+                Text("\(run["label"]?.stringValue ?? "A 股样本") · \(run["start"]?.stringValue ?? "") 至 \(run["end"]?.stringValue ?? "")").tag(run["id"]?.stringValue ?? "")
+            } }
+            Picker("执行版本", selection: $deployVariant) { Text("所有确认信号").tag("all"); Text("同日第一名 / 集中度限制").tag("top") }.pickerStyle(.segmented)
+            if let error { ErrorBanner(text: error) }
+            HStack { Spacer(); Button("取消") { deployOpen = false }; Button("接入") { Task { await deploy() } }.buttonStyle(.borderedProminent).disabled(deployRun.isEmpty || busy) }
+        }.padding(24).frame(width: 560)
+    }
+
+    func load() async {
+        loading = true; error = nil
+        do {
+            strategies = try await model.api.request("/api/paper/strategies", account: model.activeAccountID).arrayValue ?? []
+            strategyID = strategies.contains { $0["id"]?.stringValue == strategyID } ? strategyID : strategies.first?["id"]?.stringValue ?? ""
+            controls = try await model.api.request("/api/paper/strategies/controls", account: model.activeAccountID)
+            await loadPlans()
+        } catch { self.error = error.fireWatchMessage }
+        loading = false
+    }
+    func loadPlans() async {
+        guard !strategyID.isEmpty else { plans = []; performance = nil; return }
+        do {
+            plans = try await model.api.request("/api/paper/strategies/\(strategyID)/plans", account: model.activeAccountID).arrayValue ?? []
+            planID = plans.contains { $0["id"]?.stringValue == planID } ? planID : plans.first?["id"]?.stringValue ?? ""
+            performance = try await model.api.request("/api/paper/strategies/\(strategyID)/performance", account: model.activeAccountID)
+        } catch { self.error = error.fireWatchMessage }
+    }
+    func prepareDeploy() async {
+        do {
+            runs = try await model.api.request("/api/research/portfolio-backtests", account: model.activeAccountID).arrayValue ?? []
+            deployRun = runs.first?["id"]?.stringValue ?? ""; deployOpen = true
+        } catch { self.error = error.fireWatchMessage }
+    }
+    func deploy() async {
+        busy = true
+        do {
+            let saved = try await model.api.request("/api/paper/strategies", method: "POST", body: .object(["run": .text(deployRun), "variant": .text(deployVariant)]), account: model.activeAccountID)
+            strategyID = saved["id"]?.stringValue ?? ""; deployOpen = false; status = "回测策略已接入模拟盘。"; await load()
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+    func action(_ name: String) async {
+        busy = true; error = nil; status = nil
+        do {
+            var path = "/api/paper/strategies/\(strategyID)/plans"
+            if name != "prepare", let id = plan?["id"]?.stringValue { path += "/\(id)/\(name)" }
+            var body: [String: JSONValue] = [:]
+            if name != "prepare", let revision = plan?["revision"]?.intValue { body["revision"] = .number(Double(revision)) }
+            if name != "prepare" && matching != "open" { body["matching"] = .text(matching) }
+            let result = try await model.api.request(path, method: "POST", body: .object(body), account: model.activeAccountID, timeout: 120)
+            if name == "preview" { preview = result; status = "预检完成，确认执行时会重新核对。" }
+            else {
+                if let id = result["id"]?.stringValue { planID = id }
+                status = name == "execute" ? "模拟成交结果已记入台账。" : "下一交易日计划已保存。"; await loadPlans(); if name == "execute" { await changed() }
+            }
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+    func control(_ name: String) async {
+        guard let controls else { return }
+        busy = true; error = nil
+        var body: [String: JSONValue] = ["action": .text(name), "reason": .text(reason), "request_id": .text(UUID().uuidString.lowercased())]
+        if let revision = controls["revision"]?.intValue { body["revision"] = .number(Double(revision)) }
+        if let pending = controls["pending_key"]?.stringValue { body["pending_key"] = .text(pending) }
+        do { _ = try await model.api.request("/api/paper/strategies/controls", method: "POST", body: .object(body), account: model.activeAccountID); status = "账户级风控状态已更新。"; reason = ""; await load() }
+        catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+}
+
+struct ControlPanel: View {
+    let controls: JSONValue?
+    @Binding var reason: String
+    let busy: Bool
+    let action: (String) async -> Void
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "账户级风控", subtitle: controls?["paused_by"]?.stringValue == nil ? "策略可运行" : "当前已暂停")
+                HStack { TextField("操作原因（会记录到风控事件）", text: $reason).textFieldStyle(.roundedBorder)
+                    Button(controls?["paused_by"]?.stringValue == nil ? "暂停策略" : "恢复策略") { Task { await action(controls?["paused_by"]?.stringValue == nil ? "pause" : "resume") } }.disabled(busy)
+                    Button("撤销待执行计划") { Task { await action("cancel_pending") } }.disabled(busy) }
+            }
+        }
+    }
+}
+
+struct StrategyPerformanceView: View {
+    let report: JSONValue
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "策略收盘绩效", subtitle: "按可核对的收盘价计算")
+                let summary = report["summary"]
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4)) {
+                    MetricView(label: "累计净盈亏", value: RecordText.value(summary?["pnl"], key: "pnl"))
+                    MetricView(label: "已实现", value: RecordText.value(summary?["realized"], key: "realized"))
+                    MetricView(label: "浮动盈亏", value: RecordText.value(summary?["unrealized"], key: "unrealized"))
+                    MetricView(label: "最大回撤额", value: RecordText.value(summary?["drawdown"], key: "drawdown"))
+                }
+                RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "realized", title: "已实现"),
+                    RecordColumn(key: "unrealized", title: "浮动盈亏"), RecordColumn(key: "pnl", title: "累计净盈亏")], rows: report["daily"]?.arrayValue?.reversed() ?? [])
+            }
+        }
+    }
+}

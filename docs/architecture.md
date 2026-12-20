@@ -1,6 +1,6 @@
 # Architecture
 
-FireWatch is a research desk, not a trading floor: three apps share one repo, one design system, and one CI gate.
+FireWatch is a research desk, not a trading floor: four apps share one repo, one design system, and one CI gate.
 
 ## Topology
 
@@ -9,6 +9,7 @@ FireWatch is a research desk, not a trading floor: three apps share one repo, on
 | `apps/api` | FastAPI backend (Python 3.13, uvicorn) — market data, research index, tracking & warehouse stores, agent/skills library, model settings | provider endpoints; SQLite stores; research-index bundle |
 | `apps/web` | Vite workbench (vanilla ES modules) — the desktop research UI | `/api/*` and `/health` proxied to apps/api (dev) or served straight by apps/api (prod build) |
 | `apps/flutter` | classic Flutter client — desktop web + macOS | the API via the `FIREWATCH_URL` dart-define |
+| `apps/macos` | native SwiftUI macOS 14+ app — market, research, notes, paper, backtest and settings workspaces; no WebView | `/api/*` and native URLSession WebSockets; loopback API via `FIREWATCH_URL` |
 | `research-index/` | `reports.json` — bibliographic metadata of institutional publications (AQR, Oaktree, Amundi, GIC, HKMA, BIS, …); never report bodies | refreshed by `scripts/sync_research_index.py` on a cron workflow |
 | `scripts/` | repo tools: CSS usage lint, Dart usage scan, dependency guard, research-index collector — all `__file__`-relative | repo tree |
 
@@ -38,7 +39,7 @@ Five backend modules form the dependency-guarded foundation. `scripts/dependency
 | `firewatch_http` | canonical outbound client factory (`http_client` / `research_client`), shared local-origin patterns, bounded JSON body reader |
 | `firewatch_retry` | canonical retry policy (`with_retry` / `with_retry_sync`): attempts, backoff modes, `retry_on` tuple-or-predicate, breaker integration |
 
-Everything above tier-0 imports down, never up; the domain modules (data, catalog, chat, paper family, …) compose the foundation.
+Everything above tier-0 imports down, never up; the domain modules (data, catalog, chat, paper family, …) compose the foundation. `firewatch_performance` is a stdlib-only derived read model: it decorates portfolio API responses with period, benchmark and closed-trade analytics without changing archived results, replay hashes or database schemas. `firewatch_factors` owns shared technical indicators, 27-factor snapshots and declarative strategy templates (breakout, EMA cross, RSI reversion, BOLL reversion); portfolio replay and paper planning use the same definitions, while the default breakout result shape stays byte-compatible.
 
 ## Provider resilience
 
@@ -51,12 +52,13 @@ Everything above tier-0 imports down, never up; the domain modules (data, catalo
 
 ## Web workbench structure
 
-`apps/web/src` — 59 ES modules, no framework:
+`apps/web/src` — 60 ES modules, no framework:
 
 - **State layer**: `state.js` (base constants + ticker/market helpers) plus the four workspace state modules `market-state.js` / `research-state.js` / `paper-state.js` / `mind-state.js`; import directions are pinned by `state-boundary.test.js`.
 - **Leaf primitives**: `dom.js` (`$`/`el`/`icon`/`button`/`option`/`empty`), `format.js` (`money`/`clamp`), `quote-format.js` (pure quote→display transforms) — each pinned by a boundary test (export surface, leaf purity, no-redefinition rule).
 - **Workspace modules**: 16 top-level factories (`market-workspace`, `paper`, `portfolio-backtest`, `paper-strategy`, `station-brief`, `research-space`, `market-catalog`, `agent-workbench`, `mind-map`, `candidate-screen`, `data-sources`, `tracking`, `model-settings`, `account-reference`, …) instantiated by the `main.js` orchestrator (~2121 LOC); their dependency-injection contracts are pinned by `workspace-boundary.test.js`.
-- **Tests**: 21 files under `apps/web/test` (node --test + happy-dom wire tests + fast-check property tests).
+- **Tests**: 24 files under `apps/web/test` (node --test + happy-dom wire tests + fast-check property tests).
+- **Presentation**: `liquid-glass.css` unifies Apple-style translucent panels, inset data surfaces, floating chrome, controls, errors and empty states; `startup.css` plus critical inline startup CSS render the workspace skeleton before the full bundle. MiSans loads asynchronously, and startup failures retain structure with a retry action.
 
 ## Flutter client structure
 
@@ -65,6 +67,12 @@ Everything above tier-0 imports down, never up; the domain modules (data, catalo
 - `main.dart` — orchestrator + `updateState` mutator; `decomposition_test.dart` pins a 900-LOC budget ratchet so the god-widget cannot silently re-grow.
 - Workspace part-files: `research_workspace.dart` (`_ResearchContent`), `money_workspace.dart` (`_LedgerContent` + `_MoneyContent`), `account_workspace.dart` (`_Workspace` + `_AccountContent` + dialogs).
 - `accounts.dart` (book model), `report_library.dart`, `classic_controls.dart`, `table_sort.dart`.
+
+## Native macOS structure
+
+`apps/macos` contains both a Swift Package (`swift test`) and an Xcode app project. `AppModel` owns the selected market/account, native quote and research WebSockets, local watchlists and account-scoped research history; `APIClient` is the single HTTP boundary and normalizes actionable Chinese errors. SwiftUI views call the same FastAPI provider, research, paper, replay and risk contracts as the Web workbench rather than reimplementing financial rules. `DesignTokens.swift` maps the shared 4px, radius and semantic color vocabulary to native `.regularMaterial`, SF Symbols and `Charts`.
+
+Native research history and mind notes are stored per account in `UserDefaults`; private local databases and model credentials stay in the backend's gitignored locations. Local watchlists persist across app restarts, while registered accounts use the identity API and a `user:<id>` client header. All order-related controls are explicitly simulated and cannot place real broker orders.
 
 ## Storage
 
@@ -77,7 +85,7 @@ Everything above tier-0 imports down, never up; the domain modules (data, catalo
 
 ## CI & release pipeline
 
-- `ci.yml` — Backend (ruff, dependency guard, unittest, compileall), Web (CSS lint, DESIGN.md lint, npm test, build), Flutter (pub get, gen-l10n, analyze, dart scan, test, build web + macos), aggregated by `gate`.
+- `ci.yml` — Backend (ruff, dependency guard, unittest, compileall), Web (CSS lint, DESIGN.md lint, npm test, build), Flutter (pub get, gen-l10n, analyze, dart scan, test, build web + macos), Native macOS (`swift test`, `xcodebuild` without signing), aggregated by `gate`.
 - Triggers: every pull request, every push to `develop`/`main`, manual dispatch.
 - Branch protection on `develop` + `main`: `gate` required, MRs only, 0 approving reviews, `enforce_admins` on.
 - `research-index.yml` — cron collector (02:17 / 14:17 UTC).

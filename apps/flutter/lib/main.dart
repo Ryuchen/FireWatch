@@ -158,9 +158,9 @@ ThemeData _deskTheme(Brightness brightness) {
     outline: dark ? const Color(0xff8292a7) : const Color(0xff7c8c9f),
     outlineVariant: dark ? const Color(0xff354252) : const Color(0xffdce1e8),
   );
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(6));
+  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
   final inputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(6),
+    borderRadius: BorderRadius.circular(8),
     borderSide: BorderSide(color: scheme.outlineVariant),
   );
   return ThemeData(

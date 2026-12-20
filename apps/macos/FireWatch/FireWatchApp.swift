@@ -1,0 +1,113 @@
+import SwiftUI
+
+@main
+struct FireWatchApp: App {
+    @StateObject private var model = AppModel()
+
+    var body: some Scene {
+        WindowGroup("吹哨人 · FireWatch") {
+            RootView(model: model)
+                .frame(minWidth: 1080, minHeight: 720)
+                .task { await model.start() }
+        }
+        .windowStyle(.hiddenTitleBar)
+        .windowToolbarStyle(.unified)
+        .defaultSize(width: 1440, height: 900)
+    }
+}
+
+struct RootView: View {
+    @ObservedObject var model: AppModel
+
+    var body: some View {
+        NavigationSplitView {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: FWSpacing.md) {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                        .font(.title2)
+                        .foregroundStyle(.tint)
+                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                        Text("吹哨人").font(.headline)
+                        Text("FIREWATCH").font(.caption2).tracking(1.6).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.bottom, 12)
+
+                ForEach(WorkspaceSection.allCases) { section in
+                    Button {
+                        model.selected = section
+                    } label: {
+                        Label(section.title, systemImage: section.icon)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, FWSpacing.md)
+                            .padding(.vertical, 8)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(model.selected == section ? Color.accentColor : .primary)
+                    .background(model.selected == section ? Color.accentColor.opacity(0.13) : .clear,
+                                in: RoundedRectangle(cornerRadius: 8))
+                    .accessibilityLabel(section.title)
+                    .accessibilityIdentifier("sidebar-\(section.rawValue)")
+                }
+                Spacer()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("当前账户").font(.caption).foregroundStyle(.secondary)
+                    Picker("当前账户", selection: $model.activeAccountID) {
+                        ForEach(model.accounts) { account in
+                            Text(account.name).tag(account.id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: model.activeAccountID) { _, id in model.changeAccount(id) }
+                    HStack(spacing: FWSpacing.sm) {
+                        Circle().fill(model.connected ? .green : .orange).frame(width: FWSpacing.sm, height: FWSpacing.sm)
+                        Text(model.connected ? "后端已连接" : "后端未连接")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(12)
+            }
+            .padding(12)
+            .background(.regularMaterial)
+            .navigationSplitViewColumnWidth(204)
+        } detail: {
+            VStack(spacing: 16) {
+                HStack {
+                    Picker("市场", selection: $model.market) {
+                        ForEach(Market.allCases) { market in
+                            Text(market.title).tag(market)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 520)
+                    .onChange(of: model.market) { _, market in model.changeMarket(market) }
+                    Spacer()
+                    Button("研究助手", systemImage: "message") { model.selected = .research }
+                        .buttonStyle(.bordered)
+                }
+                .padding(.horizontal, 4)
+                if let error = model.errorMessage {
+                    ErrorBanner(text: error) { Task { await model.refreshSession() } }
+                }
+                if model.loading {
+                    StartupSkeleton()
+                } else {
+                    switch model.selected {
+                    case .overview: MarketOverviewView(model: model)
+                    case .stocks: StockPoolView(model: model)
+                    case .briefs: BriefsView(model: model)
+                    case .research: ResearchView(model: model)
+                    case .mind: MindMapView(model: model)
+                    case .skills: SkillsView(model: model)
+                    case .paper: PaperView(model: model)
+                    case .portfolio: BacktestView(model: model)
+                    case .settings: SettingsView(model: model)
+                    }
+                }
+            }
+            .padding(24)
+            .background(Color(nsColor: .windowBackgroundColor))
+        }
+    }
+}

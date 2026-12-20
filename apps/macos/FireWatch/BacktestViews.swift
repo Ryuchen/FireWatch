@@ -1,0 +1,595 @@
+import SwiftUI
+import Charts
+import AppKit
+
+struct BacktestView: View {
+    @ObservedObject var model: AppModel
+    @State private var history: [JSONValue] = []
+    @State private var versions: [StrategyDefinition] = []
+    @State private var defaults: JSONValue?
+    @State private var templates: [String: JSONValue] = [:]
+    @State private var factors: [JSONValue] = []
+    @State private var selectedVersion = ""
+    @State private var template = StrategyTemplate.breakout
+    @State private var parameters: [String: Double] = [:]
+    @State private var strategyName = "我的策略"
+    @State private var variant = "top"
+    @State private var entryDay = "daily"
+    @State private var strict = false
+    @State private var start = ""
+    @State private var end = ""
+    @State private var capital = "200000"
+    @State private var label = ""
+    @State private var symbols = ""
+    @State private var groupName = ""
+    @State private var groupSymbols = ""
+    @State private var walk = false
+    @State private var training = "20"
+    @State private var testing = "5"
+    @State private var dataset: JSONValue?
+    @State private var datasetName = ""
+    @State private var run: JSONValue?
+    @State private var loading = true
+    @State private var busy = false
+    @State private var error: String?
+    @State private var status: String?
+    @State private var editor = false
+
+    var definition: StrategyDefinition? { versions.first { $0.selectionID == selectedVersion } }
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack {
+                    SectionHeader(title: "策略回测", subtitle: "A 股 · 冻结行情快照 · 两种入场规则")
+                    Spacer()
+                    Button("导入行情 JSON", action: importDataset)
+                    if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" } }
+                }
+                if let error { ErrorBanner(text: error) { Task { await load() } } }
+                if let status { StatusMessage(text: status) }
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack {
+                            SectionHeader(title: "策略与样本")
+                            Spacer()
+                            Button("编辑并保存新版本") { editVersion() }.disabled(defaults == nil)
+                        }
+                        Picker("策略版本", selection: $selectedVersion) {
+                            Text("内置放量突破 · 首次使用").tag("")
+                            ForEach(versions, id: \.selectionID) { version in Text("\(version.name) · V\(version.revision) · \(version.template.title)").tag(version.selectionID) }
+                        }.onChange(of: selectedVersion) { _, _ in applyVersion() }
+                        HStack {
+                            LabeledContent("开始日期") { TextField("YYYY-MM-DD", text: $start).textFieldStyle(.roundedBorder) }
+                            LabeledContent("结束日期") { TextField("YYYY-MM-DD", text: $end).textFieldStyle(.roundedBorder) }
+                            LabeledContent("初始资金") { TextField("200000", text: $capital).textFieldStyle(.roundedBorder).frame(width: 140) }
+                        }
+                        LabeledContent("回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(.roundedBorder) }
+                        LabeledContent("证券代码") { TextField("留空使用自选；多个代码用空格分隔", text: $symbols).textFieldStyle(.roundedBorder) }
+                        DisclosureGroup("概念板块与滚动验证") {
+                            VStack(alignment: .leading, spacing: 16) {
+                                Text("指定板块后会替代上方的自由证券代码。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
+                                HStack { TextField("板块名称", text: $groupName).textFieldStyle(.roundedBorder)
+                                    TextField("成分代码，以空格分隔", text: $groupSymbols).textFieldStyle(.roundedBorder) }
+                                Toggle("启用滚动样本外验证", isOn: $walk)
+                                if walk { HStack { LabeledContent("训练交易日") { TextField("20", text: $training).textFieldStyle(.roundedBorder).frame(width: 100) }
+                                    LabeledContent("测试交易日") { TextField("5", text: $testing).textFieldStyle(.roundedBorder).frame(width: 100) } } }
+                            }.padding(.top, 12)
+                        }
+                        HStack {
+                            Button(walk ? "运行回测与滚动验证" : "运行两版回测") { Task { await createRun() } }.buttonStyle(.borderedProminent).disabled(busy || (!selectedVersion.isEmpty && definition == nil))
+                            if busy { ProgressView("读取行情并计算…").controlSize(.small) }
+                            Spacer(); Text(datasetName.isEmpty ? "行情来自后端仓库" : "使用 \(datasetName)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                if loading && versions.isEmpty { GlassPanel { LoadingBlock(rows: 4) } }
+                if !factors.isEmpty {
+                    DisclosureGroup("指标与因子字典（\(factors.count) 项）") {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                            ForEach(Array(factors.enumerated()), id: \.offset) { _, factor in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack { Text(factor["label"]?.stringValue ?? "").font(.headline); Spacer(); Text(factor["group"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary) }
+                                    Text(factor["description"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
+                                }.glassInset()
+                            }
+                        }.padding(.top, 12)
+                    }
+                }
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "历史回测")
+                        Picker("选择记录", selection: Binding(get: { run?["id"]?.stringValue ?? "" }, set: { id in Task { await open(id) } })) {
+                            Text("请选择一条回测").tag("")
+                            ForEach(Array(history.enumerated()), id: \.offset) { _, item in
+                                Text("\(item["label"]?.stringValue ?? "A 股样本") · \(item["strategy_label"]?.stringValue ?? "") · \(item["start"]?.stringValue ?? "") 至 \(item["end"]?.stringValue ?? "")").tag(item["id"]?.stringValue ?? "")
+                            }
+                        }
+                    }
+                }
+                if let run { BacktestResultView(model: model, run: run, versions: versions, refresh: { await open(run["id"]?.stringValue ?? "") }) }
+            }
+        }.task(id: model.activeAccountID) { await load() }.sheet(isPresented: $editor) { versionSheet }
+    }
+
+    var versionSheet: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("保存策略版本").font(.title2.bold())
+            LabeledContent("策略名称") { TextField("策略名称", text: $strategyName).textFieldStyle(.roundedBorder) }
+            Picker("策略模板", selection: $template) { ForEach(StrategyTemplate.allCases) { Text($0.title).tag($0) } }
+                .onChange(of: template) { _, value in parameters = templateParameters(value) }
+            Text(templates[template.rawValue]?["description"]?.stringValue ?? "").font(.callout).foregroundStyle(.secondary)
+            let schema = templates[template.rawValue]?["parameters"]?.objectValue ?? [:]
+            ForEach(schema.keys.sorted(), id: \.self) { key in
+                LabeledContent(schema[key]?["label"]?.stringValue ?? key) {
+                    TextField("参数", text: Binding(get: { String(parameters[key] ?? schema[key]?["default"]?.doubleValue ?? 0) },
+                        set: { parameters[key] = Double($0) })).textFieldStyle(.roundedBorder)
+                }
+            }
+            Picker("入场规则", selection: $variant) { Text("所有确认信号").tag("all"); Text("同日第一名").tag("top") }
+            Picker("入场日", selection: $entryDay) { Text("每个交易日").tag("daily"); Text("周一").tag("mon"); Text("周二").tag("tue"); Text("周三").tag("wed"); Text("周四").tag("thu"); Text("周五").tag("fri") }
+            Toggle("全部板块成分齐备后确认第一名", isOn: $strict).disabled(variant != "top")
+            HStack { Spacer(); Button("取消") { editor = false }; Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(.borderedProminent).disabled(strategyName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+        }.padding(24).frame(width: 560)
+    }
+
+    func load() async {
+        loading = true; error = nil
+        do {
+            async let runs = model.api.request("/api/research/portfolio-backtests", account: model.activeAccountID)
+            async let definitions = model.api.request("/api/research/portfolio-backtests/definitions", account: model.activeAccountID)
+            history = try await runs.arrayValue ?? []
+            let library = try await definitions
+            versions = library["versions"]?.arrayValue?.compactMap(StrategyDefinition.init(value:)) ?? []
+            defaults = library["defaults"]; templates = library["templates"]?.objectValue ?? [:]
+            factors = library["factor_catalog"]?.arrayValue ?? []
+            if !versions.contains(where: { $0.selectionID == selectedVersion }) { selectedVersion = versions.first?.selectionID ?? "" }
+            applyVersion()
+        } catch { self.error = error.fireWatchMessage }
+        if start.isEmpty {
+            let now = Date()
+            end = Self.day(now.addingTimeInterval(-86400)); start = Self.day(now.addingTimeInterval(-32 * 86400))
+        }
+        loading = false
+    }
+    static func day(_ date: Date) -> String {
+        var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
+        return String(format: "%04d-%02d-%02d", calendar.component(.year, from: date), calendar.component(.month, from: date), calendar.component(.day, from: date))
+    }
+    func templateParameters(_ value: StrategyTemplate) -> [String: Double] {
+        templates[value.rawValue]?["parameters"]?.objectValue?.compactMapValues { $0["default"]?.doubleValue } ?? [:]
+    }
+    func applyVersion() {
+        guard let definition else { template = .breakout; parameters = [:]; return }
+        template = definition.template; parameters = definition.parameters; variant = definition.variant
+        strategyName = definition.name
+    }
+    func editVersion() {
+        if let definition { template = definition.template; parameters = definition.parameters; variant = definition.variant; strategyName = definition.name }
+        editor = true
+    }
+    func publish() async {
+        guard let defaults else { return }
+        busy = true; error = nil
+        let spec = JSONValue.object(["strategy": .object(["template": .text(template.rawValue), "parameters": .object(parameters.mapValues(JSONValue.number))]),
+            "variant": .text(variant), "require_complete_ranking": .boolean(strict && variant == "top"), "entry_day": .text(entryDay),
+            "plan": defaults["plan"] ?? .object([:]), "rules": defaults["rules"] ?? .object([:])])
+        let body = JSONValue.object(["id": .text(definition?.id ?? UUID().uuidString.lowercased()), "base_revision": .number(Double(definition?.revision ?? 0)),
+            "name": .text(strategyName.trimmingCharacters(in: .whitespacesAndNewlines)), "spec": spec])
+        do {
+            let saved = try await model.api.request("/api/research/portfolio-backtests/definitions", method: "POST", body: body, account: model.activeAccountID)
+            selectedVersion = "\(saved["id"]?.stringValue ?? "")-\(saved["revision"]?.intValue ?? 0)"; editor = false; status = "策略版本已保存。"; await load()
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+    func createRun() async {
+        guard Money.cents(from: capital) != nil else { error = "请输入有效资金。"; return }
+        busy = true; error = nil; status = nil
+        let selectedSymbols = symbols.isEmpty ? model.account.stocks.map(\.symbol).filter { $0.hasPrefix("sh") || $0.hasPrefix("sz") || $0.hasPrefix("bj") } : Self.codes(symbols)
+        var body: [String: JSONValue] = ["start": .text(start), "end": .text(end), "capital": .text(capital), "label": .text(label),
+            "symbols": .array(selectedSymbols.map(JSONValue.text)), "require_complete_ranking": .boolean(strict)]
+        if let definition { body["definition"] = definition.reference }
+        if !groupName.isEmpty && !groupSymbols.isEmpty { body["groups"] = .array([.object(["name": .text(groupName), "symbols": .array(Self.codes(groupSymbols).map(JSONValue.text))])]) }
+        if walk, let train = Int(training), let test = Int(testing) { body["walk_forward"] = .object(["training_sessions": .number(Double(train)), "test_sessions": .number(Double(test))]) }
+        if let dataset { body["dataset"] = dataset; if symbols.isEmpty { body.removeValue(forKey: "symbols") } }
+        do {
+            run = try await model.api.request("/api/research/portfolio-backtests", method: "POST", body: .object(body), account: model.activeAccountID, timeout: 150)
+            status = "回测已保存，可用冻结快照复跑核验。"; history = try await model.api.request("/api/research/portfolio-backtests", account: model.activeAccountID).arrayValue ?? []
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+    func open(_ id: String) async {
+        guard !id.isEmpty else { run = nil; return }
+        error = nil
+        do { run = try await model.api.request("/api/research/portfolio-backtests/\(id)", account: model.activeAccountID) }
+        catch { self.error = error.fireWatchMessage }
+    }
+    static func codes(_ text: String) -> [String] { text.split { $0.isWhitespace || $0 == "," || $0 == "，" }.map(String.init) }
+    func importDataset() {
+        let panel = NSOpenPanel(); panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+            guard data.count <= 8 * 1024 * 1024 else { error = "行情文件最大 8 MB。"; return }
+            dataset = try JSONDecoder().decode(JSONValue.self, from: data)
+            guard dataset?.objectValue != nil else { dataset = nil; error = "行情文件须为 JSON 对象。"; return }
+            datasetName = url.lastPathComponent
+        } catch { self.error = "无法读取行情 JSON，请检查文件格式。" }
+    }
+}
+
+struct BacktestResultView: View {
+    @ObservedObject var model: AppModel
+    let run: JSONValue
+    let versions: [StrategyDefinition]
+    let refresh: () async -> Void
+    @State private var arm = "top"
+    @State private var verifying = false
+    @State private var status: String?
+    @State private var error: String?
+    @State private var compareID = ""
+    @State private var sensitivity = false
+    @State private var robustness = false
+
+    var report: JSONValue? { run["performance"]?["variants"]?[arm] }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            GlassPanel {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        SectionHeader(title: run["label"]?.stringValue ?? "A 股样本", subtitle: "\(run["start"]?.stringValue ?? "") 至 \(run["end"]?.stringValue ?? "")")
+                        Spacer()
+                        Button("复跑核验") { Task { await verify() } }.disabled(verifying)
+                        Button("版本对比", action: compare).disabled(compareID.isEmpty)
+                    }
+                    if let status { StatusMessage(text: status) }
+                    if let error { ErrorBanner(text: error) }
+                    Text("期初资金 \(RecordText.value(run["capital"], key: "capital")) · 基准区间 \(RecordText.value(run["benchmark_pct"], key: "benchmark_pct")) · 来源 \(run["source"]?.stringValue ?? "—")")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Picker("版本对照", selection: $compareID) { Text("选择策略版本").tag(""); ForEach(versions, id: \.selectionID) { Text("\($0.name) · V\($0.revision)").tag($0.selectionID) } }
+                    Text("输入快照 SHA-256 · \(run["input_hash"]?.stringValue ?? "—")").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+                    HStack {
+                        Picker("绩效版本", selection: $arm) { Text("集中度限制").tag("top"); Text("所有确认信号").tag("all") }.pickerStyle(.segmented).frame(maxWidth: 400)
+                        Spacer()
+                        if run["walk_forward"] != nil { Button("稳健性实验室") { robustness.toggle() } }
+                        Button("参数敏感性") { sensitivity.toggle() }
+                    }
+                }
+            }
+            if let report { PerformanceReportView(report: report) }
+            if sensitivity { SensitivityView(model: model, run: run) }
+            if robustness { RobustnessView(model: model, run: run) }
+            if let variants = run["variants"]?.arrayValue {
+                ForEach(Array(variants.enumerated()), id: \.offset) { _, variant in
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: 12) {
+                            SectionHeader(title: variant["id"]?.stringValue == "top" ? "集中度限制 · 成交明细" : "所有确认信号 · 成交明细")
+                            RecordTable(columns: [RecordColumn(key: "date", title: "交易日", width: 100), RecordColumn(key: "symbol", title: "证券代码", width: 100),
+                                RecordColumn(key: "side", title: "方向", width: 56), RecordColumn(key: "quantity", title: "股数"),
+                                RecordColumn(key: "price", title: "成交价"), RecordColumn(key: "amount", title: "成交金额"),
+                                RecordColumn(key: "realized", title: "已实现")], rows: variant["fills"]?.arrayValue ?? [])
+                            DisclosureGroup("每日净值") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
+                                RecordColumn(key: "drawdown_pct", title: "回撤")], rows: variant["daily"]?.arrayValue ?? []) }
+                        }
+                    }
+                }
+            }
+            GlassPanel { VStack(alignment: .leading, spacing: 12) { SectionHeader(title: "行情覆盖")
+                RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "warmup_bars", title: "前置日线"),
+                    RecordColumn(key: "minute_bars", title: "分钟线"), RecordColumn(key: "missing_sessions", title: "缺少日线的交易日")], rows: run["coverage"]?.arrayValue ?? [])
+            } }
+        }
+    }
+    func verify() async {
+        verifying = true; status = nil; error = nil
+        do {
+            let result = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/verify", method: "POST", body: .object([:]), account: model.activeAccountID, timeout: 120)
+            status = result["verified"]?.boolValue == true ? "复跑一致，行情快照与计算结果已核验。" : "复跑结果与保存的记录存在差异。"
+        } catch { self.error = error.fireWatchMessage }
+        verifying = false
+    }
+    func compare() {
+        guard let definition = versions.first(where: { $0.selectionID == compareID }) else { return }
+        Task {
+            error = nil
+            do {
+                let result = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/compare-version", method: "POST",
+                    body: .object(["definition": definition.reference, "baseline_variant": .text("top")]), account: model.activeAccountID, timeout: 120)
+                status = "版本对比已保存为新回测记录：\(result["id"]?.stringValue ?? "已完成")。"
+            } catch { self.error = error.fireWatchMessage }
+        }
+    }
+}
+
+struct PerformancePoint: Identifiable {
+    let date: String
+    let strategy: Double?
+    let benchmark: Double?
+    var id: String { date }
+}
+
+struct PerformanceReportView: View {
+    let report: JSONValue
+    var points: [PerformancePoint] {
+        report["series"]?.arrayValue?.compactMap { row in
+            guard let date = row["date"]?.stringValue else { return nil }
+            return PerformancePoint(date: date, strategy: row["strategy_index"]?.doubleValue, benchmark: row["benchmark_index"]?.doubleValue)
+        } ?? []
+    }
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 20) {
+                SectionHeader(title: "收益与风险", subtitle: "年化按 252 个交易日 · 无风险利率 0%")
+                let summary = report["summary"]
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 16) {
+                    MetricView(label: "累计收益", value: RecordText.value(summary?["total_return_pct"], key: "total_return_pct"))
+                    MetricView(label: "年化收益", value: RecordText.value(summary?["annualized_return_pct"], key: "annualized_return_pct"))
+                    MetricView(label: "最大回撤", value: RecordText.value(summary?["max_drawdown_pct"], key: "max_drawdown_pct"))
+                    MetricView(label: "Sharpe", value: summary?["sharpe"]?.displayText ?? "—")
+                    MetricView(label: "Sortino", value: summary?["sortino"]?.displayText ?? "—")
+                    MetricView(label: "Calmar", value: summary?["calmar"]?.displayText ?? "—")
+                    MetricView(label: "年化波动", value: RecordText.value(summary?["annualized_volatility_pct"], key: "annualized_volatility_pct"))
+                    MetricView(label: "Beta", value: summary?["beta"]?.displayText ?? "—")
+                    MetricView(label: "95% VaR（日）", value: RecordText.value(summary?["var_95_pct"], key: "var_95_pct"))
+                    MetricView(label: "95% CVaR（日）", value: RecordText.value(summary?["cvar_95_pct"], key: "cvar_95_pct"))
+                    MetricView(label: "年化 Alpha", value: RecordText.value(summary?["alpha_annualized_pct"], key: "alpha_annualized_pct"))
+                    MetricView(label: "信息比率", value: summary?["information_ratio"]?.displayText ?? "—")
+                }
+                if !points.isEmpty {
+                    Text("策略与基准归一化净值").font(.headline)
+                    Chart {
+                        ForEach(points) { point in
+                            if let strategy = point.strategy { LineMark(x: .value("日期", point.date), y: .value("净值", strategy), series: .value("序列", "策略")).foregroundStyle(.blue) }
+                            if let benchmark = point.benchmark { LineMark(x: .value("日期", point.date), y: .value("净值", benchmark), series: .value("序列", "基准")).foregroundStyle(.purple) }
+                        }
+                    }.frame(height: 240)
+                }
+                HStack(alignment: .top, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 12) { Text("月度收益").font(.headline)
+                        RecordTable(columns: [RecordColumn(key: "month", title: "月份"), RecordColumn(key: "return_pct", title: "收益率")], rows: report["monthly"]?.arrayValue ?? []) }
+                    VStack(alignment: .leading, spacing: 12) { Text("主要回撤区间").font(.headline)
+                        RecordTable(columns: [RecordColumn(key: "peak_day", title: "峰值日"), RecordColumn(key: "trough_day", title: "谷底日"),
+                            RecordColumn(key: "recovery_day", title: "恢复日"), RecordColumn(key: "depth_pct", title: "深度")], rows: report["drawdowns"]?.arrayValue ?? []) }
+                }
+                DisclosureGroup("交易统计与指标口径") {
+                    HStack(alignment: .top, spacing: 32) { RecordInspector(value: report["trades"]); RecordInspector(value: report["unavailable"]) }.padding(.top, 12)
+                }
+                DisclosureGroup("每日绩效") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
+                    RecordColumn(key: "return_pct", title: "日收益"), RecordColumn(key: "drawdown_pct", title: "回撤"), RecordColumn(key: "exposure_pct", title: "暴露")], rows: report["series"]?.arrayValue ?? []) }
+            }
+        }
+    }
+}
+
+struct SensitivityView: View {
+    @ObservedObject var model: AppModel
+    let run: JSONValue
+    @State private var holding = "1,3,5"
+    @State private var position = "5,10"
+    @State private var slippage = "5,10"
+    @State private var study: JSONValue?
+    @State private var busy = false
+    @State private var error: String?
+    @State private var status: String?
+
+    var scenarioRows: [JSONValue] {
+        study?["scenarios"]?.arrayValue?.map { row in
+            var fields = row.objectValue ?? [:]
+            for (key, value) in row["stats"]?.objectValue ?? [:] { fields[key] = value }
+            return .object(fields)
+        } ?? []
+    }
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "参数敏感性", subtitle: "相同冻结行情 · 重算信号、成本与净值")
+                HStack { LabeledContent("持有交易日") { TextField("1,3,5", text: $holding).textFieldStyle(.roundedBorder) }
+                    LabeledContent("单笔仓位 %") { TextField("5,10", text: $position).textFieldStyle(.roundedBorder) }
+                    LabeledContent("滑点 bp") { TextField("5,10", text: $slippage).textFieldStyle(.roundedBorder) } }
+                HStack { Button("运行并保存检验") { Task { await start() } }.buttonStyle(.borderedProminent).disabled(busy)
+                    Button("复跑当前检验") { Task { await verify() } }.disabled(study?["id"]?.stringValue == nil || busy)
+                    if busy { ProgressView().controlSize(.small) } }
+                if let status { StatusMessage(text: status) }
+                if let error { ErrorBanner(text: error) }
+                if let study {
+                    RecordTable(columns: [RecordColumn(key: "index", title: "情景", width: 56), RecordColumn(key: "return_pct", title: "累计收益"),
+                        RecordColumn(key: "drawdown_pct", title: "最大回撤"), RecordColumn(key: "pnl", title: "净盈亏"),
+                        RecordColumn(key: "change", title: "参数变化"), RecordColumn(key: "unavailable", title: "说明")], rows: scenarioRows)
+                    DisclosureGroup("检验完整结果") { RecordInspector(value: study, excluded: ["scenarios"]) }
+                }
+            }
+        }
+    }
+    func levels(_ text: String) throws -> [JSONValue] {
+        let values = text.split { $0 == "," || $0 == "，" || $0.isWhitespace }.map(String.init)
+        guard !values.isEmpty else { return [] }
+        return try values.map { guard let value = Double($0), value.isFinite else { throw APIError.invalidResponse }; return .number(value) }
+    }
+    func start() async {
+        busy = true; error = nil
+        do {
+            let body = JSONValue.object(["variant": .text("top"), "period": .text("full"), "compare_coverage": .boolean(false),
+                "levels": .object(["hold_sessions": .array(try levels(holding)), "position_pct": .array(try levels(position)), "slippage_bps": .array(try levels(slippage))])])
+            study = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/sensitivity", method: "POST", body: body, account: model.activeAccountID, timeout: 150)
+            status = "敏感性检验已保存。"
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+    func verify() async {
+        guard let id = study?["id"]?.stringValue else { return }
+        busy = true; error = nil
+        do {
+            let result = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/sensitivity/\(id)/verify", method: "POST", body: .object([:]), account: model.activeAccountID, timeout: 150)
+            status = result["verified"]?.boolValue == true ? "检验复跑结果一致。" : "检验复跑结果与归档存在差异。"
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+}
+
+struct RobustnessView: View {
+    @ObservedObject var model: AppModel
+    let run: JSONValue
+    @State private var firstFactor = "hold_sessions"
+    @State private var secondFactor = ""
+    @State private var firstValues = "2,5,10"
+    @State private var secondValues = ""
+    @State private var training = "60"
+    @State private var testing = "10"
+    @State private var objective = "sharpe"
+    @State private var minTrades = "5"
+    @State private var tail = ""
+    @State private var report: JSONValue?
+    @State private var busy = false
+    @State private var error: String?
+    @State private var status: String?
+
+    let factors = [
+        "hold_sessions": "最长持有（日）",
+        "position_pct": "单笔仓位（%）",
+        "min_rvol": "最低量比（倍）",
+        "commission_multiple": "佣金倍数",
+        "slippage_bps": "单边滑点（bp）",
+    ]
+    let objectives = [
+        "pnl": "累计盈亏", "return_pct": "收益率", "sharpe": "Sharpe",
+        "max_drawdown_pct": "最大回撤", "profit_factor": "盈亏比", "win_rate": "胜率",
+    ]
+
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "稳健性实验室", subtitle: "双因素网格 · 训练期选参 · 验证期评估")
+                HStack {
+                    Picker("参数一", selection: $firstFactor) { ForEach(Array(factors.keys.sorted()), id: \.self) { Text(factors[$0] ?? $0).tag($0) } }
+                    TextField("取值，如 2,5,10", text: $firstValues).textFieldStyle(.roundedBorder)
+                }
+                HStack {
+                    Picker("参数二（可选）", selection: $secondFactor) { Text("无").tag(""); ForEach(Array(factors.keys.sorted()), id: \.self) { Text(factors[$0] ?? $0).tag($0) } }
+                    TextField("取值，如 5,10", text: $secondValues).textFieldStyle(.roundedBorder)
+                }
+                HStack {
+                    LabeledContent("训练窗") { TextField("60", text: $training).textFieldStyle(.roundedBorder).frame(width: 80) }
+                    LabeledContent("验证窗") { TextField("10", text: $testing).textFieldStyle(.roundedBorder).frame(width: 80) }
+                    Picker("选择目标", selection: $objective) { ForEach(Array(objectives.keys.sorted()), id: \.self) { Text(objectives[$0] ?? $0).tag($0) } }
+                    LabeledContent("最少交易") { TextField("5", text: $minTrades).textFieldStyle(.roundedBorder).frame(width: 80) }
+                    LabeledContent("截断尾期") { TextField("可选", text: $tail).textFieldStyle(.roundedBorder).frame(width: 80) }
+                }
+                HStack { Button("运行稳健性实验") { Task { await start() } }.buttonStyle(.borderedProminent).disabled(busy)
+                    if busy { ProgressView().controlSize(.small) } }
+                if let status { StatusMessage(text: status) }
+                if let error { ErrorBanner(text: error) }
+                if let report { renderReport(report) }
+            }
+        }
+    }
+
+    func renderReport(_ report: JSONValue) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("最优组合：\(label(for: report["selected"]?["change"])) · 训练期 \(dateRange(report["training"])) · 验证期 \(dateRange(report["testing"]))")
+                .font(.callout).foregroundStyle(.secondary)
+            HStack {
+                MetricView(label: "训练目标分", value: report["selected"]?["score"]?.displayText ?? "—")
+                MetricView(label: "验证收益", value: RecordText.value(report["test_stats"]?["return_pct"], key: "return_pct"))
+                MetricView(label: "验证回撤", value: RecordText.value(report["test_stats"]?["drawdown_pct"], key: "drawdown_pct"))
+                MetricView(label: "验证盈亏", value: RecordText.value(report["test_stats"]?["pnl"], key: "pnl"))
+            }
+            if let check = report["truncated_check"] {
+                Text("截断最后 \(check["tail_sessions"]?.displayText ?? "—") 日复跑：收益率 \(RecordText.value(check["truncated_return_pct"], key: "truncated_return_pct"))，差异 \(RecordText.value(check["return_delta_pct"], key: "return_delta_pct"))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let grid = report["grid"]?.arrayValue, !grid.isEmpty {
+                Text("网格结果").font(.headline)
+                RecordTable(columns: [
+                    RecordColumn(key: "change", title: "参数组合"),
+                    RecordColumn(key: "score", title: "目标分"),
+                    RecordColumn(key: "pnl", title: "累计盈亏"),
+                    RecordColumn(key: "return_pct", title: "收益率"),
+                    RecordColumn(key: "drawdown_pct", title: "最大回撤"),
+                    RecordColumn(key: "closed", title: "交易数"),
+                ], rows: gridRows(grid, report))
+                heatmap(report)
+            }
+        }
+    }
+
+    func gridRows(_ grid: [JSONValue], _ report: JSONValue) -> [JSONValue] {
+        grid.map { row in
+            var fields: [String: JSONValue] = [:]
+            fields["change"] = .text(label(for: row["change"]))
+            fields["score"] = row["score"] ?? .text("—")
+            fields["closed"] = row["closed"] ?? .number(0)
+            for (key, value) in row["stats"]?.objectValue ?? [:] { fields[key] = value }
+            return .object(fields)
+        }
+    }
+
+    func heatmap(_ report: JSONValue) -> some View {
+        let keys = report["grid"]?.arrayValue?.first?["change"]?.objectValue?.keys.map { $0 } ?? []
+        guard keys.count == 2, let grid = report["grid"]?.arrayValue else { return AnyView(EmptyView()) }
+        let a = keys[0], b = keys[1]
+        let aValues = Set(grid.compactMap { $0["change"]?[a]?.doubleValue }).sorted()
+        let bValues = Set(grid.compactMap { $0["change"]?[b]?.doubleValue }).sorted()
+        let max = grid.compactMap { $0["score"]?.doubleValue }.max() ?? 1
+        return AnyView(VStack(alignment: .leading, spacing: 8) {
+            Text("\(factors[a] ?? a) × \(factors[b] ?? b) 热力图").font(.headline)
+            HStack(spacing: 2) {
+                Text("").frame(width: 60, alignment: .trailing)
+                ForEach(aValues, id: \.self) { value in Text(String(format: "%g", value)).font(.caption).frame(width: 48) }
+            }
+            ForEach(bValues, id: \.self) { bv in
+                HStack(spacing: 2) {
+                    Text(String(format: "%g", bv)).font(.caption).frame(width: 60, alignment: .trailing)
+                    ForEach(aValues, id: \.self) { av in
+                        let row = grid.first { $0["change"]?[a]?.doubleValue == av && $0["change"]?[b]?.doubleValue == bv }
+                        let score = row?["score"]?.doubleValue ?? 0
+                        let selected = row?["index"]?.intValue == report["selected"]?["index"]?.intValue
+                        Text(String(format: "%.2f", score))
+                            .font(.caption2)
+                            .frame(width: 48, height: 28)
+                            .background(heatmapColor(score: score, max: max, selected: selected))
+                            .cornerRadius(4)
+                    }
+                }
+            }
+        })
+    }
+
+    func heatmapColor(score: Double, max: Double, selected: Bool) -> Color {
+        if selected { return .yellow.opacity(0.6) }
+        let ratio = max > 0 ? score / max : 0
+        return .green.opacity(0.2 + ratio * 0.6)
+    }
+
+    func label(for change: JSONValue?) -> String {
+        guard let object = change?.objectValue, !object.isEmpty else { return "原参数" }
+        return object.map { "\(factors[$0] ?? $0): \(String(format: "%g", $1.doubleValue ?? 0))" }.joined(separator: " · ")
+    }
+
+    func dateRange(_ value: JSONValue?) -> String {
+        guard let object = value?.objectValue else { return "—" }
+        return "\(object["start"]?.stringValue ?? "—") 至 \(object["end"]?.stringValue ?? "—") (\(object["sessions"]?.intValue ?? 0) 日)"
+    }
+
+    func values(_ text: String) throws -> [JSONValue] {
+        let parts = text.split { $0 == "," || $0 == "，" || $0.isWhitespace }.map(String.init)
+        return try parts.map { guard !$0.isEmpty, let value = Double($0), value.isFinite else { throw APIError.invalidResponse }; return .number(value) }
+    }
+
+    func start() async {
+        busy = true; error = nil; status = nil
+        do {
+            var grid: [String: JSONValue] = [firstFactor: .array(try values(firstValues))]
+            if !secondFactor.isEmpty && !secondValues.isEmpty { grid[secondFactor] = .array(try values(secondValues)) }
+            var body: [String: JSONValue] = [
+                "grid": .object(grid),
+                "training_sessions": .number(Double(training) ?? 60),
+                "test_sessions": .number(Double(testing) ?? 10),
+                "objective": .text(objective),
+                "min_trades": .number(Double(minTrades) ?? 5),
+            ]
+            if let tailValue = Double(tail), tailValue > 0 { body["truncated_tail_sessions"] = .number(tailValue) }
+            report = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/robustness", method: "POST", body: .object(body), account: model.activeAccountID, timeout: 180)
+            status = "稳健性实验完成。"
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+}

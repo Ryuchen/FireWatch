@@ -344,13 +344,13 @@ class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
             rows, basis, source, _ = await market.series("sh600519", "day", "qfq",
                                                           datetime(2026, 11, 27, 16, tzinfo=CN))
         self.assertEqual((rows, basis, source), ([], "qfq", None))
-        self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo", "baostock"})
+        self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo", "baostock", "apilot"})
 
 
 class ChainPriorityTests(unittest.TestCase):
     def test_default_order_is_unchanged(self):
         self.assertEqual(chain_for("quote", "CN"), ("tencent", "sina", "eastmoney"))
-        self.assertEqual(chain_for("bars", "US"), ("tencent", "yahoo"))
+        self.assertEqual(chain_for("bars", "US"), ("tencent", "yahoo", "apilot"))
 
     def test_priority_reorders_the_chain(self):
         with patch.dict(os.environ, {"FIREWATCH_PRIORITY_TENCENT": "5"}):
@@ -394,7 +394,8 @@ class ChainChannelConsistencyTests(unittest.TestCase):
         # Baostock is the qfq-native third fallback after eastmoney and sina: the wire
         # protocol is the most fragile channel, but besides eastmoney it is a native qfq
         # source. The channel guard (sh/sz only) makes the chain entry safe everywhere.
-        self.assertEqual(chain_for("bars", "CN"), ("tencent", "eastmoney", "sina", "baostock"))
+        # apilot is added as an optional daily/hourly source after the existing free channels.
+        self.assertEqual(chain_for("bars", "CN"), ("tencent", "eastmoney", "sina", "baostock", "apilot"))
         self.assertIn("baostock", BAR_CHANNELS)
         self.assertIsNotNone(PROVIDERS["baostock"].supports("bars", "CN"))
 

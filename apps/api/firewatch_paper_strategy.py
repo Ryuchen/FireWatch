@@ -558,7 +558,9 @@ async def read_minutes(research, records, cutoff):
 
 def assemble_plan(strategy, history, records, lots, latest, capital):
     day = history["start"]
-    rules = history.get("definition", {}).get("spec", {}).get("rules", RULES)
+    definition = history.get("definition", {}).get("spec", {})
+    rules = definition.get("rules", RULES)
+    template = definition.get("strategy", {"template": "breakout", "parameters": {}})
     cutoff = datetime.fromisoformat(day).date()
     warmup = cutoff - timedelta(days=180)
     benchmark = checked_bars(records.get(BENCHMARK, {}).get("raw", []), warmup, cutoff)
@@ -603,8 +605,10 @@ def assemble_plan(strategy, history, records, lots, latest, capital):
             skipped.append({"symbol": symbol, "side": "sell", "reason": "持仓期间发生复权变化，请手工复核"})
             continue
         held_closes = [(stamp, bar["close"]) for stamp, bar in raw[symbol].items() if lot["opened"] <= stamp <= day]
+        factor_row = next((row for row in signals["rows"] if row["symbol"] == symbol), {})
         for held, (stamp, prior_close) in enumerate(held_closes, 1):
-            reason = exit_reason(prior_close, lot["level"], held, rules)
+            reason = exit_reason(prior_close, lot["level"], held, rules, strategy=template,
+                                 factors=factor_row.get("factors"))
             if not reason:
                 continue
             orders.append({"id": str(uuid4()), "symbol": symbol, "side": "sell", "buy_id": lot["buy_id"],

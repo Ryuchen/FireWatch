@@ -97,7 +97,7 @@ ROUNDED_MAP = {
 # rounded.full (9999px) has no theme variable — state dots use 50%; the spec
 # scale names the convention, so it is the one documented unmapped level.
 
-SPACING_MAP = {f"space-{i}": f"--space-{i}" for i in range(1, 8)}
+SPACING_MAP = {f"space-{i}": f"--space-{i}" for i in range(1, 13)}
 
 DARK_PROSE_MAP = {
     "canvas": "--canvas",

@@ -1,14 +1,8 @@
 # Governance Progress Log
 
-## Mission (user m04147, 2026-12-07)
+## Governance review · 2026-12-07
 
-Systematic architecture entropy reduction, normalization, decoupling, and complexity governance of FireWatch — converging, through safe / incremental / verifiable refactoring, toward an ideal highly-regular, easy-to-understand, easy-to-maintain engineering system suited to massive parallel agent development.
-
-Seven properties: ① Single Source of Truth ② Canonical Implementation ③ Deep Modules (Ousterhout) ④ High cohesion, low coupling ⑤ Locality of Change ⑥ Deletion over Accumulation ⑦ Enforceable Architecture.
-
-Loop (every batch closes it fully): scan → find entropy/deviation → analyze real callers & dependencies → propose options → pick lowest total complexity → behavior baseline → migrate → delete replaced implementations → independent review → verify → regression guard → record.
-
-Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; independent commit per effective batch; subagent parallelism ≤2; **no** over-abstraction, pointless directory moves, readability-for-LOC trades, or formal unification of semantically distinct concepts; product decisions / major changes / breaking migrations → Pending Confirmation (TASKS.md) while other tasks continue; no per-round check-ins.
+This log records the effort to reduce coupling and remove duplicate implementations while preserving behavior. The batch process below is historical. See [AGENTS.md](../../AGENTS.md) for current engineering guidance.
 
 ## Phase Log
 
@@ -136,6 +130,25 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 - **Commit**: `test_firewatch_paper_engine.py` ×39 — five test classes: MoneyMath (weighted-average floor + half-up rounding, incl. negative away-from-zero), ApplySale (full/partial/close transitions, realized accumulation, all five guard branches with no-mutation assertions), ClosingValue (all four guard reasons + the ≥0.011 drift boundary + adjustment window + half-up valuation), BookParsing (level selection, the price/size validation matrix incl. bool/NaN/Inf/fractional, side-aware inclusive crossing, mode validation), Deadline (the G008 canon: 09:45 CN, input-time ignored, inclusive boundary, tz-aware).
 - **Verify**: ruff clean, dependency guard clean (47 modules), backend suite **583 OK (skipped=1)** (544→583). First run: 4 expectation bugs in the tests themselves (`closing_value` returns cents of the yuan amount — 11.00×100 = 110000, not 1100; and a series-override that replaced the whole dict) — module behavior correct; expectations fixed.
 
+### Batch 017 — `feature/quant-performance-research`
+
+- **Research**: compared 16 official GitHub projects and the LEAN/Qlib/Freqtrade primary docs across research data, event simulation, robustness, portfolio risk, execution and reporting. Findings, licenses/dependency decisions, metric formulas and the P1–P3 roadmap live in `docs/quant-open-source-research.md`.
+- **Backend**: added stdlib-only `firewatch_performance`; full/walk-forward arms receive deterministic period, benchmark and closed-trade analytics on create/read/compare responses. Derived data stays out of archived BLOBs and all replay/sensitivity hashes. `test_firewatch_performance.py` ×7 pins formulas, pairing, missing data and additive decoration; portfolio API tests pin archived-byte compatibility and owner isolation.
+- **Web**: added `portfolio-performance.js` with arm switching, metric cards, native SVG equity/benchmark and drawdown charts, monthly returns, drawdown episodes, daily tables and escaped self-contained HTML export. `portfolio-performance.test.js` ×3 pins switching, null handling and offline/XSS safety.
+- **Verify**: ruff + dependency guard clean (50 production modules); backend **615 OK (skipped=1)**, web **131/131** + production build, Flutter **50/50**; CSS usage lint OK. Browser E2E used isolated SQLite stores and fixed market JSON: import, both arms, history reload, exact replay, HTML download, standalone rendering and 375px chart layout all passed. Two upload failures were traced to the test fixture's wrapper level and unchanged native date fields; corrected fixtures succeeded without a product change.
+
+### Batch 021 — `feature/indicators-factors-strategies`
+
+- **Scope**: introduced one shared stdlib indicator/factor module instead of adding chart-only names or a third-party backtest stack. `firewatch_factors` exposes 27 trend/momentum/volatility/volume factors and declarative EMA cross, RSI reversion and BOLL reversion templates, with parameter validation and point-in-time snapshots.
+- **Integration**: template + parameters join immutable definitions and non-default strategy hashes. Portfolio replay, ranking, exits, walk-forward, sensitivity, performance and paper planning share entry/exit definitions. Definitions API returns template and factor catalogs; editor controls adapt to the selected template; result tables and offline HTML expose factors and parameters. Default breakout payload and replay behavior stay unchanged.
+- **Verify**: 10 focused factor/template tests plus 81 related backend regressions pass; full backend **626 OK (skipped=1)**, web **132/132** + build, Flutter **50/50**, Ruff, compileall, CSS and dependency guards clean. Browser E2E created an RSI strategy through the editor, ran fixed oversold data, inspected 46 daily factor signals, real buys/sells, all 27 dictionary entries, performance and exported template parameters.
+
+### Batch 022 — `feature/liquid-glass-startup`
+
+- **Design system**: replaced mixed radius/shadow rules with Apple Blue and Liquid Glass: translucent navigation/panels/floating chrome, clear inset data surfaces, soft shadows and 4px spacing through 48px. Gestalt proximity/similarity/continuity/common-region rules now map to shared component layers instead of page-specific effects. Flutter mirrors primary color and 8px controls; DESIGN.md and all nine token tests pass.
+- **Startup + states**: initial HTML now renders a responsive workspace skeleton with critical inline CSS before the main bundle; MiSans loads asynchronously. `startup.css` covers desktop/mobile and reduced motion; initialization failures preserve structure with cause, recovery guidance and retry. Errors, empty states, storage alerts and busy controls share tokens.
+- **Verify**: web **133/133** + build, backend **626 OK (skipped=1)**, Flutter **50/50**, CSS usage and DESIGN.md lint 0 errors. Browser captures verified light/dark workbench, strategy editor, 375px layout, real skeleton and startup error. Baseline local LCP 383ms had 305ms render delay; skeleton now precedes main content instead of a text-only loading page.
+
 ## Acceptance Tracking
 
 | Criterion | Status |
@@ -147,4 +160,4 @@ Constraints: isolated git worktree + `feature/` branch + MR → develop + gate; 
 | Business logic decoupled from UI / storage / framework / external services | ✓ foundation modules are stdlib/httpx-only |
 | New features land inside clear module boundaries | ✓ 12 routers + domain modules |
 | Key architecture specs have automated regression checks | ✓ ruff / drift tests / lints / gate / dependency guard (G009) |
-| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 016: 583 backend + 128 web + 21 flutter |
+| Existing functionality, data compatibility, external contracts preserved | every batch runs the full suites; as of batch 021: 626 backend + 132 web + 50 flutter; derived performance responses leave archived BLOBs and replay hashes unchanged; default breakout payload stays compatible |

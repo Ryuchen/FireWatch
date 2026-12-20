@@ -33,6 +33,7 @@ market.sqlite3-wal
 .ui-tracker.db-wal
 # Build artifacts and caches at any depth (Flutter, Vite, coverage, sqlite journals)
 build/
+.build/
 dist/
 coverage/
 *.sqlite3-journal
