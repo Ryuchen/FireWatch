@@ -1,7 +1,7 @@
 import SwiftUI
 
-private let nodeWidth: CGFloat = 220
-private let nodeHeight: CGFloat = 100
+private let nodeWidth: CGFloat = 240
+private let nodeHeight: CGFloat = 112
 
 struct MindMapView: View {
     @ObservedObject var model: AppModel

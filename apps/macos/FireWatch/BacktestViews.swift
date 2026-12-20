@@ -366,7 +366,7 @@ struct BacktestView: View {
                             Text("内置放量突破 · 首次使用").tag("")
                             ForEach(versions, id: \.selectionID) { version in Text("\(version.name) · V\(version.revision) · \(version.template.title)").tag(version.selectionID) }
                         }.onChange(of: selectedVersion) { _, _ in applyVersion() }
-                        HStack {
+                        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.lg) {
                             LabeledContent("开始日期") { TextField("YYYY-MM-DD", text: $start).textFieldStyle(GlassTextFieldStyle()) }
                             LabeledContent("结束日期") { TextField("YYYY-MM-DD", text: $end).textFieldStyle(GlassTextFieldStyle()) }
                             LabeledContent("初始资金") { TextField("200000", text: $capital).textFieldStyle(GlassTextFieldStyle()).frame(width: 140) }
@@ -411,7 +411,7 @@ struct BacktestView: View {
                                     }
                                 }
                             }
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                                 ForEach(Array(ruleSummaryItems.enumerated()), id: \.offset) { _, item in
                                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                         Text(item.label).font(FWTypography.caption).foregroundStyle(.secondary)
@@ -425,7 +425,7 @@ struct BacktestView: View {
                 }
                 if !factors.isEmpty {
                     DisclosureGroup("指标与因子字典（\(factors.count) 项）") {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                             ForEach(Array(factors.enumerated()), id: \.offset) { _, factor in
                                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                     HStack { Text(factor["label"]?.stringValue ?? "").font(FWTypography.bodySemibold); Spacer(); Text(factor["group"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(.secondary) }
@@ -776,7 +776,7 @@ struct PerformanceReportView: View {
             VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 SectionHeader(title: "收益与风险", subtitle: "年化按 252 个交易日 · 无风险利率 0%")
                 let summary = report["summary"]
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.lg) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: FWSpacing.md)], spacing: FWSpacing.lg) {
                     MetricView(label: "累计收益", value: RecordText.value(summary?["total_return_pct"], key: "total_return_pct"))
                     MetricView(label: "年化收益", value: RecordText.value(summary?["annualized_return_pct"], key: "annualized_return_pct"))
                     MetricView(label: "最大回撤", value: RecordText.value(summary?["max_drawdown_pct"], key: "max_drawdown_pct"))
@@ -1110,7 +1110,7 @@ struct QuantToolsView: View {
                 if let risk = riskResult {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "风险摘要", subtitle: risk["source"]?.stringValue ?? "quant-trading-math")
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                             MetricView(label: "Sharpe", value: risk["sharpe"]?.displayText ?? "—")
                             MetricView(label: "年化 Sharpe", value: risk["annualized_sharpe"]?.displayText ?? "—")
                             MetricView(label: "年化波动率", value: RecordText.value(risk["volatility_annualized"], key: "volatility_annualized"))
