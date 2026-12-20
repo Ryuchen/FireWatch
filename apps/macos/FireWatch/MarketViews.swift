@@ -88,6 +88,12 @@ struct MarketOverviewView: View {
                         }
                         GlassPanel {
                             VStack(alignment: .leading, spacing: 12) {
+                                SectionHeader(title: "市场宽度", subtitle: "本市场指数与自选")
+                                MarketBreadthView(model: model)
+                            }
+                        }
+                        GlassPanel {
+                            VStack(alignment: .leading, spacing: 12) {
                                 SectionHeader(title: "板块观察")
                                 if sectors.isEmpty {
                                     Text("预置研究样本正在读取…").foregroundStyle(.secondary)
@@ -126,6 +132,50 @@ struct MarketOverviewView: View {
         } catch {
             loadError = (error as? APIError)?.message ?? error.localizedDescription
         }
+    }
+}
+
+struct MarketBreadthView: View {
+    @ObservedObject var model: AppModel
+
+    var symbols: [String] { model.market.indices + model.account.stocks.map(\.symbol) }
+    var aligned: [Quote] {
+        symbols.compactMap { model.quotes[$0] }.filter { $0.changePct != nil }
+    }
+    var up: Int { aligned.filter { ($0.changePct ?? 0) > 0 }.count }
+    var down: Int { aligned.filter { ($0.changePct ?? 0) < 0 }.count }
+    var flat: Int { aligned.filter { ($0.changePct ?? 0) == 0 }.count }
+    var average: Double {
+        aligned.isEmpty ? 0 : aligned.reduce(0) { $0 + ($1.changePct ?? 0) } / Double(aligned.count)
+    }
+
+    var body: some View {
+        if aligned.isEmpty {
+            Text("等待行情连接…").foregroundStyle(.secondary)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    breadthPill(label: "上涨", count: up, tone: .green)
+                    breadthPill(label: "下跌", count: down, tone: .red)
+                    breadthPill(label: "平盘", count: flat, tone: .secondary)
+                }
+                HStack {
+                    MetricView(label: "平均涨跌幅", value: Money.percent(average), tone: average >= 0 ? .green : .red)
+                    Spacer()
+                    Text("样本 \(aligned.count)").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    func breadthPill(label: String, count: Int, tone: Color) -> some View {
+        VStack(spacing: 4) {
+            Text("\(count)").font(.title2.bold()).monospacedDigit().foregroundStyle(tone)
+            Text(label).font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, FWSpacing.sm)
+        .background(tone.opacity(0.08), in: RoundedRectangle(cornerRadius: FWRadius.control))
     }
 }
 
