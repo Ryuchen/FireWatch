@@ -14,14 +14,29 @@ struct GlassPanel<Content: View>: View {
     }
 }
 
+struct PageHeader: View {
+    let title: String
+    var subtitle: String? = nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.xxs) {
+            Text(title).font(FWTypography.pageTitle)
+            if let subtitle {
+                Text(subtitle).font(FWTypography.pageSubtitle).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
 struct SectionHeader: View {
     let title: String
     var subtitle: String? = nil
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.title2.bold())
-            Spacer()
-            if let subtitle { Text(subtitle).font(.callout).foregroundStyle(.secondary) }
+        HStack(alignment: .firstTextBaseline, spacing: FWSpacing.sm) {
+            Text(title).font(FWTypography.cardTitle)
+            if let subtitle {
+                Spacer()
+                Text(subtitle).font(FWTypography.cardSubtitle).foregroundStyle(.secondary)
+            }
         }
     }
 }
@@ -32,9 +47,8 @@ struct MetricView: View {
     var tone: Color? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xs) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
-            Text(value).font(.headline).foregroundStyle(tone ?? .primary)
-                .monospacedDigit()
+            Text(label).font(FWTypography.metricLabel).foregroundStyle(.secondary)
+            Text(value).font(FWTypography.metricValue).foregroundStyle(tone ?? .primary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

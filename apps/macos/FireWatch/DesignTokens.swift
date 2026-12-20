@@ -24,3 +24,23 @@ enum FWColors {
     static let chart = Color(red: 0.15, green: 0.46, blue: 0.79)
     static let benchmark = Color(red: 0.53, green: 0.38, blue: 0.67)
 }
+
+enum FWLayout {
+    static let sidebarWidth: CGFloat = 204
+    static let rightColumnWidth: CGFloat = 320
+    static let contentMaxWidth: CGFloat = 1200
+    static let marketPickerWidth: CGFloat = 520
+}
+
+enum FWTypography {
+    static let pageTitle = Font.system(size: 22, weight: .semibold, design: .default)
+    static let pageSubtitle = Font.system(size: 13, weight: .regular, design: .default)
+    static let cardTitle = Font.system(size: 15, weight: .semibold, design: .default)
+    static let cardSubtitle = Font.system(size: 11, weight: .regular, design: .default)
+    static let body = Font.system(size: 13, weight: .regular, design: .default)
+    static let bodySemibold = Font.system(size: 13, weight: .semibold, design: .default)
+    static let caption = Font.system(size: 11, weight: .regular, design: .default)
+    static let captionMedium = Font.system(size: 11, weight: .medium, design: .default)
+    static let metricValue = Font.system(size: 22, weight: .semibold, design: .rounded).monospacedDigit()
+    static let metricLabel = Font.system(size: 11, weight: .medium, design: .default)
+}

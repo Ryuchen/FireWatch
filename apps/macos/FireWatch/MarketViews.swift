@@ -13,14 +13,17 @@ struct MarketOverviewView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.xl) {
-                HStack {
-                    SectionHeader(title: "市场观测台", subtitle: "\(model.account.name) · \(model.account.stocks.count) 只本市场自选")
-                    TextField("股票代码或名称", text: $symbol)
-                        .textFieldStyle(GlassTextFieldStyle())
-                        .frame(width: 280)
-                        .onSubmit(openStock)
-                    Button("查看", action: openStock).buttonStyle(.borderedProminent)
+            VStack(alignment: .leading, spacing: FWSpacing.xxl) {
+                HStack(alignment: .firstTextBaseline) {
+                    PageHeader(title: "市场观测台", subtitle: "\(model.account.name) · \(model.account.stocks.count) 只本市场自选")
+                    Spacer()
+                    HStack(spacing: FWSpacing.md) {
+                        TextField("股票代码或名称", text: $symbol)
+                            .textFieldStyle(GlassTextFieldStyle())
+                            .frame(width: 280)
+                            .onSubmit(openStock)
+                        Button("查看", action: openStock).buttonStyle(.borderedProminent)
+                    }
                 }
                 if let loadError { ErrorBanner(text: loadError) { Task { await load() } } }
                 if loading {
@@ -109,10 +112,11 @@ struct MarketOverviewView: View {
                             }
                         }
                     }
-                    .frame(width: 300)
+                    .frame(width: FWLayout.rightColumnWidth)
                 }
                 }
             }
+            .padding(.bottom, FWSpacing.xl)
         }
         .task(id: model.activeAccountID) { await load() }
         .sheet(isPresented: Binding(get: { stockDetail != nil }, set: { if !$0 { stockDetail = nil } })) {
@@ -153,7 +157,7 @@ struct MarketOverviewSkeleton: View {
                     GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "市场宽度"); LoadingBlock(rows: 2) } }
                     GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "板块观察"); LoadingBlock(rows: 3) } }
                 }
-                .frame(width: 300)
+                .frame(width: FWLayout.rightColumnWidth)
             }
         }
     }
@@ -194,8 +198,8 @@ struct MarketBreadthView: View {
 
     func breadthPill(label: String, count: Int, tone: Color) -> some View {
         VStack(spacing: FWSpacing.xs) {
-            Text("\(count)").font(.title2.bold()).monospacedDigit().foregroundStyle(tone)
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text("\(count)").font(FWTypography.metricValue).monospacedDigit().foregroundStyle(tone)
+            Text(label).font(FWTypography.captionMedium).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, FWSpacing.sm)
@@ -213,42 +217,45 @@ struct IndexCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.sm) {
-            HStack {
-                Text(quote?.name ?? code).font(.subheadline).lineLimit(1)
+        VStack(alignment: .leading, spacing: FWSpacing.md) {
+            HStack(alignment: .firstTextBaseline, spacing: FWSpacing.sm) {
+                Text(quote?.name ?? code).font(FWTypography.bodySemibold).lineLimit(1)
                 Spacer()
-                SymbolText(symbol: code).font(.caption2).foregroundStyle(.secondary)
+                SymbolText(symbol: code).font(FWTypography.caption).foregroundStyle(.secondary)
             }
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: FWSpacing.sm) {
                 Text(quote?.price.map { String(format: "%.2f", $0) } ?? "—")
-                    .font(.title3.bold()).monospacedDigit()
+                    .font(FWTypography.metricValue)
                 Spacer()
                 Text(Money.percent(quote?.changePct))
-                    .font(.caption)
+                    .font(FWTypography.bodySemibold)
                     .foregroundStyle((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
             }
             if let quote, let low = quote.low, let high = quote.high, high > low {
                 GeometryReader { geometry in
                     let width = geometry.size.width
                     ZStack(alignment: .leading) {
-                        Capsule().fill(.quaternary).frame(height: 4)
+                        Capsule().fill(.quaternary).frame(height: 3)
                         Capsule().fill((quote.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
-                            .frame(width: max(4, width * rangeProgress), height: 4)
+                            .frame(width: max(3, width * rangeProgress), height: 3)
                     }
                 }
-                .frame(height: 4)
+                .frame(height: 3)
                 HStack {
-                    Text(String(format: "低 %.2f", low)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    Text(String(format: "低 %.2f", low)).font(FWTypography.caption).foregroundStyle(.secondary).monospacedDigit()
                     Spacer()
-                    Text(String(format: "高 %.2f", high)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    Text(String(format: "高 %.2f", high)).font(FWTypography.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
-            if let volume = quote?.volume, volume > 0 {
-                Text("量 \(Quantity.format(volume))")
-                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+            HStack(spacing: FWSpacing.sm) {
+                if let volume = quote?.volume, volume > 0 {
+                    Text("量 \(Quantity.format(volume))")
+                        .font(FWTypography.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Spacer()
+                Text(quote?.stale == true ? "旧数据 · \(quote?.source ?? "来源待核对")" : quote?.asOf.isEmpty == false ? quote!.asOf : "等待报价")
+                    .font(FWTypography.caption).foregroundStyle(quote?.stale == true ? .orange : .secondary).lineLimit(1)
             }
-            Text(quote?.stale == true ? "旧数据 · \(quote?.source ?? "来源待核对")" : quote?.asOf.isEmpty == false ? quote!.asOf : "等待报价")
-                .font(.caption2).foregroundStyle(quote?.stale == true ? .orange : .secondary).lineLimit(1)
         }
         .glassInset()
     }
@@ -261,13 +268,13 @@ struct QuoteValue: View {
         let quote = model.quotes[symbol]
         return VStack(alignment: .trailing, spacing: FWSpacing.xs) {
             Text(quote?.price.map { String(format: "%.2f %@", $0, quote?.currency ?? "") } ?? "—")
-                .monospacedDigit()
+                .font(FWTypography.bodySemibold).monospacedDigit()
             Text(Money.percent(quote?.changePct))
-                .font(.caption)
+                .font(FWTypography.captionMedium)
                 .foregroundStyle((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
             if let volume = quote?.volume, volume > 0 {
                 Text("量 \(Quantity.format(volume))")
-                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    .font(FWTypography.caption).foregroundStyle(.secondary).monospacedDigit()
             }
         }
     }

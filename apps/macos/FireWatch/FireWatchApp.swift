@@ -28,19 +28,20 @@ struct RootView: View {
                     Image(systemName: "dot.radiowaves.left.and.right")
                         .font(.title2)
                         .foregroundStyle(.tint)
-                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                        Text("吹哨人").font(.headline)
-                        Text("FIREWATCH").font(.caption2).tracking(1.6).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: FWSpacing.xxs) {
+                        Text("吹哨人").font(FWTypography.bodySemibold)
+                        Text("FIREWATCH").font(FWTypography.caption).tracking(1.4).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.horizontal, FWSpacing.md)
-                .padding(.bottom, FWSpacing.md)
+                .padding(.bottom, FWSpacing.lg)
 
                 ForEach(WorkspaceSection.allCases) { section in
                     Button {
                         model.selected = section
                     } label: {
                         Label(section.title, systemImage: section.icon)
+                            .font(FWTypography.body)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, FWSpacing.md)
                             .padding(.vertical, FWSpacing.sm)
@@ -54,7 +55,7 @@ struct RootView: View {
                 }
                 Spacer()
                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                    Text("当前账户").font(.caption).foregroundStyle(.secondary)
+                    Text("当前账户").font(FWTypography.captionMedium).foregroundStyle(.secondary)
                     Picker("当前账户", selection: $model.activeAccountID) {
                         ForEach(model.accounts) { account in
                             Text(account.name).tag(account.id)
@@ -65,31 +66,33 @@ struct RootView: View {
                     HStack(spacing: FWSpacing.sm) {
                         Circle().fill(model.connected ? .green : .orange).frame(width: FWSpacing.sm, height: FWSpacing.sm)
                         Text(model.connected ? "后端已连接" : "后端未连接")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(FWTypography.caption).foregroundStyle(.secondary)
                     }
                 }
                 .padding(FWSpacing.md)
             }
             .padding(FWSpacing.md)
             .background(.regularMaterial)
-            .navigationSplitViewColumnWidth(204)
+            .navigationSplitViewColumnWidth(FWLayout.sidebarWidth)
         } detail: {
-            VStack(spacing: FWSpacing.lg) {
-                HStack {
+            VStack(spacing: FWSpacing.xl) {
+                HStack(spacing: FWSpacing.md) {
                     Picker("市场", selection: $model.market) {
                         ForEach(Market.allCases) { market in
                             Text(market.title).tag(market)
                         }
                     }
                     .pickerStyle(.segmented)
-                    .frame(maxWidth: 520)
+                    .frame(maxWidth: FWLayout.marketPickerWidth)
                     .onChange(of: model.market) { _, market in model.changeMarket(market) }
                     Spacer()
-                    Button("搜索", systemImage: "magnifyingglass") { commandPalette = true }
-                        .buttonStyle(.bordered)
-                        .keyboardShortcut("k", modifiers: .command)
-                    Button("研究助手", systemImage: "message") { model.selected = .research }
-                        .buttonStyle(.bordered)
+                    HStack(spacing: FWSpacing.sm) {
+                        Button("搜索", systemImage: "magnifyingglass") { commandPalette = true }
+                            .buttonStyle(.bordered)
+                            .keyboardShortcut("k", modifiers: .command)
+                        Button("研究助手", systemImage: "message") { model.selected = .research }
+                            .buttonStyle(.bordered)
+                    }
                 }
                 .padding(.horizontal, FWSpacing.xs)
                 if let error = model.errorMessage {
