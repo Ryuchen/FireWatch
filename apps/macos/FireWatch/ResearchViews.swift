@@ -256,7 +256,7 @@ struct ResearchView: View {
                             }
                         }
                     }.padding(FWSpacing.lg)
-                }.frame(minWidth: 260, maxWidth: 360)
+                }.frame(minWidth: 260, maxWidth: 360, maxHeight: .infinity)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card))
         }.sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
     }
@@ -426,7 +426,8 @@ struct SkillsView: View {
                         Button("删除技能", role: .destructive) { Task { await remove(selected) } }.disabled(busy)
                     } else { EmptyState(title: "选择技能", detail: "查看说明并明确启用。导入内容只作为研究指令，不会自动执行本机操作。") }
                 }
-            }.frame(width: 340).frame(maxHeight: 600)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }.frame(minWidth: 340, maxWidth: 340, maxHeight: .infinity, alignment: .topLeading)
         }.task { await load() }.sheet(isPresented: $importer) { importSheet }
     }
 

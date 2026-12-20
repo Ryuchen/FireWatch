@@ -574,9 +574,10 @@ struct StockPoolView: View {
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 tableHeader
                 if loading && stocks.isEmpty {
-                    ProgressView("正在读取证券目录…").frame(maxWidth: .infinity, minHeight: 200)
+                    ProgressView("正在读取证券目录…").frame(maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
                 } else if filteredRows.isEmpty {
                     EmptyState(title: stocks.isEmpty ? "没有符合条件的数据" : "没有符合条件的股票", detail: "可放宽筛选条件或重置。")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 0) {
@@ -586,10 +587,12 @@ struct StockPoolView: View {
                             }
                         }
                     }
-                    .frame(minHeight: 200)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     var tableHeader: some View {
