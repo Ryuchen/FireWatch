@@ -121,7 +121,8 @@ struct BriefsView: View {
                                 if !conditions.isEmpty {
                                     Text("次日观察条件").font(.headline)
                                     RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100),
-                                        RecordColumn(key: "reason", title: "条件"), RecordColumn(key: "level", title: "观察价")], rows: conditions)
+                                        RecordColumn(key: "reason", title: "条件"), RecordColumn(key: "level", title: "观察价"),
+                                        RecordColumn(key: "actual", title: "实际值"), RecordColumn(key: "status", title: "状态")], rows: conditions)
                                 }
                                 DisclosureGroup("报告完整字段") { RecordInspector(value: report) }.tint(.secondary)
                             } else {
