@@ -21,10 +21,16 @@ class _MarketSnapshot extends StatefulWidget {
 class _MarketSnapshotState extends State<_MarketSnapshot> {
   late Future<_Payload> bars, financials;
   int? selected;
+  String? _provider;
   AppLocalizations get l => AppLocalizations.of(context)!;
   bool get mainland =>
       RegExp(r'^(sh6|sz[03]|bj)').hasMatch(widget.symbol) &&
       !_benchmarks['CN']!.contains(widget.symbol);
+
+  List<String> get _availableProviders {
+    final market = _marketForSymbol(widget.symbol);
+    return _providersByMarket[market] ?? const [];
+  }
 
   @override
   void initState() {
@@ -46,8 +52,12 @@ class _MarketSnapshotState extends State<_MarketSnapshot> {
 
   void load() {
     selected = null;
-    bars = read('series',
-        {'symbol': widget.symbol, 'period': 'day', 'adjustment': 'qfq'});
+    bars = read('series', {
+      'symbol': widget.symbol,
+      'period': 'day',
+      'adjustment': 'qfq',
+      if (_provider != null && _provider!.isNotEmpty) 'provider': _provider!,
+    });
     if (mainland) financials = read('fundamentals/${widget.symbol}');
   }
 
@@ -75,16 +85,18 @@ class _MarketSnapshotState extends State<_MarketSnapshot> {
     final days = rows.length > 48 ? rows.sublist(rows.length - 48) : rows;
     final day = days[selected ?? days.length - 1];
     final source = data['source']?.toString() ?? '';
-    final provider = data['stale'] == true
-        ? l.dataOffline
-        : _sourceName(source.split(' +warehouse').first);
+    final providerName = _provider != null && _provider!.isNotEmpty
+        ? (_providerLabels[_provider] ?? _provider)
+        : (data['stale'] == true
+            ? l.dataOffline
+            : _sourceName(source.split(' +warehouse').first));
     final basis = data['adjustment'] == 'qfq' ? l.adjForward : l.adjRaw;
     final values = [
       for (final key in ['open', 'high', 'low', 'close'])
         (day[key] as num).toStringAsFixed(2)
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      caption('$basis · $provider'),
+      caption('$basis · $providerName'),
       const SizedBox(height: 12),
       LayoutBuilder(builder: (context, box) {
         void inspect(double x) {
@@ -181,7 +193,35 @@ class _MarketSnapshotState extends State<_MarketSnapshot> {
                         if (value != null) widget.onSelected(value);
                       }),
                   const SizedBox(height: 12),
-                  Text(l.dayK, style: heading),
+                  Row(children: [
+                    Expanded(child: Text(l.dayK, style: heading)),
+                    if (_availableProviders.isNotEmpty)
+                      ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 170),
+                          child: DropdownButton<String>(
+                              isExpanded: true,
+                              isDense: true,
+                              value: _provider ?? '',
+                              items: [
+                                DropdownMenuItem(
+                                    value: '', child: Text(l.dataSourceAuto)),
+                                for (final id in _availableProviders)
+                                  DropdownMenuItem(
+                                      value: id,
+                                      child: Text(_providerLabels[id] ?? id,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis))
+                              ],
+                              onChanged: (value) {
+                                if (value == _provider) return;
+                                setState(() {
+                                  _provider = value?.isEmpty ?? true
+                                      ? null
+                                      : value;
+                                  load();
+                                });
+                              })),
+                  ]),
                   const SizedBox(height: 5),
                   dataset(bars, l.noBars, chart),
                   if (mainland) ...[

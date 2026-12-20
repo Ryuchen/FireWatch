@@ -187,6 +187,13 @@ class GateTests(unittest.TestCase):
         self.assertEqual(chain_for("quote", "SG"), ("yahoo",))
         self.assertEqual(chain_for("bars", "unknown"), chain_for("bars", "CN"))
 
+    def test_preferred_provider_is_moved_to_front(self):
+        self.assertEqual(chain_for("bars", "CN", preferred="apilot")[0], "apilot")
+        us = chain_for("bars", "US", preferred="apilot")
+        self.assertEqual(us[0], "apilot")
+        self.assertIn("tencent", us)
+        self.assertEqual(chain_for("bars", "HK", preferred="apilot"), chain_for("bars", "HK"))
+
 
 class FetchTests(unittest.IsolatedAsyncioTestCase):
     async def test_eastmoney_daily_bars_are_returned_with_their_own_provenance(self):
@@ -345,6 +352,26 @@ class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
                                                           datetime(2026, 11, 27, 16, tzinfo=CN))
         self.assertEqual((rows, basis, source), ([], "qfq", None))
         self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo", "baostock", "apilot"})
+
+    async def test_preferred_provider_skips_primary_and_uses_named_channel(self):
+        seen = []
+
+        async def fake_apilot(client, symbol, period, adjustment, cutoff):
+            seen.append("apilot")
+            return [{"time": "2026-11-27T00:00:00+00:00", "open": 9.0, "high": 10.0,
+                     "low": 8.0, "close": 9.5, "volume": 1000.0,
+                     "source": "apilot", "source_url": "https://data.alphapilot.tech"}], "raw", "https://data.alphapilot.tech"
+
+        with patch.dict("firewatch_data.BAR_CHANNELS", {"apilot": fake_apilot}, clear=False):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(500))) as client:
+                market = MarketResearch(client)
+                rows, basis, source, _ = await market.series("sh600519", "day", "raw",
+                                                              datetime(2026, 11, 27, 16, tzinfo=CN),
+                                                              preferred="apilot")
+        self.assertEqual(seen, ["apilot"])
+        self.assertEqual(rows[0]["close"], 9.5)
+        self.assertEqual(basis, "raw")
+        self.assertIn("alphapilot", source)
 
 
 class ChainPriorityTests(unittest.TestCase):

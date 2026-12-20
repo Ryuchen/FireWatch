@@ -437,7 +437,10 @@
             <div class="detail-chart-toolbar">
               <div class="market-section-head">
                 <h2 id="detail-chart-title">行情走势</h2>
-                <label class="chart-adjust" for="detail-adjust"><span class="sr-only">复权</span><select id="detail-adjust"><option value="qfq">前复权</option><option value="raw">不复权</option></select></label>
+                <div class="chart-controls">
+                  <label class="chart-provider" for="detail-provider"><span class="sr-only">数据源</span><select id="detail-provider"><option value="">自动回退</option></select></label>
+                  <label class="chart-adjust" for="detail-adjust"><span class="sr-only">复权</span><select id="detail-adjust"><option value="qfq">前复权</option><option value="raw">不复权</option></select></label>
+                </div>
               </div>
               <details id="detail-chart-tools" class="detail-disclosure" hidden>
                 <summary aria-label="指标与绘图"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>指标与绘图</span></summary>

@@ -161,13 +161,17 @@ CHAIN = {
 }
 
 
-def chain_for(capability, market):
+def chain_for(capability, market, preferred=None):
     """Providers worth trying, primary first. Unknown markets fall back to the CN chain.
 
     FIREWATCH_PRIORITY_<PROVIDER> retunes the order without a code change (see firewatch_config).
+    When ``preferred`` is given and it exists in the chain, it is tried first.
     """
     chain = CHAIN.get((capability, market), CHAIN.get((capability, "CN"), ("tencent",)))
-    return tuple(sorted(dict.fromkeys(chain), key=provider_priority))
+    chain = tuple(sorted(dict.fromkeys(chain), key=provider_priority))
+    if preferred and preferred in chain:
+        return (preferred,) + tuple(p for p in chain if p != preferred)
+    return chain
 
 
 class RateGate:

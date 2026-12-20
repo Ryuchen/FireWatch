@@ -22,7 +22,36 @@ String _sourceName(String source) {
   if (source.contains('sina')) return '新浪财经';
   if (source.contains('yahoo')) return 'Yahoo Finance';
   if (source.startsWith('baostock')) return 'BaoStock';
+  if (source.startsWith('apilot')) return 'AlphaPilot/apilot';
   return source;
+}
+
+const _providerLabels = {
+  'tencent': '腾讯财经',
+  'eastmoney': '东方财富',
+  'sina': '新浪财经',
+  'baostock': 'BaoStock',
+  'yahoo': 'Yahoo Finance',
+  'apilot': 'AlphaPilot/apilot',
+};
+
+const _providersByMarket = {
+  'CN': ['tencent', 'eastmoney', 'sina', 'baostock', 'apilot'],
+  'US': ['tencent', 'yahoo', 'apilot'],
+  'HK': ['tencent', 'eastmoney', 'yahoo'],
+  'JP': ['tencent', 'yahoo'],
+  'KR': ['tencent', 'yahoo'],
+  'SG': ['tencent', 'yahoo'],
+};
+
+String _marketForSymbol(String symbol) {
+  if (RegExp(r'^(sh|sz|bj)\d{6}$').hasMatch(symbol)) return 'CN';
+  if (symbol.endsWith('.HK')) return 'HK';
+  if (symbol.endsWith('.JP')) return 'JP';
+  if (symbol.endsWith('.KR')) return 'KR';
+  if (symbol.endsWith('.SG')) return 'SG';
+  if (RegExp(r'^[A-Z][A-Z0-9-]{0,9}$').hasMatch(symbol)) return 'US';
+  return 'US';
 }
 
 String _localStamp(Object? stamp) {

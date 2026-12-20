@@ -92,7 +92,8 @@
 .detail-periods { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .detail-periods .button { padding-inline: 8px; min-height: 32px; font-size: var(--text-caption); }
 .detail-periods .button[aria-pressed='true'] { background: var(--accent-dim); color: var(--accent); border-color: var(--accent); }
-.chart-adjust { display: flex; gap: 6px; align-items: center; font-size: var(--text-caption); color: var(--muted); letter-spacing: .02em; }
+.chart-controls { display: flex; gap: 8px; align-items: center; }
+.chart-adjust, .chart-provider { display: flex; gap: 6px; align-items: center; font-size: var(--text-caption); color: var(--muted); letter-spacing: .02em; }
 .detail-chart-readout { min-height: 18px; margin: 8px 0px 6px; color: var(--muted); font-family: var(--typeface); font-size: var(--text-micro); line-height: var(--leading-micro); font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
 .detail-canvas { width: 100%; height: clamp(280px, 45vh, 450px); display: block; background: var(--inset); border: 1px solid var(--border); border-radius: 0; }
 .detail-canvas[data-technical='true'] { height: clamp(365px, 53vh, 560px); }
