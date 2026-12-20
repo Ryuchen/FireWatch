@@ -186,7 +186,7 @@ struct ProviderHealthSection: View {
     let feeds: JSONValue?
 
     var rows: [JSONValue] {
-        guard let health = warehouse?["health"]?.arrayValue else { return [] }
+        let health = warehouse?["health"]?.arrayValue ?? []
         let detail = feeds?["detail"]?.objectValue ?? [:]
         var seen = Set<String>()
         var result: [JSONValue] = []
@@ -199,6 +199,10 @@ struct ProviderHealthSection: View {
         for key in detail.keys where !seen.contains(key) {
             result.append(.object(["provider": .text(key), "ok": .bool(false), "errors": .number(0),
                                    "last_ok": .null, "last_error": .null]))
+        }
+        for provider in providerNames where !seen.contains(provider) {
+            result.append(.object(["provider": .text(provider), "ok": .bool(false), "errors": .number(0),
+                                   "last_ok": .null, "last_error": .null, "missing": .bool(true)]))
         }
         return result
     }
@@ -221,20 +225,26 @@ struct ProviderHealthSection: View {
 
     func providerHealthRow(_ item: JSONValue) -> JSONValue {
         let provider = item["provider"]?.stringValue ?? "—"
+        let missing = item["missing"]?.boolValue ?? false
         let ok = item["ok"]?.boolValue ?? false
         let errors = item["errors"]?.intValue ?? 0
         let lastError = item["last_error"]?.stringValue
         let lastOk = item["last_ok"]?.stringValue
         var parts: [String] = []
-        if ok {
+        if missing {
+            parts.append("后端本轮没有该通道的健康记录")
+        } else if ok {
             parts.append(errors > 0 ? "正常 · 累计 \(errors) 次失败" : "正常")
         } else {
             parts.append("\(errors) 次失败")
             if let lastError { parts.append("最近错误：\(lastError)") }
             parts.append(lastOk != nil ? "最近成功 \(lastOk!)" : "无成功记录")
         }
+        let detail = feeds?["detail"]?.objectValue ?? [:]
+        let delays = providerDelays(detail, provider: provider)
+        if !delays.isEmpty { parts.append(delays) }
         return .object(["provider": .text(providerLabel(provider)),
-                        "status": .text(ok ? "正常" : "异常"),
+                        "status": .text(missing ? "待核验" : (ok ? "正常" : "异常")),
                         "detail": .text(parts.joined(separator: " · "))])
     }
 }
@@ -260,11 +270,8 @@ struct ArbitrationSection: View {
     }
 
     var caption: String {
-        let watched = feeds?["watched"]?.arrayValue?.count ?? 0
-        let checked = feeds?["checked"]?.intValue ?? 0
-        let live = feeds?["live"]?.objectValue?.count ?? 0
-        let rounds = feeds?["rounds"]?.intValue ?? 0
-        return "仲裁轮次 \(rounds) · 观察 \(watched) 个标的 · 已比对 \(checked) 个 · 有实时通道 \(live) 个"
+        let diverged = (feeds?["diverged"]?.arrayValue ?? []).filter { $0.stringValue?.isEmpty == false }.count
+        return "本轮比对 \(rows.count) 个标的 · 分歧阈值 0.50% · 不一致 \(diverged) 个"
     }
 
     var body: some View {
@@ -324,6 +331,7 @@ struct CoverageSection: View {
                     EmptyState(title: "仓库里没有 K 线记录", detail: "行情服务回填后，这里会展示每只证券的 raw/qfq 区间与最近同步时间。", systemImage: "internaldrive")
                 } else {
                     RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 120),
+                                          RecordColumn(key: "status", title: "覆盖状态", width: 100),
                                           RecordColumn(key: "coverage", title: "覆盖情况")],
                                 rows: entries.map(coverageRow))
                 }
@@ -333,7 +341,10 @@ struct CoverageSection: View {
 
     func coverageRow(_ entry: JSONValue) -> JSONValue {
         let symbol = entry["symbol"]?.stringValue ?? "—"
-        return .object(["symbol": .text(symbol), "coverage": .text(coverageLine(entry))])
+        let incomplete = coverageIncomplete(entry)
+        return .object(["symbol": .text(symbol),
+                        "status": .text(incomplete ? "不完整" : "完整"),
+                        "coverage": .text(coverageLine(entry))])
     }
 }
 
@@ -372,6 +383,19 @@ func providerLabel(_ provider: String) -> String {
     ["tencent": "腾讯财经", "sina": "新浪", "eastmoney": "东方财富", "yahoo": "Yahoo Finance",
      "edgar": "SEC EDGAR", "cninfo": "巨潮资讯", "warehouse": "本机仓库",
      "hkex": "披露易 HKEXnews", "csindex": "中证指数", "nasdaq": "Nasdaq"][provider] ?? provider
+}
+
+let providerNames = ["tencent", "sina", "eastmoney", "yahoo", "edgar", "cninfo", "warehouse", "hkex", "csindex", "nasdaq"]
+
+func providerDelays(_ detail: [String: JSONValue], provider: String) -> String {
+    var seen: [Double] = []
+    for item in detail.values {
+        guard let owner = item["secondary"]?.stringValue ?? item["primary"]?.stringValue, owner == provider,
+              let delay = item["delay_seconds"]?.doubleValue, delay.isFinite else { continue }
+        if !seen.contains(delay) { seen.append(delay) }
+    }
+    guard !seen.isEmpty else { return "" }
+    return "声明延迟 " + seen.sorted().map { String(format: "%g 秒", $0) }.joined(separator: "、")
 }
 
 func coverageBySymbol(_ coverage: JSONValue?) -> [JSONValue] {
@@ -428,6 +452,10 @@ func coverageLine(_ entry: JSONValue) -> String {
     let provider = entry["provider"]?.stringValue ?? "—"
     let synced = entry["synced_at"]?.stringValue ?? "无记录"
     return "\(basisSpan(qfq, "前复权")) · \(basisSpan(raw, "不复权")) · \(providerLabel(provider)) · 最近同步 \(synced)"
+}
+
+func coverageIncomplete(_ entry: JSONValue) -> Bool {
+    entry["qfq"]?.objectValue == nil || entry["raw"]?.objectValue == nil
 }
 
 func calendarLine(_ payload: JSONValue?, marketName: String) -> (name: String, head: String, holes: [String], wholeRange: Bool) {
