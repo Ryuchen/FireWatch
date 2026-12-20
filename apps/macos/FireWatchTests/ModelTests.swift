@@ -277,4 +277,9 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(items.first?["media"]?.stringValue, "财经网")
         XCTAssertNil(items.last?["url"]?.stringValue)
     }
+
+    func testRecordTextRecognizesHolderPercentageKeys() {
+        XCTAssertEqual(RecordText.value(.number(8.5), key: "ratio"), "8.50%")
+        XCTAssertEqual(RecordText.value(.number(-2.5), key: "change_pct"), "-2.50%")
+    }
 }

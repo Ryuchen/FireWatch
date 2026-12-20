@@ -817,6 +817,7 @@ struct StockDetailView: View {
     @State private var holders: JSONValue?
     @State private var news: JSONValue?
     @State private var disclosures: JSONValue?
+    @State private var loadingCompany = false
     @State private var factorError: String?
     @State private var error: String?
 
@@ -932,6 +933,7 @@ struct StockDetailView: View {
     var profileTab: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                if loadingCompany { GlassPanel { LoadingBlock(rows: 6) } }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: 16) {
                         SectionHeader(title: "公司资料")
@@ -1008,7 +1010,7 @@ struct StockDetailView: View {
     }
 
     func load() async {
-        error = nil; factorError = nil
+        error = nil; factorError = nil; loadingCompany = true
         do {
             async let barsTask = model.bars(for: symbol, period: period, adjustment: adjustment)
             async let fundamentalsTask = model.api.request("/api/market/fundamentals/\(symbol)")
@@ -1031,6 +1033,7 @@ struct StockDetailView: View {
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
+        loadingCompany = false
     }
 }
 
