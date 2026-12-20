@@ -329,6 +329,19 @@ struct ReportLibraryView: View {
     }
 }
 
+enum SkillFilter: String, CaseIterable {
+    case all, enabled, disabled, builtIn, custom
+    var title: String {
+        switch self {
+        case .all: "全部"
+        case .enabled: "已启用"
+        case .disabled: "未启用"
+        case .builtIn: "内置"
+        case .custom: "自定义"
+        }
+    }
+}
+
 struct SkillsView: View {
     @ObservedObject var model: AppModel
     @State private var skills: [Skill] = []
@@ -336,28 +349,71 @@ struct SkillsView: View {
     @State private var selected: Skill?
     @State private var importer = false
     @State private var source = ""
+    @State private var query = ""
+    @State private var filter: SkillFilter = .all
     @State private var loading = true
     @State private var busy = false
     @State private var error: String?
     @State private var status: String?
 
+    var builtInIDs: Set<String> { Set(catalog.compactMap { $0["id"]?.stringValue }) }
+    var filteredSkills: [Skill] {
+        skills.filter { skill in
+            let matchesQuery = query.isEmpty || skill.title.localizedCaseInsensitiveContains(query) || skill.id.localizedCaseInsensitiveContains(query)
+            let matchesFilter: Bool
+            switch filter {
+            case .all: matchesFilter = true
+            case .enabled: matchesFilter = skill.enabled
+            case .disabled: matchesFilter = !skill.enabled
+            case .builtIn: matchesFilter = builtInIDs.contains(skill.id)
+            case .custom: matchesFilter = !builtInIDs.contains(skill.id)
+            }
+            return matchesQuery && matchesFilter
+        }
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 20) {
             VStack(alignment: .leading, spacing: 16) {
                 HStack { SectionHeader(title: "技能库", subtitle: "显式启用后才可用于研究"); Spacer(); Button("导入技能") { importer = true }.buttonStyle(.borderedProminent) }
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("搜索技能名称或 ID", text: $query)
+                        .textFieldStyle(.plain)
+                }
+                .padding(FWSpacing.md)
+                .background(.quaternary.opacity(0.32), in: RoundedRectangle(cornerRadius: FWRadius.control))
+                HStack(spacing: 8) {
+                    ForEach(SkillFilter.allCases, id: \.self) { item in
+                        Button(item.title) { filter = item }
+                            .buttonStyle(.bordered)
+                            .tint(filter == item ? .accentColor : .secondary)
+                            .controlSize(.small)
+                    }
+                }
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 if loading { GlassPanel { LoadingBlock(rows: 6) } }
-                ForEach(skills) { skill in
+                ForEach(filteredSkills) { skill in
                     Button { Task { await open(skill) } } label: {
                         HStack(spacing: 16) {
                             Image(systemName: skill.enabled ? "checkmark.circle.fill" : "circle").foregroundStyle(skill.enabled ? .green : .secondary)
-                            VStack(alignment: .leading, spacing: 4) { Text(skill.title).font(.headline); Text(skill.id).font(.caption).foregroundStyle(.secondary) }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(skill.title).font(.headline)
+                                HStack(spacing: 6) {
+                                    Text(skill.id).font(.caption).foregroundStyle(.secondary)
+                                    if builtInIDs.contains(skill.id) {
+                                        Badge(text: "内置", tone: .blue)
+                                    } else {
+                                        Badge(text: "自定义", tone: .orange)
+                                    }
+                                }
+                            }
                             Spacer(); Text(skill.enabled ? "已启用" : "未启用").font(.caption).foregroundStyle(.secondary)
                         }.padding(16).background(selected?.id == skill.id ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
-                if !loading && skills.isEmpty { EmptyState(title: "还没有技能", detail: "从 GitHub 的 SKILL.md 导入研究流程。") }
+                if !loading && filteredSkills.isEmpty { EmptyState(title: skills.isEmpty ? "还没有技能" : "无匹配技能", detail: skills.isEmpty ? "从 GitHub 的 SKILL.md 导入研究流程。" : "尝试更换搜索词或筛选条件。") }
             }.frame(maxWidth: .infinity)
             GlassPanel {
                 VStack(alignment: .leading, spacing: 16) {
