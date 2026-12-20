@@ -27,7 +27,7 @@ enum PriceStudy: String, CaseIterable, Identifiable {
 }
 
 enum LowerStudy: String, CaseIterable, Identifiable {
-    case none, macd, rsi, kdj
+    case none, macd, rsi, kdj, atr, dmi, obv, wr, cci
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -35,6 +35,11 @@ enum LowerStudy: String, CaseIterable, Identifiable {
         case .macd: return "MACD"
         case .rsi: return "RSI"
         case .kdj: return "KDJ"
+        case .atr: return "ATR"
+        case .dmi: return "DMI"
+        case .obv: return "OBV"
+        case .wr: return "W%R"
+        case .cci: return "CCI"
         }
     }
 }
@@ -193,12 +198,101 @@ enum Indicators {
         return result
     }
 
+    static func atr(bars: [Bar]) -> StudyResult {
+        let moves = movement(bars)
+        return StudyResult(lines: [StudyLine(label: "ATR14", values: wilder(moves.map(\.range), span: 14))], bars: nil, bounds: nil, levels: [])
+    }
+
+    static func dmi(bars: [Bar]) -> StudyResult {
+        let moves = movement(bars)
+        let atr = wilder(moves.map(\.range), span: 14)
+        let plus = wilder(moves.map(\.positive), span: 14).enumerated().map { index, value -> Double? in
+            guard let value, let a = atr[index], a != 0 else { return value == nil ? nil : 0 }
+            return value / a * 100
+        }
+        let minus = wilder(moves.map(\.negative), span: 14).enumerated().map { index, value -> Double? in
+            guard let value, let a = atr[index], a != 0 else { return value == nil ? nil : 0 }
+            return value / a * 100
+        }
+        let dx = zip(plus, minus).map { p, m -> Double? in
+            guard let p, let m else { return nil }
+            let sum = p + m
+            return sum == 0 ? 0 : abs(p - m) / sum * 100
+        }
+        return StudyResult(
+            lines: [StudyLine(label: "+DI14", values: plus), StudyLine(label: "−DI14", values: minus), StudyLine(label: "ADX14", values: wilder(dx, span: 14))],
+            bars: nil,
+            bounds: 0...100,
+            levels: []
+        )
+    }
+
+    static func obv(bars: [Bar]) -> StudyResult {
+        var balance: Double = 0
+        let closes = bars.map(\.close)
+        let values = bars.enumerated().map { index, bar -> Double? in
+            guard bar.volume.isFinite else { return nil }
+            balance += index > 0 ? Double(sign(of: bar.close - closes[index - 1])) * bar.volume : bar.volume
+            return balance
+        }
+        return StudyResult(lines: [StudyLine(label: "OBV", values: values)], bars: nil, bounds: nil, levels: [])
+    }
+
+    static func wr(bars: [Bar]) -> StudyResult {
+        let values = stochastic(bars, span: 14).map { $0.map { $0 - 100 } }
+        return StudyResult(lines: [StudyLine(label: "W%R14", values: values)], bars: nil, bounds: -100...0, levels: [-80, -20])
+    }
+
+    static func cci(bars: [Bar]) -> StudyResult {
+        let typical = bars.map { ($0.high + $0.low + $0.close) / 3 }
+        let values = typical.enumerated().map { index, value -> Double? in
+            guard index >= 13 else { return nil }
+            let sample = typical[(index - 13)...index]
+            let mean = sample.reduce(0, +) / 14
+            let deviation = sample.reduce(0) { $0 + abs($1 - mean) } / 14
+            return deviation == 0 ? 0 : (value - mean) / (0.015 * deviation)
+        }
+        return StudyResult(lines: [StudyLine(label: "CCI14", values: values)], bars: nil, bounds: nil, levels: [-100, 100])
+    }
+
+    static func movement(_ bars: [Bar]) -> [(range: Double?, positive: Double?, negative: Double?)] {
+        return bars.enumerated().map { index, bar -> (range: Double?, positive: Double?, negative: Double?) in
+            guard index > 0 else { return (nil, nil, nil) }
+            let prior = bars[index - 1]
+            let up = bar.high - prior.high
+            let down = prior.low - bar.low
+            let range = max(bar.high - bar.low, abs(bar.high - prior.close), abs(bar.low - prior.close))
+            return (range, up > down && up > 0 ? up : 0, down > up && down > 0 ? down : 0)
+        }
+    }
+
+    static func stochastic(_ bars: [Bar], span: Int) -> [Double?] {
+        return bars.enumerated().map { index, bar -> Double? in
+            guard index >= span - 1 else { return nil }
+            let sample = bars[(index + 1 - span)...(index)]
+            let high = sample.map(\.high).max() ?? bar.high
+            let low = sample.map(\.low).min() ?? bar.low
+            return high == low ? 50 : (bar.close - low) / (high - low) * 100
+        }
+    }
+
+    static func sign(of value: Double) -> Double {
+        if value > 0 { return 1 }
+        if value < 0 { return -1 }
+        return 0
+    }
+
     static func lowerStudy(bars: [Bar], kind: LowerStudy) -> StudyResult {
         switch kind {
         case .none: return StudyResult(lines: [], bars: nil, bounds: nil, levels: [])
         case .macd: return macd(bars: bars)
         case .rsi: return rsi(bars: bars)
         case .kdj: return kdj(bars: bars)
+        case .atr: return atr(bars: bars)
+        case .dmi: return dmi(bars: bars)
+        case .obv: return obv(bars: bars)
+        case .wr: return wr(bars: bars)
+        case .cci: return cci(bars: bars)
         }
     }
 }

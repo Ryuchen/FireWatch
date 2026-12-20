@@ -77,4 +77,41 @@ final class IndicatorTests: XCTestCase {
         XCTAssertEqual(points.count, 2)
         XCTAssertEqual(points.map(\.time), ["b", "d"])
     }
+
+    func testAtrReturnsSingleLine() {
+        let bars = (0..<30).map { makeBar(time: "2026-01-\($0 + 1)", close: Double($0)) }
+        let result = Indicators.lowerStudy(bars: bars, kind: .atr)
+        XCTAssertEqual(result.lines.count, 1)
+        XCTAssertEqual(result.lines.first?.label, "ATR14")
+        XCTAssertNil(result.bounds)
+    }
+
+    func testDmiReturnsThreeLinesWithBounds() {
+        let bars = (0..<30).map { makeBar(time: "2026-01-\($0 + 1)", close: Double($0)) }
+        let result = Indicators.lowerStudy(bars: bars, kind: .dmi)
+        XCTAssertEqual(result.lines.map(\.label), ["+DI14", "−DI14", "ADX14"])
+        XCTAssertEqual(result.bounds, 0...100)
+    }
+
+    func testObvAccumulatesVolume() {
+        let bars = (0..<10).map { makeBar(time: "2026-01-\($0 + 1)", close: Double($0)) }
+        let result = Indicators.lowerStudy(bars: bars, kind: .obv)
+        XCTAssertEqual(result.lines.first?.label, "OBV")
+        XCTAssertEqual(result.lines.first?.values.last??.rounded(), 10000)
+    }
+
+    func testWrBoundsAndLevels() {
+        let bars = (0..<20).map { makeBar(time: "2026-01-\($0 + 1)", close: Double($0)) }
+        let result = Indicators.lowerStudy(bars: bars, kind: .wr)
+        XCTAssertEqual(result.lines.first?.label, "W%R14")
+        XCTAssertEqual(result.bounds, -100...0)
+        XCTAssertEqual(result.levels, [-80, -20])
+    }
+
+    func testCciReturnsLineWithLevels() {
+        let bars = (0..<20).map { makeBar(time: "2026-01-\($0 + 1)", close: Double($0)) }
+        let result = Indicators.lowerStudy(bars: bars, kind: .cci)
+        XCTAssertEqual(result.lines.first?.label, "CCI14")
+        XCTAssertEqual(result.levels, [-100, 100])
+    }
 }
