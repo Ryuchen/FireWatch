@@ -9,6 +9,7 @@ struct MarketOverviewView: View {
     @State private var recent: [JSONValue] = []
     @State private var sectors: [String] = []
     @State private var loadError: String?
+    @State private var loading = true
 
     var body: some View {
         ScrollView {
@@ -22,6 +23,9 @@ struct MarketOverviewView: View {
                     Button("查看", action: openStock).buttonStyle(.borderedProminent)
                 }
                 if let loadError { ErrorBanner(text: loadError) { Task { await load() } } }
+                if loading {
+                    MarketOverviewSkeleton()
+                } else {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "主要指数", subtitle: model.connected ? "实时 / 快照" : "等待连接")
@@ -107,6 +111,7 @@ struct MarketOverviewView: View {
                     }
                     .frame(width: 300)
                 }
+                }
             }
         }
         .task(id: model.activeAccountID) { await load() }
@@ -121,7 +126,7 @@ struct MarketOverviewView: View {
     }
 
     func load() async {
-        loadError = nil
+        loading = true; loadError = nil
         async let paperTask = model.api.request("/api/paper", account: model.activeAccountID)
         async let recentTask = model.api.request("/api/station/briefs", account: model.activeAccountID)
         async let catalogTask = model.api.request("/api/research-catalog")
@@ -131,6 +136,25 @@ struct MarketOverviewView: View {
             sectors = (try await catalogTask)["sectors"]?.objectValue?.keys.sorted() ?? []
         } catch {
             loadError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        loading = false
+    }
+}
+
+struct MarketOverviewSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.xl) {
+            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "主要指数"); LoadingBlock(rows: 2) } }
+            HStack(alignment: .top, spacing: FWSpacing.xl) {
+                GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "我的自选"); LoadingBlock(rows: 5) } }.frame(maxWidth: .infinity)
+                VStack(spacing: FWSpacing.xl) {
+                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "我的持仓"); LoadingBlock(rows: 2) } }
+                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "最近研究"); LoadingBlock(rows: 2) } }
+                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "市场宽度"); LoadingBlock(rows: 2) } }
+                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "板块观察"); LoadingBlock(rows: 3) } }
+                }
+                .frame(width: 300)
+            }
         }
     }
 }
