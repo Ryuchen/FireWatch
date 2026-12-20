@@ -182,14 +182,47 @@ struct MarketBreadthView: View {
 struct IndexCard: View {
     let code: String
     let quote: Quote?
+
+    var rangeProgress: Double {
+        guard let quote, let low = quote.low, let high = quote.high, let price = quote.price, high > low else { return 0.5 }
+        return (price - low) / (high - low)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.sm) {
-            Text(quote?.name ?? code).font(.subheadline).lineLimit(1)
-            Text(quote?.price.map { String(format: "%.2f", $0) } ?? "—")
-                .font(.title3.bold()).monospacedDigit()
-            Text(Money.percent(quote?.changePct))
-                .font(.caption)
-                .foregroundStyle((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
+            HStack {
+                Text(quote?.name ?? code).font(.subheadline).lineLimit(1)
+                Spacer()
+                SymbolText(symbol: code).font(.caption2).foregroundStyle(.secondary)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(quote?.price.map { String(format: "%.2f", $0) } ?? "—")
+                    .font(.title3.bold()).monospacedDigit()
+                Spacer()
+                Text(Money.percent(quote?.changePct))
+                    .font(.caption)
+                    .foregroundStyle((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
+            }
+            if let quote, let low = quote.low, let high = quote.high, high > low {
+                GeometryReader { geometry in
+                    let width = geometry.size.width
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(.quaternary).frame(height: 4)
+                        Capsule().fill((quote.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
+                            .frame(width: max(4, width * rangeProgress), height: 4)
+                    }
+                }
+                .frame(height: 4)
+                HStack {
+                    Text(String(format: "低 %.2f", low)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                    Spacer()
+                    Text(String(format: "高 %.2f", high)).font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+                }
+            }
+            if let volume = quote?.volume, volume > 0 {
+                Text("量 \(Int64(volume).formatted())")
+                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+            }
             Text(quote?.stale == true ? "旧数据 · \(quote?.source ?? "来源待核对")" : quote?.asOf.isEmpty == false ? quote!.asOf : "等待报价")
                 .font(.caption2).foregroundStyle(quote?.stale == true ? .orange : .secondary).lineLimit(1)
         }
