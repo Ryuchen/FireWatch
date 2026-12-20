@@ -152,3 +152,12 @@ extension View {
         disabled(value).overlay { if value { ProgressView().controlSize(.small) } }
     }
 }
+
+struct GlassTextFieldStyle: TextFieldStyle {
+    func _body(configuration: TextField<_Label>) -> some View {
+        configuration
+            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
+            .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(.separator.opacity(0.3), lineWidth: 1))
+    }
+}

@@ -206,12 +206,12 @@ struct ChartAnnotationListView: View {
             .pickerStyle(.segmented)
             .frame(width: 180)
             HStack(spacing: FWSpacing.md) {
-                LabeledContent("起点时间") { TextField("YYYY-MM-DD", text: $startTime).textFieldStyle(.roundedBorder) }
-                LabeledContent("起点价格") { TextField("0.0000", text: $startPrice).textFieldStyle(.roundedBorder) }
+                LabeledContent("起点时间") { TextField("YYYY-MM-DD", text: $startTime).textFieldStyle(GlassTextFieldStyle()) }
+                LabeledContent("起点价格") { TextField("0.0000", text: $startPrice).textFieldStyle(GlassTextFieldStyle()) }
             }
             HStack(spacing: FWSpacing.md) {
-                LabeledContent("终点时间") { TextField("YYYY-MM-DD", text: $endTime).textFieldStyle(.roundedBorder) }
-                LabeledContent("终点价格") { TextField("0.0000", text: $endPrice).textFieldStyle(.roundedBorder) }
+                LabeledContent("终点时间") { TextField("YYYY-MM-DD", text: $endTime).textFieldStyle(GlassTextFieldStyle()) }
+                LabeledContent("终点价格") { TextField("0.0000", text: $endPrice).textFieldStyle(GlassTextFieldStyle()) }
             }
             HStack {
                 Button("添加标注") { add() }.buttonStyle(.borderedProminent)

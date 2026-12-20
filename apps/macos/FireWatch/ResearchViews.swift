@@ -40,7 +40,7 @@ struct BriefsView: View {
                                     ForEach(sectors, id: \.self) { Text($0).tag($0) }
                                 }.frame(maxWidth: 260)
                             } else {
-                                TextField("计划交易日 YYYY-MM-DD", text: $planDay).textFieldStyle(.roundedBorder)
+                                TextField("计划交易日 YYYY-MM-DD", text: $planDay).textFieldStyle(GlassTextFieldStyle())
                             }
                             Toggle("读取日 K 线", isOn: $daily)
                             Toggle("生成模型解读", isOn: $useModel)
@@ -58,8 +58,8 @@ struct BriefsView: View {
                             SectionHeader(title: "定时报告", subtitle: "下次盘前 \(schedule?["next_at"]?["pre"]?.stringValue ?? "—") · 盘后 \(schedule?["next_at"]?["post"]?.stringValue ?? "—")")
                             Toggle("按交易日自动生成", isOn: $scheduled)
                             HStack {
-                                LabeledContent("盘前时间") { TextField("08:30", text: $pre).textFieldStyle(.roundedBorder).frame(width: 100) }
-                                LabeledContent("盘后时间") { TextField("15:30", text: $post).textFieldStyle(.roundedBorder).frame(width: 100) }
+                                LabeledContent("盘前时间") { TextField("08:30", text: $pre).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) }
+                                LabeledContent("盘后时间") { TextField("15:30", text: $post).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) }
                                 Button("保存定时") { Task { await saveSchedule() } }.disabled(busy || (scheduled && !daily))
                             }
                             if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").font(.caption).foregroundStyle(.orange) }
@@ -289,7 +289,7 @@ struct ReportLibraryView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack { SectionHeader(title: "机构研报索引", subtitle: "共 \(total) 篇"); Spacer(); Button("完成") { dismiss() } }
             HStack {
-                TextField("标题或关键词", text: $query).textFieldStyle(.roundedBorder).onSubmit { Task { await search(0) } }
+                TextField("标题或关键词", text: $query).textFieldStyle(GlassTextFieldStyle()).onSubmit { Task { await search(0) } }
                 Picker("机构", selection: $institution) { Text("全部机构").tag(""); ForEach(institutions, id: \.self) { Text($0).tag($0) } }.frame(width: 200)
                 Button("搜索") { Task { await search(0) } }.buttonStyle(.borderedProminent)
             }
