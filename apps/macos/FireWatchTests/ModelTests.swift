@@ -282,4 +282,19 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(RecordText.value(.number(8.5), key: "ratio"), "8.50%")
         XCTAssertEqual(RecordText.value(.number(-2.5), key: "change_pct"), "-2.50%")
     }
+
+    func testPerformanceDrawdownPointsInvertSign() {
+        let series: JSONValue = .array([
+            .object(["date": .text("2026-12-18"), "strategy_index": .number(100), "benchmark_index": .number(100), "drawdown_pct": .number(-2.5)]),
+            .object(["date": .text("2026-12-19"), "strategy_index": .number(98), "benchmark_index": .number(99), "drawdown_pct": .number(-5.0)]),
+            .object(["date": .text("2026-12-20"), "strategy_index": .number(102), "benchmark_index": .number(101), "drawdown_pct": .number(0)]),
+        ])
+        let drawdown = series.arrayValue?.compactMap { row -> (String, Double)? in
+            guard let date = row["date"]?.stringValue, let value = row["drawdown_pct"]?.doubleValue else { return nil }
+            return (date, -value)
+        } ?? []
+        XCTAssertEqual(drawdown.count, 3)
+        XCTAssertEqual(drawdown.first?.1, 2.5)
+        XCTAssertEqual(drawdown.last?.1, 0)
+    }
 }

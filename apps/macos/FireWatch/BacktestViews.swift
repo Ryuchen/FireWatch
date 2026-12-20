@@ -318,6 +318,12 @@ struct PerformanceReportView: View {
             return PerformancePoint(date: date, strategy: row["strategy_index"]?.doubleValue, benchmark: row["benchmark_index"]?.doubleValue)
         } ?? []
     }
+    var drawdownPoints: [PerformancePoint] {
+        report["series"]?.arrayValue?.compactMap { row in
+            guard let date = row["date"]?.stringValue, let drawdown = row["drawdown_pct"]?.doubleValue else { return nil }
+            return PerformancePoint(date: date, strategy: -drawdown, benchmark: nil)
+        } ?? []
+    }
     var body: some View {
         GlassPanel {
             VStack(alignment: .leading, spacing: 20) {
@@ -345,6 +351,14 @@ struct PerformanceReportView: View {
                             if let benchmark = point.benchmark { LineMark(x: .value("日期", point.date), y: .value("净值", benchmark), series: .value("序列", "基准")).foregroundStyle(.purple) }
                         }
                     }.frame(height: 240)
+                }
+                if !drawdownPoints.isEmpty {
+                    Text("策略回撤曲线").font(.headline)
+                    Chart {
+                        ForEach(drawdownPoints) { point in
+                            if let strategy = point.strategy { AreaMark(x: .value("日期", point.date), y: .value("回撤", strategy)).foregroundStyle(FWColors.down.opacity(0.6)) }
+                        }
+                    }.frame(height: 180)
                 }
                 HStack(alignment: .top, spacing: 20) {
                     VStack(alignment: .leading, spacing: 12) { Text("月度收益").font(.headline)
