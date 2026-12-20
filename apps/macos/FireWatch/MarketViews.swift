@@ -783,7 +783,7 @@ struct StockPoolView: View {
 }
 
 private enum StockDetailTab: String, CaseIterable, Identifiable {
-    case chart, book, profile, disclosures
+    case chart, book, profile, disclosures, annotations
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -791,6 +791,7 @@ private enum StockDetailTab: String, CaseIterable, Identifiable {
         case .book: "盘口"
         case .profile: "公司资料"
         case .disclosures: "公告披露"
+        case .annotations: "标注"
         }
     }
 }
@@ -820,6 +821,7 @@ struct StockDetailView: View {
     @State private var disclosures: JSONValue?
     @State private var loadingCompany = false
     @State private var loadingDisclosures = false
+    @State private var annotations: [ChartAnnotation] = []
     @State private var factorError: String?
     @State private var error: String?
 
@@ -841,6 +843,7 @@ struct StockDetailView: View {
             case .book: bookTab
             case .profile: profileTab
             case .disclosures: disclosuresTab
+            case .annotations: annotationsTab
             }
         }
         .padding(24)
@@ -1017,8 +1020,13 @@ struct StockDetailView: View {
         }
     }
 
+    var annotationsTab: some View {
+        ChartAnnotationListView(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
+    }
+
     func load() async {
         error = nil; factorError = nil; loadingCompany = true; loadingBars = true; loadingDisclosures = true
+        annotations = AnnotationStore.shared.annotations(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
         do {
             async let barsTask = model.bars(for: symbol, period: period, adjustment: adjustment)
             async let fundamentalsTask = model.api.request("/api/market/fundamentals/\(symbol)")
