@@ -815,6 +815,7 @@ struct StockDetailView: View {
     @State private var financials: JSONValue?
     @State private var flow: JSONValue?
     @State private var holders: JSONValue?
+    @State private var news: JSONValue?
     @State private var disclosures: JSONValue?
     @State private var factorError: String?
     @State private var error: String?
@@ -970,6 +971,7 @@ struct StockDetailView: View {
                 FinancialsSection(value: financials)
                 FlowSection(value: flow)
                 HoldersSection(value: holders)
+                NewsSection(value: news)
             }
         }
     }
@@ -1015,6 +1017,7 @@ struct StockDetailView: View {
             async let financialsTask = model.api.request("/api/market/company/financials?symbol=\(symbol)")
             async let flowTask = model.api.request("/api/market/company/flow?symbol=\(symbol)")
             async let holdersTask = model.api.request("/api/market/company/holders?symbol=\(symbol)")
+            async let newsTask = model.api.request("/api/market/company/news?symbol=\(symbol)")
             async let disclosuresTask = model.api.request("/api/market/disclosures?symbol=\(symbol)")
             bars = try await barsTask
             do { factors = try await factorsTask } catch { factorError = error.fireWatchMessage }
@@ -1023,6 +1026,7 @@ struct StockDetailView: View {
             do { financials = try await financialsTask } catch { factorError = error.fireWatchMessage }
             do { flow = try await flowTask } catch { factorError = error.fireWatchMessage }
             do { holders = try await holdersTask } catch { factorError = error.fireWatchMessage }
+            do { news = try await newsTask } catch { factorError = error.fireWatchMessage }
             do { disclosures = try await disclosuresTask } catch { factorError = error.fireWatchMessage }
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -1305,6 +1309,41 @@ struct HoldersSection: View {
         ["counts", "institutional_history", "positions", "float_positions", "events"].contains { key in
             guard let array = value[key]?.arrayValue else { return false }
             return !array.isEmpty
+        }
+    }
+}
+
+struct NewsSection: View {
+    let value: JSONValue?
+
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "公司新闻")
+                let items = value?["items"]?.arrayValue ?? []
+                if items.isEmpty {
+                    Text("暂无公司新闻。").foregroundStyle(.secondary)
+                } else {
+                    VStack(alignment: .leading, spacing: 12) {
+                        ForEach(Array(items.prefix(12).enumerated()), id: \.offset) { _, item in
+                            HStack(alignment: .top, spacing: 12) {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    if let url = item["url"]?.stringValue.flatMap(URL.init(string:)) {
+                                        Link(item["title"]?.stringValue ?? "", destination: url)
+                                            .font(.callout)
+                                    } else {
+                                        Text(item["title"]?.stringValue ?? "").font(.callout)
+                                    }
+                                    let meta = [item["date"]?.stringValue.map { String($0.prefix(16)) }, item["media"]?.stringValue].compactMap { $0 }.joined(separator: " · ")
+                                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(.secondary) }
+                                }
+                                Spacer()
+                            }
+                            Divider().opacity(0.5)
+                        }
+                    }
+                }
+            }
         }
     }
 }

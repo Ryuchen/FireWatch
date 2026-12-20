@@ -253,4 +253,28 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(RecordText.value(payload["counts"]?.arrayValue?.first?["change_pct"], key: "change_pct"), "-2.50%")
         XCTAssertEqual(Quantity.format(payload["positions"]?.arrayValue?.first?["shares"]?.doubleValue), "5000.00万")
     }
+
+    func testNewsPayloadParses() {
+        let payload: JSONValue = .object([
+            "items": .array([
+                .object([
+                    "title": .text("公司发布三季度报告"),
+                    "url": .text("https://example.com/news/1"),
+                    "date": .text("2026-12-20T10:30:00"),
+                    "media": .text("财经网"),
+                ]),
+                .object([
+                    "title": .text("股东大会通过议案"),
+                    "date": .text("2026-12-18T14:00:00"),
+                ]),
+            ]),
+        ])
+        let items = payload["items"]?.arrayValue ?? []
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items.first?["title"]?.stringValue, "公司发布三季度报告")
+        XCTAssertEqual(items.first?["url"]?.stringValue, "https://example.com/news/1")
+        XCTAssertEqual(items.first?["date"]?.stringValue?.prefix(16), "2026-12-20T10:30")
+        XCTAssertEqual(items.first?["media"]?.stringValue, "财经网")
+        XCTAssertNil(items.last?["url"]?.stringValue)
+    }
 }
