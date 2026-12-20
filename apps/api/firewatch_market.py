@@ -13,7 +13,7 @@ import httpx
 from firewatch_chat import Research, closing_time, parse_daily
 from firewatch_company import CompanyResearch, SECTIONS, source_link
 from firewatch_breaker import CircuitOpenError
-from firewatch_data import BAR_CHANNELS, INTRADAY_CHANNELS, chain_for
+from firewatch_data import BAR_CHANNELS, INTRADAY_CHANNELS, PROVIDERS, chain_for
 from firewatch_edgar import edgar_filings
 from firewatch_financial_series import SINA_GUIDE, financial_series
 from firewatch_factors import factor_snapshot
@@ -590,6 +590,36 @@ async def feeds(request: Request):
                                        for symbol, quote in sorted(market.quotes.items())}
     return {"rounds": bus.rounds, "watched": sorted(market.symbols()) if market else [],
             "stored": stored, **bus.summary()}
+
+
+def _provider_spec(spec):
+    """Serialize a ProviderSpec for the workbench data-source panel."""
+    return {
+        "id": spec.id,
+        "name": spec.name,
+        "license": spec.license,
+        "official": spec.official,
+        "requires_key": spec.requires_key,
+        "rate_limit": spec.rate_limit,
+        "burst": spec.burst,
+        "capabilities": [
+            {
+                "name": cap.name,
+                "markets": sorted(cap.markets),
+                "history": cap.history,
+                "realtime": cap.realtime,
+                "delay_seconds": cap.delay_seconds,
+                "weight": cap.weight,
+            }
+            for cap in spec.capabilities
+        ],
+    }
+
+
+@router.get("/providers")
+async def providers():
+    """Installed market data providers and their declared capabilities."""
+    return {"providers": [_provider_spec(spec) for spec in PROVIDERS.values()]}
 
 
 @router.get("/fundamentals/{symbol}", dependencies=[Depends(local_chart_origin)])

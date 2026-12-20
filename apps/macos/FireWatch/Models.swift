@@ -111,7 +111,7 @@ enum Money {
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
-    case overview, stocks, briefs, research, mind, skills, paper, portfolio, settings
+    case overview, stocks, briefs, research, mind, skills, paper, portfolio, dataSources, settings
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -123,6 +123,7 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
         case .skills: "技能库"
         case .paper: "模拟盘"
         case .portfolio: "策略回测"
+        case .dataSources: "数据源"
         case .settings: "设置"
         }
     }
@@ -136,6 +137,7 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
         case .skills: "point.3.connected.trianglepath.dotted"
         case .paper: "wallet.pass"
         case .portfolio: "chart.line.uptrend.xyaxis"
+        case .dataSources: "antenna.radiowaves.left.and.right"
         case .settings: "gearshape.2"
         }
     }
@@ -316,5 +318,46 @@ struct ResearchReport: Identifiable, Equatable {
         institution = value["institution"]?.stringValue ?? ""
         published = value["published"]?.stringValue ?? value["first_seen"]?.stringValue ?? ""
         url = value["url"]?.stringValue ?? ""
+    }
+}
+
+struct ProviderCapability: Identifiable, Equatable {
+    let name: String
+    let markets: [String]
+    let history: String
+    let realtime: String
+    let delaySeconds: Int
+    var id: String { name }
+
+    init?(value: JSONValue) {
+        guard let name = value["name"]?.stringValue else { return nil }
+        self.name = name
+        markets = value["markets"]?.arrayValue?.compactMap { $0.stringValue } ?? []
+        history = value["history"]?.stringValue ?? ""
+        realtime = value["realtime"]?.stringValue ?? ""
+        delaySeconds = value["delay_seconds"]?.intValue ?? 0
+    }
+}
+
+struct Provider: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let license: String
+    let official: Bool
+    let requiresKey: Bool
+    let rateLimit: Double
+    let burst: Int
+    let capabilities: [ProviderCapability]
+
+    init?(value: JSONValue) {
+        guard let id = value["id"]?.stringValue, let name = value["name"]?.stringValue else { return nil }
+        self.id = id
+        self.name = name
+        license = value["license"]?.stringValue ?? ""
+        official = value["official"]?.boolValue ?? false
+        requiresKey = value["requires_key"]?.boolValue ?? false
+        rateLimit = value["rate_limit"]?.doubleValue ?? 0
+        burst = value["burst"]?.intValue ?? 1
+        capabilities = value["capabilities"]?.arrayValue?.compactMap(ProviderCapability.init(value:)) ?? []
     }
 }

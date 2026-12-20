@@ -27,6 +27,8 @@ final class AppModel: ObservableObject {
     @Published var messages: [ChatMessage] = [] { didSet { scheduleResearchSave() } }
     @Published var researchBusy = false
     @Published var researchEvidence: [JSONValue] = []
+    @Published var providers: [Provider] = []
+    @Published var providersLoading = false
     @Published private(set) var userID: String?
     @Published private(set) var userName = ""
 
@@ -243,6 +245,18 @@ final class AppModel: ObservableObject {
     func bars(for symbol: String, period: String = "day", adjustment: String = "qfq") async throws -> [Bar] {
         let value = try await api.request("/api/market/series?symbol=\(symbol)&period=\(period)&adjustment=\(adjustment)")
         return value["rows"]?.arrayValue?.compactMap(Bar.init(value:)) ?? []
+    }
+
+    func loadProviders() async {
+        providersLoading = true
+        errorMessage = nil
+        do {
+            let value = try await api.request("/api/market/providers")
+            providers = value["providers"]?.arrayValue?.compactMap(Provider.init(value:)) ?? []
+        } catch {
+            errorMessage = error.fireWatchMessage
+        }
+        providersLoading = false
     }
 
     func askResearch() async {
