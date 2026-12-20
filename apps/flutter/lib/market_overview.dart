@@ -74,192 +74,309 @@ extension _MarketOverview on _Desk {
   Widget _sideLink(int index, String title, IconData icon) {
     final selected = showResearch ? index == 1 : deskIndex == index;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
-      child: TextButton.icon(
-        focusNode: index == 1 ? researchActionFocus : null,
-        onPressed: index == 1
-            ? () => openResearch(trigger: researchActionFocus)
-            : () => navigateIndex(index),
-        icon: Icon(icon, size: 19),
-        style: TextButton.styleFrom(
-            minimumSize: const Size.fromHeight(42),
-            alignment: Alignment.centerLeft,
-            foregroundColor: selected ? colors.primary : colors.onSurface,
-            backgroundColor: selected ? colors.primaryContainer : null,
-            padding: const EdgeInsets.symmetric(horizontal: 12)),
-        label: Semantics(
-            selected: selected,
-            child: Text(title,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+      child: Semantics(
+          selected: selected,
+          child: TextButton.icon(
+            focusNode: index == 1 ? researchActionFocus : null,
+            onPressed: index == 1
+                ? () => openResearch(trigger: researchActionFocus)
+                : () => navigateIndex(index),
+            icon: Icon(icon, size: 19, color: selected ? colors.primary : null),
+            style: TextButton.styleFrom(
+                minimumSize: const Size.fromHeight(44),
+                alignment: Alignment.centerLeft,
+                foregroundColor: selected ? colors.primary : colors.onSurface,
+                backgroundColor:
+                    selected ? colors.surface.withValues(alpha: .65) : null,
+                side: BorderSide(
+                    color: selected ? colors.surface : Colors.transparent),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11)),
+                padding: const EdgeInsets.symmetric(horizontal: 13)),
+            label: Text(title,
                 style: TextStyle(
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500))),
-      ),
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500)),
+          )),
     );
   }
 
   Widget _sideGroup(String label) => Padding(
-        padding: const EdgeInsets.fromLTRB(21, 20, 12, 6),
-        child: Text(label,
-            style: TextStyle(
-                color: colors.onSurfaceVariant,
-                fontSize: 12,
-                fontWeight: FontWeight.w600)),
-      );
+      padding: const EdgeInsets.fromLTRB(24, 18, 12, 5),
+      child: Text(label,
+          style: TextStyle(
+              color: colors.onSurfaceVariant,
+              fontSize: 11,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w600)));
 
   Widget _desktopShell(Widget page) {
-    final markets = {
-      'CN': l.mainland,
-      'US': l.usaMarket,
-      'HK': l.hkMarket,
-      'JP': l.jpMarket,
-      'KR': l.krMarket,
-      'SG': l.sgMarket
-    };
-    return Row(children: [
-      SizedBox(
-          width: 210,
-          child: ColoredBox(
-              color: colors.surfaceContainerLow,
-              child: Column(children: [
-                Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 8, 12),
-                    child: Row(children: [
-                      Image.asset('assets/brand/firewatcher.png',
-                          width: 36, height: 36, excludeFromSemantics: true),
-                      const SizedBox(width: 10),
-                      Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                            Text(l.productName,
-                                style: const TextStyle(
-                                    fontSize: 18, fontWeight: FontWeight.w800)),
-                            Text('FIREWATCH',
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    letterSpacing: 1.6,
-                                    fontWeight: FontWeight.w700,
-                                    color: colors.onSurfaceVariant)),
-                          ])),
-                    ])),
-                Expanded(
-                    flex: 3,
-                    child: ListView(children: [
-                      _sideGroup(l.watchGroup),
-                      _sideLink(
-                          0, l.observationDesk, Icons.space_dashboard_outlined),
-                      _sideGroup(l.researchGroup),
-                      _sideLink(1, l.researchSpace, Icons.query_stats_outlined),
-                      _sideGroup(l.tradingGroup),
-                      _sideLink(
-                          2, l.moneyTab, Icons.account_balance_wallet_outlined),
-                      _sideLink(3, l.ledgerTab, Icons.receipt_long_outlined),
-                      _sideLink(4, l.eodAuditTab, Icons.fact_check_outlined),
-                    ])),
-                const Divider(height: 1),
-                if (account != null)
-                  Expanded(flex: 2, child: _accountRail(account!)),
-                const Divider(height: 1),
-                Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 6),
-                    child: Row(children: [
-                      Icon(Icons.circle,
-                          size: 8,
-                          color: connected
-                              ? const Color(0xff119c72)
-                              : colors.error),
-                      const SizedBox(width: 8),
-                      Expanded(
-                          child: Text(
-                              connected ? l.serverOnline : l.disconnected,
-                              style: const TextStyle(fontSize: 12))),
-                      _languageMenu(),
-                    ])),
-              ]))),
-      const VerticalDivider(width: 1),
-      Expanded(
-          child: Column(children: [
-        if (deskIndex == 0) ...[
+    final dark = colors.brightness == Brightness.dark;
+    return GlassBackdrop(
+        dark: dark,
+        child: Row(children: [
           Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 9),
-              child: Row(children: [
-                Expanded(
-                    child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 510),
-                            child: Semantics(
-                                label: l.currentMarket,
-                                child: _SlidingSegments<String>(
-                                    items: markets,
-                                    selected: indexMarket,
-                                    onChanged: (value) {
-                                      updateState(() => indexMarket = value);
-                                      subscribe();
-                                    }))))),
-                const SizedBox(width: 16),
-                TextButton.icon(
-                    onPressed: () => openResearch(),
-                    icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                    label: Text(l.marketAssistant)),
-              ])),
-          const Divider(height: 1),
-        ],
-        Expanded(child: page),
-      ])),
-    ]);
+              padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+              child: GlassSurface(
+                  width: 214,
+                  base: colors.surface,
+                  accent: colors.primary,
+                  radius: 21,
+                  child: Column(children: [
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 25, 10, 14),
+                        child: Row(children: [
+                          ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.asset('assets/brand/firewatcher.png',
+                                  width: 40,
+                                  height: 40,
+                                  excludeFromSemantics: true)),
+                          const SizedBox(width: 11),
+                          Expanded(
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                Text(l.productName,
+                                    style: TextStyle(
+                                        fontSize: 18,
+                                        color: colors.onSurface,
+                                        fontWeight: FontWeight.w700)),
+                                Text('FIREWATCH',
+                                    style: TextStyle(
+                                        fontSize: 10,
+                                        letterSpacing: 2,
+                                        color: colors.onSurfaceVariant,
+                                        fontWeight: FontWeight.w700)),
+                              ])),
+                        ])),
+                    Expanded(
+                        flex: 3,
+                        child: ListView(children: [
+                          _sideGroup(l.watchGroup),
+                          _sideLink(0, l.observationDesk,
+                              Icons.space_dashboard_outlined),
+                          _sideGroup(l.researchGroup),
+                          _sideLink(
+                              1, l.researchSpace, Icons.query_stats_outlined),
+                          _sideGroup(l.tradingGroup),
+                          _sideLink(2, l.moneyTab,
+                              Icons.account_balance_wallet_outlined),
+                          _sideLink(
+                              3, l.ledgerTab, Icons.receipt_long_outlined),
+                          _sideLink(
+                              4, l.eodAuditTab, Icons.fact_check_outlined),
+                        ])),
+                    if (account != null)
+                      Expanded(
+                          flex: 2, child: _accountRail(account!, rail: true)),
+                    Divider(
+                        height: 1,
+                        color: colors.outlineVariant,
+                        indent: 16,
+                        endIndent: 16),
+                    Padding(
+                        padding: const EdgeInsets.fromLTRB(19, 5, 7, 5),
+                        child: Row(children: [
+                          Container(
+                              width: 8,
+                              height: 8,
+                              decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: connected
+                                      ? const Color(0xff008664)
+                                      : colors.error)),
+                          const SizedBox(width: 9),
+                          Expanded(
+                              child: Text(
+                                  connected ? l.serverOnline : l.disconnected,
+                                  style: TextStyle(
+                                      fontSize: 12, color: colors.onSurface))),
+                          _languageMenu(),
+                        ])),
+                  ]))),
+          Expanded(child: page)
+        ]));
   }
 
-  Widget _benchmarkTile(String code) {
-    final quote = quotes[code];
+  Widget _marketSelector() => Semantics(
+      label: l.currentMarket,
+      child: _SlidingSegments<String>(
+          items: {
+            'CN': l.mainland,
+            'US': l.usaMarket,
+            'HK': l.hkMarket,
+            'JP': l.jpMarket,
+            'KR': l.krMarket,
+            'SG': l.sgMarket
+          },
+          selected: indexMarket,
+          onChanged: (value) {
+            updateState(() {
+              indexMarket = value;
+              focusIndex = null;
+            });
+            subscribe();
+          }));
+
+  Widget _benchmarkPanel(List<String> codes) {
+    final active = codes.contains(focusIndex) ? focusIndex! : codes.first;
+    final quote = quotes[active];
     final change = quote?['change_pct'] as num?;
-    final name = quote?['name']?.toString() ?? tickerLabel(code);
-    final stale = !connected || quote?['stale'] == true;
-    final caption = TextStyle(fontSize: 11, color: colors.onSurfaceVariant);
-    final phase = quote?['cached_at'] != null
-        ? l.dataOffline
-        : stale
-            ? l.quoteSnapshot
-            : '';
-    return Expanded(
-        child: Tooltip(
-      message: quote == null
-          ? code
-          : '$name · $code\n${_stamp(quote)} · ${l.localTime}',
-      child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-            const SizedBox(height: 6),
-            FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(numText(quote?['price']),
-                    style: _numbers.copyWith(
-                        fontSize: 21, fontWeight: FontWeight.w700))),
-            Text(
+    final values = trace[active];
+    final stale =
+        !connected || quote?['stale'] == true || quote?['cached_at'] != null;
+    final color = stale ? colors.onSurfaceVariant : _quoteColor(colors, change);
+    return GlassSurface(
+        base: colors.surface,
+        accent: colors.primary,
+        radius: 24,
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          Expanded(
+              flex: 6,
+              child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                            [
+                              quote?['name'] ?? l.benchmarks,
+                              tickerLabel(active),
+                              if (stale && quote != null)
+                                quote['cached_at'] != null
+                                    ? l.dataOffline
+                                    : l.quoteSnapshot
+                            ].join('  ·  '),
+                            style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: colors.onSurfaceVariant)),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(children: [
+                              Text(numText(quote?['price']),
+                                  style: _numbers.copyWith(
+                                      fontSize: 34,
+                                      letterSpacing: -1,
+                                      fontWeight: FontWeight.w700)),
+                              const SizedBox(width: 12),
+                              _changeBadge(change),
+                            ])),
+                        const SizedBox(height: 10),
+                        if (values != null && values.length > 1)
+                          SizedBox(
+                              height: 116,
+                              child: RepaintBoundary(
+                                  child: PriceTrace(
+                                      key: ValueKey(active),
+                                      values: values,
+                                      color: color)))
+                        else if (quote == null)
+                          const SizedBox(height: 12),
+                        const SizedBox(height: 8),
+                        Text(quote == null ? l.waitSource : _stamp(quote),
+                            style: TextStyle(
+                                fontSize: 12, color: colors.onSurfaceVariant)),
+                      ]))),
+          const SizedBox(width: 16),
+          Expanded(
+              flex: 5,
+              child: Column(children: [
+                for (final code in codes) _indexRow(code, active == code),
+              ]))
+        ]));
+  }
+
+  Widget _changeBadge(num? change) {
+    final tone = _quoteColor(colors, change);
+    return DecoratedBox(
+        decoration: BoxDecoration(
+            color: tone.withValues(alpha: .09),
+            borderRadius: BorderRadius.circular(9)),
+        child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+            child: Text(
                 change == null
                     ? '—'
                     : '${change > 0 ? "+" : ""}${numText(change)}%',
                 style: _numbers.copyWith(
-                    color: _quoteColor(colors, change),
-                    fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Text(
-                quote == null
-                    ? l.waitSource
-                    : [
-                        if (phase.isNotEmpty) phase,
-                        _localStamp(quote['as_of']).split(' ').first
-                      ].join(' · '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: caption),
-          ])),
-    ));
+                    color: tone, fontWeight: FontWeight.w600, fontSize: 13))));
+  }
+
+  Widget _indexRow(String code, bool selected) {
+    final quote = quotes[code];
+    final samples = trace[code];
+    final change = quote?['change_pct'] as num?;
+    final stale =
+        quote?['stale'] == true || quote?['cached_at'] != null || !connected;
+    final name = quote?['name']?.toString() ?? tickerLabel(code);
+    return Semantics(
+        selected: selected,
+        child: Tooltip(
+            message: quote == null
+                ? code
+                : '$name · $code\n${_stamp(quote)} · ${l.localTime}',
+            child: TextButton(
+                onPressed: () => updateState(() => focusIndex = code),
+                style: TextButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    minimumSize: const Size(0, 41),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13)),
+                    backgroundColor:
+                        selected ? colors.surface.withValues(alpha: .8) : null,
+                    foregroundColor: colors.onSurface),
+                child: Row(children: [
+                  Expanded(
+                      flex: 4,
+                      child: Text(name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500))),
+                  Expanded(
+                      flex: 3,
+                      child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: stale && quote != null
+                              ? Text(
+                                  quote['cached_at'] != null
+                                      ? l.dataOffline
+                                      : l.quoteSnapshot,
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: colors.onSurfaceVariant))
+                              : samples == null || samples.length < 2
+                                  ? const SizedBox.shrink()
+                                  : CustomPaint(
+                                      size: const Size(double.infinity, 26),
+                                      painter: Line(samples,
+                                          _quoteColor(colors, change))))),
+                  SizedBox(
+                      width: 80,
+                      child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerRight,
+                          child: Text(numText(quote?['price']),
+                              style: _numbers.copyWith(
+                                  fontSize: 14, fontWeight: FontWeight.w600)))),
+                  SizedBox(
+                      width: 84,
+                      child: Align(
+                          alignment: Alignment.centerRight,
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: _changeBadge(change)))),
+                ]))));
   }
 
   Widget _marketOverview(ResearchAccount current, double width) {
@@ -294,44 +411,45 @@ extension _MarketOverview on _Desk {
                   children: [
                 Text(l.observationDesk,
                     style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 24)),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 28,
+                        letterSpacing: -.8)),
                 const SizedBox(height: 4),
                 Text(
                     '${accountLabel(current)}  ·  ${l.qCoverage} $covered / ${watch.length}  ·  ${l.localTime}',
                     style: TextStyle(
                         fontSize: 13, color: colors.onSurfaceVariant)),
               ])),
+          OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                  backgroundColor: colors.surface.withValues(alpha: .64),
+                  side: BorderSide(color: colors.surface),
+                  shape: const StadiumBorder()),
+              onPressed: () => openResearch(),
+              icon: const Icon(Icons.chat_bubble_outline, size: 17),
+              label: Text(l.marketAssistant)),
+          const SizedBox(width: 10),
           FilledButton.icon(
+              style: FilledButton.styleFrom(shape: const StadiumBorder()),
               onPressed: savingAccount ? null : add,
               icon: const Icon(Icons.add, size: 18),
               label: Text(l.addSymbol)),
         ]),
-        const SizedBox(height: 20),
+        const SizedBox(height: 22),
         Row(children: [
-          Text(l.benchmarks,
-              style:
-                  const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-          if (feedErrors.isNotEmpty) ...[
-            const SizedBox(width: 12),
-            Flexible(
-                child: Text(
-                    '${l.feedIssue} · ${feedErrors.map(_sourceName).join(", ")}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: colors.error, fontSize: 12))),
-          ],
+          Expanded(
+              child: Text(l.benchmarks,
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w700))),
+          SizedBox(
+              width: (width * .48).clamp(400, 466), child: _marketSelector()),
         ]),
-        const SizedBox(height: 10),
-        Card(
-            child: IntrinsicHeight(
-                child: Row(children: [
-          for (final code in symbols) ...[
-            if (code != symbols.first)
-              const VerticalDivider(width: 1, indent: 16, endIndent: 16),
-            _benchmarkTile(code),
-          ],
-        ]))),
-        const SizedBox(height: 6),
+        if (feedErrors.isNotEmpty)
+          Text('${l.feedIssue} · ${feedErrors.map(_sourceName).join(", ")}',
+              style: TextStyle(color: colors.error, fontSize: 12)),
+        const SizedBox(height: 12),
+        _benchmarkPanel(symbols),
+        const SizedBox(height: 12),
         if (width >= 1040 && snapshot != null)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: table),

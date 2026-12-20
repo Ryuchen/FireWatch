@@ -3,10 +3,13 @@ import 'dart:convert';
 // Keep the bundled Material API compatible with Flutter 3.22+.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'design/glass_surface.dart';
 import 'accounts.dart';
+import 'market/feed.dart';
+import 'market/symbols.dart';
 import 'eod_audit_workspace.dart';
 import 'ledger.dart';
 import 'report_library.dart';
@@ -16,9 +19,12 @@ import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' show NumberFormat;
 import 'package:url_launcher/url_launcher.dart';
 
+export 'market/symbols.dart';
+
 part 'account_workspace.dart';
 part 'market_overview.dart';
 part 'market_snapshot.dart';
+part 'market/charts.dart';
 part 'money_workspace.dart';
 part 'ledger_workspace.dart';
 part 'table_sort.dart';
@@ -39,50 +45,6 @@ Uri socketUri(String path) {
       host: u.host,
       port: u.hasPort ? u.port : null,
       path: '${u.path.replaceFirst(RegExp(r'/$'), '')}/ws/$path');
-}
-
-String normalSymbol(String raw) => watchSymbol(raw) ?? raw.trim().toUpperCase();
-
-String? watchSymbol(String raw) {
-  final value = raw.trim().toUpperCase();
-  if (const {
-    'SH000001',
-    'SH000300',
-    'SH000688',
-    'SZ399001',
-    'SZ399006',
-    'SZ399107'
-  }.contains(value)) {
-    return value.toLowerCase();
-  }
-  final mainland = RegExp(
-          r'^(?:(SH|SZ|BJ))?([036489][0-9]{5}|(?:15|16|51|56|58)[0-9]{4})(?:\.(SH|SS|SZ|BJ))?$')
-      .firstMatch(value);
-  if (mainland != null) {
-    final code = mainland[2]!;
-    final String exchange;
-    if (code.startsWith('5') ||
-        code.startsWith('6') ||
-        code.startsWith('9') && !code.startsWith('92')) {
-      exchange = 'SH';
-    } else if ('489'.contains(code[0])) {
-      exchange = 'BJ';
-    } else {
-      exchange = 'SZ';
-    }
-    for (final provided in [mainland[1], mainland[3]]) {
-      if (provided != null &&
-          (provided == 'SS' ? 'SH' : provided) != exchange) {
-        return null;
-      }
-    }
-    return '${exchange.toLowerCase()}$code';
-  }
-  if (RegExp(r'^[0-9]{1,5}\.HK$').hasMatch(value)) {
-    return '${value.split('.').first.padLeft(4, '0')}.HK';
-  }
-  if (RegExp(r'^[A-Z][A-Z0-9-]{0,9}$').hasMatch(value)) return value;
-  return null;
 }
 
 Future<void> main() async {
@@ -177,20 +139,49 @@ ThemeData _deskTheme(Brightness brightness) {
         statusBarBrightness: Brightness.dark,
       ),
     ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+          color: scheme.onSurface, borderRadius: BorderRadius.circular(6)),
+      textStyle:
+          TextStyle(color: scheme.surface, fontFamily: 'MiSans', fontSize: 12),
+    ),
+    dataTableTheme: DataTableThemeData(
+      headingRowColor: WidgetStatePropertyAll(
+          scheme.surfaceContainerLow.withValues(alpha: .55)),
+      headingTextStyle: TextStyle(
+          fontFamily: 'MiSans',
+          fontWeight: FontWeight.w600,
+          fontSize: 12,
+          color: scheme.onSurfaceVariant),
+      dataTextStyle: TextStyle(
+          fontFamily: 'MiSans',
+          fontSize: 13,
+          color: scheme.onSurface,
+          fontFeatures: const [FontFeature.tabularFigures()]),
+      dividerThickness: .7,
+    ),
     cardTheme: CardThemeData(
       color: scheme.surface,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: scheme.outlineVariant),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: scheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       elevation: 3,
     ),
+    chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        side: BorderSide(color: scheme.outlineVariant),
+        selectedColor: scheme.primaryContainer,
+        backgroundColor: scheme.surface),
+    listTileTheme: ListTileThemeData(
+        iconColor: scheme.onSurfaceVariant,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9))),
     dividerTheme: DividerThemeData(color: scheme.outlineVariant, thickness: 1),
     expansionTileTheme: ExpansionTileThemeData(
       textColor: scheme.primary,
@@ -234,7 +225,9 @@ ThemeData _deskTheme(Brightness brightness) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 68,
-      backgroundColor: scheme.surfaceContainerLow,
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      indicatorColor: scheme.primary.withValues(alpha: .13),
       indicatorShape: shape,
     ),
   );
@@ -273,7 +266,8 @@ class _Desk extends State<Desk> {
   final ledgerOrders = <_LedgerTableId, _SortChoice>{};
   String? sectorFilter;
   String discoverySector = 'PCB';
-  final catalog = <String, List<SectorStock>>{};
+  final feed = MarketFeed();
+  Map<String, List<SectorStock>> get catalog => feed.catalog;
   Iterable<SectorStock> get sectorStocks =>
       catalog.values.expand((list) => list);
   final signals = <String, List<SectorSignal>>{};
@@ -283,8 +277,9 @@ class _Desk extends State<Desk> {
   final screenSockets = <WebSocketChannel>{};
 
   String indexMarket = 'CN';
+  String? focusIndex;
   String? previewSymbol;
-  List<String> feedErrors = const [];
+  List<String> get feedErrors => feed.errors;
   Set<String> get subscribedSymbols => {
         if (deskIndex == 0) ..._benchmarks[indexMarket]!,
         for (final stock in watch) stock.symbol,
@@ -293,8 +288,8 @@ class _Desk extends State<Desk> {
           for (final stock in catalog[discoverySector] ?? const <SectorStock>[])
             stock.symbol,
       };
-  final quotes = <String, Map<String, dynamic>>{};
-  final trace = <String, List<double>>{};
+  Map<String, Map<String, dynamic>> get quotes => feed.quotes;
+  Map<String, List<double>> get trace => feed.trace;
   final messages = <Map<String, String>>[];
   final editor = TextEditingController();
   final scaffold = GlobalKey<ScaffoldState>();
@@ -367,7 +362,9 @@ class _Desk extends State<Desk> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (widget.connectOnStart) {
+    if (widget.connectOnStart &&
+        !kIsWeb &&
+        defaultTargetPlatform == TargetPlatform.macOS) {
       unawaited(_AppState.window
           .invokeMethod<void>('title', l.productName)
           .catchError((Object _) {}));
@@ -389,47 +386,11 @@ class _Desk extends State<Desk> {
       });
       ws.stream.listen((event) {
         if (!mounted || ticks != ws) return;
-        try {
-          final f = jsonDecode(event as String);
-          if (f is! Map || f['type'] != 'ticks' || f['quotes'] is! List) return;
-          final incomingCatalog = f['sectors'];
-          var receivedCatalog = false;
-          final subscribed = subscribedSymbols;
-          setState(() {
-            final status = f['status'];
-            final errors = status is Map ? status['provider_errors'] : null;
-            feedErrors = errors is Map
-                ? errors.keys.whereType<String>().toList()
-                : const [];
-            if (incomingCatalog is Map<String, dynamic>) {
-              for (final key in sectorIds) {
-                final rows = incomingCatalog[key];
-                if (rows is! List) continue;
-                catalog[key] = [
-                  for (final row in rows.whereType<Map<String, dynamic>>())
-                    if (row['symbol'] is String && row['name'] is String)
-                      SectorStock.fromJson(row),
-                ];
-              }
-              receivedCatalog = true;
-            }
-            for (final q in f['quotes'] as List) {
-              if (q is! Map || q['symbol'] is! String) continue;
-              final s = normalSymbol(q['symbol'] as String);
-              if (!subscribed.contains(s)) continue;
-              final old = quotes[s], price = q['price'];
-              quotes[s] = Map<String, dynamic>.from(q);
-              if (price is num &&
-                  q['stale'] != true &&
-                  (old?['as_of'] != q['as_of'] || old?['price'] != price)) {
-                final line = trace.putIfAbsent(s, () => []);
-                line.add(price.toDouble());
-                if (line.length > 180) line.removeAt(0);
-              }
-            }
-          });
-          if (receivedCatalog) subscribe();
-        } on FormatException {/* Ignore malformed frame. */}
+        final frame = TickFrame.parse(event);
+        if (frame == null) return;
+        final subscribed = subscribedSymbols;
+        setState(() => feed.apply(frame, subscribed));
+        if (frame.catalog != null) subscribe();
       }, onDone: () => lost(ws), onError: (Object _) => lost(ws));
       subscribe();
     } catch (_) {
@@ -452,8 +413,7 @@ class _Desk extends State<Desk> {
 
   void subscribe() {
     final symbols = subscribedSymbols;
-    quotes.removeWhere((symbol, _) => !symbols.contains(symbol));
-    trace.removeWhere((symbol, _) => !symbols.contains(symbol));
+    feed.retain(symbols);
     if (connected) {
       ticks?.sink
           .add(jsonEncode({'type': 'subscribe', 'symbols': symbols.toList()}));
@@ -727,6 +687,12 @@ class _Desk extends State<Desk> {
       appBar: desktop
           ? null
           : AppBar(
+              backgroundColor: Colors.transparent,
+              flexibleSpace: GlassSurface(
+                  base: colors.surface,
+                  accent: colors.primary,
+                  radius: 0,
+                  child: const SizedBox.expand()),
               title: Row(children: [
                 Image.asset(
                   'assets/brand/firewatcher.png',
@@ -779,66 +745,34 @@ class _Desk extends State<Desk> {
       body: SafeArea(child: desktop ? _desktopShell(page) : page),
       bottomNavigationBar: desktop
           ? null
-          : NavigationBar(
-              selectedIndex: deskIndex,
-              onDestinationSelected: navigateIndex,
-              destinations: [
-                NavigationDestination(
-                    icon: const Icon(Icons.space_dashboard_outlined),
-                    label: l.accountDesk),
-                NavigationDestination(
-                    icon: Builder(builder: (context) {
-                      compactResearchAction = Focus.maybeOf(context);
-                      return const Icon(Icons.query_stats_outlined);
-                    }),
-                    label: l.researchTab),
-                NavigationDestination(
-                    icon: const Icon(Icons.account_balance_wallet_outlined),
-                    label: l.moneyTab),
-                NavigationDestination(
-                    icon: const Icon(Icons.receipt_long_outlined),
-                    label: l.ledgerTab),
-                NavigationDestination(
-                    icon: const Icon(Icons.fact_check_outlined),
-                    label: l.eodAuditTab),
-              ],
-            ),
+          : GlassSurface(
+              base: colors.surface,
+              accent: colors.primary,
+              radius: 0,
+              child: NavigationBar(
+                selectedIndex: deskIndex,
+                onDestinationSelected: navigateIndex,
+                destinations: [
+                  NavigationDestination(
+                      icon: const Icon(Icons.space_dashboard_outlined),
+                      label: l.accountDesk),
+                  NavigationDestination(
+                      icon: Builder(builder: (context) {
+                        compactResearchAction = Focus.maybeOf(context);
+                        return const Icon(Icons.query_stats_outlined);
+                      }),
+                      label: l.researchTab),
+                  NavigationDestination(
+                      icon: const Icon(Icons.account_balance_wallet_outlined),
+                      label: l.moneyTab),
+                  NavigationDestination(
+                      icon: const Icon(Icons.receipt_long_outlined),
+                      label: l.ledgerTab),
+                  NavigationDestination(
+                      icon: const Icon(Icons.fact_check_outlined),
+                      label: l.eodAuditTab),
+                ],
+              )),
     );
   }
-}
-
-class Line extends CustomPainter {
-  final List<double> v;
-  final Color color;
-  Line(List<double> values, this.color) : v = List.of(values);
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (v.length < 2) return;
-    final lo = v.reduce((a, b) => a < b ? a : b),
-        hi = v.reduce((a, b) => a > b ? a : b);
-    final p = Path();
-    for (var i = 0; i < v.length; i++) {
-      final x = size.width * i / (v.length - 1);
-      final y = lo == hi
-          ? size.height / 2
-          : 5 + (size.height - 10) * (1 - (v[i] - lo) / (hi - lo));
-      if (i == 0) {
-        p.moveTo(x, y);
-      } else {
-        p.lineTo(x, y);
-      }
-    }
-    canvas.drawPath(
-        p,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2);
-  }
-
-  @override
-  bool shouldRepaint(covariant Line oldDelegate) =>
-      color != oldDelegate.color ||
-      v.length != oldDelegate.v.length ||
-      v.indexed.any((value) => value.$2 != oldDelegate.v[value.$1]);
 }

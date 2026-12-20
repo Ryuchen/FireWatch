@@ -14,12 +14,16 @@
 
 <p>
   <a href="https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml?query=branch%3Adevelop"><img src="https://img.shields.io/github/actions/workflow/status/Ryuchen/FireWatch/ci.yml?branch=develop&amp;style=for-the-badge&amp;label=CI" alt="develop 分支 CI 状态"></a>
-  <a href="#运行入口"><img src="https://img.shields.io/badge/Web-macOS-153d64?style=for-the-badge" alt="Web 和 macOS"></a>
+  <a href="#运行入口"><img src="https://img.shields.io/badge/Flutter-Web%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-153d64?style=for-the-badge" alt="Web、macOS、Windows 和 Linux"></a>
   <a href="#研究流程"><img src="https://img.shields.io/badge/Markets-6-0062c7?style=for-the-badge" alt="六个市场"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache%202.0-153d64?style=for-the-badge" alt="Apache 2.0"></a>
+  <a href="https://github.com/Ryuchen/FireWatch/stargazers"><img src="https://img.shields.io/github/stars/Ryuchen/FireWatch?label=Stars&amp;color=e3b341&amp;style=for-the-badge" alt="GitHub Stars"></a>
+  <a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://img.shields.io/badge/Sponsor-%E2%99%A5-d45c80?style=for-the-badge" alt="赞助 Ryuchen"></a>
 </p>
 
 <p><strong>
+  <a href="README.en.md">English</a> ·
+  <a href="#跨平台客户端">跨平台客户端</a> ·
   <a href="#快速开始">快速开始</a> ·
   <a href="#研究流程">研究流程</a> ·
   <a href="#运行入口">开发</a> ·
@@ -85,6 +89,30 @@
 - **临时体验**。用 `FIREWATCH_TRACKING_DB=:memory: ./dev.sh backend` 启动，进程退出后临时跟踪记录随之清除。浏览器中保存的站点数据会保留。
 - **本地数据**。默认跟踪库为 `data/tracking.sqlite3`，行情库为 `data/market.sqlite3`。配置项见[环境变量模板](.env.example)，需由启动进程传入，脚本不会自动读取 `.env`。请勿上传数据库、模型配置或密钥。
 
+## 跨平台客户端
+
+[Flutter 客户端](apps/flutter/)共用行情、研究和模拟账户页面。[Vite 工作台](apps/web/)单独构建。两者都连接 [FastAPI 服务](apps/api/)，客户端压缩包不包含后端。请先运行 `./dev.sh backend`，或在构建时用 `--dart-define=FIREWATCH_URL=https://your-server.example` 指向已有服务。
+
+| 平台 | 在仓库根目录执行 | 运行条件 |
+| --- | --- | --- |
+| Web | `./dev.sh classic-web` | Chrome 与运行中的 API |
+| macOS | `./dev.sh classic` | Xcode |
+| Windows x64 | `cd apps/flutter` 后运行 `flutter run -d windows` | Visual Studio 的 C++ 桌面开发工具，启用开发者模式 |
+| Linux x64 | `cd apps/flutter` 后运行 `flutter run -d linux` | Clang、CMake、Ninja、pkg-config、GTK 3 开发包 |
+
+### 行情如何进入图表
+
+[行情模块](apps/flutter/lib/market/)统一处理交易所代码、订阅范围和报价。过期数据仍可查看，但不会追加到价格曲线。每个标的最多保留 180 个有效价格点。在研究空间展开行情后，悬停或点击曲线即可查看对应的原始采样值。日 K 图最多显示最近 48 根，悬停或点击查看对应日期的开高低收。核对数据时请一起查看来源、时间和复权口径。
+
+<p align="center">
+  <img src="docs/images/flutter-market.png" width="920" alt="Flutter 市场观测台 · 点击右侧指数切换主图，悬停查看采样价格。图中为模拟数据。">
+  <br><sub>Flutter 市场观测台 · 点击右侧指数切换主图，悬停查看采样价格。图中为模拟数据。</sub>
+</p>
+
+### 验证构建
+
+[GitHub Actions](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml) 为每个 PR 测试并打包四个平台。验证包保留 7 天。下载并解开 Actions 外层压缩包，在包含 `SHA256SUMS` 的目录执行 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。Windows 可在 Git Bash 执行后一条命令。桌面包请完整解压。macOS 使用临时签名，未经 Apple 公证。
+
 ## 开发与贡献
 
 从 `develop` 建立 `feature/*` 分支，提交 PR 到 `develop`。通过集成和打包验证后，再由 `develop` 向 `main` 发起发布 PR。根目录下的 [scripts/](scripts/) 和研究索引供定时任务和后端按固定路径访问。
@@ -92,5 +120,18 @@
 [架构说明](docs/architecture.md) · [量化开源生态调研](docs/quant-open-source-research.md) · [指标、因子与策略口径](docs/indicators-factors-strategies.md) · [仓库布局](docs/adr/0004-apps-monorepo-layout.md) · [分支与发布](docs/adr/0001-branch-workflow-and-release-gates.md) · [研究助手](apps/api/Agent.md) · [安全报告](SECURITY.md)
 
 [Apple Liquid Glass 设计规范](DESIGN.md) · [图标](docs/brand/firewatch-mark.svg) · [浅色背景字标](docs/brand/firewatch-light.svg) · [深色背景字标](docs/brand/firewatch-dark.svg) · [MiSans 字体许可](apps/web/public/assets/fonts/misans/MiSans-LICENSE.pdf)
+
+## 开发与支持
+
+我在 **Nexus-OPC** 工作流中以 **Orca** 为基础，借助 **Codex、Antigravity 和 DeepSeek** 开发和维护 FireWatch。
+
+如果吹哨人帮你把盘前计划和盘后复盘连起来，欢迎[通过微信或支付宝赞助](https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md)，也欢迎在 [Issues](https://github.com/Ryuchen/FireWatch/issues) 分享使用反馈。
+
+<table align="center">
+<tr>
+<td align="center"><a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://raw.githubusercontent.com/Ryuchen/ImageBed/c3381ac748cacf0b5601e001a5f2dc1e94762ce4/wechat.jpg" width="160" alt="微信支付"></a><br>微信支付</td>
+<td align="center"><a href="https://github.com/Ryuchen/ImageBed/blob/sponsor/SPONSOR.md"><img src="https://raw.githubusercontent.com/Ryuchen/ImageBed/c3381ac748cacf0b5601e001a5f2dc1e94762ce4/alipay.jpg" width="160" alt="支付宝"></a><br>支付宝</td>
+</tr>
+</table>
 
 [Apache License 2.0](LICENSE) · © 2026 Ryuchen

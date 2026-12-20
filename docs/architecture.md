@@ -62,7 +62,11 @@ Everything above tier-0 imports down, never up; the domain modules (data, catalo
 
 ## Flutter client structure
 
-`apps/flutter/lib` — 8 files after the `_Desk` god-widget decomposition (main.dart 1978→806):
+The Flutter clients share `apps/flutter/lib` across Web, macOS, Windows and Linux.
+
+- `market/symbols.dart` normalizes provider symbols. `market/feed.dart` decodes tick frames and keeps per-desk quote history. The socket owner takes a subscription snapshot before applying a frame. If the frame also changes the sector catalog, the next subscription uses the updated catalog.
+- `market/charts.dart` paints incoming data without interpolation between samples. Hover and tap state stays in `market_snapshot.dart`.
+- `design/glass_surface.dart` bounds blur to navigation surfaces. High contrast uses a solid fill.
 
 - `main.dart` — orchestrator + `updateState` mutator; `decomposition_test.dart` pins a 900-LOC budget ratchet so the god-widget cannot silently re-grow.
 - Workspace part-files: `research_workspace.dart` (`_ResearchContent`), `money_workspace.dart` (`_LedgerContent` + `_MoneyContent`), `account_workspace.dart` (`_Workspace` + `_AccountContent` + dialogs).

@@ -272,58 +272,65 @@ extension _Workspace on _Desk {
         style: IconButton.styleFrom(minimumSize: const Size.square(48)),
       );
 
-  Widget _accountRail(ResearchAccount current) => ColoredBox(
-        color: colors.surfaceContainerLow,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
-          children: [
-            Row(
-              children: [
-                Expanded(
-                    child: Text(l.accounts,
-                        style: Theme.of(context).textTheme.titleMedium)),
-                _newAccount(),
-              ],
-            ),
-            const SizedBox(height: 16),
-            for (final item in book!.accounts)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  borderRadius: BorderRadius.circular(6),
-                  color: item.id == current.id
-                      ? colors.primaryContainer
-                      : colors.surfaceContainerLow,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ListTile(
-                          selected: item.id == current.id,
-                          selectedColor: colors.onPrimaryContainer,
-                          enabled: !savingAccount,
-                          contentPadding:
-                              const EdgeInsets.symmetric(horizontal: 12),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(6)),
-                          minLeadingWidth: 20,
-                          horizontalTitleGap: 8,
-                          leading: const Icon(Icons.folder_outlined, size: 20),
-                          title: Text(accountLabel(item),
-                              maxLines: 2, overflow: TextOverflow.ellipsis),
-                          onTap: () => selectAccount(item.id),
-                        ),
+  Widget _accountRail(ResearchAccount current, {bool rail = false}) {
+    return ColoredBox(
+      color: rail ? Colors.transparent : colors.surfaceContainerLow,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                  child: Text(l.accounts,
+                      style: TextStyle(
+                          color: colors.onSurfaceVariant,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600))),
+              _newAccount(),
+            ],
+          ),
+          const SizedBox(height: 5),
+          for (final item in book!.accounts)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                borderRadius: BorderRadius.circular(6),
+                color: item.id == current.id
+                    ? rail
+                        ? colors.surface.withValues(alpha: .64)
+                        : colors.primaryContainer
+                    : Colors.transparent,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ListTile(
+                        selected: item.id == current.id,
+                        selectedColor: colors.onPrimaryContainer,
+                        enabled: !savingAccount,
+                        contentPadding:
+                            const EdgeInsets.symmetric(horizontal: 12),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(6)),
+                        minLeadingWidth: 20,
+                        horizontalTitleGap: 8,
+                        leading: const Icon(Icons.folder_outlined, size: 20),
+                        title: Text(accountLabel(item),
+                            maxLines: 2, overflow: TextOverflow.ellipsis),
+                        onTap: () => selectAccount(item.id),
                       ),
-                      if (item.id == current.id) _accountOptions(),
-                    ],
-                  ),
+                    ),
+                    if (item.id == current.id) _accountOptions(),
+                  ],
                 ),
               ),
-            const SizedBox(height: 12),
-            Text(l.accountScope,
-                style: TextStyle(color: colors.onSurfaceVariant)),
-          ],
-        ),
-      );
+            ),
+          const SizedBox(height: 12),
+          Text(l.accountScope,
+              style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
 
   Widget _compactAccounts(ResearchAccount current) => Row(
         children: [
@@ -703,10 +710,11 @@ extension _Workspace on _Desk {
       final compact =
           box.maxWidth < 620 || MediaQuery.textScalerOf(context).scale(16) > 23;
       return Material(
-        color: colors.surface,
+        color: colors.surface
+            .withValues(alpha: MediaQuery.highContrastOf(context) ? 1 : .86),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(10),
-          side: BorderSide(color: colors.outlineVariant),
+          borderRadius: BorderRadius.circular(18),
+          side: BorderSide(color: colors.surface),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(
@@ -734,43 +742,50 @@ extension _Workspace on _Desk {
               Divider(height: 1, color: colors.outlineVariant),
             ],
             if (rows.isNotEmpty && !compact) ...[
-              Row(children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
-                    child: _stockColumns(
-                      _stockHeader(
-                          0, fields, order, changeOrder, rows.length > 1),
-                      _stockHeader(
-                          1, fields, order, changeOrder, rows.length > 1),
-                      _stockHeader(
-                          2, fields, order, changeOrder, rows.length > 1,
-                          end: true),
-                      _stockHeader(
-                          3, fields, order, changeOrder, rows.length > 1,
-                          end: true),
+              ColoredBox(
+                  color: colors.surfaceContainerLow.withValues(alpha: .55),
+                  child: Row(children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 0, 8, 0),
+                        child: _stockColumns(
+                          _stockHeader(
+                              0, fields, order, changeOrder, rows.length > 1),
+                          _stockHeader(
+                              1, fields, order, changeOrder, rows.length > 1),
+                          _stockHeader(
+                              2, fields, order, changeOrder, rows.length > 1,
+                              end: true),
+                          _stockHeader(
+                              3, fields, order, changeOrder, rows.length > 1,
+                              end: true),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                if (rows.length > 1)
-                  SizedBox.square(
-                    dimension: 48,
-                    child: _SortMenu(
-                      fields: fields,
-                      current: order,
-                      onChanged: changeOrder,
-                      iconOnly: true,
-                      canReapply: frozen != null,
-                    ),
-                  )
-                else
-                  const SizedBox(width: 48),
-                const SizedBox(width: 8),
-              ]),
+                    if (rows.length > 1)
+                      SizedBox.square(
+                        dimension: 48,
+                        child: _SortMenu(
+                          fields: fields,
+                          current: order,
+                          onChanged: changeOrder,
+                          iconOnly: true,
+                          canReapply: frozen != null,
+                        ),
+                      )
+                    else
+                      const SizedBox(width: 48),
+                    const SizedBox(width: 8),
+                  ])),
               Divider(height: 1, color: colors.outlineVariant),
             ],
             for (final (index, row) in presented.indexed) ...[
-              if (index > 0) Divider(height: 1, color: colors.outlineVariant),
+              if (index > 0)
+                Divider(
+                    height: 1,
+                    indent: 14,
+                    endIndent: 14,
+                    color: colors.outlineVariant.withValues(alpha: .6)),
               KeyedSubtree(
                 key: ValueKey(row.stock.symbol),
                 child: _stockRow(row.stock, compact,

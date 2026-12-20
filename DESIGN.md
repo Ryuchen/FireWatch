@@ -198,7 +198,7 @@ components:
 
 ## Overview
 
-FireWatch 吹哨人是一个桌面研究工作台（Web、经典 Flutter 与原生 SwiftUI macOS）：安静 research desk，供个人投资者做行情研究——Apple 风 Liquid Glass、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[标志母版](apps/web/public/assets/brand/firewatcher.svg) · [组合字标](apps/web/public/assets/brand/firewatcher-lockup.svg)
+FireWatch 吹哨人是一个桌面研究工作台（Web、经典 Flutter 与原生 SwiftUI macOS）：安静 research desk，供个人投资者做行情研究——Apple 风 Liquid Glass、瓷白画布、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[全彩母版](docs/brand/firewatch.png) · [网页图标](apps/web/public/assets/brand/firewatcher.svg) · [组合字标](apps/web/public/assets/brand/firewatcher-lockup.svg)
 
 设计意图是「研究台，不是交易大厅」：导航、面板与浮层使用半透明材质，数据密集的嵌套指标和表格保留清晰 inset 底面；密度服务扫读，首屏先说清标的、状态与下一步，再谈装饰。视觉层级遵循格式塔的接近、相似、连续与共同区域原则，4px 间距体系统一组件内外关系。
 
@@ -294,7 +294,7 @@ MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完�
 - **徽章与筹码**用 {rounded.pill}：信号徽章 {colors.signal} 底 brand-ink 字；涨跌筹码用 *-text 色配 tinted 底——CSS 在面板上合成 rgba(217,58,85,.1) / rgba(17,156,114,.12)，规格镜像合成后的实色；状态点是 {colors.up} / {colors.down} 真圆。
 - **文字角色：** 元信息行读 {colors.muted}（微标签档）；占位符读 {colors.quiet}。
 - **分隔与强调：** 行列分隔与面板边缘是 {colors.border} 发丝线，强调态换 {colors.lighter-border}；悬浮工具栏底部发丝线是 {colors.chrome-line}；风险卡与警示列表的左侧强调条是 {colors.warning}（3px）。
-- **组件先复用，按调用方抽象：** 先用已有组件与变体；同页逻辑留本页；晋升共享业务组件需要多处真实调用方且语义一致。shadcn 或 Web 样式不复制进 Flutter。
+- **组件先复用，按调用方抽象：** 先用已有组件与变体；同页逻辑留本页；晋升共享业务组件需要多处真实调用方且语义一致。Flutter 用自身的 Material 组件实现 shadcn 风格的细边框、等宽数字和低对比网格。
 
 ## Do's and Don'ts
 
@@ -306,4 +306,16 @@ MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完�
 - **Don't** 为简洁藏起阻塞信息、关键金额或操作前提；不只靠悬停、颜色或动画传达状态。
 - **Don't** 把缺失数据填成零、把未知写成成功，或让刷新重排表格、闪动整屏。
 - **Don't** 嵌套模态框或抽屉、给静态元素逐个加进场动画、为局部需求改全局主题。
-- **Don't** 把 shadcn 或 Web 样式复制进 Flutter，也不顺手承诺新终端适配。
+- **Don't** 在密集表格、行情点或 K 线下逐项叠加背景模糊。
+
+## Flutter 跨平台界面
+
+Web、macOS、Windows 和 Linux 共用 [GlassSurface](apps/flutter/lib/design/glass_surface.dart)。宽屏侧栏、窄屏工具栏与底栏使用裁剪范围内的模糊、细描边和顶部高光。高对比度模式使用实色底。保持 MiSans 排版和既有涨跌配色。
+
+[图表](apps/flutter/lib/market/charts.dart)保持时间顺序和真实采样点。价格曲线下方使用渐隐填充，禁止曲线平滑制造额外峰值。日 K 图用五条水平网格线对齐价格。选中时显示收盘价水平虚线和圆点，图下保留日期和 OHLC 数值。
+
+桌面观测台把选中指数的价格与走势放在左边，右侧放可切换的行情列表。切换市场时重置选中指数，保留自选列表。日 K 图下分列显示开盘、最高、最低和收盘价。缺失值继续用短横线，缓存和断线行情保留状态提示。
+
+背景色带独立绘制。玻璃边缘随光标移动，减少动态效果时使用固定高光。侧栏和指数面板各做一次背景模糊，列表、迷你走势和单根蜡烛不单独使用滤镜。
+
+在仓库根目录运行 `swift apps/flutter/tool/icon.swift`，由全彩母版生成应用、网页和仓库字标。字标在 SVG 中嵌入 PNG，保留 MiSans 文字轮廓。
