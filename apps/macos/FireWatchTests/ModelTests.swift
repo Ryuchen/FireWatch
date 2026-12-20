@@ -60,7 +60,7 @@ final class ModelTests: XCTestCase {
     }
 
     func testQuoteParsesCatalogSnapshotFields() throws {
-        let data = Data(#"{"symbol":"sh600519","name":"贵州茅台","price":1500.0,"change_pct":2.5,"volume":12345678,"turnover_amount":18518517000,"market_cap":1885000000000,"float_cap":1885000000000,"pe":28.5,"pb":8.2,"turnover_pct":0.42,"amplitude_pct":3.1,"relative_volume":1.8,"open":1470.0,"high":1510.0,"low":1465.0,"previous_close":1463.4,"currency":"CNY","quote_currency":"CNY","as_of":"2026-12-20T15:00:00+08:00","source":"tencent","stale":false}"#.utf8)
+        let data = Data(#"{"symbol":"sh600519","name":"贵州茅台","price":1500.0,"change_pct":2.5,"volume":12345678,"turnover_amount":18518517000,"market_cap":1885000000000,"float_cap":1885000000000,"pe":28.5,"pb":8.2,"turnover_pct":0.42,"amplitude_pct":3.1,"relative_volume":1.8,"open":1470.0,"high":1510.0,"low":1465.0,"previous_close":1463.4,"currency":"CNY","quote_currency":"CNY","as_of":"2026-12-20T15:00:00+08:00","source":"tencent","stale":false,"bid":[{"price":1499.5,"size":100},{"price":1499.0,"size":200}],"ask":[{"price":1500.5,"size":150}]}"#.utf8)
         let value = try JSONDecoder().decode(JSONValue.self, from: data)
         let quote = try XCTUnwrap(Quote(value: value))
         XCTAssertEqual(quote.symbol, "sh600519")
@@ -81,6 +81,10 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(quote.low, 1465.0)
         XCTAssertEqual(quote.previousClose, 1463.4)
         XCTAssertEqual(quote.currency, "CNY")
+        XCTAssertEqual(quote.bid.map(\.price), [1499.5, 1499.0])
+        XCTAssertEqual(quote.bid.map(\.size), [100, 200])
+        XCTAssertEqual(quote.ask.map(\.price), [1500.5])
+        XCTAssertEqual(quote.ask.map(\.size), [150])
     }
 
     func testPoolMetricUnitsAndFactorsMatchWebContract() {

@@ -222,6 +222,18 @@ struct BrokerAccount: Identifiable, Equatable {
     static let local = BrokerAccount(id: "default", name: "我的研究", broker: "本机工作区", stocks: [])
 }
 
+struct OrderBookLevel: Identifiable, Equatable {
+    let price: Double
+    let size: Double
+    var id: String { "\(price)-\(size)" }
+
+    init?(value: JSONValue) {
+        guard let price = value["price"]?.doubleValue, let size = value["size"]?.doubleValue else { return nil }
+        self.price = price
+        self.size = size
+    }
+}
+
 struct Quote: Identifiable, Equatable {
     let symbol: String
     let name: String
@@ -244,6 +256,8 @@ struct Quote: Identifiable, Equatable {
     let relativeVolume: Double?
     let pe: Double?
     let pb: Double?
+    let bid: [OrderBookLevel]
+    let ask: [OrderBookLevel]
     var id: String { symbol }
 
     init?(value: JSONValue) {
@@ -269,6 +283,8 @@ struct Quote: Identifiable, Equatable {
         relativeVolume = value["relative_volume"]?.doubleValue
         pe = value["pe"]?.doubleValue
         pb = value["pb"]?.doubleValue
+        bid = value["bid"]?.arrayValue?.compactMap(OrderBookLevel.init(value:)) ?? []
+        ask = value["ask"]?.arrayValue?.compactMap(OrderBookLevel.init(value:)) ?? []
     }
 }
 

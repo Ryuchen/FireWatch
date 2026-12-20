@@ -783,15 +783,20 @@ struct StockPoolView: View {
 }
 
 private enum StockDetailTab: String, CaseIterable, Identifiable {
-    case chart, profile, disclosures
+    case chart, book, profile, disclosures
     var id: String { rawValue }
     var title: String {
         switch self {
         case .chart: "行情"
+        case .book: "盘口"
         case .profile: "公司资料"
         case .disclosures: "公告披露"
         }
     }
+}
+
+private func isMainlandSymbol(_ symbol: String) -> Bool {
+    symbol.range(of: #"^(sh|sz|bj)\d{6}$"#, options: .regularExpression) != nil
 }
 
 struct StockDetailView: View {
@@ -826,6 +831,7 @@ struct StockDetailView: View {
             headerCard
             switch tab {
             case .chart: chartTab
+            case .book: bookTab
             case .profile: profileTab
             case .disclosures: disclosuresTab
             }
@@ -896,6 +902,23 @@ struct StockDetailView: View {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
                         SectionHeader(title: "财务指标")
                         FundamentalView(value: fundamentals)
+                    }
+                }
+            }
+        }
+    }
+
+    var bookTab: some View {
+        ScrollView {
+            GlassPanel {
+                VStack(alignment: .leading, spacing: 16) {
+                    SectionHeader(title: "盘口", subtitle: "买卖档位 · 随行情推送更新")
+                    if model.market.indices.contains(symbol) {
+                        Text("指数提供行情与成交数据。").foregroundStyle(.secondary)
+                    } else if let quote = model.quotes[symbol], !quote.bid.isEmpty || !quote.ask.isEmpty {
+                        OrderBookView(bid: quote.bid, ask: quote.ask, mainland: isMainlandSymbol(symbol))
+                    } else {
+                        EmptyState(title: "暂无盘口数据", detail: "等待行情连接或切换至支持档位的证券。", systemImage: "book.closed")
                     }
                 }
             }
@@ -1138,3 +1161,69 @@ struct FundamentalView: View {
         }
     }
 }
+
+
+struct OrderBookRowView: View {
+    let index: Int
+    let bid: [OrderBookLevel]
+    let ask: [OrderBookLevel]
+
+    var bidLevel: OrderBookLevel? { bid.indices.contains(index) ? bid[index] : nil }
+    var askLevel: OrderBookLevel? { ask.indices.contains(index) ? ask[index] : nil }
+
+    var body: some View {
+        HStack(spacing: FWSpacing.md) {
+            Text("\(index + 1)").font(.callout).foregroundStyle(.secondary).frame(width: 40, alignment: .center)
+            Text(formatPrice(bidLevel?.price))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(FWColors.up)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            Text(Quantity.format(bidLevel?.size))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            Text(formatPrice(askLevel?.price))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(FWColors.down)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            Text(Quantity.format(askLevel?.size))
+                .font(.callout.monospacedDigit())
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+        .padding(.horizontal, FWSpacing.md)
+        .padding(.vertical, FWSpacing.xs)
+        .background(index % 2 == 0 ? Color.clear : Color(nsColor: .quaternaryLabelColor).opacity(0.12))
+    }
+
+    func formatPrice(_ price: Double?) -> String {
+        guard let price, price.isFinite else { return "—" }
+        return String(format: "%.2f", price)
+    }
+}
+
+struct OrderBookView: View {
+    let bid: [OrderBookLevel]
+    let ask: [OrderBookLevel]
+    let mainland: Bool
+
+    var levels: Int { mainland ? 5 : 1 }
+    var rows: [Int] { Array(0..<levels) }
+
+    var body: some View {
+        VStack(spacing: FWSpacing.sm) {
+            HStack(spacing: FWSpacing.md) {
+                Text("档位").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 40, alignment: .center)
+                Text("买价").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+                Text("买量").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+                Text("卖价").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+                Text("卖量").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.horizontal, FWSpacing.md)
+            ForEach(rows, id: \.self) { index in
+                OrderBookRowView(index: index, bid: bid, ask: ask)
+            }
+        }
+    }
+}
+
