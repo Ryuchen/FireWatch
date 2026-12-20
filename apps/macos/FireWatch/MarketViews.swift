@@ -813,6 +813,7 @@ struct StockDetailView: View {
     @State private var factors: JSONValue?
     @State private var profile: JSONValue?
     @State private var financials: JSONValue?
+    @State private var flow: JSONValue?
     @State private var disclosures: JSONValue?
     @State private var factorError: String?
     @State private var error: String?
@@ -966,6 +967,7 @@ struct StockDetailView: View {
                     }
                 }
                 FinancialsSection(value: financials)
+                FlowSection(value: flow)
             }
         }
     }
@@ -1009,12 +1011,14 @@ struct StockDetailView: View {
             async let factorsTask = model.api.request("/api/market/factors/\(symbol)")
             async let profileTask = model.api.request("/api/market/company/profile?symbol=\(symbol)")
             async let financialsTask = model.api.request("/api/market/company/financials?symbol=\(symbol)")
+            async let flowTask = model.api.request("/api/market/company/flow?symbol=\(symbol)")
             async let disclosuresTask = model.api.request("/api/market/disclosures?symbol=\(symbol)")
             bars = try await barsTask
             do { factors = try await factorsTask } catch { factorError = error.fireWatchMessage }
             do { fundamentals = try await fundamentalsTask } catch { factorError = error.fireWatchMessage }
             do { profile = try await profileTask } catch { factorError = error.fireWatchMessage }
             do { financials = try await financialsTask } catch { factorError = error.fireWatchMessage }
+            do { flow = try await flowTask } catch { factorError = error.fireWatchMessage }
             do { disclosures = try await disclosuresTask } catch { factorError = error.fireWatchMessage }
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -1110,6 +1114,122 @@ struct FinancialsTable: View {
             }
         }
         .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+struct FlowSection: View {
+    let value: JSONValue?
+
+    struct Field {
+        let label: String
+        let key: String
+    }
+
+    private var fields: [Field] {
+        [
+            Field(label: "主力净额", key: "main"),
+            Field(label: "超大单净额", key: "extra_large"),
+            Field(label: "大单净额", key: "large"),
+            Field(label: "中单净额", key: "medium"),
+            Field(label: "小单净额", key: "small"),
+        ]
+    }
+
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "资金流向", subtitle: subtitle)
+                if let items = value?["items"]?.arrayValue, !items.isEmpty {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                        ForEach(fields, id: \.key) { field in
+                            MetricView(label: field.label, value: signedAmount(items.first?[field.key]), tone: tone(items.first?[field.key]))
+                        }
+                    }
+                    FlowBarChart(items: Array(items.prefix(30).reversed()))
+                    FlowDetailTable(fields: fields, items: items)
+                } else {
+                    Text("暂无资金流向数据。").foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    var subtitle: String? {
+        guard let latest = value?["items"]?.arrayValue?.first, let date = latest["date"]?.stringValue else { return nil }
+        return "\(date) · \(value?["currency"]?.stringValue ?? "CNY") · 主力净额为超大单与大单净额之和"
+    }
+
+    func signedAmount(_ value: JSONValue?) -> String {
+        guard let double = value?.doubleValue, double.isFinite else { return "—" }
+        let sign = double > 0 ? "+" : ""
+        return "\(sign)\(Quantity.format(double))"
+    }
+
+    func tone(_ value: JSONValue?) -> Color? {
+        guard let double = value?.doubleValue, double.isFinite else { return nil }
+        return double > 0 ? FWColors.up : double < 0 ? FWColors.down : nil
+    }
+}
+
+struct FlowBarChart: View {
+    let items: [JSONValue]
+    var body: some View {
+        let max = max(1, items.compactMap { abs($0["main"]?.doubleValue ?? 0) }.max() ?? 1)
+        Chart {
+            ForEach(Array(items.enumerated()), id: \.offset) { _, row in
+                let value = row["main"]?.doubleValue ?? 0
+                BarMark(x: .value("日期", row["date"]?.stringValue ?? ""), y: .value("主力净额", value / max))
+                    .foregroundStyle(value >= 0 ? FWColors.up : FWColors.down)
+            }
+        }
+        .frame(height: 120)
+        .chartYAxis(.hidden)
+        .chartXAxis(.hidden)
+    }
+}
+
+struct FlowDetailTable: View {
+    let fields: [FlowSection.Field]
+    let items: [JSONValue]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text("交易日").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+                Text("主力净占比").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+                ForEach(fields, id: \.key) { field in
+                    Text(field.label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
+            Divider()
+            ForEach(Array(items.prefix(20).enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 12) {
+                    Text(row["date"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
+                    Text(Money.percent(row["ratios"]?.objectValue?["main"]?.doubleValue)).font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
+                    ForEach(fields, id: \.key) { field in
+                        Text(signedAmount(row[field.key])).font(.callout).monospacedDigit()
+                            .foregroundStyle(tone(row[field.key]) ?? .primary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
+                Divider().opacity(0.5)
+            }
+        }
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    func signedAmount(_ value: JSONValue?) -> String {
+        guard let double = value?.doubleValue, double.isFinite else { return "—" }
+        let sign = double > 0 ? "+" : ""
+        return "\(sign)\(Quantity.format(double))"
+    }
+
+    func tone(_ value: JSONValue?) -> Color? {
+        guard let double = value?.doubleValue, double.isFinite else { return nil }
+        return double > 0 ? FWColors.up : double < 0 ? FWColors.down : nil
     }
 }
 
