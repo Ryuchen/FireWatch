@@ -801,6 +801,8 @@ struct StockDetailView: View {
     @State private var tab: StockDetailTab = .chart
     @State private var period = "day"
     @State private var adjustment = "qfq"
+    @State private var priceStudy: PriceStudy = .ma
+    @State private var lowerStudy: LowerStudy = .macd
     @State private var bars: [Bar] = []
     @State private var fundamentals: JSONValue?
     @State private var factors: JSONValue?
@@ -861,13 +863,24 @@ struct StockDetailView: View {
                     Text("不复权").tag("raw")
                 }
                 .pickerStyle(.menu)
+                Picker("主图", selection: $priceStudy) {
+                    ForEach(PriceStudy.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 180)
+                Picker("副图", selection: $lowerStudy) {
+                    ForEach(LowerStudy.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 180)
                 Spacer()
             }
             GlassPanel {
                 if bars.isEmpty {
                     ProgressView("正在读取历史行情…").frame(maxWidth: .infinity, minHeight: 360)
                 } else {
-                    CandlestickChart(bars: Array(bars.suffix(120)))
+                    let displayed = Array(bars.suffix(120))
+                    CandlestickChart(bars: displayed, priceStudy: Indicators.priceStudy(bars: displayed, kind: priceStudy), lowerStudy: Indicators.lowerStudy(bars: displayed, kind: lowerStudy))
                         .frame(minHeight: 360)
                 }
             }
@@ -980,8 +993,16 @@ struct StockDetailView: View {
     }
 }
 
+struct StudyPoint: Identifiable {
+    let time: String
+    let value: Double
+    var id: String { time }
+}
+
 struct CandlestickChart: View {
     let bars: [Bar]
+    let priceStudy: [StudyLine]
+    let lowerStudy: StudyResult
 
     var body: some View {
         let minPrice = bars.map(\.low).min() ?? 0
@@ -990,27 +1011,83 @@ struct CandlestickChart: View {
         let maxVolume = bars.map(\.volume).max() ?? 0
 
         VStack(spacing: 8) {
-            Chart(bars) { bar in
-                let up = bar.close >= bar.open
-                let color = up ? FWColors.up : FWColors.down
-                RuleMark(x: .value("日期", bar.time), yStart: .value("最低", bar.low), yEnd: .value("最高", bar.high))
-                    .foregroundStyle(color)
-                    .lineStyle(StrokeStyle(lineWidth: 1))
-                RectangleMark(x: .value("日期", bar.time), yStart: .value("开盘", bar.open), yEnd: .value("收盘", bar.close), width: .fixed(6))
-                    .foregroundStyle(color)
+            Chart {
+                ForEach(bars) { bar in
+                    let up = bar.close >= bar.open
+                    let color = up ? FWColors.up : FWColors.down
+                    RuleMark(x: .value("日期", bar.time), yStart: .value("最低", bar.low), yEnd: .value("最高", bar.high))
+                        .foregroundStyle(color)
+                        .lineStyle(StrokeStyle(lineWidth: 1))
+                    RectangleMark(x: .value("日期", bar.time), yStart: .value("开盘", bar.open), yEnd: .value("收盘", bar.close), width: .fixed(6))
+                        .foregroundStyle(color)
+                }
+                ForEach(priceStudy) { line in
+                    ForEach(line.points(bars: bars)) { point in
+                        LineMark(x: .value("日期", point.time), y: .value(line.label, point.value))
+                            .foregroundStyle(by: .value("指标", line.label))
+                            .lineStyle(StrokeStyle(lineWidth: 1.5))
+                    }
+                }
             }
             .chartYScale(domain: (minPrice - padding)...(maxPrice + padding))
             .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) }
+            .chartLegend(position: .top, alignment: .trailing)
             .frame(minHeight: 240)
 
-            Chart(bars) { bar in
-                let up = bar.close >= bar.open
-                BarMark(x: .value("日期", bar.time), y: .value("成交量", bar.volume), width: .fixed(5))
-                    .foregroundStyle(up ? FWColors.up.opacity(0.7) : FWColors.down.opacity(0.7))
+            HStack(spacing: 0) {
+                if lowerStudy.lines.isEmpty {
+                    Chart(bars) { bar in
+                        let up = bar.close >= bar.open
+                        BarMark(x: .value("日期", bar.time), y: .value("成交量", bar.volume), width: .fixed(5))
+                            .foregroundStyle(up ? FWColors.up.opacity(0.7) : FWColors.down.opacity(0.7))
+                    }
+                    .chartYScale(domain: 0...(maxVolume * 1.1))
+                } else {
+                    lowerChart
+                }
             }
-            .chartYScale(domain: 0...(maxVolume * 1.1))
             .chartXAxis(.hidden)
             .frame(height: 72)
+        }
+    }
+
+    var lowerChart: some View {
+        Chart {
+            if let barsLine = lowerStudy.bars {
+                ForEach(barsLine.points(bars: bars)) { point in
+                    BarMark(x: .value("日期", point.time), y: .value(barsLine.label, point.value), width: .fixed(4))
+                        .foregroundStyle(point.value >= 0 ? FWColors.up.opacity(0.8) : FWColors.down.opacity(0.8))
+                }
+            }
+            ForEach(lowerStudy.lines) { line in
+                ForEach(line.points(bars: bars)) { point in
+                    LineMark(x: .value("日期", point.time), y: .value(line.label, point.value))
+                        .foregroundStyle(by: .value("指标", line.label))
+                        .lineStyle(StrokeStyle(lineWidth: 1.25))
+                }
+            }
+            ForEach(lowerStudy.levels, id: \.self) { level in
+                RuleMark(y: .value("水平", level))
+                    .foregroundStyle(.secondary.opacity(0.4))
+                    .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [4, 4]))
+            }
+        }
+        .chartYScale(domain: lowerStudy.bounds ?? autoLowerDomain)
+    }
+
+    var autoLowerDomain: ClosedRange<Double> {
+        let values = lowerStudy.lines.flatMap(\.values).compactMap { $0 }
+        let min = values.min() ?? 0
+        let max = values.max() ?? 1
+        let padding = (max - min) * 0.1
+        return (min - padding)...(max + padding)
+    }
+}
+
+extension StudyLine {
+    func points(bars: [Bar]) -> [StudyPoint] {
+        zip(bars.map(\.time), values).compactMap { time, value in
+            value.map { StudyPoint(time: time, value: $0) }
         }
     }
 }
