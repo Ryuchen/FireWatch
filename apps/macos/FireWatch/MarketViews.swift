@@ -298,15 +298,30 @@ struct StockPoolView: View {
     }
 }
 
+private enum StockDetailTab: String, CaseIterable, Identifiable {
+    case chart, profile, disclosures
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .chart: "行情"
+        case .profile: "公司资料"
+        case .disclosures: "公告披露"
+        }
+    }
+}
+
 struct StockDetailView: View {
     @ObservedObject var model: AppModel
     let symbol: String
     @Environment(\.dismiss) private var dismiss
+    @State private var tab: StockDetailTab = .chart
     @State private var period = "day"
     @State private var adjustment = "qfq"
     @State private var bars: [Bar] = []
     @State private var fundamentals: JSONValue?
     @State private var factors: JSONValue?
+    @State private var profile: JSONValue?
+    @State private var disclosures: JSONValue?
     @State private var factorError: String?
     @State private var error: String?
 
@@ -315,6 +330,41 @@ struct StockDetailView: View {
             HStack {
                 Button("返回") { dismiss() }
                 Spacer()
+                Picker("详情页", selection: $tab) {
+                    ForEach(StockDetailTab.allCases) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(width: 260)
+            }
+            if let error { ErrorBanner(text: error) { Task { await load() } } }
+            headerCard
+            switch tab {
+            case .chart: chartTab
+            case .profile: profileTab
+            case .disclosures: disclosuresTab
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 820, minHeight: 650)
+        .task(id: "\(tab)-\(period)-\(adjustment)-\(symbol)") { model.focus(on: symbol); await load() }
+    }
+
+    var headerCard: some View {
+        GlassPanel {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(model.quotes[symbol]?.name ?? symbol).font(.title.bold())
+                    SymbolText(symbol: symbol).foregroundStyle(.secondary)
+                }
+                Spacer()
+                QuoteValue(symbol: symbol, model: model)
+            }
+        }
+    }
+
+    var chartTab: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack {
                 Picker("周期", selection: $period) {
                     Text("日线").tag("day")
                     Text("周线").tag("week")
@@ -327,17 +377,9 @@ struct StockDetailView: View {
                     Text("不复权").tag("raw")
                 }
                 .pickerStyle(.menu)
+                Spacer()
             }
-            if let error { ErrorBanner(text: error) { Task { await load() } } }
             GlassPanel {
-                HStack {
-                    VStack(alignment: .leading) {
-                        Text(model.quotes[symbol]?.name ?? symbol).font(.title.bold())
-                        SymbolText(symbol: symbol).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    QuoteValue(symbol: symbol, model: model)
-                }
                 if bars.isEmpty {
                     ProgressView("正在读取历史行情…").frame(maxWidth: .infinity, minHeight: 320)
                 } else {
@@ -367,9 +409,78 @@ struct StockDetailView: View {
                 }
             }
         }
-        .padding(24)
-        .frame(minWidth: 820, minHeight: 650)
-        .task(id: "\(period)-\(adjustment)-\(symbol)") { model.focus(on: symbol); await load() }
+    }
+
+    var profileTab: some View {
+        ScrollView {
+            GlassPanel {
+                VStack(alignment: .leading, spacing: 16) {
+                    SectionHeader(title: "公司资料")
+                    if let profile = profile?["profile"] {
+                        VStack(alignment: .leading, spacing: 12) {
+                            if let name = profile["name"]?.stringValue { Text(name).font(.headline) }
+                            if let english = profile["english_name"]?.stringValue { Text(english).font(.callout).foregroundStyle(.secondary) }
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
+                                MetricView(label: "交易所", value: profile["exchange"]?.stringValue ?? "—")
+                                MetricView(label: "行业", value: profile["industry"]?.stringValue ?? "—")
+                                MetricView(label: "成立日期", value: profile["founded"]?.stringValue ?? "—")
+                                MetricView(label: "上市日期", value: profile["listed"]?.stringValue ?? "—")
+                                MetricView(label: "董事长", value: profile["chair"]?.stringValue ?? "—")
+                                MetricView(label: "员工人数", value: profile["employees"]?.displayText ?? "—")
+                            }
+                            if let site = profile["site"]?.stringValue, let url = URL(string: site) {
+                                Link("官方网站", destination: url).font(.callout)
+                            }
+                            if let address = profile["address"]?.stringValue {
+                                Text("总部地址").font(.caption).foregroundStyle(.secondary)
+                                Text(address).font(.callout)
+                            }
+                            if let description = profile["description"]?.stringValue {
+                                Text("公司简介").font(.caption).foregroundStyle(.secondary)
+                                Text(description).font(.callout).fixedSize(horizontal: false, vertical: true)
+                            }
+                            if let business = profile["business"]?.stringValue {
+                                Text("经营范围").font(.caption).foregroundStyle(.secondary)
+                                Text(business).font(.callout).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    } else {
+                        Text("该公司暂无资料。").foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    var disclosuresTab: some View {
+        ScrollView {
+            GlassPanel {
+                VStack(alignment: .leading, spacing: 16) {
+                    SectionHeader(title: "公告披露")
+                    let items = disclosures?["items"]?.arrayValue ?? []
+                    if items.isEmpty {
+                        Text("暂无公告数据。").foregroundStyle(.secondary)
+                    } else {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(Array(items.prefix(20).enumerated()), id: \.offset) { _, item in
+                                HStack(alignment: .top, spacing: 12) {
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        if let url = item["url"]?.stringValue.flatMap(URL.init(string:)) {
+                                            Link(item["title"]?.stringValue ?? "", destination: url)
+                                        } else {
+                                            Text(item["title"]?.stringValue ?? "").font(.callout)
+                                        }
+                                        Text(item["date"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                }
+                                Divider().opacity(0.5)
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     func load() async {
@@ -378,9 +489,13 @@ struct StockDetailView: View {
             async let barsTask = model.bars(for: symbol, period: period, adjustment: adjustment)
             async let fundamentalsTask = model.api.request("/api/market/fundamentals/\(symbol)")
             async let factorsTask = model.api.request("/api/market/factors/\(symbol)")
+            async let profileTask = model.api.request("/api/market/company/profile?symbol=\(symbol)")
+            async let disclosuresTask = model.api.request("/api/market/disclosures?symbol=\(symbol)")
             bars = try await barsTask
             do { factors = try await factorsTask } catch { factorError = error.fireWatchMessage }
             do { fundamentals = try await fundamentalsTask } catch { factorError = error.fireWatchMessage }
+            do { profile = try await profileTask } catch { factorError = error.fireWatchMessage }
+            do { disclosures = try await disclosuresTask } catch { factorError = error.fireWatchMessage }
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
