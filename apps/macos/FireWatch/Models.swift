@@ -315,9 +315,14 @@ struct StrategyDefinition: Identifiable, Equatable {
     let id: String
     let revision: Int
     let name: String
+    let spec: JSONValue
     let template: StrategyTemplate
     let parameters: [String: Double]
     let variant: String
+    let entryDay: String
+    let requireCompleteRanking: Bool
+    let plan: JSONValue
+    let rules: JSONValue
 
     init?(value: JSONValue) {
         guard let id = value["id"]?.stringValue, let revision = value["revision"]?.intValue,
@@ -326,9 +331,14 @@ struct StrategyDefinition: Identifiable, Equatable {
         self.id = id
         self.revision = revision
         self.name = name
+        self.spec = value["spec"] ?? .object([:])
         self.template = template
         parameters = value["spec"]?["strategy"]?["parameters"]?.objectValue?.compactMapValues(\.doubleValue) ?? [:]
         variant = value["spec"]?["variant"]?.stringValue ?? "top"
+        entryDay = value["spec"]?["entry_day"]?.stringValue ?? "daily"
+        requireCompleteRanking = value["spec"]?["require_complete_ranking"]?.boolValue ?? false
+        plan = value["spec"]?["plan"] ?? .object([:])
+        rules = value["spec"]?["rules"] ?? .object([:])
     }
 
     var selectionID: String { "\(id)-\(revision)" }

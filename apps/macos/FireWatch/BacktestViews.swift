@@ -2,6 +2,211 @@ import SwiftUI
 import Charts
 import AppKit
 
+// MARK: - Strategy editor models
+
+private struct StrategyField {
+    let key: String
+    let label: String
+    let options: [String: String]?
+    let min: Double?
+    let max: Double?
+    let step: Double?
+    let optional: Bool
+    let integer: Bool
+    let cents: Bool
+
+    init(key: String, label: String, options: [String: String]? = nil,
+         min: Double? = nil, max: Double? = nil, step: Double? = nil,
+         optional: Bool = false, integer: Bool = false, cents: Bool = false) {
+        self.key = key
+        self.label = label
+        self.options = options
+        self.min = min
+        self.max = max
+        self.step = step
+        self.optional = optional
+        self.integer = integer
+        self.cents = cents
+    }
+
+    var isNumeric: Bool { options == nil }
+}
+
+private struct StrategyFormState {
+    var name: String = ""
+    var template: StrategyTemplate = .breakout
+    var variant: String = "top"
+    var entryDay: String = "daily"
+    var requireCompleteRanking: Bool = false
+    var planDepth: String = "standard"
+    var breakout: String = "confirmed"
+    var minRvol: String = ""
+    var minExcess5: String = ""
+    var minBullish: String = ""
+    var parameters: [String: String] = [:]
+    var positionPct: String = ""
+    var positions: String = ""
+    var reservePct: String = ""
+    var holdSessions: String = ""
+    var openProtectionPct: String = ""
+    var stockExposurePct: String = ""
+    var groupExposurePct: String = ""
+    var grossExposurePct: String = ""
+    var buyBps: String = ""
+    var sellBps: String = ""
+    var minimumCommission: String = ""
+    var transferBps: String = ""
+    var sellTaxBps: String = ""
+    var slippageBps: String = ""
+
+    mutating func reset() {
+        self = StrategyFormState()
+    }
+
+    mutating func load(definition: StrategyDefinition, defaults: JSONValue?, templates: [String: JSONValue]) {
+        name = definition.name
+        template = definition.template
+        variant = definition.variant
+        entryDay = definition.entryDay
+        requireCompleteRanking = definition.requireCompleteRanking
+        let plan = definition.plan.objectValue ?? [:]
+        planDepth = plan["depth"]?.stringValue ?? "standard"
+        let criteria = plan["criteria"]?.objectValue ?? [:]
+        breakout = criteria["breakout"]?.stringValue ?? "confirmed"
+        minRvol = string(criteria["min_rvol"])
+        minExcess5 = string(criteria["min_excess_5"])
+        minBullish = string(criteria["min_bullish"])
+        applyTemplateDefaults(templates: templates, preserving: definition.parameters)
+        let rules = definition.rules.objectValue ?? [:]
+        positionPct = string(rules["position_pct"])
+        positions = string(rules["positions"])
+        reservePct = string(rules["reserve_pct"])
+        holdSessions = string(rules["hold_sessions"])
+        openProtectionPct = string(rules["open_protection_pct"])
+        stockExposurePct = string(rules["stock_exposure_pct"])
+        groupExposurePct = string(rules["group_exposure_pct"])
+        grossExposurePct = string(rules["gross_exposure_pct"])
+        buyBps = string(rules["buy_bps"])
+        sellBps = string(rules["sell_bps"])
+        minimumCommission = string(rules["minimum_commission"], cents: true)
+        transferBps = string(rules["transfer_bps"])
+        sellTaxBps = string(rules["sell_tax_bps"])
+        slippageBps = string(rules["slippage_bps"])
+    }
+
+    mutating func load(defaults: JSONValue?, templates: [String: JSONValue]) {
+        reset()
+        guard let defaults else { return }
+        let spec = defaults.objectValue ?? [:]
+        if let strategy = spec["strategy"]?.objectValue,
+           let templateRaw = strategy["template"]?.stringValue,
+           let value = StrategyTemplate(rawValue: templateRaw) {
+            template = value
+        }
+        variant = spec["variant"]?.stringValue ?? "top"
+        entryDay = spec["entry_day"]?.stringValue ?? "daily"
+        requireCompleteRanking = spec["require_complete_ranking"]?.boolValue ?? false
+        let plan = spec["plan"]?.objectValue ?? [:]
+        planDepth = plan["depth"]?.stringValue ?? "standard"
+        let criteria = plan["criteria"]?.objectValue ?? [:]
+        breakout = criteria["breakout"]?.stringValue ?? "confirmed"
+        minRvol = string(criteria["min_rvol"])
+        minExcess5 = string(criteria["min_excess_5"])
+        minBullish = string(criteria["min_bullish"])
+        applyTemplateDefaults(templates: templates, preserving: [:])
+        let rules = spec["rules"]?.objectValue ?? [:]
+        positionPct = string(rules["position_pct"])
+        positions = string(rules["positions"])
+        reservePct = string(rules["reserve_pct"])
+        holdSessions = string(rules["hold_sessions"])
+        openProtectionPct = string(rules["open_protection_pct"])
+        stockExposurePct = string(rules["stock_exposure_pct"])
+        groupExposurePct = string(rules["group_exposure_pct"])
+        grossExposurePct = string(rules["gross_exposure_pct"])
+        buyBps = string(rules["buy_bps"])
+        sellBps = string(rules["sell_bps"])
+        minimumCommission = string(rules["minimum_commission"], cents: true)
+        transferBps = string(rules["transfer_bps"])
+        sellTaxBps = string(rules["sell_tax_bps"])
+        slippageBps = string(rules["slippage_bps"])
+    }
+
+    mutating func applyTemplateDefaults(templates: [String: JSONValue], preserving: [String: Double]) {
+        let schema = templates[template.rawValue]?["parameters"]?.objectValue ?? [:]
+        var next: [String: String] = [:]
+        for (key, rule) in schema {
+            if let text = parameters[key], !text.isEmpty {
+                next[key] = text
+            } else if let preserved = preserving[key] {
+                next[key] = rule["integer"]?.boolValue == true ? String(Int(preserved)) : String(preserved)
+            } else if let `default` = rule["default"]?.doubleValue {
+                next[key] = rule["integer"]?.boolValue == true ? String(Int(`default`)) : String(`default`)
+            } else {
+                next[key] = ""
+            }
+        }
+        parameters = next
+    }
+
+    func string(_ value: JSONValue?, cents: Bool = false) -> String {
+        guard let value else { return "" }
+        if let number = value.doubleValue {
+            if cents { return String(format: "%.2f", number / 100) }
+            if number.truncatingRemainder(dividingBy: 1) == 0 { return String(Int(number)) }
+            return String(number)
+        }
+        return value.displayText
+    }
+
+    func number(_ text: String, integer: Bool = false, cents: Bool = false) -> Double? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        guard let value = Double(trimmed), value.isFinite else { return nil }
+        if integer { return floor(value) }
+        if cents { return value * 100 }
+        return value
+    }
+
+    var spec: JSONValue {
+        var criteria: [String: JSONValue] = [:]
+        if !breakout.isEmpty { criteria["breakout"] = .text(breakout) }
+        if let value = number(minRvol) { criteria["min_rvol"] = .number(value) }
+        if let value = number(minExcess5) { criteria["min_excess_5"] = .number(value) }
+        if planDepth != "light", let value = number(minBullish, integer: true) { criteria["min_bullish"] = .number(value) }
+        let plan: [String: JSONValue] = ["depth": .text(planDepth), "criteria": .object(criteria)]
+        var rules: [String: JSONValue] = [
+            "position_pct": .number(number(positionPct, integer: true) ?? 10),
+            "positions": .number(number(positions, integer: true) ?? 4),
+            "reserve_pct": .number(number(reservePct, integer: true) ?? 60),
+            "hold_sessions": .number(number(holdSessions, integer: true) ?? 3),
+            "open_protection_pct": .number(number(openProtectionPct, integer: true) ?? 10),
+            "buy_bps": .number(number(buyBps) ?? 2.5),
+            "sell_bps": .number(number(sellBps) ?? 2.5),
+            "minimum_commission": .number(number(minimumCommission, cents: true) ?? 500),
+            "transfer_bps": .number(number(transferBps) ?? 0.1),
+            "sell_tax_bps": .number(number(sellTaxBps) ?? 5),
+            "slippage_bps": .number(number(slippageBps) ?? 5),
+        ]
+        if let value = number(stockExposurePct) { rules["stock_exposure_pct"] = .number(value) }
+        if let value = number(groupExposurePct) { rules["group_exposure_pct"] = .number(value) }
+        if let value = number(grossExposurePct) { rules["gross_exposure_pct"] = .number(value) }
+        var strategyParameters: [String: JSONValue] = [:]
+        for (key, text) in parameters {
+            if let value = number(text) { strategyParameters[key] = .number(value) }
+        }
+        return .object([
+            "strategy": .object(["template": .text(template.rawValue), "parameters": .object(strategyParameters)]),
+            "variant": .text(variant),
+            "require_complete_ranking": .boolean(requireCompleteRanking && variant == "top"),
+            "entry_day": .text(entryDay),
+            "plan": .object(plan),
+            "rules": .object(rules)
+        ])
+    }
+}
+
+// MARK: - Backtest view
+
 struct BacktestView: View {
     @ObservedObject var model: AppModel
     @State private var history: [JSONValue] = []
@@ -10,12 +215,6 @@ struct BacktestView: View {
     @State private var templates: [String: JSONValue] = [:]
     @State private var factors: [JSONValue] = []
     @State private var selectedVersion = ""
-    @State private var template = StrategyTemplate.breakout
-    @State private var parameters: [String: Double] = [:]
-    @State private var strategyName = "我的策略"
-    @State private var variant = "top"
-    @State private var entryDay = "daily"
-    @State private var strict = false
     @State private var start = ""
     @State private var end = ""
     @State private var capital = "200000"
@@ -34,11 +233,29 @@ struct BacktestView: View {
     @State private var error: String?
     @State private var status: String?
     @State private var editor = false
+    @State private var form = StrategyFormState()
 
     var definition: StrategyDefinition? { versions.first { $0.selectionID == selectedVersion } }
+    var editorTitle: String {
+        if let definition { return "创建新版本 · 基于 V\(definition.revision) · \(definition.name)" }
+        return "新建策略"
+    }
+    var templateDescription: String {
+        templates[form.template.rawValue]?["description"]?.stringValue ?? "收盘评估，下个交易日开盘先卖后买。"
+    }
+    var strictDisabled: Bool { form.variant != "top" }
+
+    let entryDayOptions = [
+        ("daily", "每个交易日"), ("mon", "周一"), ("tue", "周二"), ("wed", "周三"), ("thu", "周四"), ("fri", "周五")
+    ]
+    let planDepthOptions = [("light", "轻量（日线）"), ("standard", "标准"), ("deep", "深度")]
+    let breakoutOptions = [("confirmed", "收盘突破且量比 ≥ 1.5"), ("close", "收盘突破")]
+    let variantOptions = [("top", "各板块只买第一名"), ("all", "买入全部入选标的")]
+    let rankingOptions = [(false, "按可评标的"), (true, "等待全部成分齐备")]
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 HStack {
                     SectionHeader(title: "策略回测", subtitle: "A 股 · 冻结行情快照 · 两种入场规则")
                     Spacer()
@@ -48,7 +265,7 @@ struct BacktestView: View {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         HStack {
                             SectionHeader(title: "策略与样本")
                             Spacer()
@@ -66,14 +283,14 @@ struct BacktestView: View {
                         LabeledContent("回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(GlassTextFieldStyle()) }
                         LabeledContent("证券代码") { TextField("留空使用自选；多个代码用空格分隔", text: $symbols).textFieldStyle(GlassTextFieldStyle()) }
                         DisclosureGroup("概念板块与滚动验证") {
-                            VStack(alignment: .leading, spacing: 16) {
+                            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                                 Text("指定板块后会替代上方的自由证券代码。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
                                 HStack { TextField("板块名称", text: $groupName).textFieldStyle(GlassTextFieldStyle())
                                     TextField("成分代码，以空格分隔", text: $groupSymbols).textFieldStyle(GlassTextFieldStyle()) }
                                 Toggle("启用滚动样本外验证", isOn: $walk)
                                 if walk { HStack { LabeledContent("训练交易日") { TextField("20", text: $training).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) }
                                     LabeledContent("测试交易日") { TextField("5", text: $testing).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) } } }
-                            }.padding(.top, 12)
+                            }.padding(.top, FWSpacing.md)
                         }
                         HStack {
                             Button(walk ? "运行回测与滚动验证" : "运行两版回测") { Task { await createRun() } }.buttonStyle(.borderedProminent).disabled(busy || (!selectedVersion.isEmpty && definition == nil))
@@ -85,18 +302,18 @@ struct BacktestView: View {
                 if loading && versions.isEmpty { GlassPanel { LoadingBlock(rows: 4) } }
                 if !factors.isEmpty {
                     DisclosureGroup("指标与因子字典（\(factors.count) 项）") {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                             ForEach(Array(factors.enumerated()), id: \.offset) { _, factor in
-                                VStack(alignment: .leading, spacing: 4) {
+                                VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                     HStack { Text(factor["label"]?.stringValue ?? "").font(.headline); Spacer(); Text(factor["group"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary) }
                                     Text(factor["description"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
                                 }.glassInset()
                             }
-                        }.padding(.top, 12)
+                        }.padding(.top, FWSpacing.md)
                     }
                 }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "历史回测")
                         Picker("选择记录", selection: Binding(get: { run?["id"]?.stringValue ?? "" }, set: { id in Task { await open(id) } })) {
                             Text("请选择一条回测").tag("")
@@ -112,24 +329,108 @@ struct BacktestView: View {
     }
 
     var versionSheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("保存策略版本").font(.title2.bold())
-            LabeledContent("策略名称") { TextField("策略名称", text: $strategyName).textFieldStyle(GlassTextFieldStyle()) }
-            Picker("策略模板", selection: $template) { ForEach(StrategyTemplate.allCases) { Text($0.title).tag($0) } }
-                .onChange(of: template) { _, value in parameters = templateParameters(value) }
-            Text(templates[template.rawValue]?["description"]?.stringValue ?? "").font(.callout).foregroundStyle(.secondary)
-            let schema = templates[template.rawValue]?["parameters"]?.objectValue ?? [:]
-            ForEach(schema.keys.sorted(), id: \.self) { key in
-                LabeledContent(schema[key]?["label"]?.stringValue ?? key) {
-                    TextField("参数", text: Binding(get: { String(parameters[key] ?? schema[key]?["default"]?.doubleValue ?? 0) },
-                        set: { parameters[key] = Double($0) })).textFieldStyle(GlassTextFieldStyle())
+        ScrollView {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                Text(editorTitle).font(.title2.bold())
+                LabeledContent("策略名称") { TextField("策略名称", text: $form.name).textFieldStyle(GlassTextFieldStyle()) }
+                Picker("策略模板", selection: $form.template) {
+                    ForEach(StrategyTemplate.allCases) { Text($0.title).tag($0) }
+                }.onChange(of: form.template) { _, _ in form.applyTemplateDefaults(templates: templates, preserving: [:]) }
+                Text(templateDescription).font(.callout).foregroundStyle(.secondary)
+
+                DisclosureGroup("入场条件") {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
+                        Picker("同日信号", selection: $form.variant) {
+                            ForEach(variantOptions, id: \.0) { Text($0.1).tag($0.0) }
+                        }.onChange(of: form.variant) { _, newValue in
+                            if newValue != "top" { form.requireCompleteRanking = false }
+                        }
+                        Picker("排名行情", selection: $form.requireCompleteRanking) {
+                            ForEach(rankingOptions, id: \.0) { Text($0.1).tag($0.0) }
+                        }.disabled(strictDisabled)
+                        Picker("入场检查日", selection: $form.entryDay) {
+                            ForEach(entryDayOptions, id: \.0) { Text($0.1).tag($0.0) }
+                        }
+                        Picker("研究深度", selection: $form.planDepth) {
+                            ForEach(planDepthOptions, id: \.0) { Text($0.1).tag($0.0) }
+                        }
+                        Picker("突破条件", selection: $form.breakout) {
+                            ForEach(breakoutOptions, id: \.0) { Text($0.1).tag($0.0) }
+                        }
+                        HStack {
+                            LabeledContent("最低量比（倍）") { TextField("不限", text: $form.minRvol).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("近 5 日最低超额（百分点）") { TextField("不限", text: $form.minExcess5).textFieldStyle(GlassTextFieldStyle()) }
+                        }
+                        LabeledContent("最少多头周期") {
+                            TextField("不限", text: $form.minBullish)
+                                .textFieldStyle(GlassTextFieldStyle())
+                                .disabled(form.planDepth == "light")
+                        }
+                    }.padding(.top, FWSpacing.md)
                 }
-            }
-            Picker("入场规则", selection: $variant) { Text("所有确认信号").tag("all"); Text("同日第一名").tag("top") }
-            Picker("入场日", selection: $entryDay) { Text("每个交易日").tag("daily"); Text("周一").tag("mon"); Text("周二").tag("tue"); Text("周三").tag("wed"); Text("周四").tag("thu"); Text("周五").tag("fri") }
-            Toggle("全部板块成分齐备后确认第一名", isOn: $strict).disabled(variant != "top")
-            HStack { Spacer(); Button("取消") { editor = false }; Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(.borderedProminent).disabled(strategyName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
-        }.padding(24).frame(width: 560)
+
+                DisclosureGroup("模板参数") {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
+                        let schema = templates[form.template.rawValue]?["parameters"]?.objectValue ?? [:]
+                        if schema.isEmpty {
+                            Text("当前模板无需额外参数").font(.callout).foregroundStyle(.secondary)
+                        } else {
+                            ForEach(schema.keys.sorted(), id: \.self) { key in
+                                LabeledContent(schema[key]?["label"]?.stringValue ?? key) {
+                                    TextField("参数", text: Binding(
+                                        get: { form.parameters[key] ?? "" },
+                                        set: { form.parameters[key] = $0 }
+                                    )).textFieldStyle(GlassTextFieldStyle())
+                                }
+                            }
+                        }
+                    }.padding(.top, FWSpacing.md)
+                }
+
+                DisclosureGroup("风控规则") {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
+                        HStack {
+                            LabeledContent("单股预算上限（%）") { TextField("10", text: $form.positionPct).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("最多持仓（只）") { TextField("4", text: $form.positions).textFieldStyle(GlassTextFieldStyle()) }
+                        }
+                        HStack {
+                            LabeledContent("现金预留（%）") { TextField("60", text: $form.reservePct).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("最长持有（交易日）") { TextField("3", text: $form.holdSessions).textFieldStyle(GlassTextFieldStyle()) }
+                        }
+                        LabeledContent("开盘保护幅度（±%）") { TextField("10", text: $form.openProtectionPct).textFieldStyle(GlassTextFieldStyle()) }
+                    }.padding(.top, FWSpacing.md)
+                }
+
+                DisclosureGroup("敞口控制") {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
+                        HStack {
+                            LabeledContent("单股敞口（%）") { TextField("不限", text: $form.stockExposurePct).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("单板块敞口（%）") { TextField("不限", text: $form.groupExposurePct).textFieldStyle(GlassTextFieldStyle()) }
+                        }
+                        LabeledContent("总持仓敞口（%）") { TextField("不限", text: $form.grossExposurePct).textFieldStyle(GlassTextFieldStyle()) }
+                    }.padding(.top, FWSpacing.md)
+                }
+
+                DisclosureGroup("交易成本") {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
+                        HStack {
+                            LabeledContent("买入佣金（基点）") { TextField("2.5", text: $form.buyBps).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("卖出佣金（基点）") { TextField("2.5", text: $form.sellBps).textFieldStyle(GlassTextFieldStyle()) }
+                        }
+                        HStack {
+                            LabeledContent("每笔最低佣金（元）") { TextField("5.00", text: $form.minimumCommission).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("过户费（基点）") { TextField("0.1", text: $form.transferBps).textFieldStyle(GlassTextFieldStyle()) }
+                        }
+                        HStack {
+                            LabeledContent("卖出税费（基点）") { TextField("5", text: $form.sellTaxBps).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("双边滑点（基点）") { TextField("5", text: $form.slippageBps).textFieldStyle(GlassTextFieldStyle()) }
+                        }
+                    }.padding(.top, FWSpacing.md)
+                }
+
+                HStack { Spacer(); Button("取消") { editor = false }; Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(.borderedProminent).disabled(form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+            }.padding(FWSpacing.xxl).frame(width: 640)
+        }
     }
 
     func load() async {
@@ -155,26 +456,30 @@ struct BacktestView: View {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(identifier: "Asia/Shanghai")!
         return String(format: "%04d-%02d-%02d", calendar.component(.year, from: date), calendar.component(.month, from: date), calendar.component(.day, from: date))
     }
-    func templateParameters(_ value: StrategyTemplate) -> [String: Double] {
-        templates[value.rawValue]?["parameters"]?.objectValue?.compactMapValues { $0["default"]?.doubleValue } ?? [:]
-    }
     func applyVersion() {
-        guard let definition else { template = .breakout; parameters = [:]; return }
-        template = definition.template; parameters = definition.parameters; variant = definition.variant
-        strategyName = definition.name
+        if let definition {
+            form.load(definition: definition, defaults: defaults, templates: templates)
+        } else {
+            form.load(defaults: defaults, templates: templates)
+        }
     }
     func editVersion() {
-        if let definition { template = definition.template; parameters = definition.parameters; variant = definition.variant; strategyName = definition.name }
+        if let definition {
+            form.load(definition: definition, defaults: defaults, templates: templates)
+        } else {
+            form.load(defaults: defaults, templates: templates)
+        }
+        if strictDisabled { form.requireCompleteRanking = false }
         editor = true
     }
     func publish() async {
-        guard let defaults else { return }
         busy = true; error = nil
-        let spec = JSONValue.object(["strategy": .object(["template": .text(template.rawValue), "parameters": .object(parameters.mapValues(JSONValue.number))]),
-            "variant": .text(variant), "require_complete_ranking": .boolean(strict && variant == "top"), "entry_day": .text(entryDay),
-            "plan": defaults["plan"] ?? .object([:]), "rules": defaults["rules"] ?? .object([:])])
-        let body = JSONValue.object(["id": .text(definition?.id ?? UUID().uuidString.lowercased()), "base_revision": .number(Double(definition?.revision ?? 0)),
-            "name": .text(strategyName.trimmingCharacters(in: .whitespacesAndNewlines)), "spec": spec])
+        let body = JSONValue.object([
+            "id": .text(definition?.id ?? UUID().uuidString.lowercased()),
+            "base_revision": .number(Double(definition?.revision ?? 0)),
+            "name": .text(form.name.trimmingCharacters(in: .whitespacesAndNewlines)),
+            "spec": form.spec
+        ])
         do {
             let saved = try await model.api.request("/api/research/portfolio-backtests/definitions", method: "POST", body: body, account: model.activeAccountID)
             selectedVersion = "\(saved["id"]?.stringValue ?? "")-\(saved["revision"]?.intValue ?? 0)"; editor = false; status = "策略版本已保存。"; await load()
@@ -186,7 +491,7 @@ struct BacktestView: View {
         busy = true; error = nil; status = nil
         let selectedSymbols = symbols.isEmpty ? model.account.stocks.map(\.symbol).filter { $0.hasPrefix("sh") || $0.hasPrefix("sz") || $0.hasPrefix("bj") } : Self.codes(symbols)
         var body: [String: JSONValue] = ["start": .text(start), "end": .text(end), "capital": .text(capital), "label": .text(label),
-            "symbols": .array(selectedSymbols.map(JSONValue.text)), "require_complete_ranking": .boolean(strict)]
+            "symbols": .array(selectedSymbols.map(JSONValue.text)), "require_complete_ranking": .boolean(definition?.requireCompleteRanking ?? false)]
         if let definition { body["definition"] = definition.reference }
         if !groupName.isEmpty && !groupSymbols.isEmpty { body["groups"] = .array([.object(["name": .text(groupName), "symbols": .array(Self.codes(groupSymbols).map(JSONValue.text))])]) }
         if walk, let train = Int(training), let test = Int(testing) { body["walk_forward"] = .object(["training_sessions": .number(Double(train)), "test_sessions": .number(Double(test))]) }
@@ -233,9 +538,9 @@ struct BacktestResultView: View {
 
     var report: JSONValue? { run["performance"]?["variants"]?[arm] }
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
+        VStack(alignment: .leading, spacing: FWSpacing.xl) {
             GlassPanel {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     HStack {
                         SectionHeader(title: run["label"]?.stringValue ?? "A 股样本", subtitle: "\(run["start"]?.stringValue ?? "") 至 \(run["end"]?.stringValue ?? "")")
                         Spacer()
@@ -264,7 +569,7 @@ struct BacktestResultView: View {
             if let variants = run["variants"]?.arrayValue {
                 ForEach(Array(variants.enumerated()), id: \.offset) { _, variant in
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             SectionHeader(title: variant["id"]?.stringValue == "top" ? "集中度限制 · 成交明细" : "所有确认信号 · 成交明细")
                             RecordTable(columns: [RecordColumn(key: "date", title: "交易日", width: 100), RecordColumn(key: "symbol", title: "证券代码", width: 100),
                                 RecordColumn(key: "side", title: "方向", width: 56), RecordColumn(key: "quantity", title: "股数"),
@@ -276,7 +581,7 @@ struct BacktestResultView: View {
                     }
                 }
             }
-            GlassPanel { VStack(alignment: .leading, spacing: 12) { SectionHeader(title: "行情覆盖")
+            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "行情覆盖")
                 RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "warmup_bars", title: "前置日线"),
                     RecordColumn(key: "minute_bars", title: "分钟线"), RecordColumn(key: "missing_sessions", title: "缺少日线的交易日")], rows: run["coverage"]?.arrayValue ?? [])
             } }
@@ -326,10 +631,10 @@ struct PerformanceReportView: View {
     }
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 SectionHeader(title: "收益与风险", subtitle: "年化按 252 个交易日 · 无风险利率 0%")
                 let summary = report["summary"]
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 16) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.lg) {
                     MetricView(label: "累计收益", value: RecordText.value(summary?["total_return_pct"], key: "total_return_pct"))
                     MetricView(label: "年化收益", value: RecordText.value(summary?["annualized_return_pct"], key: "annualized_return_pct"))
                     MetricView(label: "最大回撤", value: RecordText.value(summary?["max_drawdown_pct"], key: "max_drawdown_pct"))
@@ -360,15 +665,15 @@ struct PerformanceReportView: View {
                         }
                     }.frame(height: 180)
                 }
-                HStack(alignment: .top, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 12) { Text("月度收益").font(.headline)
+                HStack(alignment: .top, spacing: FWSpacing.xl) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) { Text("月度收益").font(.headline)
                         RecordTable(columns: [RecordColumn(key: "month", title: "月份"), RecordColumn(key: "return_pct", title: "收益率")], rows: report["monthly"]?.arrayValue ?? []) }
-                    VStack(alignment: .leading, spacing: 12) { Text("主要回撤区间").font(.headline)
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) { Text("主要回撤区间").font(.headline)
                         RecordTable(columns: [RecordColumn(key: "peak_day", title: "峰值日"), RecordColumn(key: "trough_day", title: "谷底日"),
                             RecordColumn(key: "recovery_day", title: "恢复日"), RecordColumn(key: "depth_pct", title: "深度")], rows: report["drawdowns"]?.arrayValue ?? []) }
                 }
                 DisclosureGroup("交易统计与指标口径") {
-                    HStack(alignment: .top, spacing: 32) { RecordInspector(value: report["trades"]); RecordInspector(value: report["unavailable"]) }.padding(.top, 12)
+                    HStack(alignment: .top, spacing: 32) { RecordInspector(value: report["trades"]); RecordInspector(value: report["unavailable"]) }.padding(.top, FWSpacing.md)
                 }
                 DisclosureGroup("每日绩效") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
                     RecordColumn(key: "return_pct", title: "日收益"), RecordColumn(key: "drawdown_pct", title: "回撤"), RecordColumn(key: "exposure_pct", title: "暴露")], rows: report["series"]?.arrayValue ?? []) }
@@ -397,7 +702,7 @@ struct SensitivityView: View {
     }
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "参数敏感性", subtitle: "相同冻结行情 · 重算信号、成本与净值")
                 HStack { LabeledContent("持有交易日") { TextField("1,3,5", text: $holding).textFieldStyle(GlassTextFieldStyle()) }
                     LabeledContent("单笔仓位 %") { TextField("5,10", text: $position).textFieldStyle(GlassTextFieldStyle()) }
@@ -474,7 +779,7 @@ struct RobustnessView: View {
 
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "稳健性实验室", subtitle: "双因素网格 · 训练期选参 · 验证期评估")
                 HStack {
                     Picker("参数一", selection: $firstFactor) { ForEach(Array(factors.keys.sorted()), id: \.self) { Text(factors[$0] ?? $0).tag($0) } }
@@ -502,7 +807,7 @@ struct RobustnessView: View {
     }
 
     func renderReport(_ report: JSONValue) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             Text("最优组合：\(label(for: report["selected"]?["change"])) · 训练期 \(dateRange(report["training"])) · 验证期 \(dateRange(report["testing"]))")
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
@@ -632,7 +937,7 @@ struct QuantToolsView: View {
 
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "量化工具", subtitle: "quant-trading-math 风险分析 · Kronos K 线预测")
                 Picker("规则", selection: $variant) {
                     ForEach(Array(variants.enumerated()), id: \.offset) { _, item in
@@ -643,7 +948,7 @@ struct QuantToolsView: View {
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 520)
 
-                HStack(spacing: 16) {
+                HStack(spacing: FWSpacing.lg) {
                     Button("运行风险分析") { Task { await analyzeRisk() } }
                         .buttonStyle(.borderedProminent)
                         .disabled(busy || selectedVariant == nil)
@@ -659,9 +964,9 @@ struct QuantToolsView: View {
                 if busy && riskResult == nil && forecastResult == nil { LoadingBlock(rows: 4) }
 
                 if let risk = riskResult {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "风险摘要", subtitle: risk["source"]?.stringValue ?? "quant-trading-math")
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
                             MetricView(label: "Sharpe", value: risk["sharpe"]?.displayText ?? "—")
                             MetricView(label: "年化 Sharpe", value: risk["annualized_sharpe"]?.displayText ?? "—")
                             MetricView(label: "年化波动率", value: RecordText.value(risk["volatility_annualized"], key: "volatility_annualized"))
@@ -675,7 +980,7 @@ struct QuantToolsView: View {
                 }
 
                 if let forecast = forecastResult, let rows = forecast["forecast"]?.arrayValue {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "Kronos 预测", subtitle: "未来 \(rows.count) 根 K 线")
                         RecordTable(columns: [RecordColumn(key: "time", title: "时间"),
                             RecordColumn(key: "open", title: "开盘"), RecordColumn(key: "high", title: "最高"),
