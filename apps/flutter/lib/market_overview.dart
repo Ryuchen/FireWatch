@@ -22,6 +22,7 @@ String _sourceName(String source) {
   if (source.contains('sina')) return '新浪财经';
   if (source.contains('yahoo')) return 'Yahoo Finance';
   if (source.startsWith('baostock')) return 'BaoStock';
+  if (source.startsWith('akshare')) return 'AkShare';
   if (source.startsWith('apilot')) return 'AlphaPilot/apilot';
   return source;
 }
@@ -31,12 +32,13 @@ const _providerLabels = {
   'eastmoney': '东方财富',
   'sina': '新浪财经',
   'baostock': 'BaoStock',
+  'akshare': 'AkShare',
   'yahoo': 'Yahoo Finance',
   'apilot': 'AlphaPilot/apilot',
 };
 
 const _providersByMarket = {
-  'CN': ['tencent', 'eastmoney', 'sina', 'baostock', 'apilot'],
+  'CN': ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot'],
   'US': ['tencent', 'yahoo', 'apilot'],
   'HK': ['tencent', 'eastmoney', 'yahoo'],
   'JP': ['tencent', 'yahoo'],
