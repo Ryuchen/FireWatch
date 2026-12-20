@@ -496,7 +496,7 @@ struct OrderRiskView: View {
                     Text("敞口限额").font(.caption).foregroundStyle(.secondary)
                     ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in
                         HStack {
-                            Text(limit["name"]?.stringValue ?? "—").font(.callout)
+                            Text(limitName(limit)).font(.callout)
                             Text("\(limit["pct"]?.displayText ?? "—")%").font(.caption).foregroundStyle(.secondary)
                             Spacer()
                             Text("\(RecordText.value(limit["before"], key: "value")) → \(RecordText.value(limit["after"], key: "value")) / 上限 \(RecordText.value(limit["ceiling"], key: "value"))")
@@ -522,13 +522,24 @@ struct OrderRiskView: View {
                 DisclosureGroup("开盘持仓估值（\(holdings.count)）") {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(holdings.enumerated()), id: \.offset) { _, stock in
-                            Text("\(stock["symbol"]?.stringValue ?? "—") · \(stock["quantity"]?.displayText ?? "—") 股 · \(RecordText.value(stock["value"], key: "value"))")
+                            Text("\(displayTicker(stock["symbol"]?.stringValue ?? "")) · \(stock["quantity"]?.displayText ?? "—") 股 · \(RecordText.value(stock["value"], key: "value"))\(holdingGroups(stock))")
                                 .font(.caption).monospacedDigit()
                         }
                     }
                 }
             }
         }
+    }
+
+    func limitName(_ limit: JSONValue) -> String {
+        let name = limit["name"]?.stringValue ?? "—"
+        guard limit["key"]?.stringValue == "stock_exposure_pct" else { return name }
+        return displayTicker(name)
+    }
+
+    func holdingGroups(_ stock: JSONValue) -> String {
+        guard let groups = stock["groups"]?.arrayValue, !groups.isEmpty else { return "" }
+        return " · " + groups.compactMap { $0.stringValue }.joined(separator: " · ")
     }
 
     var statusColor: Color {
@@ -538,4 +549,8 @@ struct OrderRiskView: View {
         default: .red
         }
     }
+}
+
+private func displayTicker(_ symbol: String) -> String {
+    symbol.replacingOccurrences(of: "sh", with: "").replacingOccurrences(of: "sz", with: "").replacingOccurrences(of: "bj", with: "")
 }
