@@ -430,12 +430,56 @@ struct ControlPanel: View {
     let action: (String) async -> Void
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "账户级风控", subtitle: controls?["paused_by"]?.stringValue == nil ? "策略可运行" : "当前已暂停")
+                Text(scopeCaption).font(.caption).foregroundStyle(.secondary)
                 HStack { TextField("操作原因（会记录到风控事件）", text: $reason).textFieldStyle(GlassTextFieldStyle())
                     Button(controls?["paused_by"]?.stringValue == nil ? "暂停策略" : "恢复策略") { Task { await action(controls?["paused_by"]?.stringValue == nil ? "pause" : "resume") } }.disabled(busy)
                     Button("撤销待执行计划") { Task { await action("cancel_pending") } }.disabled(busy) }
+                if let events = controls?["events"]?.arrayValue, !events.isEmpty {
+                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                        Text("风控事件历史").font(.headline)
+                        VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                            ForEach(Array(events.enumerated()), id: \.offset) { _, event in
+                                HStack(alignment: .top, spacing: FWSpacing.md) {
+                                    Badge(text: eventLabel(event["action"]), tone: eventTone(event["action"]))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(event["at"]?.stringValue ?? "—") · 操作 #\(event["seq"]?.displayText ?? "—")\(event["orders"] != nil ? " · 撤回 \(event["orders"]?.displayText ?? "") 笔委托" : "")")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                        if let reasonText = event["reason"]?.stringValue, !reasonText.isEmpty {
+                                            Text(reasonText).font(.caption)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
+        }
+    }
+
+    var scopeCaption: String {
+        let plans = controls?["plans"]?.intValue ?? 0
+        let orders = controls?["orders"]?.intValue ?? 0
+        return "A 股模拟策略 · \(plans) 个待执行计划 · \(orders) 笔委托"
+    }
+
+    func eventLabel(_ value: JSONValue?) -> String {
+        switch value?.stringValue {
+        case "pause": return "暂停开仓"
+        case "resume": return "恢复开仓"
+        case "cancel_pending": return "批量撤单"
+        default: return value?.stringValue ?? "—"
+        }
+    }
+
+    func eventTone(_ value: JSONValue?) -> Color {
+        switch value?.stringValue {
+        case "pause": return .orange
+        case "resume": return .green
+        case "cancel_pending": return .red
+        default: return .secondary
         }
     }
 }
