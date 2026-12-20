@@ -218,6 +218,19 @@ struct Quote: Identifiable, Equatable {
     let asOf: String
     let source: String
     let stale: Bool
+    let previousClose: Double?
+    let open: Double?
+    let high: Double?
+    let low: Double?
+    let volume: Double?
+    let turnoverAmount: Double?
+    let marketCap: Double?
+    let floatCap: Double?
+    let turnoverPct: Double?
+    let amplitudePct: Double?
+    let relativeVolume: Double?
+    let pe: Double?
+    let pb: Double?
     var id: String { symbol }
 
     init?(value: JSONValue) {
@@ -230,6 +243,19 @@ struct Quote: Identifiable, Equatable {
         asOf = value["as_of"]?.stringValue ?? ""
         source = value["source"]?.stringValue ?? ""
         stale = value["stale"]?.boolValue ?? false
+        previousClose = value["previous_close"]?.doubleValue
+        open = value["open"]?.doubleValue
+        high = value["high"]?.doubleValue
+        low = value["low"]?.doubleValue
+        volume = value["volume"]?.doubleValue
+        turnoverAmount = value["turnover_amount"]?.doubleValue
+        marketCap = value["market_cap"]?.doubleValue
+        floatCap = value["float_cap"]?.doubleValue
+        turnoverPct = value["turnover_pct"]?.doubleValue
+        amplitudePct = value["amplitude_pct"]?.doubleValue
+        relativeVolume = value["relative_volume"]?.doubleValue
+        pe = value["pe"]?.doubleValue
+        pb = value["pb"]?.doubleValue
     }
 }
 

@@ -57,4 +57,39 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(APIError.http(status: 503, detail: nil).message, "本地服务暂时不可用，请确认后端已启动后重试。")
         XCTAssertEqual(APIError.offline.message, "无法连接本地后端，请确认服务已启动。")
     }
+
+    func testQuoteParsesCatalogSnapshotFields() throws {
+        let data = Data(#"{"symbol":"sh600519","name":"贵州茅台","price":1500.0,"change_pct":2.5,"volume":12345678,"turnover_amount":18518517000,"market_cap":1885000000000,"float_cap":1885000000000,"pe":28.5,"pb":8.2,"turnover_pct":0.42,"amplitude_pct":3.1,"relative_volume":1.8,"open":1470.0,"high":1510.0,"low":1465.0,"previous_close":1463.4,"currency":"CNY","quote_currency":"CNY","as_of":"2026-12-20T15:00:00+08:00","source":"tencent","stale":false}"#.utf8)
+        let value = try JSONDecoder().decode(JSONValue.self, from: data)
+        let quote = try XCTUnwrap(Quote(value: value))
+        XCTAssertEqual(quote.symbol, "sh600519")
+        XCTAssertEqual(quote.name, "贵州茅台")
+        XCTAssertEqual(quote.price, 1500.0)
+        XCTAssertEqual(quote.changePct, 2.5)
+        XCTAssertEqual(quote.volume, 12_345_678)
+        XCTAssertEqual(quote.turnoverAmount, 18_518_517_000)
+        XCTAssertEqual(quote.marketCap, 1_885_000_000_000)
+        XCTAssertEqual(quote.floatCap, 1_885_000_000_000)
+        XCTAssertEqual(quote.pe, 28.5)
+        XCTAssertEqual(quote.pb, 8.2)
+        XCTAssertEqual(quote.turnoverPct, 0.42)
+        XCTAssertEqual(quote.amplitudePct, 3.1)
+        XCTAssertEqual(quote.relativeVolume, 1.8)
+        XCTAssertEqual(quote.open, 1470.0)
+        XCTAssertEqual(quote.high, 1510.0)
+        XCTAssertEqual(quote.low, 1465.0)
+        XCTAssertEqual(quote.previousClose, 1463.4)
+        XCTAssertEqual(quote.currency, "CNY")
+    }
+
+    func testPoolMetricUnitsAndFactorsMatchWebContract() {
+        XCTAssertEqual(PoolMetric.pe.label, "市盈率")
+        XCTAssertEqual(PoolMetric.marketCap.unit, "亿")
+        XCTAssertEqual(PoolMetric.marketCap.factor, 1e8)
+        XCTAssertEqual(PoolMetric.turnoverAmount.factor, 1e4)
+        XCTAssertEqual(PoolMetric.turnoverPct.unit, "%")
+        XCTAssertEqual(PoolMetric.relativeVolume.unit, "倍")
+        XCTAssertTrue(PoolMetric.pe.isRangeable)
+        XCTAssertFalse(PoolMetric.name.isRangeable)
+    }
 }

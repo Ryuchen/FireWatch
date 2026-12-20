@@ -251,70 +251,403 @@ struct CatalogSecurity: Identifiable {
     }
 }
 
+enum PoolMetric: String, CaseIterable, Identifiable {
+    case name, symbol
+    case price, changePct, amplitude, volume, turnoverAmount, turnoverPct, relativeVolume
+    case pe, pb, marketCap, floatCap, fromOpen
+
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .name: return "证券名称"
+        case .symbol: return "代码"
+        case .price: return "最新价"
+        case .changePct: return "涨跌幅"
+        case .amplitude: return "振幅"
+        case .volume: return "成交量"
+        case .turnoverAmount: return "成交额"
+        case .turnoverPct: return "换手率"
+        case .relativeVolume: return "量比"
+        case .pe: return "市盈率"
+        case .pb: return "市净率"
+        case .marketCap: return "总市值"
+        case .floatCap: return "流通市值"
+        case .fromOpen: return "较开盘涨跌"
+        }
+    }
+    var unit: String? {
+        switch self {
+        case .marketCap, .floatCap: return "亿"
+        case .turnoverAmount: return "万"
+        case .volume: return "股"
+        case .changePct, .amplitude, .turnoverPct, .fromOpen: return "%"
+        case .relativeVolume: return "倍"
+        default: return nil
+        }
+    }
+    var factor: Double {
+        switch self {
+        case .marketCap, .floatCap: return 1e8
+        case .turnoverAmount: return 1e4
+        default: return 1
+        }
+    }
+    var isRangeable: Bool { self != .name && self != .symbol }
+}
+
+struct PoolRange: Equatable {
+    var min: String = ""
+    var max: String = ""
+}
+
+enum PoolPreset: String, CaseIterable, Identifiable {
+    case activity, valuation, range
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .activity: return "活跃股"
+        case .valuation: return "低估值"
+        case .range: return "低振幅"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .activity: return "flame"
+        case .valuation: return "chart.bar"
+        case .range: return "waveform"
+        }
+    }
+}
+
+struct PoolRow: Identifiable {
+    let stock: CatalogSecurity
+    let watched: Bool
+    var id: String { stock.symbol }
+}
+
 struct StockPoolView: View {
     @ObservedObject var model: AppModel
     @State private var stocks: [CatalogSecurity] = []
     @State private var query = ""
     @State private var concept = ""
+    @State private var exchange = ""
     @State private var offset = 0
     @State private var total = 0
     @State private var loading = false
     @State private var error: String?
     @State private var detail: String?
+    @State private var sortMetric: PoolMetric = .changePct
+    @State private var ascending = false
+    @State private var ranges: [PoolMetric: PoolRange] = [:]
+    @State private var watchedOnly = false
+    @State private var showFilters = false
+
+    private let batchSize = 32
+    private let rangeMetrics = PoolMetric.allCases.filter(\.isRangeable)
+
+    var rows: [PoolRow] {
+        let watchSet = Set(model.account.stocks.map(\.symbol))
+        return stocks.map { PoolRow(stock: $0, watched: watchSet.contains($0.symbol)) }
+    }
+
+    var filteredRows: [PoolRow] {
+        var result = rows.filter { row in
+            if watchedOnly, !row.watched { return false }
+            let term = query.trimmingCharacters(in: .whitespaces).lowercased()
+            if !term.isEmpty {
+                let match = row.stock.symbol.lowercased().contains(term)
+                    || row.stock.name.lowercased().contains(term)
+                    || displayTicker(row.stock.symbol).lowercased().contains(term)
+                if !match { return false }
+            }
+            for metric in rangeMetrics {
+                guard let range = ranges[metric], let current = metricValue(metric, for: row.stock), current.isFinite else {
+                    if ranges[metric] != nil, (ranges[metric]?.min.isEmpty == false || ranges[metric]?.max.isEmpty == false) { return false }
+                    continue
+                }
+                let minText = range.min
+                if !minText.isEmpty, let minValue = Double(minText), current < minValue * metric.factor { return false }
+                let maxText = range.max
+                if !maxText.isEmpty, let maxValue = Double(maxText), current > maxValue * metric.factor { return false }
+            }
+            return true
+        }
+        result.sort {
+            let left = sortValue(for: $0.stock)
+            let right = sortValue(for: $1.stock)
+            return ascending ? compareValues(left, right) : compareValues(right, left)
+        }
+        return result
+    }
+
+    var activeFilterCount: Int {
+        var count = 0
+        if !query.isEmpty { count += 1 }
+        if !concept.isEmpty { count += 1 }
+        if !exchange.isEmpty { count += 1 }
+        if watchedOnly { count += 1 }
+        for metric in rangeMetrics {
+            if let range = ranges[metric], (!range.min.isEmpty || !range.max.isEmpty) { count += 1 }
+        }
+        return count
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                SectionHeader(title: "股票池", subtitle: "目录 \(min(offset + 1, total))–\(min(offset + stocks.count, total)) / \(total)")
-                Spacer()
-                TextField("代码或名称", text: $query).textFieldStyle(.roundedBorder).frame(width: 200)
-                TextField("概念", text: $concept).textFieldStyle(.roundedBorder).frame(width: 160)
-                Button("筛选") { Task { await load(reset: true) } }.buttonStyle(.borderedProminent)
-                Button("重置") {
-                    query = ""; concept = ""
-                    Task { await load(reset: true) }
-                }
-            }
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            headerBar
+            filterPanel
             if let error { ErrorBanner(text: error) { Task { await load() } } }
-            GlassPanel {
-                if loading && stocks.isEmpty {
-                    ProgressView("正在读取证券目录…")
-                } else if stocks.isEmpty {
-                    EmptyState(title: "没有符合条件的股票", detail: "可放宽筛选条件或重置。")
-                } else {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) {
-                        ForEach(stocks) { stock in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(stock.name).font(.headline).lineLimit(1)
-                                    SymbolText(symbol: stock.symbol).font(.caption).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                QuoteValue(symbol: stock.symbol, model: model)
-                                Button("研究") { detail = stock.symbol }.buttonStyle(.bordered)
-                                Button(model.account.stocks.contains(where: { $0.symbol == stock.symbol }) ? "移除" : "自选") {
-                                    Task {
-                                        if model.account.stocks.contains(where: { $0.symbol == stock.symbol }) { await model.removeWatch(symbol: stock.symbol) }
-                                        else { await add(stock) }
-                                    }
-                                }
-                            }
-                            .glassInset()
-                        }
-                    }
-                }
-            }
-            HStack {
-                Button("上一页") { Task { await previous() } }.disabled(offset == 0 || loading)
-                Spacer()
-                Text("每批 32 只").foregroundStyle(.secondary)
-                Spacer()
-                Button("下一页") { Task { await next() } }.disabled(offset + stocks.count >= total || loading)
-            }
+            resultsTable
+            paginationBar
         }
         .task(id: model.market) { await load(reset: true) }
         .sheet(isPresented: Binding(get: { detail != nil }, set: { if !$0 { detail = nil } })) {
             StockDetailView(model: model, symbol: detail ?? "")
+        }
+    }
+
+    var headerBar: some View {
+        HStack(spacing: FWSpacing.md) {
+            SectionHeader(title: "股票池", subtitle: "目录 \(min(offset + 1, total))–\(min(offset + stocks.count, total)) / \(total) · 匹配 \(filteredRows.count) 只")
+            Spacer()
+            HStack(spacing: FWSpacing.sm) {
+                TextField("代码或名称", text: $query)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 160)
+                    .onSubmit { Task { await load(reset: true) } }
+                TextField("概念", text: $concept)
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 120)
+                    .onSubmit { Task { await load(reset: true) } }
+                Button("筛选") { Task { await load(reset: true) } }
+                    .buttonStyle(.borderedProminent)
+                Button("重置") { resetFilters() }
+            }
+        }
+    }
+
+    var filterPanel: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                HStack(spacing: FWSpacing.md) {
+                    HStack(spacing: FWSpacing.sm) {
+                        Text("排序").font(.callout).foregroundStyle(.secondary)
+                        Picker("排序指标", selection: $sortMetric) {
+                            ForEach(PoolMetric.allCases) { metric in Text(metric.label).tag(metric) }
+                        }
+                        .frame(width: 140)
+                        Picker("方向", selection: $ascending) {
+                            Text("降序").tag(false)
+                            Text("升序").tag(true)
+                        }
+                        .frame(width: 100)
+                    }
+                    if model.market == .CN {
+                        Picker("交易所", selection: $exchange) {
+                            Text("全部").tag("")
+                            Text("上交所").tag("sh")
+                            Text("深交所").tag("sz")
+                            Text("北交所").tag("bj")
+                        }
+                        .frame(width: 120)
+                        .onChange(of: exchange) { _, _ in Task { await load(reset: true) } }
+                    }
+                    Toggle("仅看自选", isOn: $watchedOnly)
+                    Spacer()
+                    Button(showFilters ? "收起筛选" : "高级筛选") { showFilters.toggle() }
+                        .buttonStyle(.bordered)
+                }
+                if showFilters {
+                    Divider().opacity(0.5)
+                    HStack(spacing: FWSpacing.sm) {
+                        Text("预设").font(.callout).foregroundStyle(.secondary)
+                        ForEach(PoolPreset.allCases) { preset in
+                            Button(action: { apply(preset) }) {
+                                Label(preset.title, systemImage: preset.icon)
+                            }
+                            .buttonStyle(.bordered)
+                        }
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
+                        ForEach(rangeMetrics) { metric in
+                            VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                                Text(metric.label + (metric.unit.map { "（\($0)）" } ?? "")).font(.caption).foregroundStyle(.secondary)
+                                HStack(spacing: FWSpacing.xs) {
+                                    TextField("下限", text: Binding(get: { ranges[metric]?.min ?? "" }, set: { update(metric, min: $0) }))
+                                        .textFieldStyle(.roundedBorder)
+                                    Text("–").foregroundStyle(.secondary)
+                                    TextField("上限", text: Binding(get: { ranges[metric]?.max ?? "" }, set: { update(metric, max: $0) }))
+                                        .textFieldStyle(.roundedBorder)
+                                }
+                            }
+                        }
+                    }
+                }
+                if activeFilterCount > 0 {
+                    HStack(spacing: FWSpacing.sm) {
+                        Text("已启用 \(activeFilterCount) 项筛选").font(.caption).foregroundStyle(.secondary)
+                        ForEach(activeLabels, id: \.self) { label in
+                            Text(label).font(.caption)
+                                .padding(.horizontal, FWSpacing.sm).padding(.vertical, 4)
+                                .background(Color.accentColor.opacity(0.12), in: Capsule())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    var resultsTable: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                tableHeader
+                if loading && stocks.isEmpty {
+                    ProgressView("正在读取证券目录…").frame(maxWidth: .infinity, minHeight: 200)
+                } else if filteredRows.isEmpty {
+                    EmptyState(title: stocks.isEmpty ? "没有符合条件的数据" : "没有符合条件的股票", detail: "可放宽筛选条件或重置。")
+                } else {
+                    ScrollView {
+                        LazyVStack(spacing: 0) {
+                            ForEach(filteredRows.prefix(64)) { row in
+                                tableRow(row)
+                                Divider().opacity(0.5)
+                            }
+                        }
+                    }
+                    .frame(minHeight: 200)
+                }
+            }
+        }
+    }
+
+    var tableHeader: some View {
+        HStack(spacing: FWSpacing.md) {
+            Text("证券").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 160, alignment: .leading)
+            Spacer()
+            ForEach(tableColumns, id: \.self) { metric in
+                Button { sortMetric = metric; ascending = sortMetric == metric ? !ascending : false } label: {
+                    HStack(spacing: 2) {
+                        Text(metric.label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        if sortMetric == metric {
+                            Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.caption2)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .frame(width: columnWidth(for: metric), alignment: .trailing)
+            }
+            Text("操作").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
+        }
+        .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
+    }
+
+    var tableColumns: [PoolMetric] { [.price, .changePct, .volume, .turnoverPct, .pe, .pb] }
+
+    func columnWidth(for metric: PoolMetric) -> CGFloat? {
+        switch metric {
+        case .name, .symbol: return nil
+        default: return 80
+        }
+    }
+
+    func tableRow(_ row: PoolRow) -> some View {
+        HStack(spacing: FWSpacing.md) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(row.stock.name).font(.callout.weight(.semibold)).lineLimit(1)
+                SymbolText(symbol: row.stock.symbol).font(.caption2).foregroundStyle(.secondary)
+            }
+            .frame(width: 160, alignment: .leading)
+            Spacer()
+            ForEach(tableColumns, id: \.self) { metric in
+                Text(format(metric, for: row.stock))
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(metric == .changePct ? changeTone(for: row.stock) : .primary)
+                    .frame(width: columnWidth(for: metric), alignment: .trailing)
+            }
+            HStack(spacing: FWSpacing.sm) {
+                Button("研究") { detail = row.stock.symbol }.buttonStyle(.bordered)
+                if row.watched {
+                    Button("移除") { Task { await model.removeWatch(symbol: row.stock.symbol) } }
+                        .buttonStyle(.borderedProminent)
+                } else {
+                    Button("自选") { Task { await add(row.stock) } }
+                        .buttonStyle(.bordered)
+                }
+            }
+            .frame(width: 100, alignment: .trailing)
+        }
+        .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
+        .background(Color.accentColor.opacity(0.025))
+        .contentShape(Rectangle())
+        .onTapGesture { detail = row.stock.symbol }
+    }
+
+    var paginationBar: some View {
+        HStack {
+            Button("上一页") { Task { await previous() } }.disabled(offset == 0 || loading)
+            Spacer()
+            Text("每批 \(batchSize) 只 · 本批显示前 64 只匹配结果").foregroundStyle(.secondary)
+            Spacer()
+            Button("下一页") { Task { await next() } }.disabled(offset + stocks.count >= total || loading)
+        }
+    }
+
+    var activeLabels: [String] {
+        var labels: [String] = []
+        if !query.isEmpty { labels.append("搜索 · \(query)") }
+        if !concept.isEmpty { labels.append("概念 · \(concept)") }
+        if !exchange.isEmpty { labels.append("交易所 · \(exchange)") }
+        if watchedOnly { labels.append("仅看自选") }
+        for metric in rangeMetrics {
+            guard let range = ranges[metric], !range.min.isEmpty || !range.max.isEmpty else { continue }
+            let unit = metric.unit ?? ""
+            let bounds: String
+            if !range.min.isEmpty, !range.max.isEmpty {
+                bounds = "\(range.min)–\(range.max)"
+            } else if !range.min.isEmpty {
+                bounds = "≥ \(range.min)"
+            } else {
+                bounds = "≤ \(range.max)"
+            }
+            labels.append("\(metric.label) \(bounds)\(unit)")
+        }
+        return labels
+    }
+
+    func update(_ metric: PoolMetric, min value: String) {
+        var range = ranges[metric] ?? PoolRange()
+        range.min = value
+        ranges[metric] = range
+    }
+
+    func update(_ metric: PoolMetric, max value: String) {
+        var range = ranges[metric] ?? PoolRange()
+        range.max = value
+        ranges[metric] = range
+    }
+
+    func resetFilters() {
+        query = ""; concept = ""; exchange = ""
+        sortMetric = .changePct; ascending = false
+        ranges = [:]; watchedOnly = false
+        Task { await load(reset: true) }
+    }
+
+    func apply(_ preset: PoolPreset) {
+        ranges = [:]
+        switch preset {
+        case .activity:
+            var range = PoolRange(); range.min = "1"; ranges[.changePct] = range
+            range = PoolRange(); range.min = "1.5"; ranges[.relativeVolume] = range
+            sortMetric = .relativeVolume; ascending = false
+        case .valuation:
+            var range = PoolRange(); range.min = "0.01"; range.max = "15"; ranges[.pe] = range
+            range = PoolRange(); range.min = "0.01"; range.max = "2"; ranges[.pb] = range
+            sortMetric = .pe; ascending = true
+        case .range:
+            var range = PoolRange(); range.max = "3"; ranges[.amplitude] = range
+            sortMetric = .amplitude; ascending = true
         }
     }
 
@@ -323,7 +656,9 @@ struct StockPoolView: View {
         loading = true
         error = nil
         do {
-            let value = try await model.api.request("/api/catalog/securities?market=\(model.market.rawValue)&offset=\(offset)&limit=32&q=\(query)&concept=\(concept)")
+            var url = "/api/catalog/securities?market=\(model.market.rawValue)&offset=\(offset)&limit=\(batchSize)&q=\(query)&concept=\(concept)"
+            if model.market == .CN, !exchange.isEmpty { url += "&tag=\(exchange)" }
+            let value = try await model.api.request(url)
             stocks = value["rows"]?.arrayValue?.compactMap(CatalogSecurity.init(value:)) ?? []
             total = value["total"]?.intValue ?? stocks.count
         } catch {
@@ -333,18 +668,88 @@ struct StockPoolView: View {
     }
 
     func previous() async {
-        offset = max(0, offset - 32)
+        offset = max(0, offset - batchSize)
         await load()
     }
 
     func next() async {
-        offset += 32
+        offset += batchSize
         await load()
     }
 
     func add(_ stock: CatalogSecurity) async {
         await model.addWatch(symbol: stock.symbol, name: stock.name, sector: stock.sector)
         error = model.errorMessage
+    }
+
+    func displayTicker(_ symbol: String) -> String {
+        symbol.replacingOccurrences(of: "sh", with: "").replacingOccurrences(of: "sz", with: "").replacingOccurrences(of: "bj", with: "")
+    }
+
+    func metricValue(_ metric: PoolMetric, for stock: CatalogSecurity) -> Double? {
+        let live = model.quotes[stock.symbol]
+        let catalog = stock.quote
+        switch metric {
+        case .name, .symbol: return nil
+        case .price: return live?.price ?? catalog?.price
+        case .changePct: return live?.changePct ?? catalog?.changePct
+        case .amplitude:
+            if let amp = live?.amplitudePct ?? catalog?.amplitudePct { return amp }
+            guard let high = live?.high ?? catalog?.high, let low = live?.low ?? catalog?.low,
+                  let prev = live?.previousClose ?? catalog?.previousClose, prev > 0 else { return nil }
+            return 100 * (high - low) / prev
+        case .volume: return live?.volume ?? catalog?.volume
+        case .turnoverAmount: return live?.turnoverAmount ?? catalog?.turnoverAmount
+        case .turnoverPct: return live?.turnoverPct ?? catalog?.turnoverPct
+        case .relativeVolume: return live?.relativeVolume ?? catalog?.relativeVolume
+        case .pe: return live?.pe ?? catalog?.pe
+        case .pb: return live?.pb ?? catalog?.pb
+        case .marketCap: return live?.marketCap ?? catalog?.marketCap
+        case .floatCap: return live?.floatCap ?? catalog?.floatCap
+        case .fromOpen:
+            guard let price = live?.price ?? catalog?.price, let open = live?.open ?? catalog?.open, open > 0 else { return nil }
+            return 100 * (price - open) / open
+        }
+    }
+
+    func sortValue(for stock: CatalogSecurity) -> Any {
+        switch sortMetric {
+        case .name: return stock.name
+        case .symbol: return stock.symbol
+        default:
+            if let value = metricValue(sortMetric, for: stock), value.isFinite { return value }
+            return Double.infinity * (ascending ? 1 : -1)
+        }
+    }
+
+    func compareValues(_ lhs: Any, _ rhs: Any) -> Bool {
+        if let a = lhs as? Double, let b = rhs as? Double { return a < b }
+        if let a = lhs as? String, let b = rhs as? String { return a < b }
+        return false
+    }
+
+    func format(_ metric: PoolMetric, for stock: CatalogSecurity) -> String {
+        guard let value = metricValue(metric, for: stock), value.isFinite else { return "—" }
+        switch metric {
+        case .name, .symbol: return ""
+        case .price: return String(format: "%.2f", value)
+        case .changePct, .amplitude, .turnoverPct, .fromOpen: return Money.percent(value)
+        case .volume, .turnoverAmount, .marketCap, .floatCap: return quantity(value)
+        case .relativeVolume, .pe, .pb: return String(format: "%.2f", value)
+        }
+    }
+
+    func quantity(_ value: Double) -> String {
+        let absValue = abs(value)
+        if absValue >= 1e12 { return String(format: "%.2f", value / 1e12) + "万亿" }
+        if absValue >= 1e8 { return String(format: "%.2f", value / 1e8) + "亿" }
+        if absValue >= 1e4 { return String(format: "%.2f", value / 1e4) + "万" }
+        return String(format: "%.0f", value)
+    }
+
+    func changeTone(for stock: CatalogSecurity) -> Color {
+        guard let value = metricValue(.changePct, for: stock), value.isFinite else { return .primary }
+        return value >= 0 ? FWColors.up : FWColors.down
     }
 }
 
