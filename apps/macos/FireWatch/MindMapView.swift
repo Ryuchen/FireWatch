@@ -17,14 +17,14 @@ struct MindMapView: View {
     @State private var status: String?
 
     var body: some View {
-        HStack(alignment: .top, spacing: FWSpacing.lg) {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack {
-                    SectionHeader(title: "选股脑图", subtitle: "自选 · 研究 · 假设 · 风险 · 验证")
+        HStack(alignment: .top, spacing: FWSpacing.xl) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
+                HStack(alignment: .firstTextBaseline) {
+                    PageHeader(title: "选股脑图", subtitle: "自选 · 研究 · 假设 · 风险 · 验证")
                     Spacer()
                     if let engine {
                         HStack(spacing: FWSpacing.md) {
-                            Text("\(Int(engine.camera.scale * 100))%").font(.caption).monospacedDigit().frame(width: 48)
+                            Text("\(Int(engine.camera.scale * 100))%").font(FWTypography.caption).monospacedDigit().frame(width: 48)
                             Button("", systemImage: "minus.magnifyingglass") { engine.camera.zoom(1 / 1.2, in: CGSize(width: 800, height: 600)) }
                             Button("", systemImage: "arrow.up.left.and.arrow.down.right") { engine.camera.reset() }
                             Button("", systemImage: "plus.magnifyingglass") { engine.camera.zoom(1.2, in: CGSize(width: 800, height: 600)) }
@@ -39,11 +39,15 @@ struct MindMapView: View {
                     MindGraphCanvas(engine: engine, model: model, onNote: addNote(parent:))
                         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card))
                         .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(Color.primary.opacity(0.08), lineWidth: 1))
-                    MindReaderPanel(engine: engine, model: model, onEdit: edit(note:), onFollowup: followup(node:))
-                        .frame(width: 300)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     GlassPanel { LoadingBlock(rows: 6) }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+            }
+            if let engine {
+                MindReaderPanel(engine: engine, model: model, onEdit: edit(note:), onFollowup: followup(node:))
+                    .frame(width: FWLayout.rightColumnWidth)
             }
         }
         .onAppear { rebuild() }
@@ -54,7 +58,7 @@ struct MindMapView: View {
 
     private var noteEditor: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            Text(editing == nil ? "添加研究笔记" : "编辑研究笔记").font(.title2.bold())
+            Text(editing == nil ? "添加研究笔记" : "编辑研究笔记").font(FWTypography.pageTitle)
             LabeledContent("关联标的") {
                 Picker("关联标的", selection: $parent) {
                     ForEach(model.account.stocks) { Text($0.name).tag($0.symbol) }
@@ -299,16 +303,16 @@ struct MindNodeCard: View {
                 Image(systemName: node.kind.icon)
                     .foregroundStyle(node.kind.color)
                 Text(node.kind.label)
-                    .font(.caption2.weight(.semibold))
+                    .font(FWTypography.captionMedium)
                     .foregroundStyle(.secondary)
                 Spacer()
             }
             Text(node.displayTitle)
-                .font(.system(size: 13, weight: .semibold))
+                .font(FWTypography.bodySemibold)
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
             Text(node.displaySubtitle)
-                .font(.caption)
+                .font(FWTypography.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
@@ -354,21 +358,21 @@ struct MindReaderPanel: View {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         HStack {
                             Image(systemName: node.kind.icon).foregroundStyle(node.kind.color)
-                            Text(node.kind.label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(node.kind.label).font(FWTypography.captionMedium).foregroundStyle(.secondary)
                             Spacer()
                         }
-                        Text(node.displayTitle).font(.title3.bold()).textSelection(.enabled)
+                        Text(node.displayTitle).font(FWTypography.pageTitle).textSelection(.enabled)
                         if let summary = node.summary, !summary.isEmpty {
-                            Text(summary).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                            Text(summary).font(FWTypography.body).foregroundStyle(.secondary).textSelection(.enabled)
                         }
                         if node.symbols.count == 1 {
                             let symbol = node.symbols[0]
                             HStack {
-                                Text(symbol).font(.caption).foregroundStyle(.secondary)
+                                Text(symbol).font(FWTypography.caption).foregroundStyle(.secondary)
                                 QuoteValue(symbol: symbol, model: model)
                             }
                         } else if !node.symbols.isEmpty {
-                            Text("\(node.symbols.count) 只标的").font(.caption).foregroundStyle(.secondary)
+                            Text("\(node.symbols.count) 只标的").font(FWTypography.caption).foregroundStyle(.secondary)
                         }
                         HStack(spacing: FWSpacing.md) {
                             Button("从此追问") { onFollowup(node) }
@@ -376,7 +380,7 @@ struct MindReaderPanel: View {
                         }
                         let related = engine.edges(connectedTo: node.id)
                         if !related.isEmpty {
-                            Text("关联节点").font(.headline)
+                            Text("关联节点").font(FWTypography.cardTitle)
                             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                 ForEach(related) { edge in
                                     let peerID = edge.from == node.id ? edge.to : edge.from

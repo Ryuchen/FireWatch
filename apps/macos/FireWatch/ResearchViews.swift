@@ -21,9 +21,9 @@ struct BriefsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.xl) {
-                HStack {
-                    SectionHeader(title: "计划与复盘", subtitle: "交易日快照 · 数据与模型分开标注")
+            VStack(alignment: .leading, spacing: FWSpacing.xxl) {
+                HStack(alignment: .firstTextBaseline) {
+                    PageHeader(title: "计划与复盘", subtitle: "交易日快照 · 数据与模型分开标注")
                     Spacer()
                     Button("刷新") { Task { await load() } }.disabled(loading)
                 }
@@ -90,7 +90,7 @@ struct BriefsView: View {
                                 }
                             }
                         }
-                    }.frame(width: 300)
+                    }.frame(width: FWLayout.rightColumnWidth)
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             if let report {
@@ -176,7 +176,7 @@ struct BriefsView: View {
 struct BriefsSkeletonView: View {
     var body: some View {
         HStack(alignment: .top, spacing: FWSpacing.xl) {
-            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "报告历史"); LoadingBlock(rows: 6) } }.frame(width: 300)
+            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "报告历史"); LoadingBlock(rows: 6) } }.frame(width: FWLayout.rightColumnWidth)
             GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "报告详情"); LoadingBlock(rows: 8) } }.frame(maxWidth: .infinity)
         }
     }
@@ -188,12 +188,14 @@ struct ResearchView: View {
     @State private var reportsOpen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            HStack {
-                SectionHeader(title: "研究空间", subtitle: "研究结论与行情证据可追溯")
+        VStack(alignment: .leading, spacing: FWSpacing.xl) {
+            HStack(alignment: .firstTextBaseline) {
+                PageHeader(title: "研究空间", subtitle: "研究结论与行情证据可追溯")
                 Spacer()
-                Button("检索机构研报") { reportsOpen = true }
-                Button("新建研究") { if !model.researchBusy { model.messages = []; model.researchEvidence = [] } }
+                HStack(spacing: FWSpacing.sm) {
+                    Button("检索机构研报") { reportsOpen = true }
+                    Button("新建研究") { if !model.researchBusy { model.messages = []; model.researchEvidence = [] } }
+                }
             }
             HSplitView {
                 VStack(spacing: 0) {
@@ -208,7 +210,7 @@ struct ResearchView: View {
                                     HStack {
                                         if message.role == .user { Spacer(minLength: 64) }
                                         VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                            Text(message.role == .user ? "我" : "FireWatch Agent").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                            Text(message.role == .user ? "我" : "FireWatch Agent").font(FWTypography.captionMedium).foregroundStyle(.secondary)
                                             if message.text.isEmpty && model.researchBusy {
                                                 HStack { ProgressView().controlSize(.small); Text("正在读取证据并组织研究…").foregroundStyle(.secondary) }
                                             } else {
@@ -254,7 +256,7 @@ struct ResearchView: View {
                             }
                         }
                     }.padding(FWSpacing.lg)
-                }.frame(minWidth: 240, maxWidth: 320)
+                }.frame(minWidth: 260, maxWidth: 360)
             }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card))
         }.sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
     }
@@ -281,8 +283,8 @@ struct ReportLibraryView: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            HStack { SectionHeader(title: "机构研报索引", subtitle: "共 \(total) 篇"); Spacer(); Button("完成") { dismiss() } }
+        VStack(alignment: .leading, spacing: FWSpacing.xl) {
+            HStack(alignment: .firstTextBaseline) { PageHeader(title: "机构研报索引", subtitle: "共 \(total) 篇"); Spacer(); Button("完成") { dismiss() } }
             HStack {
                 TextField("标题或关键词", text: $query).textFieldStyle(GlassTextFieldStyle()).onSubmit { Task { await search(0) } }
                 Picker("机构", selection: $institution) { Text("全部机构").tag(""); ForEach(institutions, id: \.self) { Text($0).tag($0) } }.frame(width: 200)
@@ -370,7 +372,7 @@ struct SkillsView: View {
     var body: some View {
         HStack(alignment: .top, spacing: FWSpacing.xl) {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack { SectionHeader(title: "技能库", subtitle: "显式启用后才可用于研究"); Spacer(); Button("导入技能") { importer = true }.buttonStyle(.borderedProminent) }
+                HStack(alignment: .firstTextBaseline) { PageHeader(title: "技能库", subtitle: "显式启用后才可用于研究"); Spacer(); Button("导入技能") { importer = true }.buttonStyle(.borderedProminent) }
                 HStack(spacing: FWSpacing.md) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("搜索技能名称或 ID", text: $query)
@@ -394,9 +396,9 @@ struct SkillsView: View {
                         HStack(spacing: FWSpacing.lg) {
                             Image(systemName: skill.enabled ? "checkmark.circle.fill" : "circle").foregroundStyle(skill.enabled ? .green : .secondary)
                             VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                Text(skill.title).font(.headline)
+                                Text(skill.title).font(FWTypography.bodySemibold)
                                 HStack(spacing: FWSpacing.xs) {
-                                    Text(skill.id).font(.caption).foregroundStyle(.secondary)
+                                    Text(skill.id).font(FWTypography.caption).foregroundStyle(.secondary)
                                     if builtInIDs.contains(skill.id) {
                                         Badge(text: "内置", tone: .blue)
                                     } else {
@@ -430,7 +432,7 @@ struct SkillsView: View {
 
     var importSheet: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            Text("导入 SKILL.md").font(.title2.bold())
+            Text("导入 SKILL.md").font(FWTypography.pageTitle)
             Text("支持 GitHub 文件链接、raw 地址，或直接粘贴技能文本。").foregroundStyle(.secondary)
             TextEditor(text: $source).frame(height: 260).border(.quaternary)
             HStack { Spacer(); Button("取消") { importer = false }; Button("导入") { Task { await importSkill() } }.buttonStyle(.borderedProminent).disabled(source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
@@ -541,7 +543,7 @@ private struct BriefReportHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.md) {
             HStack {
-                Text(reportTitle).font(.title2.bold())
+                Text(reportTitle).font(FWTypography.pageTitle)
                 Spacer()
                 if report["origin"]?.stringValue == "scheduled" {
                     Badge(text: "定时生成", tone: .blue)

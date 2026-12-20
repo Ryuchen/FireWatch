@@ -475,21 +475,25 @@ struct StockPoolView: View {
     }
 
     var headerBar: some View {
-        HStack(spacing: FWSpacing.md) {
-            SectionHeader(title: "股票池", subtitle: "目录 \(min(offset + 1, total))–\(min(offset + stocks.count, total)) / \(total) · 匹配 \(filteredRows.count) 只")
+        HStack(alignment: .firstTextBaseline) {
+            PageHeader(title: "股票池", subtitle: "目录 \(min(offset + 1, total))–\(min(offset + stocks.count, total)) / \(total) · 匹配 \(filteredRows.count) 只")
             Spacer()
-            HStack(spacing: FWSpacing.sm) {
-                TextField("代码或名称", text: $query)
-                    .textFieldStyle(GlassTextFieldStyle())
-                    .frame(width: 160)
-                    .onSubmit { Task { await load(reset: true) } }
-                TextField("概念", text: $concept)
-                    .textFieldStyle(GlassTextFieldStyle())
-                    .frame(width: 120)
-                    .onSubmit { Task { await load(reset: true) } }
-                Button("筛选") { Task { await load(reset: true) } }
-                    .buttonStyle(.borderedProminent)
-                Button("重置") { resetFilters() }
+            HStack(spacing: FWSpacing.md) {
+                HStack(spacing: FWSpacing.sm) {
+                    TextField("代码或名称", text: $query)
+                        .textFieldStyle(GlassTextFieldStyle())
+                        .frame(width: 160)
+                        .onSubmit { Task { await load(reset: true) } }
+                    TextField("概念", text: $concept)
+                        .textFieldStyle(GlassTextFieldStyle())
+                        .frame(width: 120)
+                        .onSubmit { Task { await load(reset: true) } }
+                }
+                HStack(spacing: FWSpacing.sm) {
+                    Button("筛选") { Task { await load(reset: true) } }
+                        .buttonStyle(.borderedProminent)
+                    Button("重置") { resetFilters() }
+                }
             }
         }
     }
@@ -590,21 +594,21 @@ struct StockPoolView: View {
 
     var tableHeader: some View {
         HStack(spacing: FWSpacing.md) {
-            Text("证券").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 160, alignment: .leading)
+            Text("证券").font(FWTypography.captionMedium).foregroundStyle(.secondary).frame(width: 160, alignment: .leading)
             Spacer()
             ForEach(tableColumns, id: \.self) { metric in
                 Button { sortMetric = metric; ascending = sortMetric == metric ? !ascending : false } label: {
                     HStack(spacing: FWSpacing.xxs) {
-                        Text(metric.label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(metric.label).font(FWTypography.captionMedium).foregroundStyle(.secondary)
                         if sortMetric == metric {
-                            Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.caption2)
+                            Image(systemName: ascending ? "chevron.up" : "chevron.down").font(FWTypography.caption)
                         }
                     }
                 }
                 .buttonStyle(.plain)
                 .frame(width: columnWidth(for: metric), alignment: .trailing)
             }
-            Text("操作").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
+            Text("操作").font(FWTypography.captionMedium).foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
         }
         .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
         .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
@@ -622,14 +626,14 @@ struct StockPoolView: View {
     func tableRow(_ row: PoolRow) -> some View {
         HStack(spacing: FWSpacing.md) {
             VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                Text(row.stock.name).font(.callout.weight(.semibold)).lineLimit(1)
-                SymbolText(symbol: row.stock.symbol).font(.caption2).foregroundStyle(.secondary)
+                Text(row.stock.name).font(FWTypography.bodySemibold).lineLimit(1)
+                SymbolText(symbol: row.stock.symbol).font(FWTypography.caption).foregroundStyle(.secondary)
             }
             .frame(width: 160, alignment: .leading)
             Spacer()
             ForEach(tableColumns, id: \.self) { metric in
                 Text(format(metric, for: row.stock))
-                    .font(.callout.monospacedDigit())
+                    .font(FWTypography.body.monospacedDigit())
                     .foregroundStyle(metric == .changePct ? changeTone(for: row.stock) : .primary)
                     .frame(width: columnWidth(for: metric), alignment: .trailing)
             }

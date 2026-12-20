@@ -344,18 +344,20 @@ struct BacktestView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.xl) {
-                HStack {
-                    SectionHeader(title: "策略回测", subtitle: "A 股 · 冻结行情快照 · 两种入场规则")
+            VStack(alignment: .leading, spacing: FWSpacing.xxl) {
+                HStack(alignment: .firstTextBaseline) {
+                    PageHeader(title: "策略回测", subtitle: "A 股 · 冻结行情快照 · 两种入场规则")
                     Spacer()
-                    Button("导入行情 JSON", action: importDataset)
-                    if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" } }
+                    HStack(spacing: FWSpacing.sm) {
+                        Button("导入行情 JSON", action: importDataset)
+                        if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" } }
+                    }
                 }
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                        HStack {
+                        HStack(alignment: .firstTextBaseline) {
                             SectionHeader(title: "策略与样本")
                             Spacer()
                             Button("编辑并保存新版本") { editVersion() }.disabled(defaults == nil)
@@ -387,6 +389,7 @@ struct BacktestView: View {
                             Spacer(); Text(datasetName.isEmpty ? "行情来自后端仓库" : "使用 \(datasetName)").font(.caption).foregroundStyle(.secondary)
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if loading && versions.isEmpty { BacktestSkeletonView() }
                 if !ruleSummaryItems.isEmpty {
@@ -411,12 +414,13 @@ struct BacktestView: View {
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                                 ForEach(Array(ruleSummaryItems.enumerated()), id: \.offset) { _, item in
                                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                        Text(item.label).font(.caption).foregroundStyle(.secondary)
-                                        Text(item.value).font(.callout)
+                                        Text(item.label).font(FWTypography.caption).foregroundStyle(.secondary)
+                                        Text(item.value).font(FWTypography.bodySemibold)
                                     }.glassInset()
                                 }
                             }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 if !factors.isEmpty {
@@ -424,8 +428,8 @@ struct BacktestView: View {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                             ForEach(Array(factors.enumerated()), id: \.offset) { _, factor in
                                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                    HStack { Text(factor["label"]?.stringValue ?? "").font(.headline); Spacer(); Text(factor["group"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary) }
-                                    Text(factor["description"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
+                                    HStack { Text(factor["label"]?.stringValue ?? "").font(FWTypography.bodySemibold); Spacer(); Text(factor["group"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(.secondary) }
+                                    Text(factor["description"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(.secondary)
                                 }.glassInset()
                             }
                         }.padding(.top, FWSpacing.md)
@@ -441,6 +445,7 @@ struct BacktestView: View {
                             }
                         }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let run { BacktestResultView(model: model, run: run, versions: versions, refresh: { await open(run["id"]?.stringValue ?? "") }) }
             }
@@ -450,7 +455,7 @@ struct BacktestView: View {
     var versionSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                Text(editorTitle).font(.title2.bold())
+                Text(editorTitle).font(FWTypography.pageTitle)
                 LabeledContent("策略名称") { TextField("策略名称", text: $form.name).textFieldStyle(GlassTextFieldStyle()) }
                 Picker("策略模板", selection: $form.template) {
                     ForEach(StrategyTemplate.allCases) { Text($0.title).tag($0) }
@@ -697,6 +702,7 @@ struct BacktestResultView: View {
                         Button("量化工具") { quantTools.toggle() }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if let report { PerformanceReportView(report: report) }
             if sensitivity { SensitivityView(model: model, run: run) }
@@ -814,6 +820,7 @@ struct PerformanceReportView: View {
                 DisclosureGroup("每日绩效") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
                     RecordColumn(key: "return_pct", title: "日收益"), RecordColumn(key: "drawdown_pct", title: "回撤"), RecordColumn(key: "exposure_pct", title: "暴露")], rows: report["series"]?.arrayValue ?? []) }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -856,6 +863,7 @@ struct SensitivityView: View {
                     DisclosureGroup("检验完整结果") { RecordInspector(value: study, excluded: ["scenarios"]) }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     func levels(_ text: String) throws -> [JSONValue] {
