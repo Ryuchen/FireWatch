@@ -792,7 +792,7 @@ struct PerformanceReportView: View {
                             RecordColumn(key: "recovery_day", title: "恢复日"), RecordColumn(key: "depth_pct", title: "深度")], rows: report["drawdowns"]?.arrayValue ?? []) }
                 }
                 DisclosureGroup("交易统计与指标口径") {
-                    HStack(alignment: .top, spacing: 32) { RecordInspector(value: report["trades"]); RecordInspector(value: report["unavailable"]) }.padding(.top, FWSpacing.md)
+                    HStack(alignment: .top, spacing: FWSpacing.xxxl) { RecordInspector(value: report["trades"]); RecordInspector(value: report["unavailable"]) }.padding(.top, FWSpacing.md)
                 }
                 DisclosureGroup("每日绩效") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
                     RecordColumn(key: "return_pct", title: "日收益"), RecordColumn(key: "drawdown_pct", title: "回撤"), RecordColumn(key: "exposure_pct", title: "暴露")], rows: report["series"]?.arrayValue ?? []) }
@@ -972,14 +972,14 @@ struct RobustnessView: View {
         let aValues = Set(grid.compactMap { $0["change"]?[a]?.doubleValue }).sorted()
         let bValues = Set(grid.compactMap { $0["change"]?[b]?.doubleValue }).sorted()
         let max = grid.compactMap { $0["score"]?.doubleValue }.max() ?? 1
-        return AnyView(VStack(alignment: .leading, spacing: 8) {
+        return AnyView(VStack(alignment: .leading, spacing: FWSpacing.sm) {
             Text("\(factors[a] ?? a) × \(factors[b] ?? b) 热力图").font(.headline)
-            HStack(spacing: 2) {
+            HStack(spacing: FWSpacing.xxs) {
                 Text("").frame(width: 60, alignment: .trailing)
                 ForEach(aValues, id: \.self) { value in Text(String(format: "%g", value)).font(.caption).frame(width: 48) }
             }
             ForEach(bValues, id: \.self) { bv in
-                HStack(spacing: 2) {
+                HStack(spacing: FWSpacing.xxs) {
                     Text(String(format: "%g", bv)).font(.caption).frame(width: 60, alignment: .trailing)
                     ForEach(aValues, id: \.self) { av in
                         let row = grid.first { $0["change"]?[a]?.doubleValue == av && $0["change"]?[b]?.doubleValue == bv }

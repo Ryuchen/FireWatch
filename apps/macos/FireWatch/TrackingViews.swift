@@ -34,9 +34,9 @@ struct TrackingRunRow: View {
     let onResult: () -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: FWSpacing.md) {
+            VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                HStack(spacing: FWSpacing.sm) {
                     Text("\(run.triggerLabel) · \(run.dueAt ?? "—")").font(.headline)
                     TrackingStatusBadge(status: run.status)
                 }
@@ -157,7 +157,7 @@ struct TrackingResultSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: FWSpacing.xl) {
                     HStack {
                         TrackingStatusBadge(status: run.status)
                         Text("运行 #\(run.id)").font(.caption).foregroundStyle(.secondary)
@@ -165,7 +165,7 @@ struct TrackingResultSheet: View {
                     }
                     if let artifact = result["artifact"] {
                         GlassPanel {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "选股快照", subtitle: artifact["trading_date"]?.stringValue)
                                 if let rows = artifact["rows"]?.arrayValue, !rows.isEmpty {
                                     RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100),
@@ -183,14 +183,14 @@ struct TrackingResultSheet: View {
                     }
                     if let report = result["report"]?.stringValue, !report.isEmpty {
                         GlassPanel {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "跟踪报告")
                                 Text(report).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "完整字段")
                             RecordInspector(value: result)
                         }
@@ -215,9 +215,9 @@ struct TrackingTaskCard: View {
 
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
                 HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
                         Text(task.title).font(.headline)
                         Text("\(task.symbols.count) 只 · \(task.frequencyLabel) \(task.schedule.time)").font(.caption).foregroundStyle(.secondary)
                     }
@@ -232,7 +232,7 @@ struct TrackingTaskCard: View {
                 if !task.question.isEmpty {
                     Text(task.question).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
-                HStack(spacing: 8) {
+                HStack(spacing: FWSpacing.sm) {
                     Button("立即运行", systemImage: "play.fill", action: onRun)
                         .buttonStyle(.bordered)
                         .disabled(busy || ["queued", "running"].contains(task.lastRun?.status))
@@ -339,7 +339,7 @@ struct TrackingView: View {
     @State private var history: TrackingTask?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             HStack {
                 SectionHeader(title: "跟踪任务", subtitle: "按选股结果持续跟踪日线变化")
                 Spacer()

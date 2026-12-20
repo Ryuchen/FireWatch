@@ -7,7 +7,7 @@ struct SettingsView: View {
     @State private var section = "model"
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             SectionHeader(title: "设置", subtitle: "本机研究环境 · 密钥不会回显")
             Picker("设置分类", selection: $section) {
                 Text("模型").tag("model"); Text("Agent").tag("agent"); Text("账户").tag("account"); Text("数据源").tag("sources")
@@ -43,7 +43,7 @@ struct ModelSettingsView: View {
     var current: JSONValue? { providers.first { $0["id"]?.stringValue == provider } }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 GlassPanel {
@@ -130,23 +130,23 @@ struct AgentSettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 HStack { Spacer(); Button("导入 Agent 文件", action: importFile); Button("导出 Agent.json", action: exportFile) }
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 if loading { GlassPanel { LoadingBlock(rows: 7) } } else {
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             LabeledContent("Agent 名称") { TextField("FireWatch Agent", text: $name).textFieldStyle(GlassTextFieldStyle()) }
                             Text("BROKE 配置只接受纯文本段落。修改会影响后续研究，请保持数据时点与证据边界清晰。")
                                 .font(.callout).foregroundStyle(.secondary)
                             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                                 let group = block["id"]?.stringValue ?? ""
                                 DisclosureGroup("\(block["letter"]?.stringValue ?? "") · \(block["label"]?.stringValue ?? "")") {
-                                    VStack(spacing: 16) {
+                                    VStack(spacing: FWSpacing.lg) {
                                         ForEach(Array((block["fields"]?.arrayValue ?? []).enumerated()), id: \.offset) { _, field in
                                             let key = field["id"]?.stringValue ?? ""
-                                            VStack(alignment: .leading, spacing: 8) {
+                                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                                 Text(field["label"]?.stringValue ?? key).font(.headline)
                                                 TextEditor(text: Binding(get: { prompt[group]?[key] ?? "" }, set: { prompt[group, default: [:]][key] = $0 }))
                                                     .frame(minHeight: 76).border(.quaternary)
@@ -230,12 +230,12 @@ struct AccountSettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 if let error { ErrorBanner(text: error) }
                 if let status { StatusMessage(text: status) }
                 if model.userID == nil {
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             SectionHeader(title: "登录或创建本机账户", subtitle: "用于跨会话保留你的账户与研究设置")
                             LabeledContent("用户名") { TextField("1–48 个字符", text: $username).textFieldStyle(GlassTextFieldStyle()) }
                             LabeledContent("密码") { SecureField("8–128 个字符", text: $password).textFieldStyle(GlassTextFieldStyle()) }
@@ -251,7 +251,7 @@ struct AccountSettingsView: View {
                     }
                 }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "当前证券账户", subtitle: model.account.id)
                         if model.userID != nil {
                             LabeledContent("账户名称") { TextField("账户名称", text: $name).textFieldStyle(GlassTextFieldStyle()) }
@@ -321,14 +321,14 @@ struct DataSourcesSettingsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "行情与研究来源", subtitle: "价格保留交易日、时间戳、币种、复权方式与来源")
                         let sources = catalog?["source_profiles"]?.arrayValue ?? []
                         ForEach(Array(sources.enumerated()), id: \.offset) { _, source in
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                 HStack { Text(source["name"]?.stringValue ?? "").font(.headline); Spacer(); Text(source["mode"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary) }
                                 Text(source["coverage"]?.stringValue ?? "").font(.callout).foregroundStyle(.secondary)
                             }.padding(.vertical, 4)
@@ -338,7 +338,7 @@ struct DataSourcesSettingsView: View {
                     }
                 }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "通道状态")
                         RecordInspector(value: catalog?["sources"])
                         Text("行情缺失或过期时显示为不可用，不以 0 代替。研究索引只保存研报元数据，原文始终链接到发布机构。")

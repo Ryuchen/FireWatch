@@ -124,7 +124,7 @@ struct ProviderCard: View {
                         Image(systemName: capabilityIcon(capability.name))
                             .foregroundStyle(.secondary)
                             .frame(width: 20)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: FWSpacing.xxs) {
                             Text(capabilityLabel(capability.name))
                                 .font(.callout.weight(.medium))
                             Text("市场: \(capability.markets.joined(separator: ", "))")

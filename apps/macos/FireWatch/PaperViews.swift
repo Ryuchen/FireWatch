@@ -17,7 +17,7 @@ struct PaperView: View {
 
     var account: JSONValue? { chain?["account"] }
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             HStack {
                 SectionHeader(title: "模拟盘", subtitle: "仅记录模拟资金与模拟成交")
                 Spacer()
@@ -64,13 +64,13 @@ struct LedgerView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 let wallets = paper?["wallets"]?.arrayValue ?? []
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                     ForEach(Array(wallets.enumerated()), id: \.offset) { _, wallet in
                         let currency = wallet["currency"]?.stringValue ?? "CNY"
                         GlassPanel {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 Label(currency, systemImage: "banknote").font(.headline)
                                 Text(Money.format(wallet["cash"]?.intValue ?? 0, currency: currency)).font(.title2.bold()).monospacedDigit()
                                 Text("可用模拟资金").font(.caption).foregroundStyle(.secondary)
@@ -81,16 +81,16 @@ struct LedgerView: View {
                     }
                 }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "当前持仓")
                         RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 112),
                             RecordColumn(key: "currency", title: "币种", width: 64), RecordColumn(key: "quantity", title: "数量（股）"),
                             RecordColumn(key: "basis", title: "含费成本")], rows: paper?["positions"]?.arrayValue ?? [])
                     }
                 }
-                HStack(alignment: .top, spacing: 20) {
+                HStack(alignment: .top, spacing: FWSpacing.xl) {
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "成交台账")
                             RecordTable(columns: [RecordColumn(key: "filled_at", title: "时间", width: 168),
                                 RecordColumn(key: "symbol", title: "证券代码", width: 96), RecordColumn(key: "side", title: "方向", width: 56),
@@ -100,7 +100,7 @@ struct LedgerView: View {
                         }
                     }
                     if selected != nil {
-                        GlassPanel { VStack(alignment: .leading, spacing: 12) { SectionHeader(title: "成交凭据"); RecordInspector(value: selected) } }.frame(width: 280)
+                        GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "成交凭据"); RecordInspector(value: selected) } }.frame(width: 280)
                     }
                 }
             }
@@ -118,17 +118,17 @@ struct CashWorkspace: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(alignment: .top, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
+                HStack(alignment: .top, spacing: FWSpacing.xl) {
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "个人钱包", subtitle: "外部虚拟资金与账户资金分层管理")
                             RecordTable(columns: [RecordColumn(key: "currency", title: "币种"), RecordColumn(key: "balance", title: "钱包余额"),
                                 RecordColumn(key: "contributed", title: "累计充值")], rows: chain?["wallet"]?["wallets"]?.arrayValue ?? [])
                         }
                     }
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "账户绑定与费率")
                             if chain?["bound"]?.boolValue == true { RecordInspector(value: chain?["broker"]) }
                             else { Text("本机研究账户使用手工费用；登录账户可配置证券公司费率。").foregroundStyle(.secondary) }
@@ -136,7 +136,7 @@ struct CashWorkspace: View {
                     }
                 }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
                         HStack { SectionHeader(title: "钱包流水"); Spacer(); Picker("币种", selection: $currency) {
                             ForEach(["CNY", "USD", "HKD", "JPY", "KRW", "SGD"], id: \.self) { Text($0).tag($0) }
                         }.frame(width: 120) }
@@ -173,7 +173,7 @@ struct CashOperationSheet: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             Text("模拟资金操作").font(.title2.bold())
             Picker("操作", selection: $operation) { Text("账户划转").tag("transfer"); Text("钱包充值/提取").tag("wallet"); Text("初始化资金").tag("fund") }.pickerStyle(.segmented)
             LabeledContent("币种") { Picker("币种", selection: $currency) { ForEach(["CNY", "USD", "HKD", "JPY", "KRW", "SGD"], id: \.self) { Text($0).tag($0) } }.labelsHidden() }
@@ -217,7 +217,7 @@ struct FillEntrySheet: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             Text("录入模拟成交").font(.title2.bold())
             Text("用于复盘与验证，不会下单。数量须为整数，价格最多四位小数。").foregroundStyle(.secondary)
             LabeledContent("证券代码") { TextField("例如 sh600519", text: $symbol).textFieldStyle(GlassTextFieldStyle()).onChange(of: symbol) { _, value in
@@ -281,11 +281,11 @@ struct PaperStrategyWorkspace: View {
     var plan: JSONValue? { plans.first { $0["id"]?.stringValue == planID } }
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         HStack { SectionHeader(title: "策略与计划"); Spacer(); Button("从回测接入") { Task { await prepareDeploy() } }.buttonStyle(.borderedProminent) }
                         if strategies.isEmpty && !loading { EmptyState(title: "尚未接入策略", detail: "选择一条已保存的回测记录，生成下一交易日模拟计划。") }
                         if !strategies.isEmpty {
@@ -303,7 +303,7 @@ struct PaperStrategyWorkspace: View {
                 } else if !strategies.isEmpty {
                     ControlPanel(controls: controls, reason: $reason, busy: busy, action: control)
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "开盘计划", subtitle: plan?["can_execute"]?.boolValue == true ? "可确认执行" : "等待执行窗口")
                             HStack {
                                 Button("生成下一交易日计划") { Task { await action("prepare") } }.disabled(busy)
@@ -351,7 +351,7 @@ struct PaperStrategyWorkspace: View {
     }
 
     var deploySheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             Text("从回测接入模拟盘").font(.title2.bold())
             Picker("回测记录", selection: $deployRun) { ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
                 Text("\(run["label"]?.stringValue ?? "A 股样本") · \(run["start"]?.stringValue ?? "") 至 \(run["end"]?.stringValue ?? "")").tag(run["id"]?.stringValue ?? "")
@@ -486,7 +486,7 @@ struct ControlPanel: View {
                             ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                                 HStack(alignment: .top, spacing: FWSpacing.md) {
                                     Badge(text: eventLabel(event["action"]), tone: eventTone(event["action"]))
-                                    VStack(alignment: .leading, spacing: 2) {
+                                    VStack(alignment: .leading, spacing: FWSpacing.xxs) {
                                         Text("\(event["at"]?.stringValue ?? "—") · 操作 #\(event["seq"]?.displayText ?? "—")\(event["orders"] != nil ? " · 撤回 \(event["orders"]?.displayText ?? "") 笔委托" : "")")
                                             .font(.caption).foregroundStyle(.secondary)
                                         if let reasonText = event["reason"]?.stringValue, !reasonText.isEmpty {
@@ -615,7 +615,7 @@ struct OrderRiskView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: FWSpacing.sm) {
             HStack {
                 Label(status, systemImage: status == "通过" ? "checkmark.shield" : "exclamationmark.shield")
                     .font(.callout.weight(.semibold))
@@ -636,7 +636,7 @@ struct OrderRiskView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             if let limits = risk["limits"]?.arrayValue, !limits.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: FWSpacing.xs) {
                     Text("敞口限额").font(.caption).foregroundStyle(.secondary)
                     ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in
                         HStack {
@@ -654,7 +654,7 @@ struct OrderRiskView: View {
                 }
             }
             if let missing = risk["missing_marks"]?.arrayValue, !missing.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: FWSpacing.xs) {
                     Text("持仓开盘估值待核对").font(.caption).foregroundStyle(.secondary)
                     ForEach(Array(missing.enumerated()), id: \.offset) { _, item in
                         Text("\(item["symbol"]?.stringValue ?? "—") · \(item["reason"]?.stringValue ?? "—")")
@@ -664,7 +664,7 @@ struct OrderRiskView: View {
             }
             if let holdings = risk["holdings"]?.arrayValue, !holdings.isEmpty {
                 DisclosureGroup("开盘持仓估值（\(holdings.count)）") {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
                         ForEach(Array(holdings.enumerated()), id: \.offset) { _, stock in
                             Text("\(displayTicker(stock["symbol"]?.stringValue ?? "")) · \(stock["quantity"]?.displayText ?? "—") 股 · \(RecordText.value(stock["value"], key: "value"))\(holdingGroups(stock))")
                                 .font(.caption).monospacedDigit()

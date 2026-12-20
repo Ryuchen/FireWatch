@@ -178,7 +178,7 @@ struct ChartAnnotationListView: View {
                         VStack(alignment: .leading, spacing: FWSpacing.sm) {
                             ForEach(annotations) { annotation in
                                 HStack(spacing: FWSpacing.md) {
-                                    VStack(alignment: .leading, spacing: 4) {
+                                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                         Text(annotation.label).font(.callout)
                                         Text(annotation.id.uuidString.prefix(8)).font(.caption2).foregroundStyle(.secondary)
                                     }
@@ -187,7 +187,7 @@ struct ChartAnnotationListView: View {
                                         .buttonStyle(.borderless)
                                 }
                                 .padding(FWSpacing.sm)
-                                .background(.quaternary.opacity(0.15), in: RoundedRectangle(cornerRadius: 8))
+                                .background(.quaternary.opacity(0.15), in: RoundedRectangle(cornerRadius: FWRadius.control))
                             }
                         }
                     }

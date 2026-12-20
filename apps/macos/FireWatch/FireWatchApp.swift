@@ -23,7 +23,7 @@ struct RootView: View {
 
     var body: some View {
         NavigationSplitView {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 HStack(spacing: FWSpacing.md) {
                     Image(systemName: "dot.radiowaves.left.and.right")
                         .font(.title2)
@@ -48,12 +48,12 @@ struct RootView: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(model.selected == section ? Color.accentColor : .primary)
                     .background(model.selected == section ? Color.accentColor.opacity(0.13) : .clear,
-                                in: RoundedRectangle(cornerRadius: 8))
+                                in: RoundedRectangle(cornerRadius: FWRadius.control))
                     .accessibilityLabel(section.title)
                     .accessibilityIdentifier("sidebar-\(section.rawValue)")
                 }
                 Spacer()
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: FWSpacing.sm) {
                     Text("当前账户").font(.caption).foregroundStyle(.secondary)
                     Picker("当前账户", selection: $model.activeAccountID) {
                         ForEach(model.accounts) { account in
@@ -74,7 +74,7 @@ struct RootView: View {
             .background(.regularMaterial)
             .navigationSplitViewColumnWidth(204)
         } detail: {
-            VStack(spacing: 16) {
+            VStack(spacing: FWSpacing.lg) {
                 HStack {
                     Picker("市场", selection: $model.market) {
                         ForEach(Market.allCases) { market in

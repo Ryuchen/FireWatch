@@ -31,7 +31,7 @@ struct MetricView: View {
     let value: String
     var tone: Color? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: FWSpacing.xs) {
             Text(label).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.headline).foregroundStyle(tone ?? .primary)
                 .monospacedDigit()
@@ -61,7 +61,7 @@ struct EmptyState: View {
     let detail: String
     var systemImage = "tray"
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: FWSpacing.md) {
             Image(systemName: systemImage).font(.largeTitle).foregroundStyle(.secondary)
             Text(title).font(.headline)
             Text(detail).font(.callout).foregroundStyle(.secondary)
@@ -76,40 +76,40 @@ struct EmptyState: View {
 struct StartupSkeleton: View {
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 16) {
-                RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 96, height: 28)
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(width: 96, height: 28)
                 ForEach(0..<6, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 36)
+                    RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(height: 36)
                 }
             }
             .padding(FWSpacing.xxl)
             .frame(width: 204)
             .background(.regularMaterial)
-            VStack(spacing: 24) {
+            VStack(spacing: FWSpacing.xxl) {
                 HStack {
-                    RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 240, height: 36)
+                    RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(width: 240, height: 36)
                     Spacer()
-                    RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 112, height: 36)
+                    RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(width: 112, height: 36)
                 }
                 Text("正在恢复会话并准备工作台…").foregroundStyle(.secondary)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 6), spacing: 12) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 6), spacing: FWSpacing.md) {
                     ForEach(0..<6, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 128)
+                        RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(height: 128)
                     }
                 }
-                HStack(alignment: .top, spacing: 24) {
-                    VStack(spacing: 20) {
-                        RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 180, height: 24)
+                HStack(alignment: .top, spacing: FWSpacing.xxl) {
+                    VStack(spacing: FWSpacing.xl) {
+                        RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(width: 180, height: 24)
                         ForEach(0..<4, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(height: 48)
+                            RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(height: 48)
                         }
                     }
                     .padding(FWSpacing.xxl)
                     .frame(maxWidth: .infinity)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
-                    VStack(spacing: 16) {
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card))
+                    VStack(spacing: FWSpacing.lg) {
                         ForEach(0..<3, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: 16).fill(.quaternary).frame(height: 96)
+                            RoundedRectangle(cornerRadius: FWRadius.card).fill(.quaternary).frame(height: 96)
                         }
                     }
                     .frame(width: 240)

@@ -137,7 +137,7 @@ struct CommandRow: View {
             Image(systemName: command.icon)
                 .frame(width: 24, alignment: .center)
                 .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: FWSpacing.xxs) {
                 Text(command.title).font(.callout.weight(.semibold))
                 Text(command.subtitle).font(.caption).foregroundStyle(.secondary)
             }

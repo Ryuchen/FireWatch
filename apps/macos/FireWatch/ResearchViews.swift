@@ -21,7 +21,7 @@ struct BriefsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 HStack {
                     SectionHeader(title: "计划与复盘", subtitle: "交易日快照 · 数据与模型分开标注")
                     Spacer()
@@ -31,9 +31,9 @@ struct BriefsView: View {
                 if let status { StatusMessage(text: status) }
                 if loading && history.isEmpty { GlassPanel { LoadingBlock(rows: 5) } }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "生成观测报告", subtitle: model.market.title)
-                        HStack(spacing: 16) {
+                        HStack(spacing: FWSpacing.lg) {
                             if model.market == .CN {
                                 Picker("板块样本", selection: $board) {
                                     Text("全部板块").tag("")
@@ -54,7 +54,7 @@ struct BriefsView: View {
                 }
                 if model.market == .CN {
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             SectionHeader(title: "定时报告", subtitle: "下次盘前 \(schedule?["next_at"]?["pre"]?.stringValue ?? "—") · 盘后 \(schedule?["next_at"]?["post"]?.stringValue ?? "—")")
                             Toggle("按交易日自动生成", isOn: $scheduled)
                             HStack {
@@ -66,9 +66,9 @@ struct BriefsView: View {
                         }
                     }
                 }
-                HStack(alignment: .top, spacing: 20) {
+                HStack(alignment: .top, spacing: FWSpacing.xl) {
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "报告历史")
                             if history.isEmpty && !loading {
                                 EmptyState(title: "还没有观测报告", detail: "先选择样本并生成盘前计划或盘后复盘。", systemImage: "calendar")
@@ -77,7 +77,7 @@ struct BriefsView: View {
                                     Button { Task { await open(item) } } label: {
                                         HStack {
                                             Image(systemName: item["kind"]?.stringValue == "pre" ? "sunrise" : "moon.stars").foregroundStyle(.tint)
-                                            VStack(alignment: .leading, spacing: 4) {
+                                            VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                                 Text(RecordText.value(item["kind"], key: "kind")).font(.headline)
                                                 Text("\(item["session_day"]?.stringValue ?? "交易日待确认") · \(item["origin"]?.stringValue == "scheduled" ? "定时" : "手动")")
                                                     .font(.caption).foregroundStyle(.secondary)
@@ -179,7 +179,7 @@ struct ResearchView: View {
     @State private var reportsOpen = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             HStack {
                 SectionHeader(title: "研究空间", subtitle: "研究结论与行情证据可追溯")
                 Spacer()
@@ -190,7 +190,7 @@ struct ResearchView: View {
                 VStack(spacing: 0) {
                     ScrollViewReader { proxy in
                         ScrollView {
-                            LazyVStack(alignment: .leading, spacing: 16) {
+                            LazyVStack(alignment: .leading, spacing: FWSpacing.lg) {
                                 if model.messages.isEmpty {
                                     EmptyState(title: "从一个可验证的问题开始", detail: "例如：比较自选股最近 20 日的趋势、量能与风险。", systemImage: "bubble.left.and.text.bubble.right")
                                         .frame(minHeight: 280)
@@ -198,14 +198,14 @@ struct ResearchView: View {
                                 ForEach(model.messages) { message in
                                     HStack {
                                         if message.role == .user { Spacer(minLength: 64) }
-                                        VStack(alignment: .leading, spacing: 8) {
+                                        VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                             Text(message.role == .user ? "我" : "FireWatch Agent").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                             if message.text.isEmpty && model.researchBusy {
                                                 HStack { ProgressView().controlSize(.small); Text("正在读取证据并组织研究…").foregroundStyle(.secondary) }
                                             } else {
                                                 Text(message.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                             }
-                                        }.padding(FWSpacing.lg).background(message.role == .user ? Color.accentColor.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.7), in: RoundedRectangle(cornerRadius: 16))
+                                        }.padding(FWSpacing.lg).background(message.role == .user ? Color.accentColor.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.7), in: RoundedRectangle(cornerRadius: FWRadius.card))
                                         if message.role == .assistant { Spacer(minLength: 32) }
                                     }.id(message.id)
                                 }
@@ -215,7 +215,7 @@ struct ResearchView: View {
                         }
                     }
                     Divider()
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
                         TextEditor(text: $draft).font(.body).frame(minHeight: 76, maxHeight: 120)
                             .overlay(alignment: .topLeading) { if draft.isEmpty { Text("输入研究问题，支持 /reports 检索与引用研报").foregroundStyle(.tertiary).padding(FWSpacing.sm).allowsHitTesting(false) } }
                         HStack {
@@ -232,13 +232,13 @@ struct ResearchView: View {
                     }.padding(FWSpacing.lg).background(.regularMaterial)
                 }.frame(minWidth: 480)
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "证据与引用")
                         if model.researchEvidence.isEmpty {
                             EmptyState(title: "证据随研究返回", detail: "报价、日线、研报和本地研究数据会保留来源。", systemImage: "books.vertical")
                         } else {
                             ForEach(Array(model.researchEvidence.enumerated()), id: \.offset) { _, item in
-                                VStack(alignment: .leading, spacing: 8) {
+                                VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                     Text(item["title"]?.stringValue ?? item["symbol"]?.stringValue ?? item["kind"]?.stringValue ?? "研究证据").font(.headline)
                                     RecordInspector(value: item)
                                 }.glassInset()
@@ -246,7 +246,7 @@ struct ResearchView: View {
                         }
                     }.padding(FWSpacing.lg)
                 }.frame(minWidth: 240, maxWidth: 320)
-            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card))
         }.sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
     }
 
@@ -272,7 +272,7 @@ struct ReportLibraryView: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             HStack { SectionHeader(title: "机构研报索引", subtitle: "共 \(total) 篇"); Spacer(); Button("完成") { dismiss() } }
             HStack {
                 TextField("标题或关键词", text: $query).textFieldStyle(GlassTextFieldStyle()).onSubmit { Task { await search(0) } }
@@ -282,8 +282,8 @@ struct ReportLibraryView: View {
             if let error { ErrorBanner(text: error) { Task { await search(offset) } } }
             if loading && reports.isEmpty { LoadingBlock(rows: 7) } else {
                 List(reports) { report in
-                    HStack(alignment: .top, spacing: 12) {
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top, spacing: FWSpacing.md) {
+                        VStack(alignment: .leading, spacing: FWSpacing.xs) {
                             if let url = URL(string: report.url) { Link(report.title, destination: url) } else { Text(report.title) }
                             Text("\(report.institution) · \(report.published)").font(.caption).foregroundStyle(.secondary)
                         }
@@ -359,17 +359,17 @@ struct SkillsView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 20) {
-            VStack(alignment: .leading, spacing: 16) {
+        HStack(alignment: .top, spacing: FWSpacing.xl) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 HStack { SectionHeader(title: "技能库", subtitle: "显式启用后才可用于研究"); Spacer(); Button("导入技能") { importer = true }.buttonStyle(.borderedProminent) }
-                HStack(spacing: 12) {
+                HStack(spacing: FWSpacing.md) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("搜索技能名称或 ID", text: $query)
                         .textFieldStyle(.plain)
                 }
                 .padding(FWSpacing.md)
                 .background(.quaternary.opacity(0.32), in: RoundedRectangle(cornerRadius: FWRadius.control))
-                HStack(spacing: 8) {
+                HStack(spacing: FWSpacing.sm) {
                     ForEach(SkillFilter.allCases, id: \.self) { item in
                         Button(item.title) { filter = item }
                             .buttonStyle(.bordered)
@@ -382,11 +382,11 @@ struct SkillsView: View {
                 if loading { GlassPanel { LoadingBlock(rows: 6) } }
                 ForEach(filteredSkills) { skill in
                     Button { Task { await open(skill) } } label: {
-                        HStack(spacing: 16) {
+                        HStack(spacing: FWSpacing.lg) {
                             Image(systemName: skill.enabled ? "checkmark.circle.fill" : "circle").foregroundStyle(skill.enabled ? .green : .secondary)
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                 Text(skill.title).font(.headline)
-                                HStack(spacing: 6) {
+                                HStack(spacing: FWSpacing.xs) {
                                     Text(skill.id).font(.caption).foregroundStyle(.secondary)
                                     if builtInIDs.contains(skill.id) {
                                         Badge(text: "内置", tone: .blue)
@@ -396,13 +396,13 @@ struct SkillsView: View {
                                 }
                             }
                             Spacer(); Text(skill.enabled ? "已启用" : "未启用").font(.caption).foregroundStyle(.secondary)
-                        }.padding(FWSpacing.lg).background(selected?.id == skill.id ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 16)).contentShape(Rectangle())
+                        }.padding(FWSpacing.lg).background(selected?.id == skill.id ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: FWRadius.card)).contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
                 if !loading && filteredSkills.isEmpty { EmptyState(title: skills.isEmpty ? "还没有技能" : "无匹配技能", detail: skills.isEmpty ? "从 GitHub 的 SKILL.md 导入研究流程。" : "尝试更换搜索词或筛选条件。") }
             }.frame(maxWidth: .infinity)
             GlassPanel {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     if let selected {
                         SectionHeader(title: selected.title, subtitle: selected.id)
                         ScrollView { Text(selected.instructions).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
@@ -420,7 +420,7 @@ struct SkillsView: View {
     }
 
     var importSheet: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             Text("导入 SKILL.md").font(.title2.bold())
             Text("支持 GitHub 文件链接、raw 地址，或直接粘贴技能文本。").foregroundStyle(.secondary)
             TextEditor(text: $source).frame(height: 260).border(.quaternary)
@@ -470,7 +470,7 @@ struct ConditionsTableView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: FWSpacing.md) {
                 header("证券代码", width: 100)
                 header("条件")
                 header("观察价", width: 80)
@@ -480,7 +480,7 @@ struct ConditionsTableView: View {
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
             Divider()
             ForEach(Array(conditions.enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 12) {
+                HStack(spacing: FWSpacing.md) {
                     cell(row["symbol"]?.stringValue ?? "—", width: 100)
                     cell(row["reason"]?.stringValue ?? "—")
                     cell(row["level"]?.displayText ?? "—", width: 80)
@@ -499,7 +499,7 @@ struct ConditionsTableView: View {
                 Divider().opacity(0.5)
             }
         }
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
     }
 
     func header(_ title: String, width: CGFloat? = nil) -> some View {
@@ -660,7 +660,7 @@ private struct BriefObservationsView: View {
         let direction = (close ?? 0) > (rangeHigh ?? 0) ? "上沿" : "下沿"
         return VStack(alignment: .leading, spacing: FWSpacing.sm) {
             HStack {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: FWSpacing.xxs) {
                     Text(symbol).font(.headline)
                     Text(row["symbol"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
@@ -831,7 +831,7 @@ private struct BriefTradesView: View {
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 ForEach(Array(fills.enumerated()), id: \.offset) { _, fill in
                     HStack(spacing: FWSpacing.sm) {
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: FWSpacing.xxs) {
                             Text(fill["symbol"]?.stringValue ?? "—").font(.headline)
                             Text("\(fill["filled_at"]?.stringValue ?? "") · \(fill["side"]?.stringValue == "buy" ? "买入" : "卖出") \(fill["quantity"]?.intValue ?? 0) 股 · \(fill["price"]?.displayText ?? "—") \(fill["currency"]?.stringValue ?? "")")
                                 .font(.caption).foregroundStyle(.secondary)

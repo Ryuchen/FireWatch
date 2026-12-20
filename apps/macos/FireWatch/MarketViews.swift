@@ -12,7 +12,7 @@ struct MarketOverviewView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 HStack {
                     SectionHeader(title: "市场观测台", subtitle: "\(model.account.name) · \(model.account.stocks.count) 只本市场自选")
                     TextField("股票代码或名称", text: $symbol)
@@ -23,18 +23,18 @@ struct MarketOverviewView: View {
                 }
                 if let loadError { ErrorBanner(text: loadError) { Task { await load() } } }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "主要指数", subtitle: model.connected ? "实时 / 快照" : "等待连接")
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                             ForEach(model.market.indices, id: \.self) { code in
                                 IndexCard(code: code, quote: model.quotes[code])
                             }
                         }
                     }
                 }
-                HStack(alignment: .top, spacing: 20) {
+                HStack(alignment: .top, spacing: FWSpacing.xl) {
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 12) {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "我的自选")
                             if model.account.stocks.isEmpty {
                                 EmptyState(title: "还没有自选证券", detail: "到股票池搜索并加入自选。")
@@ -60,9 +60,9 @@ struct MarketOverviewView: View {
                         }
                     }
                     .frame(maxWidth: .infinity)
-                    VStack(spacing: 20) {
+                    VStack(spacing: FWSpacing.xl) {
                         GlassPanel {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "我的持仓", subtitle: "模拟")
                                 if let paper {
                                     WalletSummary(paper: paper)
@@ -72,13 +72,13 @@ struct MarketOverviewView: View {
                             }
                         }
                         GlassPanel {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "最近研究")
                                 if recent.isEmpty {
                                     Text("当前市场暂无关联研究。").foregroundStyle(.secondary)
                                 } else {
                                     ForEach(Array(recent.prefix(3).enumerated()), id: \.offset) { _, report in
-                                        VStack(alignment: .leading, spacing: 4) {
+                                        VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                             Text(report["kind"]?.stringValue ?? "市场报告").font(.headline)
                                             Text(report["as_of"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
                                         }
@@ -87,13 +87,13 @@ struct MarketOverviewView: View {
                             }
                         }
                         GlassPanel {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "市场宽度", subtitle: "本市场指数与自选")
                                 MarketBreadthView(model: model)
                             }
                         }
                         GlassPanel {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "板块观察")
                                 if sectors.isEmpty {
                                     Text("预置研究样本正在读取…").foregroundStyle(.secondary)
@@ -153,8 +153,8 @@ struct MarketBreadthView: View {
         if aligned.isEmpty {
             Text("等待行情连接…").foregroundStyle(.secondary)
         } else {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                HStack(spacing: FWSpacing.md) {
                     breadthPill(label: "上涨", count: up, tone: .green)
                     breadthPill(label: "下跌", count: down, tone: .red)
                     breadthPill(label: "平盘", count: flat, tone: .secondary)
@@ -169,7 +169,7 @@ struct MarketBreadthView: View {
     }
 
     func breadthPill(label: String, count: Int, tone: Color) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: FWSpacing.xs) {
             Text("\(count)").font(.title2.bold()).monospacedDigit().foregroundStyle(tone)
             Text(label).font(.caption).foregroundStyle(.secondary)
         }
@@ -253,7 +253,7 @@ struct WalletSummary: View {
     let paper: JSONValue
     var body: some View {
         let wallets = paper["wallets"]?.arrayValue ?? []
-        return VStack(alignment: .leading, spacing: 12) {
+        return VStack(alignment: .leading, spacing: FWSpacing.md) {
             ForEach(Array(wallets.enumerated()), id: \.offset) { _, wallet in
                 HStack {
                     Text(wallet["currency"]?.stringValue ?? "—")
@@ -563,7 +563,7 @@ struct StockPoolView: View {
             Spacer()
             ForEach(tableColumns, id: \.self) { metric in
                 Button { sortMetric = metric; ascending = sortMetric == metric ? !ascending : false } label: {
-                    HStack(spacing: 2) {
+                    HStack(spacing: FWSpacing.xxs) {
                         Text(metric.label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         if sortMetric == metric {
                             Image(systemName: ascending ? "chevron.up" : "chevron.down").font(.caption2)
@@ -590,7 +590,7 @@ struct StockPoolView: View {
 
     func tableRow(_ row: PoolRow) -> some View {
         HStack(spacing: FWSpacing.md) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: FWSpacing.xxs) {
                 Text(row.stock.name).font(.callout.weight(.semibold)).lineLimit(1)
                 SymbolText(symbol: row.stock.symbol).font(.caption2).foregroundStyle(.secondary)
             }
@@ -826,7 +826,7 @@ struct StockDetailView: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             HStack {
                 Button("返回") { dismiss() }
                 Spacer()
@@ -865,7 +865,7 @@ struct StockDetailView: View {
     }
 
     var chartTab: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
             HStack {
                 Picker("周期", selection: $period) {
                     Text("日线").tag("day")
@@ -923,7 +923,7 @@ struct StockDetailView: View {
     var bookTab: some View {
         ScrollView {
             GlassPanel {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     SectionHeader(title: "盘口", subtitle: "买卖档位 · 随行情推送更新")
                     if model.market.indices.contains(symbol) {
                         Text("指数提供行情与成交数据。").foregroundStyle(.secondary)
@@ -939,16 +939,16 @@ struct StockDetailView: View {
 
     var profileTab: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 if loadingCompany { GlassPanel { LoadingBlock(rows: 6) } }
                 GlassPanel {
-                    VStack(alignment: .leading, spacing: 16) {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "公司资料")
                         if let profile = profile?["profile"] {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 if let name = profile["name"]?.stringValue { Text(name).font(.headline) }
                                 if let english = profile["english_name"]?.stringValue { Text(english).font(.callout).foregroundStyle(.secondary) }
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 2), spacing: FWSpacing.md) {
                                     MetricView(label: "交易所", value: profile["exchange"]?.stringValue ?? "—")
                                     MetricView(label: "行业", value: profile["industry"]?.stringValue ?? "—")
                                     MetricView(label: "成立日期", value: profile["founded"]?.stringValue ?? "—")
@@ -988,7 +988,7 @@ struct StockDetailView: View {
     var disclosuresTab: some View {
         ScrollView {
             GlassPanel {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     SectionHeader(title: "公告披露")
                     if loadingDisclosures {
                         LoadingBlock(rows: 5)
@@ -997,10 +997,10 @@ struct StockDetailView: View {
                         if items.isEmpty {
                             Text("暂无公告数据。").foregroundStyle(.secondary)
                         } else {
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 ForEach(Array(items.prefix(20).enumerated()), id: \.offset) { _, item in
-                                    HStack(alignment: .top, spacing: 12) {
-                                        VStack(alignment: .leading, spacing: 4) {
+                                    HStack(alignment: .top, spacing: FWSpacing.md) {
+                                        VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                             if let url = item["url"]?.stringValue.flatMap(URL.init(string:)) {
                                                 Link(item["title"]?.stringValue ?? "", destination: url)
                                             } else {
@@ -1084,10 +1084,10 @@ struct FinancialsSection: View {
 
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "财务数据", subtitle: sourceSubtitle)
                 if let items = value?["items"]?.arrayValue, !items.isEmpty, let latest = items.first {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                         ForEach(availableFields.prefix(6), id: \.key) { field in
                             MetricView(label: field.label, value: field.formatter(latest[field.key]))
                         }
@@ -1115,7 +1115,7 @@ struct FinancialsTable: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: FWSpacing.md) {
                 Text("报告期末").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
                 Text("报告").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
                 Text("披露日期").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
@@ -1127,7 +1127,7 @@ struct FinancialsTable: View {
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
             Divider()
             ForEach(Array(rows.prefix(12).enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 12) {
+                HStack(spacing: FWSpacing.md) {
                     Text(row["date"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
                     Text(row["kind"]?.stringValue ?? "—").font(.callout).frame(width: 70, alignment: .leading)
                     Text(row["published"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
@@ -1140,7 +1140,7 @@ struct FinancialsTable: View {
                 Divider().opacity(0.5)
             }
         }
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
     }
 }
 
@@ -1164,10 +1164,10 @@ struct FlowSection: View {
 
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "资金流向", subtitle: subtitle)
                 if let items = value?["items"]?.arrayValue, !items.isEmpty {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                         ForEach(fields, id: \.key) { field in
                             MetricView(label: field.label, value: signedAmount(items.first?[field.key]), tone: tone(items.first?[field.key]))
                         }
@@ -1221,7 +1221,7 @@ struct FlowDetailTable: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: FWSpacing.md) {
                 Text("交易日").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
                 Text("主力净占比").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
                 ForEach(fields, id: \.key) { field in
@@ -1232,7 +1232,7 @@ struct FlowDetailTable: View {
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
             Divider()
             ForEach(Array(items.prefix(20).enumerated()), id: \.offset) { _, row in
-                HStack(spacing: 12) {
+                HStack(spacing: FWSpacing.md) {
                     Text(row["date"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
                     Text(Money.percent(row["ratios"]?.objectValue?["main"]?.doubleValue)).font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
                     ForEach(fields, id: \.key) { field in
@@ -1245,7 +1245,7 @@ struct FlowDetailTable: View {
                 Divider().opacity(0.5)
             }
         }
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
     }
 
     func signedAmount(_ value: JSONValue?) -> String {
@@ -1265,7 +1265,7 @@ struct HoldersSection: View {
 
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "股东持仓")
                 if let value, hasData(value) {
                     if let counts = value["counts"]?.arrayValue, !counts.isEmpty {
@@ -1337,16 +1337,16 @@ struct NewsSection: View {
 
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "公司新闻")
                 let items = value?["items"]?.arrayValue ?? []
                 if items.isEmpty {
                     Text("暂无公司新闻。").foregroundStyle(.secondary)
                 } else {
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
                         ForEach(Array(items.prefix(12).enumerated()), id: \.offset) { _, item in
-                            HStack(alignment: .top, spacing: 12) {
-                                VStack(alignment: .leading, spacing: 4) {
+                            HStack(alignment: .top, spacing: FWSpacing.md) {
+                                VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                     if let url = item["url"]?.stringValue.flatMap(URL.init(string:)) {
                                         Link(item["title"]?.stringValue ?? "", destination: url)
                                             .font(.callout)
@@ -1384,7 +1384,7 @@ struct CandlestickChart: View {
         let padding = (maxPrice - minPrice) * 0.04
         let maxVolume = bars.map(\.volume).max() ?? 0
 
-        VStack(spacing: 8) {
+        VStack(spacing: FWSpacing.sm) {
             Chart {
                 ForEach(bars) { bar in
                     let up = bar.close >= bar.open

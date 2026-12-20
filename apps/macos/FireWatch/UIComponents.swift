@@ -61,9 +61,9 @@ enum RecordText {
 struct LoadingBlock: View {
     var rows = 4
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: FWSpacing.md) {
             ForEach(0..<rows, id: \.self) { index in
-                RoundedRectangle(cornerRadius: 8)
+                RoundedRectangle(cornerRadius: FWRadius.control)
                     .fill(.quaternary.opacity(0.7))
                     .frame(height: index == 0 ? 32 : 52)
                     .frame(maxWidth: index == 0 ? 280 : .infinity)
@@ -82,7 +82,7 @@ struct RecordTable: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: FWSpacing.md) {
                 ForEach(columns) { column in
                     Text(column.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         .frame(width: column.width, alignment: .leading)
@@ -96,7 +96,7 @@ struct RecordTable: View {
             } else {
                 ForEach(Array(rows.prefix(limit).enumerated()), id: \.offset) { _, row in
                     Button { onSelect?(row) } label: {
-                        HStack(spacing: 12) {
+                        HStack(spacing: FWSpacing.md) {
                             ForEach(columns) { column in
                                 Text(RecordText.value(row[column.key], key: column.key, currency: row["currency"]?.stringValue ?? currency))
                                     .font(.callout).monospacedDigit().lineLimit(2)
@@ -113,7 +113,7 @@ struct RecordTable: View {
                 }
             }
         }
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
         .accessibilityElement(children: .contain)
     }
 }
@@ -123,9 +123,9 @@ struct RecordInspector: View {
     var excluded: Set<String> = []
     var body: some View {
         if let object = value?.objectValue {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
                 ForEach(object.keys.filter { !excluded.contains($0) }.sorted(), id: \.self) { key in
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
                         Text(RecordText.label(key)).font(.caption).foregroundStyle(.secondary)
                         Text(RecordText.value(object[key], key: key, currency: object["currency"]?.stringValue))
                             .font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
