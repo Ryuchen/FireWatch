@@ -161,3 +161,17 @@ struct GlassTextFieldStyle: TextFieldStyle {
             .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(.separator.opacity(0.3), lineWidth: 1))
     }
 }
+
+struct Badge: View {
+    let text: String
+    var tone: Color? = nil
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.medium))
+            .padding(.horizontal, FWSpacing.sm)
+            .padding(.vertical, 4)
+            .background((tone ?? Color.primary).opacity(0.1), in: Capsule())
+            .foregroundStyle(tone ?? .primary)
+    }
+}

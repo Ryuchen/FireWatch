@@ -120,9 +120,7 @@ struct BriefsView: View {
                                 let conditions = report["conditions"]?.arrayValue ?? []
                                 if !conditions.isEmpty {
                                     Text("次日观察条件").font(.headline)
-                                    RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100),
-                                        RecordColumn(key: "reason", title: "条件"), RecordColumn(key: "level", title: "观察价"),
-                                        RecordColumn(key: "actual", title: "实际值"), RecordColumn(key: "status", title: "状态")], rows: conditions)
+                                    ConditionsTableView(conditions: conditions)
                                 }
                                 DisclosureGroup("报告完整字段") { RecordInspector(value: report) }.tint(.secondary)
                             } else {
@@ -477,5 +475,64 @@ struct SkillsView: View {
         do { _ = try await model.api.request("/api/agent/skills", method: "POST", body: body); source = ""; importer = false; status = "技能已导入，请核对说明后启用。"; await load() }
         catch { self.error = error.fireWatchMessage }
         busy = false
+    }
+}
+
+struct ConditionsTableView: View {
+    let conditions: [JSONValue]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                header("证券代码", width: 100)
+                header("条件")
+                header("观察价", width: 80)
+                header("实际值", width: 80)
+                header("状态", width: 100)
+            }
+            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
+            Divider()
+            ForEach(Array(conditions.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 12) {
+                    cell(row["symbol"]?.stringValue ?? "—", width: 100)
+                    cell(row["reason"]?.stringValue ?? "—")
+                    cell(row["level"]?.displayText ?? "—", width: 80)
+                    cell(row["actual"]?.displayText ?? "—", width: 80)
+                    HStack {
+                        if let status = row["status"]?.stringValue {
+                            Badge(text: status, tone: tone(for: status))
+                        } else {
+                            Text("—").foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                    }
+                    .frame(width: 100)
+                }
+                .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
+                Divider().opacity(0.5)
+            }
+        }
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    func header(_ title: String, width: CGFloat? = nil) -> some View {
+        Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .frame(width: width, alignment: .leading)
+            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+    }
+
+    func cell(_ text: String, width: CGFloat? = nil) -> some View {
+        Text(text).font(.callout).lineLimit(2)
+            .frame(width: width, alignment: .leading)
+            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+    }
+
+    func tone(for status: String) -> Color {
+        switch status {
+        case "盘中触达", "量能达标": .green
+        case "跟踪中", "等待当日报价", "延时快照": .orange
+        case "数据不足", "非计划交易日": .red
+        default: .secondary
+        }
     }
 }
