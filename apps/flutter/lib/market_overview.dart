@@ -24,6 +24,7 @@ String _sourceName(String source) {
   if (source.startsWith('baostock')) return 'BaoStock';
   if (source.startsWith('akshare')) return 'AkShare';
   if (source.startsWith('yfinance')) return 'yfinance';
+  if (source.startsWith('coingecko')) return 'CoinGecko';
   if (source.startsWith('apilot')) return 'AlphaPilot/apilot';
   return source;
 }
@@ -36,12 +37,13 @@ const _providerLabels = {
   'akshare': 'AkShare',
   'yfinance': 'yfinance',
   'yahoo': 'Yahoo Finance',
+  'coingecko': 'CoinGecko',
   'apilot': 'AlphaPilot/apilot',
 };
 
 const _providersByMarket = {
   'CN': ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot', 'yfinance'],
-  'US': ['tencent', 'yahoo', 'apilot', 'yfinance'],
+  'US': ['tencent', 'yahoo', 'apilot', 'yfinance', 'coingecko'],
   'HK': ['tencent', 'eastmoney', 'yahoo', 'yfinance'],
   'JP': ['tencent', 'yahoo', 'yfinance'],
   'KR': ['tencent', 'yahoo', 'yfinance'],

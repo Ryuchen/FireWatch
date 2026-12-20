@@ -44,6 +44,13 @@ async def _silent_yfinance(client, symbol, period, adjustment, cutoff):
     return [], None, None
 
 
+async def _silent_coingecko(client, symbol, period, adjustment, cutoff):
+    """Hermetic stand-in for the CoinGecko channel.
+
+    CoinGecko would otherwise call its own public API; this keeps chain-failure tests hermetic."""
+    return [], None, None
+
+
 class ParseTests(unittest.TestCase):
     def test_sina_quote_fields_become_share_counted_quotes(self):
         raw = ('hq_str_sh600519="贵州茅台,1470.580,1481.060,1486.070,1494.740,1462.000,1486.000,1486.060,'
@@ -364,14 +371,14 @@ class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
     async def test_every_channel_failing_still_reports_no_rows(self):
         with patch.dict("firewatch_data.BAR_CHANNELS",
                         {"baostock": _silent_baostock, "akshare": _silent_akshare,
-                         "yfinance": _silent_yfinance},
+                         "yfinance": _silent_yfinance, "coingecko": _silent_coingecko},
                         clear=False):
             async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(500))) as client:
                 market = MarketResearch(client)
                 rows, basis, source, _ = await market.series("sh600519", "day", "qfq",
                                                               datetime(2026, 11, 27, 16, tzinfo=CN))
         self.assertEqual((rows, basis, source), ([], "qfq", None))
-        self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo", "baostock", "akshare", "apilot", "yfinance"})
+        self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo", "baostock", "akshare", "apilot", "yfinance", "coingecko"})
 
     async def test_preferred_provider_skips_primary_and_uses_named_channel(self):
         seen = []
@@ -397,7 +404,7 @@ class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
 class ChainPriorityTests(unittest.TestCase):
     def test_default_order_is_unchanged(self):
         self.assertEqual(chain_for("quote", "CN"), ("tencent", "sina", "eastmoney"))
-        self.assertEqual(chain_for("bars", "US"), ("tencent", "yahoo", "apilot", "yfinance"))
+        self.assertEqual(chain_for("bars", "US"), ("tencent", "yahoo", "apilot", "yfinance", "coingecko"))
 
     def test_priority_reorders_the_chain(self):
         with patch.dict(os.environ, {"FIREWATCH_PRIORITY_TENCENT": "5"}):
