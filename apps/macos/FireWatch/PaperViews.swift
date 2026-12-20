@@ -330,6 +330,17 @@ struct PaperStrategyWorkspace: View {
                             RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "state", title: "预检结果"),
                                 RecordColumn(key: "quantity", title: "预计股数"), RecordColumn(key: "price", title: "预计价格"),
                                 RecordColumn(key: "amount", title: "成交金额"), RecordColumn(key: "fee", title: "预计费用")], rows: preview["orders"]?.arrayValue ?? [])
+                            let riskyOrders = preview["orders"]?.arrayValue?.filter { $0["risk"] != nil } ?? []
+                            if !riskyOrders.isEmpty {
+                                Text("订单风控详情").font(.headline)
+                                ForEach(Array(riskyOrders.enumerated()), id: \.offset) { _, order in
+                                    if let risk = order["risk"] {
+                                        GlassPanel {
+                                            OrderRiskView(risk: risk)
+                                        }
+                                    }
+                                }
+                            }
                         } }
                     }
                     if let performance { StrategyPerformanceView(report: performance) }
@@ -445,6 +456,86 @@ struct StrategyPerformanceView: View {
                 RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "realized", title: "已实现"),
                     RecordColumn(key: "unrealized", title: "浮动盈亏"), RecordColumn(key: "pnl", title: "累计净盈亏")], rows: report["daily"]?.arrayValue?.reversed() ?? [])
             }
+        }
+    }
+}
+
+struct OrderRiskView: View {
+    let risk: JSONValue
+    var status: String {
+        if !(risk["missing_marks"]?.arrayValue ?? []).isEmpty { return "持仓待估值" }
+        guard let approved = risk["approved_quantity"]?.intValue else { return "未获额度" }
+        guard let requested = risk["requested_quantity"]?.intValue else { return "—" }
+        if approved < requested { return "已缩量" }
+        return "通过"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label(status, systemImage: status == "通过" ? "checkmark.shield" : "exclamationmark.shield")
+                    .font(.callout.weight(.semibold))
+                    .foregroundStyle(statusColor)
+                Spacer()
+                Text("预算 \(risk["requested_quantity"]?.displayText ?? "—") 股 · 核准 \(risk["approved_quantity"]?.displayText ?? "—") 股")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            HStack(spacing: FWSpacing.lg) {
+                MetricView(label: "预检前现金", value: RecordText.value(risk["cash_before"], key: "cash"))
+                MetricView(label: "本单预算", value: RecordText.value(risk["budget"], key: "cash"))
+                if let before = risk["nav_before"], let after = risk["nav_after"] {
+                    MetricView(label: "NAV", value: "\(RecordText.value(before, key: "cash")) → \(RecordText.value(after, key: "cash"))")
+                }
+            }
+            if let matched = risk["matched_quantity"]?.intValue, matched > 0 {
+                Text("撮合 \(matched) 股 · 金额 \(RecordText.value(risk["matched_amount"], key: "amount")) · 费用 \(RecordText.value(risk["matched_fee"], key: "fee")) · 开盘估值 \(RecordText.value(risk["matched_open_value"], key: "value"))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            if let limits = risk["limits"]?.arrayValue, !limits.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("敞口限额").font(.caption).foregroundStyle(.secondary)
+                    ForEach(Array(limits.enumerated()), id: \.offset) { _, limit in
+                        HStack {
+                            Text(limit["name"]?.stringValue ?? "—").font(.callout)
+                            Text("\(limit["pct"]?.displayText ?? "—")%").font(.caption).foregroundStyle(.secondary)
+                            Spacer()
+                            Text("\(RecordText.value(limit["before"], key: "value")) → \(RecordText.value(limit["after"], key: "value")) / 上限 \(RecordText.value(limit["ceiling"], key: "value"))")
+                                .font(.caption).monospacedDigit()
+                            if limit["binding"]?.boolValue == true {
+                                Text("原委托超限").font(.caption2).padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(.orange.opacity(0.2), in: Capsule())
+                            }
+                        }
+                    }
+                }
+            }
+            if let missing = risk["missing_marks"]?.arrayValue, !missing.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("持仓开盘估值待核对").font(.caption).foregroundStyle(.secondary)
+                    ForEach(Array(missing.enumerated()), id: \.offset) { _, item in
+                        Text("\(item["symbol"]?.stringValue ?? "—") · \(item["reason"]?.stringValue ?? "—")")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let holdings = risk["holdings"]?.arrayValue, !holdings.isEmpty {
+                DisclosureGroup("开盘持仓估值（\(holdings.count)）") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(Array(holdings.enumerated()), id: \.offset) { _, stock in
+                            Text("\(stock["symbol"]?.stringValue ?? "—") · \(stock["quantity"]?.displayText ?? "—") 股 · \(RecordText.value(stock["value"], key: "value"))")
+                                .font(.caption).monospacedDigit()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    var statusColor: Color {
+        switch status {
+        case "通过": .green
+        case "已缩量", "持仓待估值": .orange
+        default: .red
         }
     }
 }
