@@ -407,6 +407,7 @@ struct SensitivityView: View {
                     if busy { ProgressView().controlSize(.small) } }
                 if let status { StatusMessage(text: status) }
                 if let error { ErrorBanner(text: error) }
+                if busy && study == nil { LoadingBlock(rows: 4) }
                 if let study {
                     RecordTable(columns: [RecordColumn(key: "index", title: "情景", width: 56), RecordColumn(key: "return_pct", title: "累计收益"),
                         RecordColumn(key: "drawdown_pct", title: "最大回撤"), RecordColumn(key: "pnl", title: "净盈亏"),
@@ -494,6 +495,7 @@ struct RobustnessView: View {
                     if busy { ProgressView().controlSize(.small) } }
                 if let status { StatusMessage(text: status) }
                 if let error { ErrorBanner(text: error) }
+                if busy && report == nil { LoadingBlock(rows: 5) }
                 if let report { renderReport(report) }
             }
         }
@@ -654,6 +656,7 @@ struct QuantToolsView: View {
 
                 if let status { StatusMessage(text: status) }
                 if let error { ErrorBanner(text: error) }
+                if busy && riskResult == nil && forecastResult == nil { LoadingBlock(rows: 4) }
 
                 if let risk = riskResult {
                     VStack(alignment: .leading, spacing: 12) {
