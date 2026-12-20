@@ -444,8 +444,12 @@ struct StrategyPerformanceView: View {
     let report: JSONValue
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "策略收盘绩效", subtitle: "按可核对的收盘价计算")
+                Text(countsCaption).font(.caption).foregroundStyle(.secondary)
+                if report["counts"]?.objectValue?["awaiting_close"]?.intValue ?? 0 > 0 {
+                    Text("本交易日已成交 \(report["counts"]?["awaiting_close"]?.displayText ?? "") 笔，收盘后计入绩效。").font(.caption).foregroundStyle(.secondary)
+                }
                 let summary = report["summary"]
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4)) {
                     MetricView(label: "累计净盈亏", value: RecordText.value(summary?["pnl"], key: "pnl"))
@@ -453,10 +457,63 @@ struct StrategyPerformanceView: View {
                     MetricView(label: "浮动盈亏", value: RecordText.value(summary?["unrealized"], key: "unrealized"))
                     MetricView(label: "最大回撤额", value: RecordText.value(summary?["drawdown"], key: "drawdown"))
                 }
-                RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "realized", title: "已实现"),
-                    RecordColumn(key: "unrealized", title: "浮动盈亏"), RecordColumn(key: "pnl", title: "累计净盈亏")], rows: report["daily"]?.arrayValue?.reversed() ?? [])
+                Text(coverageCaption).font(.caption).foregroundStyle(.secondary)
+                if (summary?["intervened"]?.intValue ?? 0) > 0 {
+                    Text("\(summary?["intervened"]?.displayText ?? "") 次持仓出现账户其他成交，介入后累计盈亏和全期回撤待核对。").font(.caption).foregroundStyle(.orange)
+                }
+                if let peak = summary?["peak_day"]?.stringValue, let trough = summary?["trough_day"]?.stringValue, (summary?["drawdown"]?.intValue ?? 0) > 0 {
+                    Text("最大收盘回撤区间 · \(peak) 至 \(trough)").font(.caption).foregroundStyle(.secondary)
+                }
+                if let missing = report["missing_calendar_years"]?.arrayValue, !missing.isEmpty {
+                    Text("交易日历待核对 · " + missing.compactMap(\.stringValue).joined(separator: "、")).font(.caption).foregroundStyle(.orange)
+                }
+                if let issues = report["issues"]?.arrayValue, !issues.isEmpty {
+                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                        Text("待核对记录（\(issues.count)）").font(.headline)
+                        RecordTable(columns: [RecordColumn(key: "day", title: "交易日", width: 120), RecordColumn(key: "symbol", title: "证券代码", width: 100),
+                            RecordColumn(key: "reason", title: "原因"), RecordColumn(key: "plan", title: "计划", width: 80)], rows: issues)
+                    }
+                }
+                if let rounds = report["rounds"]?.arrayValue, !rounds.isEmpty {
+                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                        Text("持仓与平仓明细（\(rounds.count)）").font(.headline)
+                        RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100), RecordColumn(key: "opened", title: "买入日", width: 120),
+                            RecordColumn(key: "state", title: "状态", width: 120), RecordColumn(key: "quantity", title: "股数", width: 80),
+                            RecordColumn(key: "cost", title: "含费成本"), RecordColumn(key: "market_value", title: "市值／卖出净额"),
+                            RecordColumn(key: "profit", title: "净盈亏")], rows: rounds)
+                    }
+                }
+                VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                    Text("每日收盘盈亏").font(.headline)
+                    RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "realized", title: "已实现"),
+                        RecordColumn(key: "unrealized", title: "浮动盈亏"), RecordColumn(key: "pnl", title: "累计净盈亏")], rows: report["daily"]?.arrayValue?.reversed() ?? [])
+                }
             }
         }
+    }
+
+    var countsCaption: String {
+        let counts = report["counts"]?.objectValue ?? [:]
+        let filled = counts["filled"]?.intValue ?? 0
+        let blocked = counts["blocked"]?.intValue ?? 0
+        let cancelled = counts["cancelled"]?.intValue ?? 0
+        let unconfirmed = counts["unconfirmed"]?.intValue ?? 0
+        let fees = RecordText.value(counts["fees"], key: "fees")
+        var parts = ["截至 \(report["as_of"]?.stringValue ?? "—") 收盘", "成交 \(filled) 笔", "拦截 \(blocked) 笔", "撤单 \(cancelled) 笔", "到期未确认 \(unconfirmed) 笔", "成交费用 \(fees)"]
+        if let partial = counts["partial"]?.intValue, partial > 0 { parts.append("部分成交 \(partial) 笔") }
+        if let unfilled = counts["unfilled"]?.intValue, unfilled > 0 { parts.append("即时未成交 \(unfilled) 笔") }
+        return parts.joined(separator: " · ")
+    }
+
+    var coverageCaption: String {
+        let summary = report["summary"]?.objectValue ?? [:]
+        let open = summary["open"]?.intValue ?? 0
+        let marked = summary["marked"]?.intValue ?? 0
+        let closed = summary["closed"]?.intValue ?? 0
+        let complete = summary["complete_days"]?.intValue ?? 0
+        let total = (report["daily"]?.arrayValue ?? []).count
+        let coverage = open > 0 ? "持仓收盘估值 \(marked)/\(open) 只" : "当前无策略持仓"
+        return "已平仓 \(closed) 次 · \(coverage) · 可核对盈亏 \(complete)/\(total) 个交易日"
     }
 }
 
