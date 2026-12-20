@@ -836,16 +836,10 @@ struct StockDetailView: View {
             }
             GlassPanel {
                 if bars.isEmpty {
-                    ProgressView("正在读取历史行情…").frame(maxWidth: .infinity, minHeight: 320)
+                    ProgressView("正在读取历史行情…").frame(maxWidth: .infinity, minHeight: 360)
                 } else {
-                    Chart(bars.suffix(80)) { bar in
-                        LineMark(x: .value("日期", bar.time), y: .value("收盘", bar.close))
-                            .foregroundStyle(.blue)
-                        AreaMark(x: .value("日期", bar.time), y: .value("收盘", bar.close))
-                            .foregroundStyle(.blue.opacity(0.08))
-                    }
-                    .chartYScale(domain: .automatic(includesZero: false))
-                    .frame(minHeight: 320)
+                    CandlestickChart(bars: Array(bars.suffix(120)))
+                        .frame(minHeight: 360)
                 }
             }
             HStack(alignment: .top, spacing: FWSpacing.lg) {
@@ -953,6 +947,41 @@ struct StockDetailView: View {
             do { disclosures = try await disclosuresTask } catch { factorError = error.fireWatchMessage }
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
+        }
+    }
+}
+
+struct CandlestickChart: View {
+    let bars: [Bar]
+
+    var body: some View {
+        let minPrice = bars.map(\.low).min() ?? 0
+        let maxPrice = bars.map(\.high).max() ?? 0
+        let padding = (maxPrice - minPrice) * 0.04
+        let maxVolume = bars.map(\.volume).max() ?? 0
+
+        VStack(spacing: 8) {
+            Chart(bars) { bar in
+                let up = bar.close >= bar.open
+                let color = up ? FWColors.up : FWColors.down
+                RuleMark(x: .value("日期", bar.time), yStart: .value("最低", bar.low), yEnd: .value("最高", bar.high))
+                    .foregroundStyle(color)
+                    .lineStyle(StrokeStyle(lineWidth: 1))
+                RectangleMark(x: .value("日期", bar.time), yStart: .value("开盘", bar.open), yEnd: .value("收盘", bar.close), width: .fixed(6))
+                    .foregroundStyle(color)
+            }
+            .chartYScale(domain: (minPrice - padding)...(maxPrice + padding))
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) }
+            .frame(minHeight: 240)
+
+            Chart(bars) { bar in
+                let up = bar.close >= bar.open
+                BarMark(x: .value("日期", bar.time), y: .value("成交量", bar.volume), width: .fixed(5))
+                    .foregroundStyle(up ? FWColors.up.opacity(0.7) : FWColors.down.opacity(0.7))
+            }
+            .chartYScale(domain: 0...(maxVolume * 1.1))
+            .chartXAxis(.hidden)
+            .frame(height: 72)
         }
     }
 }
