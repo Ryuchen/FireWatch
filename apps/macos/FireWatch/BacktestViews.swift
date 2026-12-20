@@ -59,20 +59,20 @@ struct BacktestView: View {
                             ForEach(versions, id: \.selectionID) { version in Text("\(version.name) · V\(version.revision) · \(version.template.title)").tag(version.selectionID) }
                         }.onChange(of: selectedVersion) { _, _ in applyVersion() }
                         HStack {
-                            LabeledContent("开始日期") { TextField("YYYY-MM-DD", text: $start).textFieldStyle(.roundedBorder) }
-                            LabeledContent("结束日期") { TextField("YYYY-MM-DD", text: $end).textFieldStyle(.roundedBorder) }
-                            LabeledContent("初始资金") { TextField("200000", text: $capital).textFieldStyle(.roundedBorder).frame(width: 140) }
+                            LabeledContent("开始日期") { TextField("YYYY-MM-DD", text: $start).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("结束日期") { TextField("YYYY-MM-DD", text: $end).textFieldStyle(GlassTextFieldStyle()) }
+                            LabeledContent("初始资金") { TextField("200000", text: $capital).textFieldStyle(GlassTextFieldStyle()).frame(width: 140) }
                         }
-                        LabeledContent("回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(.roundedBorder) }
-                        LabeledContent("证券代码") { TextField("留空使用自选；多个代码用空格分隔", text: $symbols).textFieldStyle(.roundedBorder) }
+                        LabeledContent("回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(GlassTextFieldStyle()) }
+                        LabeledContent("证券代码") { TextField("留空使用自选；多个代码用空格分隔", text: $symbols).textFieldStyle(GlassTextFieldStyle()) }
                         DisclosureGroup("概念板块与滚动验证") {
                             VStack(alignment: .leading, spacing: 16) {
                                 Text("指定板块后会替代上方的自由证券代码。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
-                                HStack { TextField("板块名称", text: $groupName).textFieldStyle(.roundedBorder)
-                                    TextField("成分代码，以空格分隔", text: $groupSymbols).textFieldStyle(.roundedBorder) }
+                                HStack { TextField("板块名称", text: $groupName).textFieldStyle(GlassTextFieldStyle())
+                                    TextField("成分代码，以空格分隔", text: $groupSymbols).textFieldStyle(GlassTextFieldStyle()) }
                                 Toggle("启用滚动样本外验证", isOn: $walk)
-                                if walk { HStack { LabeledContent("训练交易日") { TextField("20", text: $training).textFieldStyle(.roundedBorder).frame(width: 100) }
-                                    LabeledContent("测试交易日") { TextField("5", text: $testing).textFieldStyle(.roundedBorder).frame(width: 100) } } }
+                                if walk { HStack { LabeledContent("训练交易日") { TextField("20", text: $training).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) }
+                                    LabeledContent("测试交易日") { TextField("5", text: $testing).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) } } }
                             }.padding(.top, 12)
                         }
                         HStack {
@@ -114,7 +114,7 @@ struct BacktestView: View {
     var versionSheet: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("保存策略版本").font(.title2.bold())
-            LabeledContent("策略名称") { TextField("策略名称", text: $strategyName).textFieldStyle(.roundedBorder) }
+            LabeledContent("策略名称") { TextField("策略名称", text: $strategyName).textFieldStyle(GlassTextFieldStyle()) }
             Picker("策略模板", selection: $template) { ForEach(StrategyTemplate.allCases) { Text($0.title).tag($0) } }
                 .onChange(of: template) { _, value in parameters = templateParameters(value) }
             Text(templates[template.rawValue]?["description"]?.stringValue ?? "").font(.callout).foregroundStyle(.secondary)
@@ -122,7 +122,7 @@ struct BacktestView: View {
             ForEach(schema.keys.sorted(), id: \.self) { key in
                 LabeledContent(schema[key]?["label"]?.stringValue ?? key) {
                     TextField("参数", text: Binding(get: { String(parameters[key] ?? schema[key]?["default"]?.doubleValue ?? 0) },
-                        set: { parameters[key] = Double($0) })).textFieldStyle(.roundedBorder)
+                        set: { parameters[key] = Double($0) })).textFieldStyle(GlassTextFieldStyle())
                 }
             }
             Picker("入场规则", selection: $variant) { Text("所有确认信号").tag("all"); Text("同日第一名").tag("top") }
@@ -399,9 +399,9 @@ struct SensitivityView: View {
         GlassPanel {
             VStack(alignment: .leading, spacing: 16) {
                 SectionHeader(title: "参数敏感性", subtitle: "相同冻结行情 · 重算信号、成本与净值")
-                HStack { LabeledContent("持有交易日") { TextField("1,3,5", text: $holding).textFieldStyle(.roundedBorder) }
-                    LabeledContent("单笔仓位 %") { TextField("5,10", text: $position).textFieldStyle(.roundedBorder) }
-                    LabeledContent("滑点 bp") { TextField("5,10", text: $slippage).textFieldStyle(.roundedBorder) } }
+                HStack { LabeledContent("持有交易日") { TextField("1,3,5", text: $holding).textFieldStyle(GlassTextFieldStyle()) }
+                    LabeledContent("单笔仓位 %") { TextField("5,10", text: $position).textFieldStyle(GlassTextFieldStyle()) }
+                    LabeledContent("滑点 bp") { TextField("5,10", text: $slippage).textFieldStyle(GlassTextFieldStyle()) } }
                 HStack { Button("运行并保存检验") { Task { await start() } }.buttonStyle(.borderedProminent).disabled(busy)
                     Button("复跑当前检验") { Task { await verify() } }.disabled(study?["id"]?.stringValue == nil || busy)
                     if busy { ProgressView().controlSize(.small) } }
@@ -478,18 +478,18 @@ struct RobustnessView: View {
                 SectionHeader(title: "稳健性实验室", subtitle: "双因素网格 · 训练期选参 · 验证期评估")
                 HStack {
                     Picker("参数一", selection: $firstFactor) { ForEach(Array(factors.keys.sorted()), id: \.self) { Text(factors[$0] ?? $0).tag($0) } }
-                    TextField("取值，如 2,5,10", text: $firstValues).textFieldStyle(.roundedBorder)
+                    TextField("取值，如 2,5,10", text: $firstValues).textFieldStyle(GlassTextFieldStyle())
                 }
                 HStack {
                     Picker("参数二（可选）", selection: $secondFactor) { Text("无").tag(""); ForEach(Array(factors.keys.sorted()), id: \.self) { Text(factors[$0] ?? $0).tag($0) } }
-                    TextField("取值，如 5,10", text: $secondValues).textFieldStyle(.roundedBorder)
+                    TextField("取值，如 5,10", text: $secondValues).textFieldStyle(GlassTextFieldStyle())
                 }
                 HStack {
-                    LabeledContent("训练窗") { TextField("60", text: $training).textFieldStyle(.roundedBorder).frame(width: 80) }
-                    LabeledContent("验证窗") { TextField("10", text: $testing).textFieldStyle(.roundedBorder).frame(width: 80) }
+                    LabeledContent("训练窗") { TextField("60", text: $training).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
+                    LabeledContent("验证窗") { TextField("10", text: $testing).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
                     Picker("选择目标", selection: $objective) { ForEach(Array(objectives.keys.sorted()), id: \.self) { Text(objectives[$0] ?? $0).tag($0) } }
-                    LabeledContent("最少交易") { TextField("5", text: $minTrades).textFieldStyle(.roundedBorder).frame(width: 80) }
-                    LabeledContent("截断尾期") { TextField("可选", text: $tail).textFieldStyle(.roundedBorder).frame(width: 80) }
+                    LabeledContent("最少交易") { TextField("5", text: $minTrades).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
+                    LabeledContent("截断尾期") { TextField("可选", text: $tail).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
                 }
                 HStack { Button("运行稳健性实验") { Task { await start() } }.buttonStyle(.borderedProminent).disabled(busy)
                     if busy { ProgressView().controlSize(.small) } }
@@ -647,7 +647,7 @@ struct QuantToolsView: View {
                     Button("运行风险分析") { Task { await analyzeRisk() } }
                         .buttonStyle(.borderedProminent)
                         .disabled(busy || selectedVariant == nil)
-                    LabeledContent("预测步数") { TextField("5", text: $predLen).textFieldStyle(.roundedBorder).frame(width: 80) }
+                    LabeledContent("预测步数") { TextField("5", text: $predLen).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
                     Button("运行 Kronos 预测") { Task { await forecastKronos() } }
                         .buttonStyle(.bordered)
                         .disabled(busy || selectedVariant == nil)

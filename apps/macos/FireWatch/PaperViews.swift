@@ -184,7 +184,7 @@ struct CashOperationSheet: View {
                 }.labelsHidden() }
             }
             if operation == "transfer" { Picker("来源", selection: $route) { Text("外部虚拟资金").tag("external"); Text("个人钱包").tag("wallet") }.pickerStyle(.segmented) }
-            LabeledContent(operation == "fund" ? "期初资金（元）" : "金额（元）") { TextField("0.00", text: $amount).textFieldStyle(.roundedBorder) }
+            LabeledContent(operation == "fund" ? "期初资金（元）" : "金额（元）") { TextField("0.00", text: $amount).textFieldStyle(GlassTextFieldStyle()) }
             if let error { ErrorBanner(text: error) }
             HStack { Spacer(); Button("取消") { dismiss() }; Button("确认") { Task { await submit() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
         }.padding(24).frame(width: 500).onChange(of: operation) { _, value in direction = value == "wallet" ? "topup" : "deposit"; error = nil }
@@ -220,13 +220,13 @@ struct FillEntrySheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("录入模拟成交").font(.title2.bold())
             Text("用于复盘与验证，不会下单。数量须为整数，价格最多四位小数。").foregroundStyle(.secondary)
-            LabeledContent("证券代码") { TextField("例如 sh600519", text: $symbol).textFieldStyle(.roundedBorder).onChange(of: symbol) { _, value in
+            LabeledContent("证券代码") { TextField("例如 sh600519", text: $symbol).textFieldStyle(GlassTextFieldStyle()).onChange(of: symbol) { _, value in
                 if let quote = model.quotes[value], let current = quote.price { price = String(current) }
             } }
             LabeledContent("方向") { Picker("方向", selection: $side) { Text("买入").tag("buy"); Text("卖出").tag("sell") }.pickerStyle(.segmented) }
-            LabeledContent("成交数量（股）") { TextField("100", text: $quantity).textFieldStyle(.roundedBorder) }
-            LabeledContent("成交单价") { TextField("0.0000", text: $price).textFieldStyle(.roundedBorder) }
-            if model.account.id == "default" { LabeledContent("费用") { TextField("0.00", text: $fee).textFieldStyle(.roundedBorder) } }
+            LabeledContent("成交数量（股）") { TextField("100", text: $quantity).textFieldStyle(GlassTextFieldStyle()) }
+            LabeledContent("成交单价") { TextField("0.0000", text: $price).textFieldStyle(GlassTextFieldStyle()) }
+            if model.account.id == "default" { LabeledContent("费用") { TextField("0.00", text: $fee).textFieldStyle(GlassTextFieldStyle()) } }
             LabeledContent("交易笔记") { TextEditor(text: $note).frame(height: 88).border(.quaternary) }
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 Text("确认前核对").font(.headline)
@@ -432,7 +432,7 @@ struct ControlPanel: View {
         GlassPanel {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: "账户级风控", subtitle: controls?["paused_by"]?.stringValue == nil ? "策略可运行" : "当前已暂停")
-                HStack { TextField("操作原因（会记录到风控事件）", text: $reason).textFieldStyle(.roundedBorder)
+                HStack { TextField("操作原因（会记录到风控事件）", text: $reason).textFieldStyle(GlassTextFieldStyle())
                     Button(controls?["paused_by"]?.stringValue == nil ? "暂停策略" : "恢复策略") { Task { await action(controls?["paused_by"]?.stringValue == nil ? "pause" : "resume") } }.disabled(busy)
                     Button("撤销待执行计划") { Task { await action("cancel_pending") } }.disabled(busy) }
             }

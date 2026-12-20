@@ -16,7 +16,7 @@ struct MarketOverviewView: View {
                 HStack {
                     SectionHeader(title: "市场观测台", subtitle: "\(model.account.name) · \(model.account.stocks.count) 只本市场自选")
                     TextField("股票代码或名称", text: $symbol)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(GlassTextFieldStyle())
                         .frame(width: 280)
                         .onSubmit(openStock)
                     Button("查看", action: openStock).buttonStyle(.borderedProminent)
@@ -449,11 +449,11 @@ struct StockPoolView: View {
             Spacer()
             HStack(spacing: FWSpacing.sm) {
                 TextField("代码或名称", text: $query)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(GlassTextFieldStyle())
                     .frame(width: 160)
                     .onSubmit { Task { await load(reset: true) } }
                 TextField("概念", text: $concept)
-                    .textFieldStyle(.roundedBorder)
+                    .textFieldStyle(GlassTextFieldStyle())
                     .frame(width: 120)
                     .onSubmit { Task { await load(reset: true) } }
                 Button("筛选") { Task { await load(reset: true) } }
@@ -511,10 +511,10 @@ struct StockPoolView: View {
                                 Text(metric.label + (metric.unit.map { "（\($0)）" } ?? "")).font(.caption).foregroundStyle(.secondary)
                                 HStack(spacing: FWSpacing.xs) {
                                     TextField("下限", text: Binding(get: { ranges[metric]?.min ?? "" }, set: { update(metric, min: $0) }))
-                                        .textFieldStyle(.roundedBorder)
+                                        .textFieldStyle(GlassTextFieldStyle())
                                     Text("–").foregroundStyle(.secondary)
                                     TextField("上限", text: Binding(get: { ranges[metric]?.max ?? "" }, set: { update(metric, max: $0) }))
-                                        .textFieldStyle(.roundedBorder)
+                                        .textFieldStyle(GlassTextFieldStyle())
                                 }
                             }
                         }
