@@ -152,7 +152,7 @@ struct AgentSettingsView: View {
                                                     .frame(minHeight: 76).border(.quaternary)
                                             }
                                         }
-                                    }.padding(.top, 12)
+                                    }.padding(.top, FWSpacing.md)
                                 }
                             }
                             HStack { Spacer(); Button("恢复默认") { Task { await restoreDefault() } }; Button("保存 Agent") { Task { await save() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
@@ -331,7 +331,7 @@ struct DataSourcesSettingsView: View {
                             VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                 HStack { Text(source["name"]?.stringValue ?? "").font(.headline); Spacer(); Text(source["mode"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary) }
                                 Text(source["coverage"]?.stringValue ?? "").font(.callout).foregroundStyle(.secondary)
-                            }.padding(.vertical, 4)
+                            }.padding(.vertical, FWSpacing.xs)
                             Divider()
                         }
                         if sources.isEmpty { LoadingBlock(rows: 3) }

@@ -549,7 +549,7 @@ struct StockPoolView: View {
                         Text("已启用 \(activeFilterCount) 项筛选").font(.caption).foregroundStyle(.secondary)
                         ForEach(activeLabels, id: \.self) { label in
                             Text(label).font(.caption)
-                                .padding(.horizontal, FWSpacing.sm).padding(.vertical, 4)
+                                .padding(.horizontal, FWSpacing.sm).padding(.vertical, FWSpacing.xs)
                                 .background(Color.accentColor.opacity(0.12), in: Capsule())
                         }
                     }

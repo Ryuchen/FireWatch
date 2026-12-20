@@ -33,8 +33,8 @@ struct RootView: View {
                         Text("FIREWATCH").font(.caption2).tracking(1.6).foregroundStyle(.secondary)
                     }
                 }
-                .padding(.horizontal, 12)
-                .padding(.bottom, 12)
+                .padding(.horizontal, FWSpacing.md)
+                .padding(.bottom, FWSpacing.md)
 
                 ForEach(WorkspaceSection.allCases) { section in
                     Button {
@@ -43,7 +43,7 @@ struct RootView: View {
                         Label(section.title, systemImage: section.icon)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(.horizontal, FWSpacing.md)
-                            .padding(.vertical, 8)
+                            .padding(.vertical, FWSpacing.sm)
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(model.selected == section ? Color.accentColor : .primary)
@@ -91,7 +91,7 @@ struct RootView: View {
                     Button("研究助手", systemImage: "message") { model.selected = .research }
                         .buttonStyle(.bordered)
                 }
-                .padding(.horizontal, 4)
+                .padding(.horizontal, FWSpacing.xs)
                 if let error = model.errorMessage {
                     ErrorBanner(text: error) { Task { await model.refreshSession() } }
                 }

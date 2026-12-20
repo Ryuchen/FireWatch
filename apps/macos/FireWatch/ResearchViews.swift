@@ -302,7 +302,7 @@ struct ReportLibraryView: View {
                             if !draft.contains(tag) { draft += (draft.isEmpty ? "" : "\n") + "《\(report.title)》\(tag)" }
                             dismiss()
                         }.disabled(draft.components(separatedBy: "[[report:").count > 8 && !draft.contains(report.id))
-                    }.padding(.vertical, 4)
+                    }.padding(.vertical, FWSpacing.xs)
                 }.listStyle(.plain)
             }
             HStack { Button("上一页") { Task { await search(max(0, offset - 10)) } }.disabled(offset == 0 || loading)

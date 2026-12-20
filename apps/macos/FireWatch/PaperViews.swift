@@ -666,7 +666,7 @@ struct OrderRiskView: View {
                             Text("\(RecordText.value(limit["before"], key: "value")) → \(RecordText.value(limit["after"], key: "value")) / 上限 \(RecordText.value(limit["ceiling"], key: "value"))")
                                 .font(.caption).monospacedDigit()
                             if limit["binding"]?.boolValue == true {
-                                Text("原委托超限").font(.caption2).padding(.horizontal, 6).padding(.vertical, 2)
+                                Text("原委托超限").font(.caption2).padding(.horizontal, FWSpacing.xs).padding(.vertical, FWSpacing.xxs)
                                     .background(.orange.opacity(0.2), in: Capsule())
                             }
                         }

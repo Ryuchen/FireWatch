@@ -170,7 +170,7 @@ struct Badge: View {
         Text(text)
             .font(.caption.weight(.medium))
             .padding(.horizontal, FWSpacing.sm)
-            .padding(.vertical, 4)
+            .padding(.vertical, FWSpacing.xs)
             .background((tone ?? Color.primary).opacity(0.1), in: Capsule())
             .foregroundStyle(tone ?? .primary)
     }

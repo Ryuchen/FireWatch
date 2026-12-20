@@ -6,7 +6,7 @@ struct TrackingStatusBadge: View {
     var body: some View {
         Text(TrackingStatusBadge.label(status))
             .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8).padding(.vertical, 2)
+            .padding(.horizontal, FWSpacing.sm).padding(.vertical, FWSpacing.xxs)
             .background(TrackingStatusBadge.tint(status).opacity(0.14), in: Capsule())
             .foregroundStyle(TrackingStatusBadge.tint(status))
     }
