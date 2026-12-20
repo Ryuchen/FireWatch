@@ -93,4 +93,51 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(PoolMetric.pe.isRangeable)
         XCTAssertFalse(PoolMetric.name.isRangeable)
     }
+
+    func testCoverageBySymbolAggregatesRawAndQFQAndLatestSync() {
+        let coverage: JSONValue = .array([
+            .object(["symbol": .text("sh600519"), "basis": .text("qfq"), "first": .text("2026-01-05"), "last": .text("2026-06-20"), "rows": .number(100), "provider": .text("tencent"), "synced_at": .text("2026-06-20T15:00:00")]),
+            .object(["symbol": .text("sh600519"), "basis": .text("raw"), "first": .text("2026-01-04"), "last": .text("2026-06-19"), "rows": .number(99), "provider": .text("tencent"), "synced_at": .text("2026-06-19T15:00:00")]),
+        ])
+        let entries = coverageBySymbol(coverage)
+        XCTAssertEqual(entries.count, 1)
+        let entry = entries[0]
+        XCTAssertEqual(entry["symbol"]?.stringValue, "sh600519")
+        XCTAssertEqual(entry["qfq"]?["first"]?.stringValue, "2026-01-05")
+        XCTAssertEqual(entry["raw"]?["first"]?.stringValue, "2026-01-04")
+        XCTAssertEqual(entry["synced_at"]?.stringValue, "2026-06-20T15:00:00")
+    }
+
+    func testCoverageWindowFallsBackToNinetyDaysWhenEmpty() {
+        let (start, end) = coverageWindow(nil)
+        let formatter = DateFormatter(); formatter.dateFormat = "yyyy-MM-dd"
+        let endDate = formatter.date(from: end)!
+        let startDate = formatter.date(from: start)!
+        let days = Calendar.current.dateComponents([.day], from: startDate, to: endDate).day!
+        XCTAssertEqual(days, 90)
+    }
+
+    func testCalendarLineParsesArrayAndObjectHoles() {
+        let payload: JSONValue = .object([
+            "market": .text("CN"), "reference": .text("sh000001"),
+            "start": .text("2026-01-01"), "end": .text("2026-01-10"),
+            "open_days": .array([.text("2026-01-05"), .text("2026-01-06")]),
+            "holes": .array([
+                .array([.text("2026-01-01"), .text("2026-01-02")]),
+                .object(["from": .text("2026-01-07"), "to": .text("2026-01-08")]),
+            ])
+        ])
+        let line = calendarLine(payload, marketName: "A 股")
+        XCTAssertTrue(line.head.contains("A 股"))
+        XCTAssertTrue(line.head.contains("sh000001"))
+        XCTAssertEqual(line.holes.count, 2)
+        XCTAssertTrue(line.holes[0].hasPrefix("2026-01-01"))
+        XCTAssertTrue(line.holes[1].hasPrefix("2026-01-07"))
+        XCTAssertFalse(line.wholeRange)
+    }
+
+    func testTradedDaysCountsWeekdaysOnly() {
+        XCTAssertEqual(tradedDays(from: "2026-12-14", to: "2026-12-20"), 5) // Mon-Fri
+        XCTAssertEqual(tradedDays(from: "2026-12-19", to: "2026-12-20"), 0) // Sat-Sun
+    }
 }
