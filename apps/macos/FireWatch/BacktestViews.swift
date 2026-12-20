@@ -388,7 +388,7 @@ struct BacktestView: View {
                         }
                     }
                 }
-                if loading && versions.isEmpty { GlassPanel { LoadingBlock(rows: 4) } }
+                if loading && versions.isEmpty { BacktestSkeletonView() }
                 if !ruleSummaryItems.isEmpty {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
@@ -638,6 +638,23 @@ struct BacktestView: View {
             guard dataset?.objectValue != nil else { dataset = nil; error = "行情文件须为 JSON 对象。"; return }
             datasetName = url.lastPathComponent
         } catch { self.error = "无法读取行情 JSON，请检查文件格式。" }
+    }
+}
+
+struct BacktestSkeletonView: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.xl) {
+            GlassPanel {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                    SectionHeader(title: "策略与样本")
+                    HStack { LoadingBlock(rows: 1).frame(height: 24).frame(maxWidth: .infinity) }
+                    HStack { LoadingBlock(rows: 1).frame(height: 24).frame(maxWidth: .infinity) }
+                    LoadingBlock(rows: 2)
+                }
+            }
+            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "策略规则摘要"); LoadingBlock(rows: 3) } }
+            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "历史回测"); LoadingBlock(rows: 2) } }
+        }
     }
 }
 
