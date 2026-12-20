@@ -229,6 +229,7 @@ struct BacktestResultView: View {
     @State private var compareID = ""
     @State private var sensitivity = false
     @State private var robustness = false
+    @State private var quantTools = false
 
     var report: JSONValue? { run["performance"]?["variants"]?[arm] }
     var body: some View {
@@ -252,12 +253,14 @@ struct BacktestResultView: View {
                         Spacer()
                         if run["walk_forward"] != nil { Button("稳健性实验室") { robustness.toggle() } }
                         Button("参数敏感性") { sensitivity.toggle() }
+                        Button("量化工具") { quantTools.toggle() }
                     }
                 }
             }
             if let report { PerformanceReportView(report: report) }
             if sensitivity { SensitivityView(model: model, run: run) }
             if robustness { RobustnessView(model: model, run: run) }
+            if quantTools { QuantToolsView(model: model, run: run) }
             if let variants = run["variants"]?.arrayValue {
                 ForEach(Array(variants.enumerated()), id: \.offset) { _, variant in
                     GlassPanel {
@@ -589,6 +592,126 @@ struct RobustnessView: View {
             if let tailValue = Double(tail), tailValue > 0 { body["truncated_tail_sessions"] = .number(tailValue) }
             report = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/robustness", method: "POST", body: .object(body), account: model.activeAccountID, timeout: 180)
             status = "稳健性实验完成。"
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+}
+
+
+struct QuantToolsView: View {
+    @ObservedObject var model: AppModel
+    let run: JSONValue
+    @State private var variant = "top"
+    @State private var predLen = "5"
+    @State private var riskResult: JSONValue?
+    @State private var forecastResult: JSONValue?
+    @State private var busy = false
+    @State private var error: String?
+    @State private var status: String?
+
+    let captions = ["all": "原规则 · 所有确认信号", "top": "集中度限制 · 同日只取第一", "walk": "滚动样本外"]
+
+    var variants: [JSONValue] { run["variants"]?.arrayValue ?? [] }
+    var selectedVariant: JSONValue? { variants.first { $0["id"]?.stringValue == variant } }
+
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "量化工具", subtitle: "quant-trading-math 风险分析 · Kronos K 线预测")
+                Picker("规则", selection: $variant) {
+                    ForEach(Array(variants.enumerated()), id: \.offset) { _, item in
+                        Text(captions[item["id"]?.stringValue ?? ""] ?? (item["id"]?.stringValue ?? ""))
+                            .tag(item["id"]?.stringValue ?? "")
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 520)
+
+                HStack(spacing: 16) {
+                    Button("运行风险分析") { Task { await analyzeRisk() } }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(busy || selectedVariant == nil)
+                    LabeledContent("预测步数") { TextField("5", text: $predLen).textFieldStyle(.roundedBorder).frame(width: 80) }
+                    Button("运行 Kronos 预测") { Task { await forecastKronos() } }
+                        .buttonStyle(.bordered)
+                        .disabled(busy || selectedVariant == nil)
+                    if busy { ProgressView().controlSize(.small) }
+                }
+
+                if let status { StatusMessage(text: status) }
+                if let error { ErrorBanner(text: error) }
+
+                if let risk = riskResult {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "风险摘要", subtitle: risk["source"]?.stringValue ?? "quant-trading-math")
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 4), spacing: 12) {
+                            MetricView(label: "Sharpe", value: risk["sharpe"]?.displayText ?? "—")
+                            MetricView(label: "年化 Sharpe", value: risk["annualized_sharpe"]?.displayText ?? "—")
+                            MetricView(label: "年化波动率", value: RecordText.value(risk["volatility_annualized"], key: "volatility_annualized"))
+                            MetricView(label: "最大回撤", value: RecordText.value(risk["max_drawdown"], key: "max_drawdown"))
+                            MetricView(label: "95% VaR", value: RecordText.value(risk["var"], key: "var"))
+                            MetricView(label: "95% ES", value: RecordText.value(risk["expected_shortfall"], key: "expected_shortfall"))
+                            MetricView(label: "Kelly 比例", value: risk["kelly_fraction"]?.displayText ?? "—")
+                            MetricView(label: "样本数", value: risk["sample_count"]?.displayText ?? "—")
+                        }
+                    }
+                }
+
+                if let forecast = forecastResult, let rows = forecast["forecast"]?.arrayValue {
+                    VStack(alignment: .leading, spacing: 12) {
+                        SectionHeader(title: "Kronos 预测", subtitle: "未来 \(rows.count) 根 K 线")
+                        RecordTable(columns: [RecordColumn(key: "time", title: "时间"),
+                            RecordColumn(key: "open", title: "开盘"), RecordColumn(key: "high", title: "最高"),
+                            RecordColumn(key: "low", title: "最低"), RecordColumn(key: "close", title: "收盘")], rows: rows)
+                    }
+                }
+            }
+        }
+    }
+
+    func dailyReturns() -> [Double]? {
+        guard let daily = selectedVariant?["daily"]?.arrayValue, daily.count > 1 else { return nil }
+        var returns: [Double] = []
+        for index in 1..<daily.count {
+            guard let previous = daily[index - 1]["equity"]?.doubleValue, previous > 0,
+                  let current = daily[index]["equity"]?.doubleValue else { continue }
+            returns.append(current / previous - 1)
+        }
+        return returns.isEmpty ? nil : returns
+    }
+
+    func analyzeRisk() async {
+        guard let returns = dailyReturns(), returns.count > 1 else {
+            error = "日收益序列过短，无法计算。"; return
+        }
+        if returns.allSatisfy({ abs($0) < 1e-12 }) {
+            error = "选中规则在回测期内没有产生交易，日收益全部为零。"; return
+        }
+        busy = true; error = nil; status = nil
+        do {
+            let body = JSONValue.object(["returns": .array(returns.map(JSONValue.number)), "periods_per_year": .number(252)])
+            riskResult = try await model.api.request("/api/research/quant/qtmath-risk", method: "POST", body: body, account: model.activeAccountID, timeout: 30)
+            status = "风险分析完成。"
+        } catch { self.error = error.fireWatchMessage }
+        busy = false
+    }
+
+    func forecastKronos() async {
+        guard let daily = selectedVariant?["daily"]?.arrayValue, daily.count > 2 else {
+            error = "日收益序列过短，无法预测。"; return
+        }
+        let steps = max(1, min(30, Int(predLen) ?? 5))
+        let bars: [JSONValue] = daily.map { row in
+            guard let date = row["date"]?.stringValue,
+                  let equity = row["equity"]?.doubleValue else { return .null }
+            return .object(["time": .text(date + "T15:00:00+08:00"), "open": .number(equity),
+                            "high": .number(equity), "low": .number(equity), "close": .number(equity), "volume": .number(0)])
+        }
+        busy = true; error = nil; status = nil
+        do {
+            let body = JSONValue.object(["bars": .array(bars), "pred_len": .number(Double(steps))])
+            forecastResult = try await model.api.request("/api/research/quant/kronos-forecast", method: "POST", body: body, account: model.activeAccountID, timeout: 300)
+            status = "Kronos 预测完成。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
