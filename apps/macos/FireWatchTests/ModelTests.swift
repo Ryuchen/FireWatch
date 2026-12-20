@@ -148,4 +148,10 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(Quantity.format(999), "999")
         XCTAssertEqual(Quantity.format(nil), "—")
     }
+
+    func testQuantityFormatCoversTurnoverAndMarketCapMagnitudes() {
+        XCTAssertEqual(Quantity.format(18_518_517_000), "185.19亿")
+        XCTAssertEqual(Quantity.format(1_885_000_000_000), "1.89万亿")
+        XCTAssertEqual(Quantity.format(12_345_678), "1234.57万")
+    }
 }

@@ -241,6 +241,10 @@ struct QuoteValue: View {
             Text(Money.percent(quote?.changePct))
                 .font(.caption)
                 .foregroundStyle((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
+            if let volume = quote?.volume, volume > 0 {
+                Text("量 \(Quantity.format(volume))")
+                    .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
+            }
         }
     }
 }
@@ -575,7 +579,7 @@ struct StockPoolView: View {
         .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
     }
 
-    var tableColumns: [PoolMetric] { [.price, .changePct, .volume, .turnoverPct, .pe, .pb] }
+    var tableColumns: [PoolMetric] { [.price, .changePct, .volume, .turnoverAmount, .pe, .pb] }
 
     func columnWidth(for metric: PoolMetric) -> CGFloat? {
         switch metric {
@@ -767,17 +771,9 @@ struct StockPoolView: View {
         case .name, .symbol: return ""
         case .price: return String(format: "%.2f", value)
         case .changePct, .amplitude, .turnoverPct, .fromOpen: return Money.percent(value)
-        case .volume, .turnoverAmount, .marketCap, .floatCap: return quantity(value)
+        case .volume, .turnoverAmount, .marketCap, .floatCap: return Quantity.format(value)
         case .relativeVolume, .pe, .pb: return String(format: "%.2f", value)
         }
-    }
-
-    func quantity(_ value: Double) -> String {
-        let absValue = abs(value)
-        if absValue >= 1e12 { return String(format: "%.2f", value / 1e12) + "万亿" }
-        if absValue >= 1e8 { return String(format: "%.2f", value / 1e8) + "亿" }
-        if absValue >= 1e4 { return String(format: "%.2f", value / 1e4) + "万" }
-        return String(format: "%.0f", value)
     }
 
     func changeTone(for stock: CatalogSecurity) -> Color {
