@@ -92,35 +92,22 @@ struct BriefsView: View {
                         }
                     }.frame(width: 300)
                     GlassPanel {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             if let report {
-                                SectionHeader(title: RecordText.value(report["kind"], key: "kind"),
-                                              subtitle: "\(report["session_day"]?.stringValue ?? "—") · \(report["generated_at"]?.stringValue ?? "")")
-                                if let modelText = report["model"]?["text"]?.stringValue, !modelText.isEmpty {
-                                    VStack(alignment: .leading, spacing: 8) {
-                                        Label("模型解读", systemImage: "sparkles").font(.headline)
-                                        Text(modelText).textSelection(.enabled)
-                                    }.glassInset()
+                                BriefReportHeader(report: report)
+                                BriefModelView(report: report)
+                                if let comparison = report["comparison"]?.objectValue {
+                                    BriefComparisonView(comparison: comparison)
                                 }
-                                let wallets = report["wallets"]?.arrayValue ?? []
-                                if !wallets.isEmpty {
-                                    Text("资金与持仓").font(.headline)
-                                    RecordTable(columns: [RecordColumn(key: "currency", title: "币种", width: 64),
-                                        RecordColumn(key: "cash", title: "可用"), RecordColumn(key: "value", title: "持仓市值"),
-                                        RecordColumn(key: "total_return", title: "总盈亏")], rows: wallets)
-                                }
-                                let observations = report["observations"]?.arrayValue ?? []
-                                if !observations.isEmpty {
-                                    Text("观测明细").font(.headline)
-                                    RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100),
-                                        RecordColumn(key: "date", title: "交易日", width: 100),
-                                        RecordColumn(key: "close", title: "收盘"), RecordColumn(key: "change_pct", title: "涨跌幅"),
-                                        RecordColumn(key: "volume_ratio", title: "量比"), RecordColumn(key: "source", title: "来源")], rows: observations)
-                                }
+                                BriefObservationsView(report: report)
+                                BriefPortfolioView(report: report)
+                                BriefTradesView(report: report)
                                 let conditions = report["conditions"]?.arrayValue ?? []
                                 if !conditions.isEmpty {
-                                    Text("次日观察条件").font(.headline)
-                                    ConditionsTableView(conditions: conditions)
+                                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                                        Text("次日观察条件").font(.headline)
+                                        ConditionsTableView(conditions: conditions)
+                                    }
                                 }
                                 DisclosureGroup("报告完整字段") { RecordInspector(value: report) }.tint(.secondary)
                             } else {
@@ -534,5 +521,329 @@ struct ConditionsTableView: View {
         case "数据不足", "非计划交易日": .red
         default: .secondary
         }
+    }
+}
+
+// MARK: - Brief report structured views
+
+private struct BriefReportHeader: View {
+    let report: JSONValue
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.md) {
+            HStack {
+                Text(reportTitle).font(.title2.bold())
+                Spacer()
+                if report["origin"]?.stringValue == "scheduled" {
+                    Badge(text: "定时生成", tone: .blue)
+                } else {
+                    Badge(text: "手动生成", tone: .secondary)
+                }
+            }
+            Text("\(report["session_day"]?.stringValue ?? "交易日待确认") · 生成于 \(report["generated_at"]?.stringValue ?? "—")")
+                .font(.callout).foregroundStyle(.secondary)
+            let metrics = headerMetrics
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
+                ForEach(Array(metrics.enumerated()), id: \.offset) { _, item in
+                    MetricView(label: item.label, value: item.value)
+                }
+            }
+        }
+    }
+
+    var reportTitle: String {
+        switch report["kind"]?.stringValue {
+        case "pre": return "盘前观察计划"
+        case "post": return "盘后复盘"
+        default: return "观测报告"
+        }
+    }
+
+    var headerMetrics: [(label: String, value: String)] {
+        var result: [(String, String)] = []
+        if let marketDates = report["market_dates"]?.objectValue {
+            for (currency, value) in marketDates.sorted(by: { $0.key < $1.key }) {
+                result.append(("\(currency) 收盘", value["date"]?.stringValue ?? "暂无数据"))
+            }
+        }
+        let observations = report["observations"]?.arrayValue ?? []
+        let watchCount = report["watch_count"]?.intValue ?? observations.filter { $0["watch"]?.boolValue == true }.count
+        let aligned = observations.filter { $0["watch"]?.boolValue == true && $0["aligned"]?.boolValue == true }.count
+        let holdingCount = report["holding_count"]?.intValue ?? (report["positions"]?.arrayValue?.count ?? 0)
+        result.append(("自选行情覆盖", "\(aligned)/\(watchCount)"))
+        result.append(("模拟持仓", "\(holdingCount) 只"))
+        return result
+    }
+}
+
+private struct BriefModelView: View {
+    let report: JSONValue
+
+    var body: some View {
+        guard let model = report["model"]?.objectValue else { return AnyView(EmptyView()) }
+        let status = model["status"]?.stringValue ?? "off"
+        if status == "done", let text = model["text"]?.stringValue, !text.isEmpty {
+            return AnyView(VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                Label("模型解读", systemImage: "sparkles").font(.headline)
+                Text(text).font(.callout).textSelection(.enabled)
+            }.glassInset())
+        }
+        if status != "off" && status != "done" {
+            return AnyView(Text(modelStatusText(status)).font(.callout).foregroundStyle(.secondary))
+        }
+        return AnyView(EmptyView())
+    }
+
+    func modelStatusText(_ status: String) -> String {
+        switch status {
+        case "no_data": return "本次没有可供模型补充的公开行情。"
+        case "unconfigured": return "当前没有可用的模型配置。本次报告使用本地计算。"
+        case "unavailable": return "模型解读暂不可用。本次报告使用本地计算。"
+        default: return "模型解读状态：\(status)"
+        }
+    }
+}
+
+private struct BriefComparisonView: View {
+    let comparison: [String: JSONValue]
+
+    var checks: [JSONValue] { comparison["checks"]?.arrayValue ?? [] }
+
+    var body: some View {
+        if comparison["status"]?.stringValue == "missing_plan" {
+            AnyView(Text(comparison["session_day"]?.stringValue == nil ? "缺少可对照的市场收盘交易日。" : "该交易日没有可对照的开市前计划。")
+                .font(.callout).foregroundStyle(.secondary))
+        } else {
+            let triggered = checks.filter { $0["status"]?.stringValue == "triggered" }.count
+            let follow = checks.filter { $0["status"]?.stringValue == "follow" }.count
+            let unverified = checks.filter { $0["status"]?.stringValue == "unverified" }.count
+            AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                SectionHeader(title: "对照盘前计划", subtitle: "盘前计划生成于 \(comparison["plan_time"]?.stringValue ?? "—")")
+                HStack {
+                    MetricView(label: "已触发", value: String(triggered))
+                    MetricView(label: "待跟踪", value: String(follow))
+                    MetricView(label: "未核实", value: String(unverified))
+                }
+                if !checks.isEmpty {
+                    ConditionsTableView(conditions: checks)
+                }
+            })
+        }
+    }
+}
+
+private struct BriefObservationsView: View {
+    let report: JSONValue
+
+    var observations: [JSONValue] { report["observations"]?.arrayValue ?? [] }
+
+    var body: some View {
+        guard !observations.isEmpty else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            SectionHeader(title: report["kind"]?.stringValue == "pre" ? "下一交易时段观察项" : "收盘结论",
+                          subtitle: "按交易市场的最新可得收盘日对齐 · 日线采用不复权价格")
+            ForEach(Array(observations.enumerated()), id: \.offset) { _, row in
+                observationCard(row)
+            }
+        })
+    }
+
+    func observationCard(_ row: JSONValue) -> some View {
+        let symbol = row["symbol"]?.stringValue ?? "—"
+        let groups = groups(for: row)
+        let aligned = row["aligned"]?.boolValue ?? false
+        let rangeLow = row["range_low"]?.doubleValue
+        let rangeHigh = row["range_high"]?.doubleValue
+        let close = row["close"]?.doubleValue
+        let range = rangeLow != nil && rangeHigh != nil
+        let crossed = range && close != nil && (close! > rangeHigh! || close! < rangeLow!)
+        let direction = (close ?? 0) > (rangeHigh ?? 0) ? "上沿" : "下沿"
+        return VStack(alignment: .leading, spacing: FWSpacing.sm) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(symbol).font(.headline)
+                    Text(row["symbol"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                }
+                Spacer()
+                HStack(spacing: FWSpacing.xs) {
+                    ForEach(groups, id: \.self) { Badge(text: $0) }
+                }
+            }
+            if !aligned {
+                Text(row["date"]?.stringValue == nil ? "暂无可用收盘数据，待核对。" : "收盘日期与市场报告日不同，等待可比行情。")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                HStack {
+                    MetricView(label: "收盘价", value: row["close"]?.displayText ?? "—")
+                    MetricView(label: "涨跌幅", value: RecordText.value(row["change_pct"], key: "change_pct"))
+                    if let volumeRatio = row["volume_ratio"]?.doubleValue {
+                        MetricView(label: "量能/20日中位数", value: String(format: "%.2f 倍", volumeRatio))
+                    }
+                }
+                Text(analysis(row: row, crossed: crossed, direction: direction, range: range, rangeLow: rangeLow, rangeHigh: rangeHigh))
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+        }.glassInset()
+    }
+
+    func groups(for row: JSONValue) -> [String] {
+        var result: [String] = []
+        if row["held"]?.boolValue == true { result.append("持仓") }
+        if row["watch"]?.boolValue == true { result.append("自选") }
+        if let boards = row["boards"]?.arrayValue {
+            for board in boards { if let name = board.stringValue { result.append(name) } }
+        }
+        return result
+    }
+
+    func analysis(row: JSONValue, crossed: Bool, direction: String, range: Bool, rangeLow: Double?, rangeHigh: Double?) -> String {
+        let kind = row["kind"]?.stringValue ?? report["kind"]?.stringValue ?? "pre"
+        let limits: String
+        if let low = rangeLow, let high = rangeHigh {
+            limits = "前 20 个交易日区间 \(String(format: "%.2f", low)) – \(String(format: "%.2f", high))"
+        } else {
+            limits = "前 20 日行情不足"
+        }
+        if kind == "pre" {
+            return (crossed ? "复核收盘能否维持在区间\(direction)之外，并核对成交量。" : "观察价格接近区间边界时的收盘位置和量能。") + " \(limits)。"
+        } else {
+            return (crossed ? "收盘已越过区间\(direction)。" : (range ? "收盘位于此前区间内。" : "")) + " \(limits)。"
+        }
+    }
+}
+
+private struct BriefPortfolioView: View {
+    let report: JSONValue
+
+    var wallets: [JSONValue] { report["wallets"]?.arrayValue ?? [] }
+    var risks: [JSONValue] { report["risks"]?.arrayValue ?? [] }
+    var positions: [JSONValue] { report["positions"]?.arrayValue ?? [] }
+
+    var body: some View {
+        guard !wallets.isEmpty || !risks.isEmpty || !positions.isEmpty else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            SectionHeader(title: "模拟持仓与风险", subtitle: "金额按币种分列")
+            if wallets.isEmpty {
+                Text("生成这份报告时，账户尚未设置模拟资金。").font(.callout).foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(wallets.enumerated()), id: \.offset) { _, wallet in
+                    walletCard(wallet)
+                }
+            }
+            if !risks.isEmpty {
+                VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                    ForEach(Array(risks.enumerated()), id: \.offset) { _, risk in
+                        riskRow(risk)
+                    }
+                }
+            } else if !positions.isEmpty {
+                Text("本次未触发集中度、成本浮亏和数据缺口观察规则。").font(.callout).foregroundStyle(.secondary)
+            }
+            if !positions.isEmpty {
+                DisclosureGroup("逐股盈亏与仓重（\(positions.count)/\(report["holding_count"]?.intValue ?? positions.count)）") {
+                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                        ForEach(Array(positions.enumerated()), id: \.offset) { _, position in
+                            positionRow(position)
+                        }
+                    }.padding(.top, FWSpacing.md)
+                }
+            }
+        })
+    }
+
+    func walletCard(_ wallet: JSONValue) -> some View {
+        VStack(alignment: .leading, spacing: FWSpacing.sm) {
+            Text("\(wallet["currency"]?.stringValue ?? "—") 模拟账本").font(.headline)
+            HStack {
+                MetricView(label: "合计权益", value: RecordText.value(wallet["equity"], key: "equity", currency: wallet["currency"]?.stringValue))
+                MetricView(label: "累计已实现", value: RecordText.value(wallet["realized"], key: "realized", currency: wallet["currency"]?.stringValue))
+                MetricView(label: "浮动盈亏", value: RecordText.value(wallet["unrealized"], key: "unrealized", currency: wallet["currency"]?.stringValue))
+                MetricView(label: "总盈亏", value: RecordText.value(wallet["total_return"], key: "total_return", currency: wallet["currency"]?.stringValue))
+            }
+            Text([wallet["date"]?.stringValue, "估值 \(wallet["priced"]?.intValue ?? 0)/\(wallet["positions"]?.intValue ?? 0)"].compactMap { $0 }.joined(separator: " · "))
+                .font(.caption).foregroundStyle(.secondary)
+        }.glassInset()
+    }
+
+    func riskRow(_ risk: JSONValue) -> some View {
+        HStack(spacing: FWSpacing.sm) {
+            Badge(text: riskLabel(risk), tone: .orange)
+            Text(riskMessage(risk)).font(.callout)
+            Spacer()
+        }.glassInset()
+    }
+
+    func positionRow(_ position: JSONValue) -> some View {
+        VStack(alignment: .leading, spacing: FWSpacing.xs) {
+            HStack {
+                Text(position["symbol"]?.stringValue ?? "—").font(.headline)
+                Spacer()
+                Text("\(position["currency"]?.stringValue ?? "—")").font(.caption).foregroundStyle(.secondary)
+            }
+            HStack {
+                MetricView(label: "持仓市值", value: RecordText.value(position["value"], key: "value", currency: position["currency"]?.stringValue))
+                MetricView(label: "浮动盈亏", value: RecordText.value(position["unrealized"], key: "unrealized", currency: position["currency"]?.stringValue))
+                MetricView(label: "成本回报", value: RecordText.value(position["return_pct"], key: "return_pct"))
+                MetricView(label: "同币种仓重", value: position["weight_pct"]?.doubleValue.map { String(format: "%.2f%%", $0) } ?? "—")
+            }
+            Text("\(position["quantity"]?.intValue ?? 0) 股 · 成本 \(RecordText.value(position["basis"], key: "basis", currency: position["currency"]?.stringValue))")
+                .font(.caption).foregroundStyle(.secondary)
+        }.glassInset()
+    }
+
+    func riskLabel(_ risk: JSONValue) -> String {
+        switch risk["code"]?.stringValue {
+        case "coverage": return "估值不完整"
+        case "daily_gap": return "行情缺口"
+        case "concentration": return "集中度"
+        case "drawdown": return "成本浮亏"
+        default: return "风险"
+        }
+    }
+
+    func riskMessage(_ risk: JSONValue) -> String {
+        let code = risk["code"]?.stringValue ?? ""
+        let currency = risk["currency"]?.stringValue ?? "—"
+        let symbol = risk["symbol"]?.stringValue ?? ""
+        let name = risk["name"]?.stringValue ?? symbol
+        let missing = risk["missing"]?.intValue ?? 0
+        let count = risk["count"]?.intValue ?? 0
+        let pct = risk["pct"]?.doubleValue ?? 0
+        switch code {
+        case "coverage": return "\(currency) 缺少 \(missing)/\(count) 只持仓的同日收盘。该币种总权益与浮动盈亏暂缺。"
+        case "daily_gap": return "\(currency) 有 \(missing)/\(count) 只已估值的持仓缺少可比上一日收盘。"
+        case "concentration": return "\(name) 占 \(currency) 持仓市值 \(String(format: "%.2f", pct))%，达到 40% 集中度观察线。"
+        case "drawdown": return "\(name) 较模拟成本浮亏 \(String(format: "%.2f", -pct))%，达到 8% 亏损观察线。"
+        default: return risk["message"]?.stringValue ?? "风险项"
+        }
+    }
+}
+
+private struct BriefTradesView: View {
+    let report: JSONValue
+
+    var fills: [JSONValue] { report["fills"]?.arrayValue ?? [] }
+
+    var body: some View {
+        guard !fills.isEmpty else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            SectionHeader(title: "近期模拟成交")
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                ForEach(Array(fills.enumerated()), id: \.offset) { _, fill in
+                    HStack(spacing: FWSpacing.sm) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(fill["symbol"]?.stringValue ?? "—").font(.headline)
+                            Text("\(fill["filled_at"]?.stringValue ?? "") · \(fill["side"]?.stringValue == "buy" ? "买入" : "卖出") \(fill["quantity"]?.intValue ?? 0) 股 · \(fill["price"]?.displayText ?? "—") \(fill["currency"]?.stringValue ?? "")")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if let realized = fill["realized"]?.intValue {
+                            Text(RecordText.value(fill["realized"], key: "realized", currency: fill["currency"]?.stringValue))
+                                .font(.callout).foregroundStyle(realized >= 0 ? .green : .red)
+                        }
+                    }.glassInset()
+                }
+            }
+        })
     }
 }
