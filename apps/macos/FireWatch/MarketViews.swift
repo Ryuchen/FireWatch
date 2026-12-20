@@ -819,6 +819,7 @@ struct StockDetailView: View {
     @State private var news: JSONValue?
     @State private var disclosures: JSONValue?
     @State private var loadingCompany = false
+    @State private var loadingDisclosures = false
     @State private var factorError: String?
     @State private var error: String?
 
@@ -986,24 +987,28 @@ struct StockDetailView: View {
             GlassPanel {
                 VStack(alignment: .leading, spacing: 16) {
                     SectionHeader(title: "公告披露")
-                    let items = disclosures?["items"]?.arrayValue ?? []
-                    if items.isEmpty {
-                        Text("暂无公告数据。").foregroundStyle(.secondary)
+                    if loadingDisclosures {
+                        LoadingBlock(rows: 5)
                     } else {
-                        VStack(alignment: .leading, spacing: 12) {
-                            ForEach(Array(items.prefix(20).enumerated()), id: \.offset) { _, item in
-                                HStack(alignment: .top, spacing: 12) {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        if let url = item["url"]?.stringValue.flatMap(URL.init(string:)) {
-                                            Link(item["title"]?.stringValue ?? "", destination: url)
-                                        } else {
-                                            Text(item["title"]?.stringValue ?? "").font(.callout)
+                        let items = disclosures?["items"]?.arrayValue ?? []
+                        if items.isEmpty {
+                            Text("暂无公告数据。").foregroundStyle(.secondary)
+                        } else {
+                            VStack(alignment: .leading, spacing: 12) {
+                                ForEach(Array(items.prefix(20).enumerated()), id: \.offset) { _, item in
+                                    HStack(alignment: .top, spacing: 12) {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            if let url = item["url"]?.stringValue.flatMap(URL.init(string:)) {
+                                                Link(item["title"]?.stringValue ?? "", destination: url)
+                                            } else {
+                                                Text(item["title"]?.stringValue ?? "").font(.callout)
+                                            }
+                                            Text(item["date"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
                                         }
-                                        Text(item["date"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
+                                        Spacer()
                                     }
-                                    Spacer()
+                                    Divider().opacity(0.5)
                                 }
-                                Divider().opacity(0.5)
                             }
                         }
                     }
@@ -1013,7 +1018,7 @@ struct StockDetailView: View {
     }
 
     func load() async {
-        error = nil; factorError = nil; loadingCompany = true; loadingBars = true
+        error = nil; factorError = nil; loadingCompany = true; loadingBars = true; loadingDisclosures = true
         do {
             async let barsTask = model.bars(for: symbol, period: period, adjustment: adjustment)
             async let fundamentalsTask = model.api.request("/api/market/fundamentals/\(symbol)")
@@ -1036,7 +1041,7 @@ struct StockDetailView: View {
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
-        loadingCompany = false; loadingBars = false
+        loadingCompany = false; loadingBars = false; loadingDisclosures = false
     }
 }
 
