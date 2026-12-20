@@ -25,6 +25,7 @@ String _sourceName(String source) {
   if (source.startsWith('akshare')) return 'AkShare';
   if (source.startsWith('yfinance')) return 'yfinance';
   if (source.startsWith('coingecko')) return 'CoinGecko';
+  if (source.startsWith('fred')) return 'FRED';
   if (source.startsWith('apilot')) return 'AlphaPilot/apilot';
   return source;
 }
@@ -38,16 +39,17 @@ const _providerLabels = {
   'yfinance': 'yfinance',
   'yahoo': 'Yahoo Finance',
   'coingecko': 'CoinGecko',
+  'fred': 'FRED',
   'apilot': 'AlphaPilot/apilot',
 };
 
 const _providersByMarket = {
-  'CN': ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot', 'yfinance'],
-  'US': ['tencent', 'yahoo', 'apilot', 'yfinance', 'coingecko'],
-  'HK': ['tencent', 'eastmoney', 'yahoo', 'yfinance'],
-  'JP': ['tencent', 'yahoo', 'yfinance'],
-  'KR': ['tencent', 'yahoo', 'yfinance'],
-  'SG': ['tencent', 'yahoo', 'yfinance'],
+  'CN': ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot', 'yfinance', 'fred'],
+  'US': ['tencent', 'yahoo', 'apilot', 'yfinance', 'coingecko', 'fred'],
+  'HK': ['tencent', 'eastmoney', 'yahoo', 'yfinance', 'fred'],
+  'JP': ['tencent', 'yahoo', 'yfinance', 'fred'],
+  'KR': ['tencent', 'yahoo', 'yfinance', 'fred'],
+  'SG': ['tencent', 'yahoo', 'yfinance', 'fred'],
 };
 
 String _marketForSymbol(String symbol) {
