@@ -41,7 +41,7 @@ enum RecordText {
         "excess_return_pct", "max_drawdown_pct", "drawdown_pct", "volatility_pct", "win_rate_pct", "turnover_pct",
         "annualized_volatility_pct", "depth_pct", "exposure_pct", "benchmark_return_pct", "positive_day_pct",
         "average_exposure_pct", "one_sided_turnover_pct", "benchmark_total_return_pct", "alpha_annualized_pct",
-        "tracking_error_pct", "var_95_pct", "cvar_95_pct"]
+        "tracking_error_pct", "var_95_pct", "cvar_95_pct", "ratio", "change_pct"]
 
     static func label(_ key: String) -> String { labels[key] ?? key.replacingOccurrences(of: "_", with: " ") }
 

@@ -814,6 +814,7 @@ struct StockDetailView: View {
     @State private var profile: JSONValue?
     @State private var financials: JSONValue?
     @State private var flow: JSONValue?
+    @State private var holders: JSONValue?
     @State private var disclosures: JSONValue?
     @State private var factorError: String?
     @State private var error: String?
@@ -968,6 +969,7 @@ struct StockDetailView: View {
                 }
                 FinancialsSection(value: financials)
                 FlowSection(value: flow)
+                HoldersSection(value: holders)
             }
         }
     }
@@ -1012,6 +1014,7 @@ struct StockDetailView: View {
             async let profileTask = model.api.request("/api/market/company/profile?symbol=\(symbol)")
             async let financialsTask = model.api.request("/api/market/company/financials?symbol=\(symbol)")
             async let flowTask = model.api.request("/api/market/company/flow?symbol=\(symbol)")
+            async let holdersTask = model.api.request("/api/market/company/holders?symbol=\(symbol)")
             async let disclosuresTask = model.api.request("/api/market/disclosures?symbol=\(symbol)")
             bars = try await barsTask
             do { factors = try await factorsTask } catch { factorError = error.fireWatchMessage }
@@ -1019,6 +1022,7 @@ struct StockDetailView: View {
             do { profile = try await profileTask } catch { factorError = error.fireWatchMessage }
             do { financials = try await financialsTask } catch { factorError = error.fireWatchMessage }
             do { flow = try await flowTask } catch { factorError = error.fireWatchMessage }
+            do { holders = try await holdersTask } catch { factorError = error.fireWatchMessage }
             do { disclosures = try await disclosuresTask } catch { factorError = error.fireWatchMessage }
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -1230,6 +1234,78 @@ struct FlowDetailTable: View {
     func tone(_ value: JSONValue?) -> Color? {
         guard let double = value?.doubleValue, double.isFinite else { return nil }
         return double > 0 ? FWColors.up : double < 0 ? FWColors.down : nil
+    }
+}
+
+struct HoldersSection: View {
+    let value: JSONValue?
+
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "股东持仓")
+                if let value, hasData(value) {
+                    if let counts = value["counts"]?.arrayValue, !counts.isEmpty {
+                        SectionHeader(title: "股东户数", subtitle: "报告期末 \(counts.first?["date"]?.stringValue ?? "—")")
+                        RecordTable(columns: [
+                            RecordColumn(key: "date", title: "统计日期", width: 100),
+                            RecordColumn(key: "count", title: "股东户数"),
+                            RecordColumn(key: "change_pct", title: "较上期"),
+                            RecordColumn(key: "average_shares", title: "户均流通股"),
+                        ], rows: counts)
+                    }
+                    if let history = value["institutional_history"]?.arrayValue, !history.isEmpty {
+                        SectionHeader(title: "机构持股趋势")
+                        RecordTable(columns: [
+                            RecordColumn(key: "date", title: "报告期末", width: 100),
+                            RecordColumn(key: "count", title: "机构家数"),
+                            RecordColumn(key: "shares", title: "合计股数"),
+                            RecordColumn(key: "ratio", title: "占比"),
+                            RecordColumn(key: "added", title: "增持机构"),
+                            RecordColumn(key: "reduced", title: "减持机构"),
+                        ], rows: history)
+                    }
+                    if let positions = value["positions"]?.arrayValue, !positions.isEmpty {
+                        SectionHeader(title: "十大股东", subtitle: "报告期末 \(positions.first?["date"]?.stringValue ?? "—")")
+                        RecordTable(columns: [
+                            RecordColumn(key: "name", title: "股东"),
+                            RecordColumn(key: "shares", title: "持股数"),
+                            RecordColumn(key: "ratio", title: "持股占比"),
+                            RecordColumn(key: "change", title: "较上期变动"),
+                        ], rows: positions)
+                    }
+                    if let floatPositions = value["float_positions"]?.arrayValue, !floatPositions.isEmpty {
+                        SectionHeader(title: "十大流通股东", subtitle: "报告期末 \(floatPositions.first?["date"]?.stringValue ?? "—")")
+                        RecordTable(columns: [
+                            RecordColumn(key: "name", title: "股东"),
+                            RecordColumn(key: "shares", title: "持股数"),
+                            RecordColumn(key: "ratio", title: "持股占比"),
+                            RecordColumn(key: "change", title: "较上期变动"),
+                        ], rows: floatPositions)
+                    }
+                    if let events = value["events"]?.arrayValue, !events.isEmpty {
+                        SectionHeader(title: "近期权益变动")
+                        RecordTable(columns: [
+                            RecordColumn(key: "date", title: "变动日期", width: 100),
+                            RecordColumn(key: "name", title: "披露人"),
+                            RecordColumn(key: "change", title: "变动股数"),
+                            RecordColumn(key: "shares", title: "变动后股数"),
+                            RecordColumn(key: "ratio", title: "变动后占比"),
+                            RecordColumn(key: "note", title: "方向"),
+                        ], rows: events)
+                    }
+                } else {
+                    Text("暂无股东持仓数据。").foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    func hasData(_ value: JSONValue) -> Bool {
+        ["counts", "institutional_history", "positions", "float_positions", "events"].contains { key in
+            guard let array = value[key]?.arrayValue else { return false }
+            return !array.isEmpty
+        }
     }
 }
 

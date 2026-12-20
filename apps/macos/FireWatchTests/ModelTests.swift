@@ -228,4 +228,29 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(Money.percent(items.first?["ratios"]?.objectValue?["main"]?.doubleValue), "+5.23%")
         XCTAssertEqual(Money.percent(items.last?["ratios"]?.objectValue?["main"]?.doubleValue), "-3.45%")
     }
+
+    func testHoldersPayloadParsesAndFormats() {
+        let payload: JSONValue = .object([
+            "counts": .array([
+                .object(["date": .text("2024-09-30"), "count": .number(123456), "change_pct": .number(-2.5), "average_shares": .number(15000)]),
+            ]),
+            "institutional_history": .array([
+                .object(["date": .text("2024-09-30"), "count": .number(245), "shares": .number(98765432), "ratio": .number(8.5), "added": .number(12), "reduced": .number(8)]),
+            ]),
+            "positions": .array([
+                .object(["date": .text("2024-09-30"), "name": .text("大股东 A"), "shares": .number(50000000), "ratio": .number(25.0), "change": .number(0)]),
+            ]),
+            "events": .array([
+                .object(["date": .text("2024-10-15"), "name": .text("董事 B"), "change": .number(-100000), "shares": .number(500000), "ratio": .number(0.25), "note": .text("减持")]),
+            ]),
+        ])
+        let keys = ["counts", "institutional_history", "positions", "float_positions", "events"]
+        XCTAssertTrue(keys.contains { key in
+            guard let array = payload[key]?.arrayValue else { return false }
+            return !array.isEmpty
+        })
+        XCTAssertEqual(RecordText.value(payload["institutional_history"]?.arrayValue?.first?["ratio"], key: "ratio"), "8.50%")
+        XCTAssertEqual(RecordText.value(payload["counts"]?.arrayValue?.first?["change_pct"], key: "change_pct"), "-2.50%")
+        XCTAssertEqual(Quantity.format(payload["positions"]?.arrayValue?.first?["shares"]?.doubleValue), "5000.00万")
+    }
 }
