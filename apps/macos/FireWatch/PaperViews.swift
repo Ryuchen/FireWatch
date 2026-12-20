@@ -325,11 +325,11 @@ struct PaperStrategyWorkspace: View {
                         }
                     }
                     if let preview {
-                        GlassPanel { VStack(alignment: .leading, spacing: 12) { SectionHeader(title: "预检结果", subtitle: "执行时将重新核对行情与账户余额")
+                        let table = previewTable(preview)
+                        GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "预检结果", subtitle: "执行时将重新核对行情与账户余额")
+                            Text(previewCaption).font(.caption).foregroundStyle(.secondary)
                             HStack { MetricView(label: "预检前现金", value: RecordText.value(preview["cash_before"], key: "cash")); MetricView(label: "预检后现金", value: RecordText.value(preview["cash_after"], key: "cash")) }
-                            RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "state", title: "预检结果"),
-                                RecordColumn(key: "quantity", title: "预计股数"), RecordColumn(key: "price", title: "预计价格"),
-                                RecordColumn(key: "amount", title: "成交金额"), RecordColumn(key: "fee", title: "预计费用")], rows: preview["orders"]?.arrayValue ?? [])
+                            RecordTable(columns: table.columns, rows: table.rows)
                             let riskyOrders = preview["orders"]?.arrayValue?.filter { $0["risk"] != nil } ?? []
                             if !riskyOrders.isEmpty {
                                 Text("订单风控详情").font(.headline)
@@ -420,6 +420,49 @@ struct PaperStrategyWorkspace: View {
         do { _ = try await model.api.request("/api/paper/strategies/controls", method: "POST", body: .object(body), account: model.activeAccountID); status = "账户级风控状态已更新。"; reason = ""; await load() }
         catch { self.error = error.fireWatchMessage }
         busy = false
+    }
+
+    var previewCaption: String {
+        guard let orders = preview?["orders"]?.arrayValue else { return "—" }
+        let ready = orders.filter { $0["state"]?.stringValue == "ready" }.count
+        let partial = orders.filter { $0["state"]?.stringValue == "partial_ready" }.count
+        let unfilled = orders.filter { $0["state"]?.stringValue == "unfilled" }.count
+        let blocked = orders.filter { $0["state"]?.stringValue == "blocked" }.count
+        var parts = ["\(preview?["as_of"]?.stringValue ?? "—") 上海时间", "可成交 \(ready) 笔"]
+        if partial > 0 { parts.append("可部分成交 \(partial) 笔") }
+        if unfilled > 0 { parts.append("即时撤回 \(unfilled) 笔") }
+        parts.append("拦截 \(blocked) 笔")
+        return parts.joined(separator: " · ")
+    }
+
+    func previewTable(_ preview: JSONValue) -> (columns: [RecordColumn], rows: [JSONValue]) {
+        let audited = preview["orders"]?.arrayValue?.contains { $0["risk"] != nil } ?? false
+        let book = matching == "book_ioc"
+        var columns: [RecordColumn] = [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "state", title: "预检结果"),
+            RecordColumn(key: "quantity", title: "预计股数"), RecordColumn(key: "price", title: "预计价格"),
+            RecordColumn(key: "amount", title: "成交金额"), RecordColumn(key: "fee", title: "预计费用")]
+        if audited { columns.append(RecordColumn(key: "approved_quantity", title: "风控核准", width: 80)) }
+        if book { columns.append(RecordColumn(key: "book_text", title: "盘口与余量")) }
+        let rows: [JSONValue] = preview["orders"]?.arrayValue?.map { order in
+            var copy = order.objectValue ?? [:]
+            if let risk = order["risk"], let approved = risk["approved_quantity"] {
+                copy["approved_quantity"] = approved
+            }
+            if book, let bookInfo = order["book"] {
+                copy["book_text"] = .text("委托 \(order["requested_quantity"]?.displayText ?? "—") 股 · 余 \(order["remaining_quantity"]?.displayText ?? "—") 股 · \(bookEvidence(bookInfo))")
+            }
+            return JSONValue.object(copy)
+        } ?? []
+        return (columns, rows)
+    }
+
+    func bookEvidence(_ book: JSONValue) -> String {
+        let bid = book["bid"]?.arrayValue?.first?.doubleValue
+        let ask = book["ask"]?.arrayValue?.first?.doubleValue
+        var parts: [String] = []
+        if let bid { parts.append("买一 \(String(format: "%.2f", bid))") }
+        if let ask { parts.append("卖一 \(String(format: "%.2f", ask))") }
+        return parts.isEmpty ? "盘口待核对" : parts.joined(separator: " · ")
     }
 }
 
