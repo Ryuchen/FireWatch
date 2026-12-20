@@ -812,6 +812,7 @@ struct StockDetailView: View {
     @State private var fundamentals: JSONValue?
     @State private var factors: JSONValue?
     @State private var profile: JSONValue?
+    @State private var financials: JSONValue?
     @State private var disclosures: JSONValue?
     @State private var factorError: String?
     @State private var error: String?
@@ -927,41 +928,44 @@ struct StockDetailView: View {
 
     var profileTab: some View {
         ScrollView {
-            GlassPanel {
-                VStack(alignment: .leading, spacing: 16) {
-                    SectionHeader(title: "公司资料")
-                    if let profile = profile?["profile"] {
-                        VStack(alignment: .leading, spacing: 12) {
-                            if let name = profile["name"]?.stringValue { Text(name).font(.headline) }
-                            if let english = profile["english_name"]?.stringValue { Text(english).font(.callout).foregroundStyle(.secondary) }
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
-                                MetricView(label: "交易所", value: profile["exchange"]?.stringValue ?? "—")
-                                MetricView(label: "行业", value: profile["industry"]?.stringValue ?? "—")
-                                MetricView(label: "成立日期", value: profile["founded"]?.stringValue ?? "—")
-                                MetricView(label: "上市日期", value: profile["listed"]?.stringValue ?? "—")
-                                MetricView(label: "董事长", value: profile["chair"]?.stringValue ?? "—")
-                                MetricView(label: "员工人数", value: profile["employees"]?.displayText ?? "—")
+            VStack(alignment: .leading, spacing: 16) {
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: 16) {
+                        SectionHeader(title: "公司资料")
+                        if let profile = profile?["profile"] {
+                            VStack(alignment: .leading, spacing: 12) {
+                                if let name = profile["name"]?.stringValue { Text(name).font(.headline) }
+                                if let english = profile["english_name"]?.stringValue { Text(english).font(.callout).foregroundStyle(.secondary) }
+                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 2), spacing: 12) {
+                                    MetricView(label: "交易所", value: profile["exchange"]?.stringValue ?? "—")
+                                    MetricView(label: "行业", value: profile["industry"]?.stringValue ?? "—")
+                                    MetricView(label: "成立日期", value: profile["founded"]?.stringValue ?? "—")
+                                    MetricView(label: "上市日期", value: profile["listed"]?.stringValue ?? "—")
+                                    MetricView(label: "董事长", value: profile["chair"]?.stringValue ?? "—")
+                                    MetricView(label: "员工人数", value: profile["employees"]?.displayText ?? "—")
+                                }
+                                if let site = profile["site"]?.stringValue, let url = URL(string: site) {
+                                    Link("官方网站", destination: url).font(.callout)
+                                }
+                                if let address = profile["address"]?.stringValue {
+                                    Text("总部地址").font(.caption).foregroundStyle(.secondary)
+                                    Text(address).font(.callout)
+                                }
+                                if let description = profile["description"]?.stringValue {
+                                    Text("公司简介").font(.caption).foregroundStyle(.secondary)
+                                    Text(description).font(.callout).fixedSize(horizontal: false, vertical: true)
+                                }
+                                if let business = profile["business"]?.stringValue {
+                                    Text("经营范围").font(.caption).foregroundStyle(.secondary)
+                                    Text(business).font(.callout).fixedSize(horizontal: false, vertical: true)
+                                }
                             }
-                            if let site = profile["site"]?.stringValue, let url = URL(string: site) {
-                                Link("官方网站", destination: url).font(.callout)
-                            }
-                            if let address = profile["address"]?.stringValue {
-                                Text("总部地址").font(.caption).foregroundStyle(.secondary)
-                                Text(address).font(.callout)
-                            }
-                            if let description = profile["description"]?.stringValue {
-                                Text("公司简介").font(.caption).foregroundStyle(.secondary)
-                                Text(description).font(.callout).fixedSize(horizontal: false, vertical: true)
-                            }
-                            if let business = profile["business"]?.stringValue {
-                                Text("经营范围").font(.caption).foregroundStyle(.secondary)
-                                Text(business).font(.callout).fixedSize(horizontal: false, vertical: true)
-                            }
+                        } else {
+                            Text("该公司暂无资料。").foregroundStyle(.secondary)
                         }
-                    } else {
-                        Text("该公司暂无资料。").foregroundStyle(.secondary)
                     }
                 }
+                FinancialsSection(value: financials)
             }
         }
     }
@@ -1004,15 +1008,108 @@ struct StockDetailView: View {
             async let fundamentalsTask = model.api.request("/api/market/fundamentals/\(symbol)")
             async let factorsTask = model.api.request("/api/market/factors/\(symbol)")
             async let profileTask = model.api.request("/api/market/company/profile?symbol=\(symbol)")
+            async let financialsTask = model.api.request("/api/market/company/financials?symbol=\(symbol)")
             async let disclosuresTask = model.api.request("/api/market/disclosures?symbol=\(symbol)")
             bars = try await barsTask
             do { factors = try await factorsTask } catch { factorError = error.fireWatchMessage }
             do { fundamentals = try await fundamentalsTask } catch { factorError = error.fireWatchMessage }
             do { profile = try await profileTask } catch { factorError = error.fireWatchMessage }
+            do { financials = try await financialsTask } catch { factorError = error.fireWatchMessage }
             do { disclosures = try await disclosuresTask } catch { factorError = error.fireWatchMessage }
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
+    }
+}
+
+struct FinancialsSection: View {
+    let value: JSONValue?
+
+    struct Field {
+        let label: String
+        let key: String
+        let formatter: (JSONValue?) -> String
+    }
+
+    private var fields: [Field] {
+        [
+            Field(label: "营业收入", key: "revenue", formatter: { Quantity.format($0?.doubleValue) }),
+            Field(label: "营收同比", key: "revenue_yoy", formatter: { Money.percent($0?.doubleValue) }),
+            Field(label: "归母净利润", key: "profit", formatter: { Quantity.format($0?.doubleValue) }),
+            Field(label: "净利润同比", key: "profit_yoy", formatter: { Money.percent($0?.doubleValue) }),
+            Field(label: "扣非归母净利润", key: "adjusted_profit", formatter: { Quantity.format($0?.doubleValue) }),
+            Field(label: "基本每股收益", key: "eps", formatter: { $0?.displayText ?? "—" }),
+            Field(label: "净资产收益率", key: "roe", formatter: { Money.percent($0?.doubleValue) }),
+            Field(label: "毛利率", key: "gross_margin", formatter: { Money.percent($0?.doubleValue) }),
+            Field(label: "资产负债率", key: "debt_ratio", formatter: { Money.percent($0?.doubleValue) }),
+            Field(label: "每股经营现金流", key: "cash_per_share", formatter: { $0?.displayText ?? "—" }),
+        ]
+    }
+
+    private var availableFields: [Field] {
+        guard let items = value?["items"]?.arrayValue else { return [] }
+        return fields.filter { field in items.contains { $0[field.key] != nil } }
+    }
+
+    var body: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "财务数据", subtitle: sourceSubtitle)
+                if let items = value?["items"]?.arrayValue, !items.isEmpty, let latest = items.first {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
+                        ForEach(availableFields.prefix(6), id: \.key) { field in
+                            MetricView(label: field.label, value: field.formatter(latest[field.key]))
+                        }
+                    }
+                    if availableFields.count > 6 || items.count > 1 {
+                        Text("各报告期指标").font(.headline)
+                        FinancialsTable(fields: availableFields, rows: items)
+                    }
+                } else {
+                    Text("暂无财务数据。").foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    var sourceSubtitle: String? {
+        let parts = [value?["provider"]?.stringValue, value?["cached_at"]?.stringValue].compactMap { $0 }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+}
+
+struct FinancialsTable: View {
+    let fields: [FinancialsSection.Field]
+    let rows: [JSONValue]
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Text("报告期末").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+                Text("报告").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
+                Text("披露日期").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
+                ForEach(fields, id: \.key) { field in
+                    Text(field.label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
+            Divider()
+            ForEach(Array(rows.prefix(12).enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 12) {
+                    Text(row["date"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
+                    Text(row["kind"]?.stringValue ?? "—").font(.callout).frame(width: 70, alignment: .leading)
+                    Text(row["published"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
+                    ForEach(fields, id: \.key) { field in
+                        Text(field.formatter(row[field.key])).font(.callout).monospacedDigit()
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
+                Divider().opacity(0.5)
+            }
+        }
+        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
     }
 }
 

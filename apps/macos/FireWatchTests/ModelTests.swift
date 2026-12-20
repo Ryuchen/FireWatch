@@ -158,4 +158,41 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(Quantity.format(1_885_000_000_000), "1.89万亿")
         XCTAssertEqual(Quantity.format(12_345_678), "1234.57万")
     }
+
+    func testFinancialsPayloadParsesAndFormats() {
+        let payload: JSONValue = .object([
+            "provider": .text("sina"),
+            "items": .array([
+                .object([
+                    "date": .text("2024-09-30"),
+                    "kind": .text("三季报"),
+                    "published": .text("2024-10-31"),
+                    "currency": .text("CNY"),
+                    "revenue": .number(1234567890),
+                    "revenue_yoy": .number(12.34),
+                    "profit": .number(98765432),
+                    "roe": .number(8.5),
+                    "eps": .number(1.23),
+                ]),
+                .object([
+                    "date": .text("2024-06-30"),
+                    "kind": .text("半年报"),
+                    "published": .text("2024-08-30"),
+                    "currency": .text("CNY"),
+                    "revenue": .number(800000000),
+                    "revenue_yoy": .number(8.5),
+                    "profit": .number(60000000),
+                ]),
+            ]),
+        ])
+        let items = payload["items"]?.arrayValue ?? []
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items.first?["kind"]?.stringValue, "三季报")
+        XCTAssertEqual(Quantity.format(items.first?["revenue"]?.doubleValue), "12.35亿")
+        XCTAssertEqual(Money.percent(items.first?["revenue_yoy"]?.doubleValue), "+12.34%")
+        XCTAssertEqual(Money.percent(items.first?["roe"]?.doubleValue), "+8.50%")
+        XCTAssertEqual(items.first?["eps"]?.displayText, "1.23")
+        XCTAssertNil(items.last?["eps"])
+        XCTAssertEqual(Quantity.format(items.last?["revenue"]?.doubleValue), "8.00亿")
+    }
 }
