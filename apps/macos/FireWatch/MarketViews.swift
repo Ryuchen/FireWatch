@@ -220,7 +220,7 @@ struct IndexCard: View {
                 }
             }
             if let volume = quote?.volume, volume > 0 {
-                Text("量 \(Int64(volume).formatted())")
+                Text("量 \(Quantity.format(volume))")
                     .font(.caption2).foregroundStyle(.secondary).monospacedDigit()
             }
             Text(quote?.stale == true ? "旧数据 · \(quote?.source ?? "来源待核对")" : quote?.asOf.isEmpty == false ? quote!.asOf : "等待报价")

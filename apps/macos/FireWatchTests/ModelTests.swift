@@ -140,4 +140,12 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(tradedDays(from: "2026-12-14", to: "2026-12-20"), 5) // Mon-Fri
         XCTAssertEqual(tradedDays(from: "2026-12-19", to: "2026-12-20"), 0) // Sat-Sun
     }
+
+    func testQuantityFormatUsesChineseUnits() {
+        XCTAssertEqual(Quantity.format(12345), "1.23万")
+        XCTAssertEqual(Quantity.format(123456789), "1.23亿")
+        XCTAssertEqual(Quantity.format(1234567890123), "1.23万亿")
+        XCTAssertEqual(Quantity.format(999), "999")
+        XCTAssertEqual(Quantity.format(nil), "—")
+    }
 }

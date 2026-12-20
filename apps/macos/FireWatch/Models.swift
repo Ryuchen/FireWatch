@@ -85,6 +85,17 @@ extension Error {
     var fireWatchMessage: String { (self as? APIError)?.message ?? localizedDescription }
 }
 
+enum Quantity {
+    static func format(_ value: Double?) -> String {
+        guard let value, value.isFinite else { return "—" }
+        let abs = Swift.abs(value)
+        if abs >= 1e12 { return String(format: "%.2f", value / 1e12) + "万亿" }
+        if abs >= 1e8 { return String(format: "%.2f", value / 1e8) + "亿" }
+        if abs >= 1e4 { return String(format: "%.2f", value / 1e4) + "万" }
+        return String(format: "%.0f", value)
+    }
+}
+
 enum Money {
     static func cents(from raw: String) -> Int? {
         let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
