@@ -474,15 +474,15 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
   const unsignedPercent = amount => Number.isFinite(amount) ? number(amount) + '%' : '—';
   const providerLabels = Object.freeze({
     tencent: '腾讯财经', eastmoney: '东方财富', sina: '新浪财经', baostock: 'Baostock',
-    akshare: 'AkShare', yahoo: 'Yahoo Finance', apilot: 'AlphaPilot/apilot',
+    akshare: 'AkShare', yahoo: 'Yahoo Finance', yfinance: 'yfinance', apilot: 'AlphaPilot/apilot',
   });
   const providersByMarket = Object.freeze({
-    CN: {day: ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot'], line: ['tencent', 'eastmoney'], minute: ['tencent', 'eastmoney']},
-    US: {day: ['tencent', 'yahoo', 'apilot'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
-    HK: {day: ['tencent', 'eastmoney', 'yahoo'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
-    JP: {day: ['tencent', 'yahoo'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
-    KR: {day: ['tencent', 'yahoo'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
-    SG: {day: ['tencent', 'yahoo'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    CN: {day: ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot', 'yfinance'], line: ['tencent', 'eastmoney'], minute: ['tencent', 'eastmoney']},
+    US: {day: ['tencent', 'yahoo', 'apilot', 'yfinance'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    HK: {day: ['tencent', 'eastmoney', 'yahoo', 'yfinance'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    JP: {day: ['tencent', 'yahoo', 'yfinance'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    KR: {day: ['tencent', 'yahoo', 'yfinance'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    SG: {day: ['tencent', 'yahoo', 'yfinance'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
   });
   let windowRows = [], bookSortRows, plottedPeriod;
   const bookSort = {}, historySort = {};

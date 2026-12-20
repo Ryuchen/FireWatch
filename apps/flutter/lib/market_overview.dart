@@ -23,6 +23,7 @@ String _sourceName(String source) {
   if (source.contains('yahoo')) return 'Yahoo Finance';
   if (source.startsWith('baostock')) return 'BaoStock';
   if (source.startsWith('akshare')) return 'AkShare';
+  if (source.startsWith('yfinance')) return 'yfinance';
   if (source.startsWith('apilot')) return 'AlphaPilot/apilot';
   return source;
 }
@@ -33,17 +34,18 @@ const _providerLabels = {
   'sina': '新浪财经',
   'baostock': 'BaoStock',
   'akshare': 'AkShare',
+  'yfinance': 'yfinance',
   'yahoo': 'Yahoo Finance',
   'apilot': 'AlphaPilot/apilot',
 };
 
 const _providersByMarket = {
-  'CN': ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot'],
-  'US': ['tencent', 'yahoo', 'apilot'],
-  'HK': ['tencent', 'eastmoney', 'yahoo'],
-  'JP': ['tencent', 'yahoo'],
-  'KR': ['tencent', 'yahoo'],
-  'SG': ['tencent', 'yahoo'],
+  'CN': ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot', 'yfinance'],
+  'US': ['tencent', 'yahoo', 'apilot', 'yfinance'],
+  'HK': ['tencent', 'eastmoney', 'yahoo', 'yfinance'],
+  'JP': ['tencent', 'yahoo', 'yfinance'],
+  'KR': ['tencent', 'yahoo', 'yfinance'],
+  'SG': ['tencent', 'yahoo', 'yfinance'],
 };
 
 String _marketForSymbol(String symbol) {
