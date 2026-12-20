@@ -7,6 +7,7 @@ import {createStrategyLibrary, ruleChanges, versionLabel, versionRef} from './st
 import {orderRiskDetail} from './order-risk.js';
 import {sensitivityPanel} from './portfolio-sensitivity.js';
 import {robustnessPanel} from './portfolio-robustness.js';
+import {riskAnalysisPanel} from './portfolio-quant-tools.js';
 import {createPortfolioPerformance} from './portfolio-performance.js';
 import { $, el } from './dom.js';
 import { money } from './format.js';
@@ -516,6 +517,8 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
       isCurrent: () => savedOwner === owner, fetchRun: (path, options) => request(savedOwner, path, options)}));
     if (run.walk_forward) children.push(robustnessPanel({run, el, table, disclosure, yuan, percent,
       isCurrent: () => savedOwner === owner, fetchRun: (path, options) => request(savedOwner, path, options)}));
+    children.push(riskAnalysisPanel({run, el, table, disclosure,
+      request, account: () => savedOwner, percent}));
     const confirmed = Object.values(run.signals).flat();
     if (confirmed.length) children.push(disclosure(`策略信号与因子（${confirmed.length} 条）`, signalTable(run, confirmed, grouped)));
     const guide = factorGuide(run);
