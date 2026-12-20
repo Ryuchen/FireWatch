@@ -205,6 +205,80 @@ private struct StrategyFormState {
     }
 }
 
+// MARK: - Strategy rule summary helpers
+
+private let strategyEntryFields: [StrategyField] = [
+    StrategyField(key: "strategy.template", label: "策略模板", options: ["breakout": "放量突破", "ma_cross": "EMA 趋势交叉", "rsi_reversion": "RSI 均值回归", "boll_reversion": "BOLL 均值回归"]),
+    StrategyField(key: "variant", label: "同日信号", options: ["top": "各板块只买第一名", "all": "买入全部入选标的"]),
+    StrategyField(key: "require_complete_ranking", label: "排名行情", options: ["false": "按可评标的", "true": "等待全部成分齐备"]),
+    StrategyField(key: "plan.criteria.breakout", label: "突破条件", options: ["confirmed": "收盘突破且量比 ≥ 1.5", "close": "收盘突破"]),
+    StrategyField(key: "entry_day", label: "入场检查日", options: ["daily": "每个交易日", "mon": "周一", "tue": "周二", "wed": "周三", "thu": "周四", "fri": "周五"]),
+    StrategyField(key: "plan.depth", label: "研究深度", options: ["light": "轻量（日线）", "standard": "标准", "deep": "深度"]),
+    StrategyField(key: "plan.criteria.min_rvol", label: "最低量比（倍）", optional: true),
+    StrategyField(key: "plan.criteria.min_excess_5", label: "近 5 日最低超额（百分点）", optional: true),
+    StrategyField(key: "plan.criteria.min_bullish", label: "最少多头周期", optional: true),
+]
+private let strategyParameterFields: [StrategyField] = [
+    StrategyField(key: "strategy.parameters.fast", label: "快速 EMA", optional: true),
+    StrategyField(key: "strategy.parameters.slow", label: "慢速 EMA", optional: true),
+    StrategyField(key: "strategy.parameters.period", label: "指标周期", optional: true),
+    StrategyField(key: "strategy.parameters.oversold", label: "超卖阈值", optional: true),
+    StrategyField(key: "strategy.parameters.exit_rsi", label: "回归阈值", optional: true),
+    StrategyField(key: "strategy.parameters.multiple", label: "标准差倍数", optional: true),
+]
+private let strategyRiskFields: [StrategyField] = [
+    StrategyField(key: "rules.position_pct", label: "单股预算上限（%）"),
+    StrategyField(key: "rules.positions", label: "最多持仓（只）"),
+    StrategyField(key: "rules.reserve_pct", label: "现金预留（%）"),
+    StrategyField(key: "rules.hold_sessions", label: "最长持有（交易日）"),
+    StrategyField(key: "rules.open_protection_pct", label: "开盘保护幅度（±%）"),
+]
+private let strategyExposureFields: [StrategyField] = [
+    StrategyField(key: "rules.stock_exposure_pct", label: "单股敞口（%）", optional: true),
+    StrategyField(key: "rules.group_exposure_pct", label: "单板块敞口（%）", optional: true),
+    StrategyField(key: "rules.gross_exposure_pct", label: "总持仓敞口（%）", optional: true),
+]
+private let strategyCostFields: [StrategyField] = [
+    StrategyField(key: "rules.buy_bps", label: "买入佣金（基点）"),
+    StrategyField(key: "rules.sell_bps", label: "卖出佣金（基点）"),
+    StrategyField(key: "rules.minimum_commission", label: "每笔最低佣金（元）", cents: true),
+    StrategyField(key: "rules.transfer_bps", label: "过户费（基点）"),
+    StrategyField(key: "rules.sell_tax_bps", label: "卖出税费（基点）"),
+    StrategyField(key: "rules.slippage_bps", label: "双边滑点（基点）"),
+]
+private let strategyAllFields = strategyEntryFields + strategyParameterFields + strategyRiskFields + strategyExposureFields + strategyCostFields
+
+private func valueFor(spec: JSONValue, field: StrategyField) -> String {
+    let parts = field.key.split(separator: ".").map(String.init)
+    var current: JSONValue? = spec
+    for part in parts {
+        current = current?.objectValue?[part]
+    }
+    guard let value = current else { return "" }
+    if let text = value.stringValue, let option = field.options?[text] { return option }
+    if let bool = value.boolValue, let option = field.options?[String(bool)] { return option }
+    if let number = value.doubleValue {
+        if field.cents { return String(format: "%.2f", number / 100) }
+        if number.truncatingRemainder(dividingBy: 1) == 0 { return String(Int(number)) }
+        return String(number)
+    }
+    if let text = value.stringValue { return text }
+    return value.displayText
+}
+
+private func readable(field: StrategyField, value: String) -> String {
+    if value.isEmpty { return "不限" }
+    return value
+}
+
+private func ruleChanges(before: JSONValue, after: JSONValue) -> [(label: String, before: String, after: String)] {
+    strategyAllFields.flatMap { field in
+        let a = valueFor(spec: before, field: field)
+        let b = valueFor(spec: after, field: field)
+        return a == b ? [] : [(field.label, readable(field: field, value: a), readable(field: field, value: b))]
+    }
+}
+
 // MARK: - Backtest view
 
 struct BacktestView: View {
@@ -236,6 +310,21 @@ struct BacktestView: View {
     @State private var form = StrategyFormState()
 
     var definition: StrategyDefinition? { versions.first { $0.selectionID == selectedVersion } }
+    var priorDefinition: StrategyDefinition? {
+        guard let definition else { return nil }
+        return versions.first { $0.id == definition.id && $0.revision == definition.revision - 1 }
+    }
+    var ruleSummaryItems: [(label: String, value: String)] {
+        guard let definition else { return [] }
+        return strategyAllFields.compactMap { field in
+            let value = valueFor(spec: definition.spec, field: field)
+            return value.isEmpty ? nil : (field.label, readable(field: field, value: value))
+        }
+    }
+    var ruleChangeItems: [(label: String, before: String, after: String)] {
+        guard let definition, let prior = priorDefinition else { return [] }
+        return ruleChanges(before: prior.spec, after: definition.spec)
+    }
     var editorTitle: String {
         if let definition { return "创建新版本 · 基于 V\(definition.revision) · \(definition.name)" }
         return "新建策略"
@@ -300,6 +389,36 @@ struct BacktestView: View {
                     }
                 }
                 if loading && versions.isEmpty { GlassPanel { LoadingBlock(rows: 4) } }
+                if !ruleSummaryItems.isEmpty {
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                            HStack {
+                                SectionHeader(title: "策略规则摘要", subtitle: "\(definition?.name ?? "") · V\(definition?.revision ?? 0)")
+                                Spacer()
+                                if !ruleChangeItems.isEmpty {
+                                    Text("相对 V\((definition?.revision ?? 0) - 1) 有 \(ruleChangeItems.count) 处变化")
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            if !ruleChangeItems.isEmpty {
+                                VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                                    ForEach(Array(ruleChangeItems.enumerated()), id: \.offset) { _, item in
+                                        Text("\(item.label) \(item.before) → \(item.after)")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
+                                ForEach(Array(ruleSummaryItems.enumerated()), id: \.offset) { _, item in
+                                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                                        Text(item.label).font(.caption).foregroundStyle(.secondary)
+                                        Text(item.value).font(.callout)
+                                    }.glassInset()
+                                }
+                            }
+                        }
+                    }
+                }
                 if !factors.isEmpty {
                     DisclosureGroup("指标与因子字典（\(factors.count) 项）") {
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
