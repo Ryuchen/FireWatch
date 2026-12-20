@@ -18,6 +18,8 @@ struct FireWatchApp: App {
 
 struct RootView: View {
     @ObservedObject var model: AppModel
+    @State private var commandPalette = false
+    @State private var commandStock: String?
 
     var body: some View {
         NavigationSplitView {
@@ -83,6 +85,9 @@ struct RootView: View {
                     .frame(maxWidth: 520)
                     .onChange(of: model.market) { _, market in model.changeMarket(market) }
                     Spacer()
+                    Button("搜索", systemImage: "magnifyingglass") { commandPalette = true }
+                        .buttonStyle(.bordered)
+                        .keyboardShortcut("k", modifiers: .command)
                     Button("研究助手", systemImage: "message") { model.selected = .research }
                         .buttonStyle(.bordered)
                 }
@@ -109,6 +114,17 @@ struct RootView: View {
             }
             .padding(24)
             .background(Color(nsColor: .windowBackgroundColor))
+        }
+        .sheet(isPresented: $commandPalette) {
+            CommandPaletteView(model: model, isPresented: $commandPalette,
+                openStock: { symbol in commandStock = symbol },
+                switchSection: { section in model.selected = section })
+            .frame(width: 680, height: 480)
+        }
+        .sheet(isPresented: Binding(get: { commandStock != nil }, set: { if !$0 { commandStock = nil } })) {
+            if let symbol = commandStock {
+                StockDetailView(model: model, symbol: symbol)
+            }
         }
     }
 }
