@@ -47,27 +47,34 @@ struct ModelSettingsView: View {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 GlassPanel {
-                    Form {
-                        Section("研究模型连接") {
-                            Picker("服务商", selection: $provider) {
-                                ForEach(Array(providers.enumerated()), id: \.offset) { _, item in Text(item["name"]?.stringValue ?? item["id"]?.stringValue ?? "").tag(item["id"]?.stringValue ?? "") }
-                            }.onChange(of: provider) { _, _ in selectProvider() }
-                            if provider.hasPrefix("custom") { TextField("连接名称", text: $label).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("接口根地址") { TextField("https://…/v1", text: $baseURL).textFieldStyle(GlassTextFieldStyle()) }
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                        SectionHeader(title: "研究模型连接")
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: FWSpacing.lg)], spacing: FWSpacing.lg) {
+                            LabeledContent("服务商") {
+                                Picker("服务商", selection: $provider) {
+                                    ForEach(Array(providers.enumerated()), id: \.offset) { _, item in Text(item["name"]?.stringValue ?? item["id"]?.stringValue ?? "").tag(item["id"]?.stringValue ?? "") }
+                                }
+                                .labelsHidden()
+                                .onChange(of: provider) { _, _ in selectProvider() }
+                            }
+                            if provider.hasPrefix("custom") {
+                                LabeledContent("连接名称") { TextField("连接名称", text: $label).textFieldStyle(GlassTextFieldStyle()) }
+                            }
+                        }
+                        LabeledContent("接口根地址") { TextField("https://…/v1", text: $baseURL).textFieldStyle(GlassTextFieldStyle()) }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: FWSpacing.lg)], spacing: FWSpacing.lg) {
                             LabeledContent("API 密钥") { SecureField(hasKey ? "已保存，留空继续使用" : "按需填写", text: $key).textFieldStyle(GlassTextFieldStyle()) }
                             if hasKey && !requiresKey { Toggle("清除已保存的密钥", isOn: $clearKey) }
-                            LabeledContent("模型 ID") {
-                                HStack { TextField("例如 qwen3:latest", text: $modelID).textFieldStyle(GlassTextFieldStyle())
-                                    if !models.isEmpty { Picker("已发现模型", selection: $modelID) { ForEach(models, id: \.self) { Text($0).tag($0) } }.labelsHidden().frame(maxWidth: 200) } }
-                            }
-                            Text("密钥仅提交至本机后端保存；界面不会读取或展示已保存的密钥。").font(.caption).foregroundStyle(.secondary)
                         }
-                        Section {
-                            HStack { Button("拉取模型") { Task { await discover() } }.disabled(busy || baseURL.isEmpty)
-                                Button("保存并使用") { Task { await save() } }.buttonStyle(.borderedProminent).disabled(busy || modelID.isEmpty || baseURL.isEmpty)
-                                if busy { ProgressView().controlSize(.small) } }
+                        LabeledContent("模型 ID") {
+                            HStack { TextField("例如 qwen3:latest", text: $modelID).textFieldStyle(GlassTextFieldStyle())
+                                if !models.isEmpty { Picker("已发现模型", selection: $modelID) { ForEach(models, id: \.self) { Text($0).tag($0) } }.labelsHidden().frame(maxWidth: 200) } }
                         }
-                    }.formStyle(.grouped).scrollDisabled(true).frame(minHeight: 360)
+                        Text("密钥仅提交至本机后端保存；界面不会读取或展示已保存的密钥。").font(.caption).foregroundStyle(.secondary)
+                        HStack { Button("拉取模型") { Task { await discover() } }.disabled(busy || baseURL.isEmpty)
+                            Button("保存并使用") { Task { await save() } }.buttonStyle(.borderedProminent).disabled(busy || modelID.isEmpty || baseURL.isEmpty)
+                            if busy { ProgressView().controlSize(.small) } }
+                    }
                 }
                 if loading { GlassPanel { LoadingBlock(rows: 3) } }
             }
@@ -237,9 +244,11 @@ struct AccountSettingsView: View {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             SectionHeader(title: "登录或创建本机账户", subtitle: "用于跨会话保留你的账户与研究设置")
-                            LabeledContent("用户名") { TextField("1–48 个字符", text: $username).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("密码") { SecureField("8–128 个字符", text: $password).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("首个证券公司") { TextField("例如：模拟证券", text: $broker).textFieldStyle(GlassTextFieldStyle()) }
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 240), spacing: FWSpacing.lg)], spacing: FWSpacing.lg) {
+                                LabeledContent("用户名") { TextField("1–48 个字符", text: $username).textFieldStyle(GlassTextFieldStyle()) }
+                                LabeledContent("密码") { SecureField("8–128 个字符", text: $password).textFieldStyle(GlassTextFieldStyle()) }
+                                LabeledContent("首个证券公司") { TextField("例如：模拟证券", text: $broker).textFieldStyle(GlassTextFieldStyle()) }
+                            }
                             HStack { Button("登录") { Task { await authenticate("login") } }.buttonStyle(.borderedProminent).disabled(busy || password.count < 8)
                                 Button("注册") { Task { await authenticate("register") } }.disabled(busy || password.count < 8 || broker.isEmpty) }
                         }
@@ -254,13 +263,17 @@ struct AccountSettingsView: View {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "当前证券账户", subtitle: model.account.id)
                         if model.userID != nil {
-                            LabeledContent("账户名称") { TextField("账户名称", text: $name).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("证券公司") { TextField("证券公司", text: $broker).textFieldStyle(GlassTextFieldStyle()) }
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.lg) {
+                                LabeledContent("账户名称") { TextField("账户名称", text: $name).textFieldStyle(GlassTextFieldStyle()) }
+                                LabeledContent("证券公司") { TextField("证券公司", text: $broker).textFieldStyle(GlassTextFieldStyle()) }
+                            }
                             Button("保存账户资料") { Task { await saveAccount() } }.disabled(busy || name.isEmpty || broker.isEmpty)
                             Divider()
-                            LabeledContent("买入费率（基点）") { TextField("2.5", text: $buy).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("卖出费率（基点）") { TextField("2.5", text: $sell).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("最低费用（元）") { TextField("5.00", text: $minimum).textFieldStyle(GlassTextFieldStyle()) }
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.lg) {
+                                LabeledContent("买入费率（基点）") { TextField("2.5", text: $buy).textFieldStyle(GlassTextFieldStyle()) }
+                                LabeledContent("卖出费率（基点）") { TextField("2.5", text: $sell).textFieldStyle(GlassTextFieldStyle()) }
+                                LabeledContent("最低费用（元）") { TextField("5.00", text: $minimum).textFieldStyle(GlassTextFieldStyle()) }
+                            }
                             Button("保存模拟费率") { Task { await saveFees() } }.buttonStyle(.borderedProminent).disabled(busy || !validFees)
                         } else { Text("本机研究账户的费用在录入模拟成交时填写。登录后可按证券账户保存统一费率。").foregroundStyle(.secondary) }
                     }
@@ -327,14 +340,19 @@ struct DataSourcesSettingsView: View {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "行情与研究来源", subtitle: "价格保留交易日、时间戳、币种、复权方式与来源")
                         let sources = catalog?["source_profiles"]?.arrayValue ?? []
-                        ForEach(Array(sources.enumerated()), id: \.offset) { _, source in
-                            VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                HStack { Text(source["name"]?.stringValue ?? "").font(.headline); Spacer(); Text(source["mode"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary) }
-                                Text(source["coverage"]?.stringValue ?? "").font(.callout).foregroundStyle(.secondary)
-                            }.padding(.vertical, FWSpacing.xs)
-                            Divider()
+                        if sources.isEmpty { LoadingBlock(rows: 3) } else {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
+                                ForEach(Array(sources.enumerated()), id: \.offset) { _, source in
+                                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                                        HStack { Text(source["name"]?.stringValue ?? "").font(.headline); Spacer(); Text(source["mode"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(.secondary) }
+                                        Text(source["coverage"]?.stringValue ?? "").font(.callout).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                                    .glassInset()
+                                }
+                            }
                         }
-                        if sources.isEmpty { LoadingBlock(rows: 3) }
                     }
                 }
                 GlassPanel {

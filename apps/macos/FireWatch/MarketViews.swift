@@ -540,7 +540,7 @@ struct StockPoolView: View {
                             .buttonStyle(.bordered)
                         }
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                         ForEach(rangeMetrics) { metric in
                             VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                 Text(metric.label + (metric.unit.map { "（\($0)）" } ?? "")).font(.caption).foregroundStyle(.secondary)
@@ -609,22 +609,16 @@ struct StockPoolView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .frame(width: columnWidth(for: metric), alignment: .trailing)
+                // 指标列宽允许在 64–80 间弹性收缩：最小窗口宽度下优先压缩列宽而不是裁切尾部操作列
+                .frame(minWidth: 64, idealWidth: 80, maxWidth: 80, alignment: .trailing)
             }
-            Text("操作").font(FWTypography.captionMedium).foregroundStyle(.secondary).frame(width: 100, alignment: .trailing)
+            Text("操作").font(FWTypography.captionMedium).foregroundStyle(.secondary).frame(width: 116, alignment: .trailing)
         }
         .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
         .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
     }
 
     var tableColumns: [PoolMetric] { [.price, .changePct, .volume, .turnoverAmount, .pe, .pb] }
-
-    func columnWidth(for metric: PoolMetric) -> CGFloat? {
-        switch metric {
-        case .name, .symbol: return nil
-        default: return 80
-        }
-    }
 
     func tableRow(_ row: PoolRow) -> some View {
         HStack(spacing: FWSpacing.md) {
@@ -638,7 +632,7 @@ struct StockPoolView: View {
                 Text(format(metric, for: row.stock))
                     .font(FWTypography.body.monospacedDigit())
                     .foregroundStyle(metric == .changePct ? changeTone(for: row.stock) : .primary)
-                    .frame(width: columnWidth(for: metric), alignment: .trailing)
+                    .frame(minWidth: 64, idealWidth: 80, maxWidth: 80, alignment: .trailing)
             }
             HStack(spacing: FWSpacing.sm) {
                 Button("研究") { detail = row.stock.symbol }.buttonStyle(.bordered)
@@ -650,7 +644,7 @@ struct StockPoolView: View {
                         .buttonStyle(.bordered)
                 }
             }
-            .frame(width: 100, alignment: .trailing)
+            .frame(width: 116, alignment: .trailing)
         }
         .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
         .background(Color.accentColor.opacity(0.025))

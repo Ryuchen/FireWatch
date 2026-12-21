@@ -291,21 +291,34 @@ struct ReportLibraryView: View {
                 Button("搜索") { Task { await search(0) } }.buttonStyle(.borderedProminent)
             }
             if let error { ErrorBanner(text: error) { Task { await search(offset) } } }
-            if loading && reports.isEmpty { LoadingBlock(rows: 7) } else {
-                List(reports) { report in
-                    HStack(alignment: .top, spacing: FWSpacing.md) {
-                        VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                            if let url = URL(string: report.url) { Link(report.title, destination: url) } else { Text(report.title) }
-                            Text("\(report.institution) · \(report.published)").font(.caption).foregroundStyle(.secondary)
+            if loading && reports.isEmpty { LoadingBlock(rows: 7) } else if reports.isEmpty {
+                EmptyState(title: "没有匹配的研报", detail: "更换关键词或机构，或翻页后再试。", systemImage: "newspaper")
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
+                        ForEach(reports) { report in
+                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                                Group {
+                                    if let url = URL(string: report.url) { Link(report.title, destination: url) } else { Text(report.title) }
+                                }
+                                .font(FWTypography.bodySemibold)
+                                .lineLimit(2)
+                                .frame(height: 36, alignment: .topLeading)
+                                Text("\(report.institution) · \(report.published)").font(FWTypography.caption).foregroundStyle(.secondary).lineLimit(1)
+                                HStack {
+                                    Spacer()
+                                    Button("引用") {
+                                        let tag = "[[report:\(report.id)]]"
+                                        if !draft.contains(tag) { draft += (draft.isEmpty ? "" : "\n") + "《\(report.title)》\(tag)" }
+                                        dismiss()
+                                    }.disabled(draft.components(separatedBy: "[[report:").count > 8 && !draft.contains(report.id))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .glassInset()
                         }
-                        Spacer()
-                        Button("引用") {
-                            let tag = "[[report:\(report.id)]]"
-                            if !draft.contains(tag) { draft += (draft.isEmpty ? "" : "\n") + "《\(report.title)》\(tag)" }
-                            dismiss()
-                        }.disabled(draft.components(separatedBy: "[[report:").count > 8 && !draft.contains(report.id))
-                    }.padding(.vertical, FWSpacing.xs)
-                }.listStyle(.plain)
+                    }
+                }
             }
             HStack { Button("上一页") { Task { await search(max(0, offset - 10)) } }.disabled(offset == 0 || loading)
                 Spacer(); Text("第 \(offset / 10 + 1) 页").foregroundStyle(.secondary); Spacer()
@@ -555,7 +568,7 @@ private struct BriefReportHeader: View {
             Text("\(report["session_day"]?.stringValue ?? "交易日待确认") · 生成于 \(report["generated_at"]?.stringValue ?? "—")")
                 .font(.callout).foregroundStyle(.secondary)
             let metrics = headerMetrics
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                 ForEach(Array(metrics.enumerated()), id: \.offset) { _, item in
                     MetricView(label: item.label, value: item.value)
                 }

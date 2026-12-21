@@ -249,6 +249,7 @@ struct TrackingTaskCard: View {
                     Spacer()
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 }
@@ -353,7 +354,7 @@ struct TrackingView: View {
                 EmptyState(title: "还没有跟踪任务", detail: "完成一次 A 股选股研究后，可在 Web 工作台或研究空间建立跟踪。", systemImage: "clock.badge.xmark")
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: FWSpacing.lg) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: FWSpacing.lg)], spacing: FWSpacing.lg) {
                         ForEach(tasks) { task in
                             TrackingTaskCard(task: task, busy: busy,
                                 onToggle: { Task { await toggle(task) } },

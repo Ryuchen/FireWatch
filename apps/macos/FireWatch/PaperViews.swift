@@ -61,7 +61,7 @@ struct PaperSkeletonView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FWSpacing.xl) {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                     ForEach(0..<3, id: \.self) { _ in
                         GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { LoadingBlock(rows: 3) } }
                     }
@@ -86,17 +86,19 @@ struct LedgerView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 let wallets = paper?["wallets"]?.arrayValue ?? []
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                     ForEach(Array(wallets.enumerated()), id: \.offset) { _, wallet in
                         let currency = wallet["currency"]?.stringValue ?? "CNY"
                         GlassPanel {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 Label(currency, systemImage: "banknote").font(.headline)
                                 Text(Money.format(wallet["cash"]?.intValue ?? 0, currency: currency)).font(.title2.bold()).monospacedDigit()
+                                    .padding(.vertical, FWSpacing.xs)
                                 Text("可用模拟资金").font(.caption).foregroundStyle(.secondary)
-                                HStack { MetricView(label: "净入金", value: RecordText.value(wallet["net_contributions"], key: "net_contributions", currency: currency))
+                                HStack(spacing: FWSpacing.lg) { MetricView(label: "净入金", value: RecordText.value(wallet["net_contributions"], key: "net_contributions", currency: currency))
                                     MetricView(label: "已实现", value: RecordText.value(wallet["realized"], key: "realized", currency: currency)) }
                             }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         }
                     }
                 }
@@ -558,7 +560,7 @@ struct StrategyPerformanceView: View {
                     Text("本交易日已成交 \(report["counts"]?["awaiting_close"]?.displayText ?? "") 笔，收盘后计入绩效。").font(.caption).foregroundStyle(.secondary)
                 }
                 let summary = report["summary"]
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4)) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: FWSpacing.md)], spacing: FWSpacing.lg) {
                     MetricView(label: "累计净盈亏", value: RecordText.value(summary?["pnl"], key: "pnl"))
                     MetricView(label: "已实现", value: RecordText.value(summary?["realized"], key: "realized"))
                     MetricView(label: "浮动盈亏", value: RecordText.value(summary?["unrealized"], key: "unrealized"))
