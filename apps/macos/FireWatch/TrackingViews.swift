@@ -50,7 +50,7 @@ struct TrackingRunRow: View {
             }
             Spacer()
             if run.hasResult {
-                Button("查看结果", action: onResult).buttonStyle(.bordered)
+                Button("查看结果", action: onResult).buttonStyle(FWSecondaryButtonStyle())
             }
         }
         .padding(.vertical, FWSpacing.sm)
@@ -234,17 +234,17 @@ struct TrackingTaskCard: View {
                 }
                 HStack(spacing: FWSpacing.sm) {
                     Button("立即运行", systemImage: "play.fill", action: onRun)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(FWSecondaryButtonStyle())
                         .disabled(busy || ["queued", "running"].contains(task.lastRun?.status))
                     Button(task.enabled ? "暂停" : "恢复", systemImage: task.enabled ? "pause.fill" : "play",
                            action: onToggle)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(FWSecondaryButtonStyle())
                         .disabled(busy)
                     Button("改期", systemImage: "pencil", action: onEdit)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(FWSecondaryButtonStyle())
                         .disabled(busy)
                     Button("记录", systemImage: "clock.arrow.2.circlepath", action: onHistory)
-                        .buttonStyle(.bordered)
+                        .buttonStyle(FWSecondaryButtonStyle())
                         .disabled(busy)
                     Spacer()
                 }
@@ -304,7 +304,7 @@ struct TrackingEditSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("取消") { isPresented = false } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") { Task { await save() } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(FWPrimaryButtonStyle())
                         .disabled(saving || !isValidTime(time))
                 }
             }

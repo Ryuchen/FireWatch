@@ -72,7 +72,7 @@ struct ModelSettingsView: View {
                         }
                         Text("密钥仅提交至本机后端保存；界面不会读取或展示已保存的密钥。").font(.caption).foregroundStyle(.secondary)
                         HStack { Button("拉取模型") { Task { await discover() } }.disabled(busy || baseURL.isEmpty)
-                            Button("保存并使用") { Task { await save() } }.buttonStyle(.borderedProminent).disabled(busy || modelID.isEmpty || baseURL.isEmpty)
+                            Button("保存并使用") { Task { await save() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || modelID.isEmpty || baseURL.isEmpty)
                             if busy { ProgressView().controlSize(.small) } }
                     }
                 }
@@ -162,7 +162,7 @@ struct AgentSettingsView: View {
                                     }.padding(.top, FWSpacing.md)
                                 }
                             }
-                            HStack { Spacer(); Button("恢复默认") { Task { await restoreDefault() } }; Button("保存 Agent") { Task { await save() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
+                            HStack { Spacer(); Button("恢复默认") { Task { await restoreDefault() } }; Button("保存 Agent") { Task { await save() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || !valid) }
                         }
                     }
                 }
@@ -249,7 +249,7 @@ struct AccountSettingsView: View {
                                 LabeledContent("密码") { SecureField("8–128 个字符", text: $password).textFieldStyle(GlassTextFieldStyle()) }
                                 LabeledContent("首个证券公司") { TextField("例如：模拟证券", text: $broker).textFieldStyle(GlassTextFieldStyle()) }
                             }
-                            HStack { Button("登录") { Task { await authenticate("login") } }.buttonStyle(.borderedProminent).disabled(busy || password.count < 8)
+                            HStack { Button("登录") { Task { await authenticate("login") } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || password.count < 8)
                                 Button("注册") { Task { await authenticate("register") } }.disabled(busy || password.count < 8 || broker.isEmpty) }
                         }
                     }
@@ -274,7 +274,7 @@ struct AccountSettingsView: View {
                                 LabeledContent("卖出费率（基点）") { TextField("2.5", text: $sell).textFieldStyle(GlassTextFieldStyle()) }
                                 LabeledContent("最低费用（元）") { TextField("5.00", text: $minimum).textFieldStyle(GlassTextFieldStyle()) }
                             }
-                            Button("保存模拟费率") { Task { await saveFees() } }.buttonStyle(.borderedProminent).disabled(busy || !validFees)
+                            Button("保存模拟费率") { Task { await saveFees() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || !validFees)
                         } else { Text("本机研究账户的费用在录入模拟成交时填写。登录后可按证券账户保存统一费率。").foregroundStyle(.secondary) }
                     }
                 }

@@ -66,12 +66,13 @@ struct LoginView: View {
                     .foregroundStyle(FWColors.muted)
             }
 
-            Picker("", selection: $mode) {
-                Text("登录").tag(0)
-                Text("注册新用户").tag(1)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+            FWSegmentedControl(
+                options: [
+                    FWSegmentedOption(value: 0, label: "登录"),
+                    FWSegmentedOption(value: 1, label: "注册新用户"),
+                ],
+                selection: $mode
+            )
 
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 field(title: "用户名") {
@@ -109,15 +110,17 @@ struct LoginView: View {
                     Spacer()
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(FWPrimaryButtonStyle())
             .controlSize(.large)
             .disabled(!canSubmit || busy)
 
-            Button("进入原本机工作区（无需登录）", action: enterLocal)
-                .buttonStyle(.plain)
-                .font(FWTypography.body)
-                .foregroundStyle(FWColors.muted)
-                .frame(maxWidth: .infinity)
+            Button(action: enterLocal) {
+                Text("进入原本机工作区（无需登录）")
+                    .font(FWTypography.body)
+                    .foregroundStyle(FWColors.muted)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.plain)
 
             Spacer()
         }

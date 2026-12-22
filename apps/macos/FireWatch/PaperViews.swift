@@ -21,8 +21,8 @@ struct PaperView: View {
             HStack {
                 SectionHeader(title: "模拟盘", subtitle: "仅记录模拟资金与模拟成交")
                 Spacer()
-                Button("资金操作") { sheet = .cash }.buttonStyle(.bordered)
-                Button("录入模拟成交") { sheet = .fill }.buttonStyle(.borderedProminent)
+                Button("资金操作") { sheet = .cash }.buttonStyle(FWSecondaryButtonStyle())
+                Button("录入模拟成交") { sheet = .fill }.buttonStyle(FWPrimaryButtonStyle())
                 Button("刷新") { Task { await load() } }
             }
             Label("所有交易均为本地模拟，不会向证券公司发送订单。", systemImage: "info.circle")
@@ -208,7 +208,7 @@ struct CashOperationSheet: View {
             if operation == "transfer" { Picker("来源", selection: $route) { Text("外部虚拟资金").tag("external"); Text("个人钱包").tag("wallet") }.pickerStyle(.segmented) }
             LabeledContent(operation == "fund" ? "期初资金（元）" : "金额（元）") { TextField("0.00", text: $amount).textFieldStyle(GlassTextFieldStyle()) }
             if let error { ErrorBanner(text: error) }
-            HStack { Spacer(); Button("取消") { dismiss() }; Button("确认") { Task { await submit() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
+            HStack { Spacer(); Button("取消") { dismiss() }; Button("确认") { Task { await submit() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || !valid) }
         }.padding(FWSpacing.xxl).frame(width: 500).onChange(of: operation) { _, value in direction = value == "wallet" ? "topup" : "deposit"; error = nil }
     }
     var valid: Bool { guard let cents = Money.cents(from: amount) else { return false }; return operation == "fund" || cents > 0 }
@@ -258,7 +258,7 @@ struct FillEntrySheet: View {
                 if model.userID != nil { Text("登录账户的实际费用由后端按已保存费率计算。").font(.caption).foregroundStyle(.secondary) }
             }.font(.callout).glassInset()
             if let error { ErrorBanner(text: error) }
-            HStack { Spacer(); Button("取消") { dismiss() }; Button("记录模拟成交") { Task { await submit() } }.buttonStyle(.borderedProminent).disabled(busy || !valid) }
+            HStack { Spacer(); Button("取消") { dismiss() }; Button("记录模拟成交") { Task { await submit() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || !valid) }
         }.padding(FWSpacing.xxl).frame(width: 520).onAppear { symbol = model.account.stocks.first?.symbol ?? ""; if let current = model.quotes[symbol]?.price { price = String(current) } }
     }
     var valid: Bool { !symbol.isEmpty && Int(quantity) != nil && Double(price) != nil && Money.cents(from: fee) != nil }
@@ -308,7 +308,7 @@ struct PaperStrategyWorkspace: View {
                 if let status { StatusMessage(text: status) }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                        HStack { SectionHeader(title: "策略与计划"); Spacer(); Button("从回测接入") { Task { await prepareDeploy() } }.buttonStyle(.borderedProminent) }
+                        HStack { SectionHeader(title: "策略与计划"); Spacer(); Button("从回测接入") { Task { await prepareDeploy() } }.buttonStyle(FWPrimaryButtonStyle()) }
                         if strategies.isEmpty && !loading { EmptyState(title: "尚未接入策略", detail: "选择一条已保存的回测记录，生成下一交易日模拟计划。") }
                         if !strategies.isEmpty {
                             Picker("已接入策略", selection: $strategyID) { ForEach(Array(strategies.enumerated()), id: \.offset) { _, row in
@@ -331,7 +331,7 @@ struct PaperStrategyWorkspace: View {
                                 Button("生成下一交易日计划") { Task { await action("prepare") } }.disabled(busy)
                                 Picker("撮合", selection: $matching) { Text("开盘价").tag("open"); Text("对手一档 IOC").tag("book_ioc") }.frame(width: 180)
                                 Button("开盘预检") { Task { await action("preview") } }.disabled(busy || plan == nil)
-                                Button("确认模拟执行") { Task { await action("execute") } }.buttonStyle(.borderedProminent).disabled(busy || plan?["can_execute"]?.boolValue != true)
+                                Button("确认模拟执行") { Task { await action("execute") } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || plan?["can_execute"]?.boolValue != true)
                             }
                             if busy { ProgressView().controlSize(.small) }
                             if let plan {
@@ -380,7 +380,7 @@ struct PaperStrategyWorkspace: View {
             } }
             Picker("执行版本", selection: $deployVariant) { Text("所有确认信号").tag("all"); Text("同日第一名 / 集中度限制").tag("top") }.pickerStyle(.segmented)
             if let error { ErrorBanner(text: error) }
-            HStack { Spacer(); Button("取消") { deployOpen = false }; Button("接入") { Task { await deploy() } }.buttonStyle(.borderedProminent).disabled(deployRun.isEmpty || busy) }
+            HStack { Spacer(); Button("取消") { deployOpen = false }; Button("接入") { Task { await deploy() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(deployRun.isEmpty || busy) }
         }.padding(FWSpacing.xxl).frame(width: 560)
     }
 

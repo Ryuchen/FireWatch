@@ -122,7 +122,7 @@ struct RootView: View {
                             }
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(FWSecondaryButtonStyle())
                     .controlSize(.small)
                 }
                 .padding(.horizontal, FWSpacing.md)
@@ -188,24 +188,21 @@ struct RootView: View {
 
     private var topBar: some View {
         HStack(spacing: FWSpacing.md) {
-            Picker("市场", selection: $model.market) {
-                ForEach(Market.allCases) { market in
-                    Text(market.title).tag(market)
-                }
-            }
-            .pickerStyle(.segmented)
+            FWSegmentedControl(
+                options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
+            )
             .frame(maxWidth: FWLayout.marketPickerWidth)
-            .onChange(of: model.market) { _, market in model.changeMarket(market) }
             Spacer()
             Button { commandPalette = true } label: {
                 Label("搜索", systemImage: "magnifyingglass")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(FWSecondaryButtonStyle())
             .keyboardShortcut("k", modifiers: .command)
             Button { model.selected = .research } label: {
                 Label("研究助手", systemImage: "message")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(FWSecondaryButtonStyle())
         }
     }
 

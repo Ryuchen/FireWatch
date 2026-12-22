@@ -214,8 +214,8 @@ struct ChartAnnotationListView: View {
                 LabeledContent("终点价格") { TextField("0.0000", text: $endPrice).textFieldStyle(GlassTextFieldStyle()) }
             }
             HStack {
-                Button("添加标注") { add() }.buttonStyle(.borderedProminent)
-                Button("清空当前视图标注") { clear() }.buttonStyle(.bordered)
+                Button("添加标注") { add() }.buttonStyle(FWPrimaryButtonStyle())
+                Button("清空当前视图标注") { clear() }.buttonStyle(FWSecondaryButtonStyle())
             }
         }
     }

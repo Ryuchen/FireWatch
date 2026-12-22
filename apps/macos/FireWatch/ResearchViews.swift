@@ -46,8 +46,8 @@ struct BriefsView: View {
                             Toggle("生成模型解读", isOn: $useModel)
                         }
                         HStack {
-                            Button("生成盘前计划") { Task { await generate("pre") } }.buttonStyle(.borderedProminent)
-                            Button("生成盘后复盘") { Task { await generate("post") } }.buttonStyle(.bordered)
+                            Button("生成盘前计划") { Task { await generate("pre") } }.buttonStyle(FWPrimaryButtonStyle())
+                            Button("生成盘后复盘") { Task { await generate("post") } }.buttonStyle(FWSecondaryButtonStyle())
                             if busy { ProgressView().controlSize(.small) }
                         }.disabled(busy)
                     }
@@ -235,7 +235,7 @@ struct ResearchView: View {
                             if model.researchBusy {
                                 Button("停止生成", systemImage: "stop.fill") { model.stopResearch() }
                             } else {
-                                Button("发送", systemImage: "arrow.up") { send() }.buttonStyle(.borderedProminent)
+                                Button("发送", systemImage: "arrow.up") { send() }.buttonStyle(FWPrimaryButtonStyle())
                                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                                     .keyboardShortcut(.return, modifiers: .command)
                             }
@@ -288,7 +288,7 @@ struct ReportLibraryView: View {
             HStack {
                 TextField("标题或关键词", text: $query).textFieldStyle(GlassTextFieldStyle()).onSubmit { Task { await search(0) } }
                 Picker("机构", selection: $institution) { Text("全部机构").tag(""); ForEach(institutions, id: \.self) { Text($0).tag($0) } }.frame(width: 200)
-                Button("搜索") { Task { await search(0) } }.buttonStyle(.borderedProminent)
+                Button("搜索") { Task { await search(0) } }.buttonStyle(FWPrimaryButtonStyle())
             }
             if let error { ErrorBanner(text: error) { Task { await search(offset) } } }
             if loading && reports.isEmpty { LoadingBlock(rows: 7) } else if reports.isEmpty {
@@ -385,7 +385,7 @@ struct SkillsView: View {
     var body: some View {
         HStack(alignment: .top, spacing: FWSpacing.xl) {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack(alignment: .firstTextBaseline) { PageHeader(title: "技能库", subtitle: "显式启用后才可用于研究"); Spacer(); Button("导入技能") { importer = true }.buttonStyle(.borderedProminent) }
+                HStack(alignment: .firstTextBaseline) { PageHeader(title: "技能库", subtitle: "显式启用后才可用于研究"); Spacer(); Button("导入技能") { importer = true }.buttonStyle(FWPrimaryButtonStyle()) }
                 HStack(spacing: FWSpacing.md) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("搜索技能名称或 ID", text: $query)
@@ -396,7 +396,7 @@ struct SkillsView: View {
                 HStack(spacing: FWSpacing.sm) {
                     ForEach(SkillFilter.allCases, id: \.self) { item in
                         Button(item.title) { filter = item }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(FWSecondaryButtonStyle())
                             .tint(filter == item ? .accentColor : .secondary)
                             .controlSize(.small)
                     }
@@ -449,7 +449,7 @@ struct SkillsView: View {
             Text("导入 SKILL.md").font(FWTypography.pageTitle)
             Text("支持 GitHub 文件链接、raw 地址，或直接粘贴技能文本。").foregroundStyle(.secondary)
             TextEditor(text: $source).frame(height: 260).border(.quaternary)
-            HStack { Spacer(); Button("取消") { importer = false }; Button("导入") { Task { await importSkill() } }.buttonStyle(.borderedProminent).disabled(source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+            HStack { Spacer(); Button("取消") { importer = false }; Button("导入") { Task { await importSkill() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
         }.padding(FWSpacing.xxl).frame(width: 620)
     }
 
