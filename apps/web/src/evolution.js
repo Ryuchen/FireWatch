@@ -5,7 +5,8 @@ import {createStockCapsulePicker, symbolResolve, symbolSearch} from './stock-cap
 import {universeCapsuleItems} from './stock-capsule-model.js';
 import {
   campaignProgress, campaignStatusMeta, failureModeLabel, formatNumber, formatPct, gateSummary,
-  hypothesisStatusMeta, modeMeta, specChips, stageLabel,
+  generatorLabel, groupByGeneration, hypothesisStatusMeta, modeMeta, roleTraceLabel, specChips, stageLabel,
+  traceKindLabel, traceSummaryLabel,
 } from './evolution-view-model.js';
 
 const GATE_INPUTS = [
@@ -34,6 +35,8 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
   let detailLoading = false;
   let creating = false;
   let deleteBusy = false;
+  const traceCache = new Map();
+  const openTraceIds = new Set();
 
   function announce(message, error = false) {
     feedback.textContent = message || '';
@@ -64,12 +67,6 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     return apiFetch('/api/evolution' + path + '?' + params, {method, body});
   }
 
-  function symbolsRequest(path, {method = 'GET', body, query} = {}) {
-    const params = new URLSearchParams({account: getAccount(), ...(query || {})});
-    return apiFetch('/api/symbols' + path + '?' + params, {method, body, timeout: 15000,
-      offlineMessage: '无法连接股票名称查询服务。'});
-  }
-
   function badge(text, tone = 'muted') {
     const node = el('span', 'evo-badge', text);
     node.dataset.tone = tone;
@@ -83,41 +80,31 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
   function renderRoles() {
     const wrap = $('evolution-roles');
     const modelBox = $('evolution-model-status');
-    const configured = roles.some(role => role.model);
-    const anyFallback = roles.some(role => role.effective_mode === 'heuristic_fallback');
+    const configured = roles.every(role => role.effective_mode === 'react_ai');
     modelBox.textContent = configured
-      ? `当前模型已连接；${anyFallback ? '部分角色回退至确定性生成' : '模型角色按所选推理强度工作'}`
-      : '未配置可用大模型 · 当前使用确定性启发式进化（硬门控始终由代码执行）';
+      ? '5 个角色全部为 AI 驱动 ReAct · 模型已配置'
+      : '全部角色均为 AI 驱动 ReAct · 未配置模型前无法启动（不会用代码模拟冒充 AI）';
     modelBox.dataset.mode = configured ? 'model' : 'fallback';
-    const overrides = [];
-    for (const role of roles) {
+    const cards = roles.map(role => {
       const card = el('div', 'evo-role-card');
       const head = el('div', 'evo-role-head');
-      head.append(el('strong', '', role.name), badge(modeMeta(role.effective_mode).label, modeMeta(role.effective_mode).tone));
-      card.append(head, el('p', 'evo-role-desc', role.description));
-      if (role.llm_capable) {
-        const controls = el('div', 'evo-role-controls');
-        const switchLabel = el('label', 'evo-role-toggle');
-        const checkbox = el('input');
-        checkbox.type = 'checkbox';
-        checkbox.checked = role.use_model;
-        checkbox.dataset.role = role.id;
-        checkbox.addEventListener('change', () => saveRole(role.id, {use_model: checkbox.checked, reasoning_effort: select.value}));
-        switchLabel.append(checkbox, document.createTextNode(' 调用模型'));
-        const select = el('select', 'evo-role-effort');
-        select.setAttribute('aria-label', role.name + '推理强度');
-        for (const [value, text] of [['', '默认强度'], ['low', 'low'], ['medium', 'medium'], ['high', 'high']]) {
-          const opt = option(value, text);
-          if (value === role.reasoning_effort) opt.selected = true;
-          select.append(opt);
-        }
-        select.addEventListener('change', () => saveRole(role.id, {use_model: checkbox.checked, reasoning_effort: select.value}));
-        controls.append(switchLabel, select);
-        card.append(controls);
+      const mm = modeMeta(role.effective_mode);
+      head.append(el('strong', '', role.name), badge(mm.label, mm.tone));
+      const controls = el('div', 'evo-role-controls');
+      const effortTag = el('span', 'evo-muted', '推理强度');
+      const select = el('select', 'evo-role-effort');
+      select.setAttribute('aria-label', role.name + '推理强度');
+      for (const [value, text] of [['high', 'high'], ['medium', 'medium'], ['low', 'low']]) {
+        const opt = option(value, text);
+        if (value === role.reasoning_effort) opt.selected = true;
+        select.append(opt);
       }
-      overrides.push(card);
-    }
-    wrap.replaceChildren(...overrides);
+      select.addEventListener('change', () => saveRole(role.id, {reasoning_effort: select.value, use_model: true}));
+      controls.append(effortTag, select);
+      card.append(head, el('p', 'evo-role-desc', role.description), controls);
+      return card;
+    });
+    wrap.replaceChildren(...cards);
   }
 
   async function saveRole(roleId, payload) {
@@ -125,7 +112,7 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
       const data = await request(`/roles/${encodeURIComponent(roleId)}`, {method: 'PUT', body: payload});
       roles = data.roles ?? roles;
       renderRoles();
-      announce('角色设置已保存。');
+      announce('角色推理强度已保存。');
     } catch (error) {
       announce(error.message, true);
       await loadOverview({quiet: true});
@@ -159,6 +146,55 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     const hyps = detail?.hypotheses ?? [];
     const champ = hyps.find(h => h.is_champion);
     $('evo-kpi-champion').textContent = champ?.run?.gate ? String(champ.run.gate.score) : '—';
+  }
+
+  function traceItemNode(t, campaignId) {
+    const tid = t.id;
+    const details = el('details', 'react-trace-details');
+    details.dataset.traceId = tid;
+    const summary = el('summary', 'react-trace-summary', traceSummaryLabel(t) + ` · ${t.model?.model || '未知模型'}`);
+    const body = el('div', 'react-trace-body');
+    details.append(summary, body);
+
+    const fillBody = () => {
+      body.replaceChildren();
+      const full = traceCache.get(tid);
+      if (!full) {
+        body.append(el('p', 'react-step-thought', '正在加载完整 ReAct 轨迹…'));
+        return;
+      }
+      if (full.error) body.append(el('p', 'react-step-err', full.error));
+      for (const step of full.trace || []) {
+        const item = el('div', 'react-step');
+        item.append(el('div', 'react-step-head', `步骤 ${step.step} · ${traceKindLabel(step.kind)}${step.action ? ' ' + step.action : ''}（${step.ms ?? 0}ms）`));
+        if (step.thought) item.append(el('p', 'react-step-thought', '思考：' + step.thought));
+        if (step.arguments && Object.keys(step.arguments).length) item.append(el('p', 'react-step-code', '参数：' + JSON.stringify(step.arguments).slice(0, 360)));
+        if (step.observation_preview) item.append(el('p', 'react-step-obs', '观察：' + step.observation_preview));
+        if (step.error) item.append(el('p', 'react-step-err', '错误：' + step.error));
+        body.append(item);
+      }
+    };
+
+    details.addEventListener('toggle', () => {
+      if (details.open) {
+        openTraceIds.add(tid);
+        if (!traceCache.has(tid)) {
+          fillBody();
+          request(`/campaigns/${encodeURIComponent(campaignId)}/traces/${encodeURIComponent(tid)}`)
+            .then(full => { traceCache.set(tid, full); if (details.isConnected) fillBody(); })
+            .catch(error => { if (details.isConnected) { body.replaceChildren(el('p', 'react-step-err', error.message)); } });
+        } else {
+          fillBody();
+        }
+      } else {
+        openTraceIds.delete(tid);
+      }
+    });
+    if (openTraceIds.has(tid)) {
+      details.open = true;
+      fillBody();
+    }
+    return details;
   }
 
   function buildHypothesisCard(hyp, genById) {
@@ -204,6 +240,13 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
       else statsLine.textContent = gateSummary(hyp.run);
       card.append(statsLine);
       if (hyp.run.gate) card.append(el('small', 'evo-gate-note', gateSummary(hyp.run)));
+    }
+
+    const hTraces = (detail?.traces ?? []).filter(t => t.hypothesis_id === hyp.id);
+    if (hTraces.length) {
+      const traceWrap = el('div', 'react-hyp-traces');
+      for (const t of hTraces) traceWrap.append(traceItemNode(t, detail.campaign.id));
+      card.append(traceWrap);
     }
 
     const actions = el('div', 'evo-node-actions');
@@ -282,6 +325,21 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     if (campaign.summary) header.append(el('p', 'evo-summary', campaign.summary));
     if (campaign.error) header.append(el('p', 'evo-error-text', campaign.error));
     frag.append(header);
+
+    const cioTraces = (detail.traces ?? []).filter(t => t.role === 'cio');
+    if (cioTraces.length) {
+      const cioPanel = el('section', 'evo-panel');
+      const ch = el('div', 'evo-panel-head');
+      ch.append(el('h3', '', 'CIO ReAct 决策'), el('span', '', 'AI 驱动方向与风险取向'));
+      cioPanel.append(ch);
+      const list = el('div', 'react-trace-panel-list');
+      for (const t of cioTraces) {
+        if (t.final?.focus_brief) list.append(el('p', 'react-cio-brief', `G${t.generation} 方向：${t.final.focus_brief}`));
+        list.append(traceItemNode(t, campaign.id));
+      }
+      cioPanel.append(list);
+      frag.append(cioPanel);
+    }
 
     const lineagePanel = el('section', 'evo-panel');
     const lhead = el('div', 'evo-panel-head');
@@ -364,6 +422,7 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
       renderKpis();
       renderDetail();
     } catch (error) {
+      console.error('evolution detail load/render failed', error);
       if (!quiet) announce(error.message, true);
     } finally {
       detailLoading = false;

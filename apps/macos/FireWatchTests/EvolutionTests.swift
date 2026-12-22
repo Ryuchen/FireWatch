@@ -23,8 +23,10 @@ final class EvolutionTests: XCTestCase {
         XCTAssertEqual(evoCampaignStatusMeta("running").label, "进化中")
         XCTAssertEqual(evoHypothesisStatusMeta(status: "gate_passed", paperStrategyID: "p1").label, "已部署模拟")
         XCTAssertEqual(evoHypothesisStatusMeta(status: "critic_rejected", paperStrategyID: nil).tone, "warning")
-        XCTAssertEqual(evoModeMeta("heuristic_fallback").label, "启发式降级")
-        XCTAssertEqual(evoModeMeta("deterministic").label, "纯代码")
+        XCTAssertEqual(evoModeMeta("react_ai").label, "AI 驱动 · ReAct")
+        XCTAssertEqual(evoModeMeta("model_required").label, "需配置模型")
+        XCTAssertEqual(evoRoleTraceLabel("validator"), "回测验证器")
+        XCTAssertEqual(evoTraceKindLabel("tool_call"), "调用工具")
         XCTAssertEqual(evoFailureModeLabel("insufficient_trades"), "样本外交易不足")
         XCTAssertEqual(evoStageLabel("validation"), "回测与稳健性验证")
     }
