@@ -23,7 +23,7 @@
 .catalog-coverage { border: 1px solid var(--border); background: var(--inset); color: var(--muted); font-size: var(--text-body-sm); }
 .catalog-coverage summary { padding: 8px; cursor: pointer; min-height: 32px; }
 .catalog-coverage ul { display: grid; gap: 6px; padding: 0 28px; }
-.catalog-coverage p { padding: 0px 8px 8px; }
+.catalog-coverage p { padding: 0 8px 8px; }
 .catalog-feedback { color: var(--muted); font-size: var(--text-body-sm); }
 .catalog-feedback:empty { display: none; }
 .catalog-table-scroll { max-width: 100%; max-block-size: min(65vh, 650px); overflow: auto; border: 1px solid var(--border); border-radius: var(--control-radius); }
@@ -53,7 +53,7 @@
 .security-profile > div { padding: 8px 12px; min-width: 0; border-radius: var(--control-radius); background: var(--inset); }
 .security-profile dt { font-size: var(--text-caption); color: var(--muted); }
 .security-profile dd { margin: 4px 0 0; font-size: var(--text-body-sm); letter-spacing: .02em; overflow-wrap: anywhere; }
-.security-catalog-detail h3 { font-size: var(--text-body-sm); margin: 12px 0 6px; letter-spacing: var(--tracking-eyebrow); }
+.security-catalog-detail h3 { font-size: var(--text-body-sm); margin: 12px 0 8px; letter-spacing: var(--tracking-eyebrow); }
 .catalog-features { display: grid; gap: 4px; }
 
 /* Filters and result tables share one flat surface. */
@@ -63,7 +63,7 @@
 .stock-pool .pool-controls .pool-tabs { flex-wrap: nowrap; overflow-x: auto; gap: var(--space-1); width: 100%; }
 .stock-pool .pool-controls .pool-tabs button {
   flex: none;
-  border-radius: var(--control-radius) var(--control-radius) 0 0;
+  border-radius: var(--control-radius);
   box-shadow: none;
   white-space: nowrap;
 }
@@ -160,7 +160,7 @@
 #stocks-view .catalog-table td .market-number { white-space: nowrap; }
 #stocks-view :is(.pool-table, .catalog-table) th { white-space: nowrap; }
 #portfolio-view .catalog-table :is(th,td):is(:nth-child(4), :nth-child(5)) { text-align: end; }
-#stocks-view :is(.catalog-table-scroll, .pool-table-scroll) { scroll-padding-inline-start: 8rem; }
+#stocks-view :is(.catalog-table-scroll, .pool-table-scroll) { scroll-padding-inline-start: 128px; }
 #stocks-view .catalog-table thead { z-index: 2; }
 #stocks-view .catalog-table tr > th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; }
 #stocks-view .catalog-table thead th:first-child { background: var(--inset); }

@@ -16,7 +16,7 @@ body:not([data-entry="loading"]) > .entry-status { display: none; }
   display: grid;
   min-height: 100svh;
   grid-template-columns: minmax(0, 1fr) minmax(26rem, .95fr);
-  padding: clamp(12px, 1.65vw, 28px);
+  padding: var(--space-4);
   background: var(--panel);
 }
 .identity-cover {
@@ -24,7 +24,7 @@ body:not([data-entry="loading"]) > .entry-status { display: none; }
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  padding: clamp(28px, 4vw, 64px);
+  padding: var(--space-12);
   color: #fff;
   border-radius: var(--card-radius);
   background: linear-gradient(180deg, rgba(12, 38, 63, .49), transparent 35%, transparent 65%, rgba(10, 32, 54, .38)),
@@ -47,9 +47,9 @@ body:not([data-entry="loading"]) > .entry-status { display: none; }
 }
 .identity-content { display: grid; align-items: center; justify-items: center; padding: 48px; }
 .identity-card { width: min(100%, 360px); }
-.identity-card header { margin-bottom: 30px; }
+.identity-card header { margin-bottom: 32px; }
 .identity-card h1 { font-size: var(--text-display-lg); letter-spacing: var(--tracking-title); line-height: var(--leading-heading); }
-.identity-card header p { margin-top: 10px; color: var(--muted); font-size: var(--text-body); line-height: var(--leading-body); }
+.identity-card header p { margin-top: 12px; color: var(--muted); font-size: var(--text-body); line-height: var(--leading-body); }
 .identity-field { position: relative; margin-bottom: 12px; }
 .identity-field input:not([type='checkbox']) {
   width: 100%;
@@ -58,7 +58,7 @@ body:not([data-entry="loading"]) > .entry-status { display: none; }
   border: 1px solid var(--lighter-border);
   background: var(--panel);
   font-size: 16px;
-  padding: 21px 14px 5px;
+  padding: 22px 14px 6px;
 }
 .identity-field input:focus { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none; }
 .identity-field label {
@@ -93,7 +93,7 @@ body:not([data-entry="loading"]) > .entry-status { display: none; }
 #identity-submit { width: 100%; min-height: 48px; margin-top: 4px; font-size: var(--text-body-strong); }
 .identity-text-action {
   display: block;
-  margin: 10px auto 0;
+  margin: 12px auto 0;
   min-height: 40px;
   padding: 0 12px;
   background: transparent;
@@ -103,7 +103,7 @@ body:not([data-entry="loading"]) > .entry-status { display: none; }
   font-size: var(--text-body);
 }
 .identity-text-action:hover { text-decoration: underline; text-underline-offset: 3px; }
-.identity-alternative { padding-top: 18px; margin-top: 15px; border-top: 1px solid var(--border); }
+.identity-alternative { padding-top: 18px; margin-top: 16px; border-top: 1px solid var(--border); }
 #identity-guest {
   display: flex;
   align-items: center;
@@ -130,13 +130,13 @@ body:not([data-entry="loading"]) > .entry-status { display: none; }
   .identity-cover-title br { display: none; }
   .identity-content { padding: 30px 12px; }
   .identity-card h1 { font-size: 28px; }
-  .identity-card header { margin-bottom: 22px; }
+  .identity-card header { margin-bottom: 24px; }
   .account-fee-grid { grid-template-columns: 1fr; }
 }
 
 /* Lucian #403 and #434: an inset group with an independent focus ring per field. */
 .identity-entry { background: var(--canvas); }
-.identity-content { padding-inline: clamp(24px, 5vw, 72px); }
+.identity-content { padding-inline: var(--space-8); }
 .identity-card { width: min(100%, 384px); }
 .identity-card .identity-field input:not([type='checkbox']) { background: var(--panel); border-color: var(--lighter-border); border-radius: var(--control-radius); }
 .identity-card .identity-field input:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }

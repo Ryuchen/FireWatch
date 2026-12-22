@@ -135,7 +135,7 @@ progress { accent-color: var(--accent); }
 ::selection { background: var(--accent-dim); color: var(--ink); }
 * { scrollbar-color: var(--lighter-border) transparent; scrollbar-width: thin; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
-*::-webkit-scrollbar-thumb { background: var(--lighter-border); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-thumb { background: var(--lighter-border); border-radius: var(--control-radius); border: 2px solid transparent; background-clip: padding-box; }
 *::-webkit-scrollbar-track { background: transparent; }
 
 @media (max-width: 680px) {
@@ -148,14 +148,9 @@ progress { accent-color: var(--accent); }
   .panel, .identity-card, dialog, .research-dock, .notice, .app-sidebar,
   .sidebar-menu[popover], .mind-floating-tools, .mind-camera-tools,
   .settings-page .preferences-detail > section, .workspace-toolbar {
-    background-color: #fff;
+    background-color: var(--surface-card);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-  }
-  @media (prefers-color-scheme: dark) {
-    .panel, .identity-card, dialog, .research-dock, .notice, .app-sidebar,
-    .sidebar-menu[popover], .mind-floating-tools, .mind-camera-tools,
-    .settings-page .preferences-detail > section, .workspace-toolbar { background-color: #1c2027; }
   }
 }
 

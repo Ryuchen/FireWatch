@@ -6,7 +6,7 @@ select:not([multiple], [size]) {
   /* Round 531: min-block-size 夹不住原生 select（13px/1.5 内容 + 上下 1px 边框实测 46），
      定高后与 44px 按钮档一致。base-select 增强模式下内部按钮同为 44px。 */
   block-size: 44px;
-  padding: 0px 12px;
+  padding: 0 12px;
   border: 1px solid var(--lighter-border);
   border-radius: var(--control-radius);
   background: var(--panel);
@@ -69,7 +69,7 @@ select:not([multiple], [size]):disabled {
     inline-size: 8px;
     block-size: 8px;
     margin-inline-start: auto;
-    margin-inline-end: 2px;
+    margin-inline-end: 4px;
     border-inline-end: 1.5px solid var(--quiet);
     border-block-end: 1.5px solid var(--quiet);
     transform: translateY(-2px) rotate(45deg);
@@ -81,7 +81,7 @@ select:not([multiple], [size]):disabled {
     min-inline-size: min(max(10rem, anchor-size(inline, 10rem)), var(--picker-viewport-width));
     max-inline-size: min(max(30rem, anchor-size(inline, 10rem)), var(--picker-viewport-width));
     max-block-size: min(23rem, 58dvh);
-    margin-block: 6px;
+    margin-block: 8px;
     padding: 6px;
     overflow: auto;
     overscroll-behavior: contain;
@@ -132,3 +132,5 @@ select:not([multiple], [size]):disabled {
     select:not([multiple], [size])::picker(select) { appearance: auto; }
   }
 }
+
+select > button { border-radius: inherit; }

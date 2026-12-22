@@ -18,6 +18,7 @@ import './portfolio-optimization.css';
 import './page-frame.css';
 import './icon-system.css';
 import {renderIcons} from './icons.js';
+import {initTheme} from './theme.js';
 import {identity, identityRequest, restoreSession} from './identity.js';
 import { $ } from './dom.js';
 
@@ -25,7 +26,8 @@ const form = $('identity-form');
 const guestKey = 'firewatch.guest';
 const changeKey = 'firewatch.identity.changed';
 let registering = false;
-renderIcons(document.querySelector('.identity-entry'));
+initTheme();
+renderIcons(document);
 
 function openLogin() {
   document.body.dataset.entry = 'login';

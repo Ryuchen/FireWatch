@@ -4,7 +4,7 @@
 .strategy-version-bar .field { flex: 0 1 19rem; min-width: 12rem; }
 .strategy-rule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 10px 16px; margin: 0; }
 .strategy-rule-grid dt { color: var(--muted); font-size: var(--text-caption); }
-.strategy-rule-grid dd { margin: 3px 0 0; font-weight: var(--weight-semibold); }
+.strategy-rule-grid dd { margin: 4px 0 0; font-weight: var(--weight-semibold); }
 #strategy-editor { width: min(46rem, 92vw); max-height: 88vh; overflow-y: auto; }
 :is(#strategy-editor, .paper-order-dialog) .dialog-panel { display: grid; width: 100%; gap: 14px; margin: 0; padding: 0; border: 0; background: var(--panel); }
 :is(#strategy-editor, .paper-order-dialog) .dialog-panel h2 { margin: 0; font-size: var(--text-lead); }
@@ -26,7 +26,7 @@
 .portfolio-actions { flex-direction: row-reverse; }
 .portfolio-details { padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--control-radius); }
 .portfolio-details > summary { cursor: pointer; font-weight: var(--weight-semibold); }
-.portfolio-details[open] > summary { margin-bottom: 10px; }
+.portfolio-details[open] > summary { margin-bottom: 12px; }
 .sensitivity-panel form { padding-block-end: var(--space-3); border-bottom: 1px solid var(--border); }
 .sensitivity-panel :is(h3, h4) { margin: 0; }
 .sensitivity-panel h4 { font-size: var(--text-body); }
@@ -55,7 +55,7 @@
 .portfolio-verification:empty { display: none; }
 .portfolio-table-wrap { overflow-x: auto; }
 .portfolio-table-wrap table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
-.portfolio-table-wrap th, .portfolio-table-wrap td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: start; }
+.portfolio-table-wrap th, .portfolio-table-wrap td { padding: 10px 10px; border-bottom: 1px solid var(--border); text-align: start; }
 .portfolio-table-wrap th { background: var(--inset); font-size: var(--text-caption); color: var(--muted); white-space: nowrap; }
 .portfolio-table-wrap td { font-size: var(--text-body-sm); }
 .portfolio-table-wrap th:first-child { border-top-left-radius: var(--control-radius); }
@@ -66,7 +66,7 @@
 #paper-strategy-result .performance-trade-links .market-link {
   width: auto;
   min-height: 28px;
-  padding: 2px 5px;
+  padding: 2px 6px;
   border-radius: var(--control-radius);
 }
 .paper-strategy-panel { margin: 16px var(--section-space, 20px); }
@@ -111,7 +111,7 @@
   gap: var(--space-3);
   max-height: 48vh;
   overflow: auto;
-  padding-inline-start: 1.5rem;
+  padding-inline-start: 24px;
   margin: 0;
 }
 .paper-order-events li { padding: 0 0 var(--space-2) var(--space-1); border-bottom: 1px solid var(--border); }
@@ -192,12 +192,12 @@
 #paper-view > .workspace-heading { padding: 0 0 var(--space-6); border: 0; }
 #paper-view #paper-content, #paper-view .paper-status, #paper-view .paper-history, #paper-view .paper-strategy-panel,
 #paper-view :is(#paper-linked-fill,#account-reference) { margin-inline: 0; }
-#paper-view #paper-content .paper-wallet { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-content: start; gap: 14px 28px; padding: clamp(16px,2.1cqi,26px); background: var(--panel); border: 1px solid var(--border); border-radius: var(--card-radius); }
+#paper-view #paper-content .paper-wallet { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); align-content: start; gap: 14px 28px; padding: var(--space-4); background: var(--panel); border: 1px solid var(--border); border-radius: var(--card-radius); }
 #paper-view .paper-wallet > header { grid-column: 1/-1; justify-content: start; align-items: center; gap: 8px; }
 #paper-view .paper-wallet > header svg { color: var(--accent-text); }
-#paper-view .paper-wallet > header .card-chip { color: var(--muted); background: var(--inset); border: 0; border-radius: 3px; }
+#paper-view .paper-wallet > header .card-chip { color: var(--muted); background: var(--inset); border: 0; border-radius: var(--control-radius); }
 #paper-view .paper-wallet-total { align-self: center; margin: 0; }
-#paper-view .paper-wallet-total dd { margin-top: 5px; font-size: clamp(26px,3cqi,38px); }
+#paper-view .paper-wallet-total dd { margin-top: 4px; font-size: clamp(26px,3cqi,38px); }
 #paper-view .paper-wallet .paper-metrics, #paper-view .paper-wallet-foot { grid-column: 1/-1; }
 #paper-view .paper-wallet .paper-metrics { grid-template-columns: repeat(auto-fit,minmax(min(100%,108px),1fr)); gap: 12px; padding-top: 14px; }
 #paper-view .paper-metrics > div { display: grid; gap: 3px; }
@@ -214,10 +214,10 @@
 .paper-allocation figcaption, .allocation-legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
 .paper-allocation figcaption { justify-content: space-between; font-size: var(--text-body-sm); }
 .allocation-readout { font-size: var(--text-caption); color: var(--muted); }
-.allocation-bar { display: flex; overflow: hidden; gap: 1px; border-radius: 2px; margin-block: 7px 3px; }
+.allocation-bar { display: flex; overflow: hidden; gap: 1px; border-radius: 2px; margin-block: 8px 4px; }
 .allocation-bar > span { flex-basis: 0; height: 7px; background: var(--accent); }
 .allocation-bar > span + span { background: var(--chart-2); }
-.allocation-legend button { display: flex; align-items: center; gap: 5px; padding: 4px; border: 0; border-radius: 3px; background: transparent; color: var(--muted); font-size: var(--text-caption); }
+.allocation-legend button { display: flex; align-items: center; gap: 5px; padding: 4px; border: 0; border-radius: var(--control-radius); background: transparent; color: var(--muted); font-size: var(--text-caption); }
 .allocation-legend button::before { content: ''; width: 7px; height: 7px; background: var(--accent); border-radius: 2px; }
 .allocation-legend button + button::before { background: var(--chart-2); }
 .allocation-legend button:is(:hover,[aria-pressed='true']) { color: var(--ink); background: var(--inset); }
@@ -225,15 +225,15 @@
 #paper-view .paper-position-heading { margin-top: var(--space-6); }
 #paper-view #paper-content .paper-empty { padding: 18px 14px; color: var(--muted); background: var(--panel); border: 1px solid var(--border); border-radius: var(--control-radius); }
 #paper-view .paper-history { padding: 16px; border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--panel); }
-#paper-view .paper-history > .pool-tabs { display: inline-flex; width: fit-content; gap: 1px; padding: 3px; border-radius: var(--control-radius); border: 0; background: var(--track); }
-#paper-view .paper-history .pool-tabs button { border-radius: 3px; background: transparent; }
+#paper-view .paper-history > .pool-tabs { display: inline-flex; width: fit-content; gap: 1px; padding: 4px; border-radius: var(--control-radius); border: 0; background: var(--track); }
+#paper-view .paper-history .pool-tabs button { border-radius: var(--control-radius); background: transparent; }
 #paper-view .paper-history .pool-tabs button[aria-pressed='true'] { background: var(--panel); color: var(--accent-text); box-shadow: var(--shadow); }
-#portfolio-backtest-view .portfolio-panel { padding: clamp(16px,2.2cqi,28px); }
+#portfolio-backtest-view .portfolio-panel { padding: var(--space-4); }
 #portfolio-backtest-view .strategy-version-bar { padding: 12px 14px; background: var(--inset); border-radius: var(--control-radius); }
 #portfolio-backtest-view .strategy-library { border: 0; padding: 0; }
 #portfolio-backtest-view .portfolio-heading h2 { font-size: var(--text-heading); }
 #portfolio-backtest-view .portfolio-fields .field { font-weight: var(--weight-medium); }
-#portfolio-form .portfolio-actions { padding-block: 5px; }
+#portfolio-form .portfolio-actions { padding-block: 6px; }
 #portfolio-form :is(.portfolio-details > summary, #portfolio-concepts > summary),
 #paper-view :is(.paper-wallet-chain, .paper-strategy-panel) > summary {
   display: flex; align-items: center; gap: 8px; padding: 6px 4px; min-height: 40px; list-style: none; color: var(--ink); cursor: pointer;

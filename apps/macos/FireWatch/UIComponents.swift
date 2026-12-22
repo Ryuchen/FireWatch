@@ -243,7 +243,7 @@ struct Badge: View {
         Text(text)
             .font(.caption.weight(.medium))
             .padding(.horizontal, FWSpacing.sm)
-            .padding(.vertical, 3)
+            .padding(.vertical, 4)
             .background((tone ?? FWColors.accent).opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill))
             .foregroundStyle(tone ?? FWColors.accent)
     }

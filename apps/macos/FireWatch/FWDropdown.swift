@@ -32,7 +32,7 @@ struct FWDropdown<Value: Hashable>: View {
                     .foregroundStyle(FWColors.muted)
             }
             .padding(.horizontal, compact ? 10 : FWSpacing.md)
-            .padding(.vertical, 7)
+            .padding(.vertical, 8)
             .frame(minWidth: compact ? 0 : minWidth)
             .fixedSize(horizontal: true, vertical: false)
             .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
@@ -59,7 +59,7 @@ struct FWDropdown<Value: Hashable>: View {
                             }
                         }
                         .padding(.horizontal, FWSpacing.md)
-                        .padding(.vertical, 7)
+                        .padding(.vertical, 8)
                         .frame(minWidth: 180, alignment: .leading)
                         .background(isSelected ? FWColors.accentDim : Color.clear,
                                     in: RoundedRectangle(cornerRadius: FWRadius.control - 2))

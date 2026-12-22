@@ -4,7 +4,7 @@
 #reports-search { display: grid; grid-template-columns: 1fr 1fr auto; align-items: end; gap: 8px; }
 #reports-search label { display: grid; gap: 4px; min-width: 0; font-size: var(--text-caption); color: var(--muted); }
 #reports-search :is(input, select) { width: 100%; }
-#reports-status { margin-block: 12px 6px; color: var(--muted); font-size: var(--text-body-sm); }
+#reports-status { margin-block: 12px 8px; color: var(--muted); font-size: var(--text-body-sm); }
 #reports-results { margin: 0; padding: 0; overflow: auto; overscroll-behavior: contain; }
 #reports-results li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 4px; border-block-end: 1px solid var(--border); }
 /* Round 564: 结果标题链接按全站链接约定——文字色用 --accent-text（对比安全档），
@@ -25,7 +25,7 @@
   min-height: 36px; min-width: 32px; padding-inline: 4px;
 }
 #reports-dialog .reports-pages { display: flex; align-items: center; gap: 2px; min-width: 0; }
-#reports-dialog .reports-pages > span { padding-inline: 3px; color: var(--muted); }
+#reports-dialog .reports-pages > span { padding-inline: 4px; color: var(--muted); }
 #reports-dialog .reports-pages button[aria-current="page"] { color: var(--accent-text); background: var(--accent-dim); }
 #reports-dialog .reports-pages[aria-busy="true"] { opacity: .7; }
 #reports-dialog .reports-pagination button:hover:not(:disabled) { background: var(--hover); }

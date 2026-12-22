@@ -579,7 +579,7 @@ struct StockPoolView: View {
                 }
                 if activeFilterCount > 0 {
                     HStack(alignment: .top, spacing: FWSpacing.sm) {
-                        Text("已启用 \(activeFilterCount) 项筛选").font(FWTypography.caption).foregroundStyle(FWColors.muted).padding(.top, 3)
+                        Text("已启用 \(activeFilterCount) 项筛选").font(FWTypography.caption).foregroundStyle(FWColors.muted).padding(.top, 4)
                         FWFlowLayout(spacing: FWSpacing.sm) {
                             ForEach(activeLabels, id: \.self) { label in
                                 Badge(text: label, tone: FWColors.accent)
@@ -1586,7 +1586,7 @@ struct OrderBookRowView: View {
             Text("\(index + 1)").font(.callout).foregroundStyle(.secondary).frame(width: 40, alignment: .center)
             Text(formatPrice(bidLevel?.price))
                 .font(.callout.monospacedDigit())
-                .foregroundStyle(FWColors.up)
+                .foregroundStyle(FWColors.upText)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text(Quantity.format(bidLevel?.size))
                 .font(.callout.monospacedDigit())
@@ -1594,7 +1594,7 @@ struct OrderBookRowView: View {
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text(formatPrice(askLevel?.price))
                 .font(.callout.monospacedDigit())
-                .foregroundStyle(FWColors.down)
+                .foregroundStyle(FWColors.downText)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text(Quantity.format(askLevel?.size))
                 .font(.callout.monospacedDigit())

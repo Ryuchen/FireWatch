@@ -189,7 +189,7 @@ private struct DSBadge: View {
             Text(text).font(.system(size: 11, weight: .medium))
         }
         .padding(.horizontal, 8)
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
         .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill))
         .foregroundStyle(color)
     }
@@ -251,7 +251,7 @@ private struct ProviderCard: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(FWColors.accent)
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
+                    .padding(.vertical, 4)
                     .background(FWColors.accentDim, in: RoundedRectangle(cornerRadius: FWRadius.pill))
                 } else if provider.requiresKey {
                     Badge(text: "需密钥", tone: FWColors.warning)
@@ -391,7 +391,7 @@ private struct ProviderHealthSection: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     if !delays.isEmpty { Text(delays).font(FWTypography.caption).foregroundStyle(FWColors.accent) }
                                     if let lastError = row.lastError, !row.ok {
-                                        Text("最近错误：\(lastError)").font(FWTypography.caption).foregroundStyle(FWColors.up).lineLimit(2)
+                                        Text("最近错误：\(lastError)").font(FWTypography.caption).foregroundStyle(FWColors.upText).lineLimit(2)
                                     } else if row.missing {
                                         Text("后端本轮没有该通道的健康记录").font(FWTypography.caption).foregroundStyle(FWColors.quiet)
                                     }
@@ -581,7 +581,7 @@ private struct CalendarSection: View {
             Text(info.head.replacingOccurrences(of: "\(info.name) · ", with: "")).font(FWTypography.caption).foregroundStyle(FWColors.muted)
             if hasGap {
                 Text(info.wholeRange ? "整段区间没有本地 bar：该市场历史未回填" : "缺口：\(info.holes.joined(separator: "；"))")
-                    .font(FWTypography.caption).foregroundStyle(FWColors.warning).fixedSize(horizontal: false, vertical: true)
+                    .font(FWTypography.caption).foregroundStyle(FWColors.warningText).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(FWSpacing.md)

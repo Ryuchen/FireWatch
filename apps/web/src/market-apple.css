@@ -10,7 +10,7 @@
   width: fit-content;
   max-width: 100%;
   gap: 1px;
-  padding: 3px;
+  padding: 4px;
   border: 0;
   border-radius: var(--control-radius);
   background: var(--inset);
@@ -250,7 +250,7 @@
 }
 #detail-view #detail-snapshot > div { padding: var(--space-1) var(--space-3); }
 #detail-view #detail-snapshot > div:first-child { border-inline-start: 0; }
-#detail-view .detail-tabs.market-segments { padding: 3px; margin-block-end: 0; }
+#detail-view .detail-tabs.market-segments { padding: 4px; margin-block-end: 0; }
 #detail-view .detail-tab-panel .market-block > .market-section-head { gap: var(--space-2) var(--space-4); }
 #detail-view .detail-price-figure { position: relative; }
 #detail-view .detail-canvas { background: var(--panel); border-color: var(--border); }
@@ -321,7 +321,7 @@
   place-items: center;
   min-inline-size: 18px;
   block-size: 18px;
-  padding-inline: 3px;
+  padding-inline: 4px;
   border-radius: var(--control-radius);
   background: var(--accent-dim);
   color: var(--accent-text);

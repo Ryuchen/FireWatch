@@ -104,21 +104,24 @@ ThemeData _deskTheme(Brightness brightness) {
     seedColor: const Color(0xff0062c7),
     brightness: brightness,
   ).copyWith(
-    primary: dark ? const Color(0xff68aaff) : const Color(0xff0062c7),
-    onPrimary: dark ? const Color(0xff071b34) : Colors.white,
-    primaryContainer: dark ? const Color(0xff213956) : const Color(0xffd4e2f5),
+    primary: dark ? const Color(0xff51a2ff) : const Color(0xff0062c7),
+    onPrimary: dark ? const Color(0xff0a0a0a) : Colors.white,
+    primaryContainer: dark ? const Color(0xff1f2b38) : const Color(0xffeff6ff),
     onPrimaryContainer:
-        dark ? const Color(0xffe3efff) : const Color(0xff144873),
-    surface: dark ? const Color(0xff181f29) : const Color(0xffffffff),
+        dark ? const Color(0xff8ec5ff) : const Color(0xff0054ab),
+    secondary: dark ? const Color(0xff262626) : const Color(0xfff5f5f5),
+    onSecondary: dark ? const Color(0xfffafafa) : const Color(0xff171717),
+    surface: dark ? const Color(0xff171717) : const Color(0xffffffff),
     surfaceContainerLow:
-        dark ? const Color(0xff202936) : const Color(0xffe9edf3),
-    surfaceContainer: dark ? const Color(0xff283344) : const Color(0xffe8edf3),
+        dark ? const Color(0xff171717) : const Color(0xfffafafa),
+    surfaceContainer: dark ? const Color(0xff262626) : const Color(0xfff5f5f5),
     surfaceContainerHigh:
-        dark ? const Color(0xff334154) : const Color(0xffe1e8f0),
-    onSurface: dark ? const Color(0xffeff4fa) : const Color(0xff191e26),
-    onSurfaceVariant: dark ? const Color(0xffb5c3d3) : const Color(0xff4e5867),
-    outline: dark ? const Color(0xff8292a7) : const Color(0xff7c8c9f),
-    outlineVariant: dark ? const Color(0xff354252) : const Color(0xffdce1e8),
+        dark ? const Color(0xff303030) : const Color(0xffebebeb),
+    onSurface: dark ? const Color(0xfffafafa) : const Color(0xff0a0a0a),
+    onSurfaceVariant: dark ? const Color(0xffa1a1a1) : const Color(0xff525252),
+    outline: dark ? const Color(0xff737373) : const Color(0xff737373),
+    outlineVariant:
+        dark ? const Color(0x1affffff) : const Color(0xffe5e5e5),
   );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
   final inputBorder = OutlineInputBorder(
@@ -129,7 +132,7 @@ ThemeData _deskTheme(Brightness brightness) {
     fontFamily: 'MiSans',
     colorScheme: scheme,
     scaffoldBackgroundColor:
-        dark ? const Color(0xff111822) : const Color(0xfff3f5f8),
+        dark ? const Color(0xff0a0a0a) : const Color(0xffffffff),
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surfaceContainerLow,
       scrolledUnderElevation: 0,

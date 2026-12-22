@@ -6,34 +6,37 @@ colors:
   primary: "#0062c7"
   primary-hover: "#004fa6"
   on-primary: "#ffffff"
-  primary-dim: "#e5effc"
+  primary-dim: "#eff6ff"
   brand-ink: "#153d64"
   signal: "#ffbf5d"
-  canvas: "#edf1f6"
-  panel: "rgba(255, 255, 255, .76)"
-  inset: "rgba(244, 247, 251, .82)"
-  hover: "rgba(226, 233, 241, .82)"
-  border: "rgba(151, 165, 182, .24)"
-  lighter-border: "rgba(130, 146, 165, .42)"
-  ink: "#191e26"
-  muted: "#4e5867"
-  quiet: "#687587"
+  canvas: "#ffffff"
+  card: "#ffffff"
+  popover: "#ffffff"
+  panel: "#ffffff"
+  secondary: "#f5f5f5"
+  inset: "#f5f5f5"
+  hover: "#ebebeb"
+  border: "#e5e5e5"
+  lighter-border: "#d4d4d4"
+  ink: "#0a0a0a"
+  muted: "#525252"
+  quiet: "#6b6b6b"
   up: "#d93a55"
   up-text: "#b02a40"
   down: "#119c72"
   down-text: "#0a7355"
   warning: "#d6731e"
   warning-text: "#9d5312"
-  chart-1: "#2775ca"
+  chart-1: "#0062c7"
   chart-2: "#8660aa"
   chart-3: "#d6731e"
-  nav-surface: "rgba(235, 240, 246, .78)"
-  nav-selected: "#d4e2f5"
-  nav-ink: "#202b39"
-  chrome: "rgba(244, 247, 251, .72)"
-  chrome-line: "rgba(112, 130, 151, .18)"
-  scrim: "rgba(21, 33, 49, .30)"
-  track: "rgba(211, 218, 228, .72)"
+  nav-surface: "#fafafa"
+  nav-selected: "#eff6ff"
+  nav-ink: "#0a0a0a"
+  chrome: "rgba(250, 250, 250, .9)"
+  chrome-line: "rgba(10, 10, 10, .08)"
+  scrim: "rgba(10, 10, 10, .32)"
+  track: "#e5e5e5"
 typography:
   label-micro:
     fontFamily: MiSans
@@ -70,7 +73,7 @@ typography:
     lineHeight: 1.15
     letterSpacing: -0.02em
 rounded:
-  pill: 6px
+  pill: 8px
   control: 8px
   card: 16px
   sheet: 20px
@@ -93,7 +96,7 @@ components:
     backgroundColor: "{colors.canvas}"
     textColor: "{colors.ink}"
   card-panel:
-    backgroundColor: "{colors.panel}"
+    backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
     rounded: "{rounded.card}"
     padding: "{spacing.space-4}"
@@ -128,7 +131,7 @@ components:
     textColor: "{colors.ink}"
     rounded: "{rounded.control}"
   dialog-surface:
-    backgroundColor: "{colors.panel}"
+    backgroundColor: "{colors.popover}"
     textColor: "{colors.ink}"
     rounded: "{rounded.sheet}"
     padding: "{spacing.space-5}"
@@ -223,7 +226,12 @@ Apple Blue、半透明中性材质、单一琥珀信号；红绿属于行情，�
 - **色彩稀缺性：** 主色只给关键操作、选中态与核心链接；数据卡与表单以中性墨色阶为主，一个视图里同权重主按钮最多一个，其余用次级/ghost 按钮。红绿只属于行情涨跌，不拿来给普通筛选或装饰上色。
 - **渐变的边界：** 数据卡片、表格与表单保持实色/面板白，禁止大面积蓝紫渐变、霓虹光效与发光背景；极浅的品牌弥散渐变只允许出现在品牌封面或 AI 摘要这类身份型卡片上，且每张屏至多一处。
 
-深色模式在 theme.css 的一个 `@media (prefers-color-scheme: dark)` 块里镜像同一组 token 名：canvas #0c0f14、panel rgba(28,32,39,.76)、ink #f0f3f7、accent #68aaff（accent-ink #101d2e、accent-text #86bbff）、up #ff7d8c、green #7ee8c0、scrim rgba(5,9,16,.58)。Flutter 用 Material 3 镜像同一语义（seedColor #0062c7；primary 浅色 #0062c7 / 深色 #68aaff；primaryContainer #d4e2f5 / #213956；surface #fff / #181f29）——同一业务语义，不共用代码。
+两套完整色板参考 [shadcn/ui 官方主题](https://ui.shadcn.com/docs/theming) 的 neutral 色阶（Tailwind v4 OKLCH 值换算为 sRGB 十六进制），主色沿用品牌蓝，涨跌保留 A 股红涨绿跌：
+
+- **浅色 Light（默认 `:root`）**：canvas/background `#ffffff`、card/popover `#ffffff`、sidebar `#fafafa`、secondary/inset `#f5f5f5`、hover `#ebebeb`、border `#e5e5e5`、input/lighter-border `#d4d4d4`、foreground/ink `#0a0a0a`、muted 文本 `#525252`、quiet `#6b6b6b`、primary/accent `#0062c7`（on-primary `#ffffff`）、accent-dim `#eff6ff`、accent-text `#0054ab`、up `#d93a55`（up-text `#b02a40`）、down `#119c72`（down-text `#0a7355`）、scrim `rgba(10,10,10,.32)`。面板上叠加的 chip 浅色底由 `--up-bg` / `--down-bg`（约 10% 透明度）合成。
+- **深色 Dark（`:root[data-theme="dark"]`）**：canvas/background `#0a0a0a`、card/popover/panel `#171717`（`oklch(0.205 0 0)`）、sidebar `#171717`、secondary/inset `#262626`（`oklch(0.269 0 0)`）、hover `#303030`、border `rgba(255,255,255,.1)`、input/lighter-border `rgba(255,255,255,.16)`、foreground/ink `#fafafa`、muted 文本 `#a1a1a1`、quiet `#949494`、primary/accent `#51a2ff`（on-primary/accent-ink `#0a0a0a`）、accent-dim `rgba(81,162,255,.14)`、accent-text `#8ec5ff`、up `#ff7d8c`、down `#7ee8c0`、scrim `rgba(0,0,0,.62)`。
+
+切换与同步纪律：所有端统一支持 **浅色 / 深色 / 跟随系统** 三种模式，持久化键均为 `fw-theme`（Web `localStorage`、macOS `@AppStorage`）。Web 由 `src/theme.js` 与 `index.html` 首屏内联脚本把解析结果写到 `<html data-theme="light|dark">` 和 `color-scheme`，所有 CSS 只认 `[data-theme="dark"]` 而不直接写 `@media (prefers-color-scheme: dark)`，保证手动选择不被系统偏好覆盖；主题变化时派发 `fw-theme-change` 让 K 线 canvas、3D 散点图与图表实时重读 token。macOS 端 `FWColors` 用 `NSColor` dynamicProvider 提供动态色，根视图用 `.preferredColorScheme` 响应 `fw-theme`。Flutter 用 Material 3 镜像同一语义（seedColor `#0062c7`；primary 浅色 `#0062c7` / 深色 `#51a2ff`；primaryContainer `#eff6ff` / `#1f2b38`；surface `#ffffff` / `#171717`；scaffold `#ffffff` / `#0a0a0a`）——同一业务语义，不共用代码。
 
 ## Typography
 
@@ -239,7 +247,8 @@ MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完�
 
 - **层级：** 主任务、辅助信息、工具区。同层级用同规则，不同层级可以有不同密度；同组靠近、跨组拉开。
 - **密度随表面：** 行情表的密度不必套用研究卡片；图表工具不抢过当前标的与时间窗。
-- **间距档：** {spacing.space-1}–{spacing.space-12}（4–48px，全部为 4 的倍数）；区块与卡片节奏 {spacing.space-4}，控件间隙 {spacing.space-2}。桌面在 .shell 上加宽，窄屏沿用同一档。
+- **间距档：** {spacing.space-1}–{spacing.space-12}（4–48px，全部为 4 的倍数）；区块与卡片节奏 {spacing.space-4}，控件间隙 {spacing.space-2}。桌面在 .shell 上按 24px / 32px 阶梯加宽（`--gutter` 不用流体 vw 散值），窄屏用 16px 档。
+- **margin / padding 硬约束（`test/spacing.test.js` 自动校验）：** 所有 CSS `margin`（含 `scroll-margin`）像素值必须是 **4 的倍数**（0 除外），优先引用 `var(--space-*)`；所有 `padding` 像素值必须是 **2 的倍数（偶数）**，禁止 `3px`、`5px`、`7px` 这类奇数值（按就近/向上取偶收敛为 `2px`、`4px`、`6px`、`8px`）。`em`/`rem` 间距在组件与正文块中统一换算为对应 px 档位。SwiftUI 侧 `FWLayout.cardPadding` 固定 16，`FWRadius` 圆角与 Web 对齐（control/pill 8、card 16、sheet 20），原始 `.padding` 数值一律取偶数。
 - **作用域纪律：** 同页特有逻辑留本页；同业务已有多处使用且语义一致，才抽到业务组件；共用层不为假想调用方增加配置。
 - **样式变量放最小有意义的作用域：** 跨端语义值留在 Web 主题；单端值留单端；局部需求不改全局变量。
 
@@ -274,7 +283,7 @@ MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完�
 
 ## Shapes
 
-- **圆角档：** {rounded.pill} 紧凑标签与徽章、{rounded.control} 按钮输入框与页签、{rounded.card} 卡片与面板、{rounded.sheet} 对话框与抽屉；代码块与控制档同值。
+- **统一圆角（控件同弧）：** 所有交互控件——按钮、图标按钮、输入框、下拉框、分段选择块、chip/标签/徽章、页签、折叠 `summary`、排序按钮——统一使用 `--control-radius`（{rounded.control}）；`--pill-radius` 是 `--control-radius` 的别名，不再单独做 6px 胶囊，避免一排按钮里混入胶囊形。卡片与面板用 {rounded.card}，对话框与抽屉用 {rounded.sheet}；行内代码与 `kbd` 键帽用 `--code-radius`（4px）。真圆/全圆角（`50%` / `999px`）只留给状态点、进度环、开关轨道与滑块、进度条轨道；结构性内层边（如复合搜索框内部贴合的按钮、输入区顶边）可保留 0 或仅外角圆。
 - **圆形：** 状态点与数据环是真圆（{rounded.full}）；哨体标志的声迹是圆弧。
 - **分段选择器**以滑动选区反馈切换；命令搜索支持方向键与回车。交互模式参照 [Lucian UXUI 组件库](https://lucianlabs.dev/uxui-prompt/)。
 - **触控目标：** 工具栏按钮达到 44px 档；密集表格控件保持 38px 档。- **整框可点（命中区域）：** 按钮、分段块、下拉选项与列表行的整个视觉框（含内边距与透明留白）都必须响应点击；标签内部提供明确的命中形状（如 SwiftUI 在标签内写 `contentShape`），透明底 `clear` 不能造成点击盲区。

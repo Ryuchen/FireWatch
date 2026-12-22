@@ -553,7 +553,9 @@ export function createMarketChart(canvas, range, readout, onWindow, onChanResear
   new ResizeObserver(drawOverview).observe(overview);
   new ResizeObserver(drawVolume).observe(volumeCanvas);
   readPalette();
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readPalette(); draw(); drawOverview(); drawVolume(); });
+  const onThemeChange = () => { readPalette(); draw(); drawOverview(); drawVolume(); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onThemeChange);
+  window.addEventListener('fw-theme-change', onThemeChange);
   document.fonts.load(font, '0123456789.,-%:').then(draw, () => {});
 
   return {update(data) {

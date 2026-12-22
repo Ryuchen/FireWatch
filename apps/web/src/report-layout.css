@@ -8,16 +8,16 @@
 .research-record-bar { padding-block: 8px; align-items: center; }
 .research-record-bar label { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
 .research-run-header { padding-block: 16px 12px; }
-.research-run-header h2 { margin-block: 6px; font-size: clamp(var(--text-display), 4.4cqi, var(--text-display-lg)); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); line-height: var(--leading-heading); text-wrap: balance; }
+.research-run-header h2 { margin-block: 8px; font-size: clamp(var(--text-display), 4.4cqi, var(--text-display-lg)); font-weight: var(--weight-bold); letter-spacing: var(--tracking-title); line-height: var(--leading-heading); text-wrap: balance; }
 .research-run-header p { line-height: var(--leading-body); overflow-wrap: anywhere; }
 .report-related { margin-top: 12px; }
 .report-related:not(:has(> :not([hidden]))) { display: none; }
 .report-related .button { min-height: 35px; padding-inline: 8px; font-size: var(--text-caption); }
 .report-related svg.lucide { width: 15px; height: 15px; }
-.report-tabs { display: flex; gap: 4px; padding-inline: 20px; border-block-end: 1px solid var(--border); }
+.report-tabs { display: flex; gap: 4px; padding-inline: 20px; border-block-end: 0; box-shadow: inset 0 -1px 0 var(--border); }
 .report-tabs button {
   min-height: 44px; padding: 8px 16px; background: transparent; border: 0;
-  border-block-end: 2px solid transparent; margin-block-end: -1px; color: var(--muted); font-size: var(--text-body-sm);
+  border-block-end: 2px solid transparent; margin-block-end: 0; color: var(--muted); font-size: var(--text-body-sm);
 }
 .report-tabs button:hover { color: var(--ink); background: var(--hover); }
 .report-tabs button[aria-selected='true'] { color: var(--accent); border-block-end-color: var(--accent); font-weight: var(--weight-semibold); }
@@ -42,25 +42,25 @@
 .report-prose { font-size: var(--text-lead); line-height: var(--leading-body); }
 .markdown-content > :first-child { margin-block-start: 0; }
 .markdown-content > :last-child { margin-block-end: 0; }
-.markdown-content :is(h1,h2,h3,h4,h5,h6) { margin-block: 1.45em .5em; line-height: var(--leading-heading-sm); scroll-margin-block-start: 16px; }
+.markdown-content :is(h1,h2,h3,h4,h5,h6) { margin-block: 24px 8px; line-height: var(--leading-heading-sm); scroll-margin-block-start: 16px; }
 .markdown-content :is(h1,h2,h3) { font-size: 1.22em; font-weight: 700; }
 .report-prose h3 { padding: 16px; border-block-start: 1px solid var(--border); font-size: 1.33em; }
 .report-prose > h3:first-child { padding-block-start: 0; border-block-start: 0; }
 .markdown-content :is(h4,h5,h6) { font-size: 1.05em; font-weight: var(--weight-semibold); }
-.markdown-content p, .markdown-content :is(ul,ol,blockquote) { margin-block: .65em; }
-.markdown-content :is(ul,ol) { padding-inline-start: 1.28em; }
-.markdown-content li + li { margin-block-start: .18em; }
+.markdown-content p, .markdown-content :is(ul,ol,blockquote) { margin-block: 12px; }
+.markdown-content :is(ul,ol) { padding-inline-start: 20px; }
+.markdown-content li + li { margin-block-start: 4px; }
 .markdown-content li::marker { color: var(--quiet); }
 .markdown-task { list-style: none; }
-.markdown-task input { margin: 0 .5em 0 0; accent-color: var(--accent); vertical-align: -.05em; }
+.markdown-task input { margin: 0 8px 0 0; accent-color: var(--accent); vertical-align: -.05em; }
 .markdown-content a[href] { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .markdown-content a:not([href]) { color: inherit; }
-.markdown-content blockquote { margin-inline: 0; padding: .22em .9em; border-inline-start: 2px solid var(--accent); background: var(--panel); color: var(--muted); }
-.markdown-content hr { border: 0; border-top: 1px solid var(--border); margin-block: 1.4em; }
+.markdown-content blockquote { margin-inline: 0; padding: 2px 8px; border-inline-start: 2px solid var(--accent); background: var(--panel); color: var(--muted); }
+.markdown-content hr { border: 0; border-top: 1px solid var(--border); margin-block: 20px; }
 .markdown-content code, .report-source code { font-family: var(--code-typeface); font-size: .88em; }
-.markdown-content :not(pre) > code { padding: .13em .25em; border-radius: 0; background: var(--hover); }
+.markdown-content :not(pre) > code { padding: 2px 4px; border-radius: var(--code-radius); background: var(--hover); }
 .markdown-content pre, .report-source pre { max-width: 100%; max-height: 370px; padding: 12px; overflow: auto; background: var(--canvas); font-family: var(--code-typeface); font-size: var(--text-body-sm); line-height: var(--leading-body); font-variant-numeric: lining-nums tabular-nums; white-space: pre; }
-.markdown-table { max-inline-size: 100%; max-block-size: min(53vh, 480px); overflow: auto; border: 1px solid var(--border); border-radius: 0; margin-block: 1em; }
+.markdown-table { max-inline-size: 100%; max-block-size: min(53vh, 480px); overflow: auto; border: 1px solid var(--border); border-radius: 0; margin-block: 16px; }
 .markdown-table table { width: 100%; border-collapse: separate; border-spacing: 0; line-height: var(--leading-micro); font-size: .9em; }
 .markdown-table :is(th,td) { min-inline-size: 72px; padding: 8px 12px; text-align: start; border-block-end: 1px solid var(--border); }
 .markdown-table :is(th,td) + :is(th,td) { border-inline-start: 1px solid var(--border); }
@@ -103,13 +103,13 @@
 }
 .research-space .report-prose :is(h1, h2, h3) { padding-inline: 0; }
 .research-space .report-prose blockquote { border-inline-start-width: 1px; }
-.research-space .tracking-panel > summary { gap: var(--space-3); border-radius: 0; }
+.research-space .tracking-panel > summary { gap: var(--space-3); border-radius: var(--control-radius); }
 .research-space .tracking-panel > summary #tracking-count { margin-inline-start: auto; }
 
 /* Lucian UX/UI Prompt #416/#047 · MIT © 2026 Seokwoooo · https://lucianlabs.dev/uxui-prompt/ */
 #report-tabs.research-segments, #skill-library-view .research-segments, #research-dock .research-segments {
   display: inline-flex; position: relative; align-items: stretch; flex-wrap: nowrap; gap: 1px;
-  max-width: 100%; padding: 3px; border: 1px solid var(--border);
+  max-width: 100%; padding: 4px; border: 1px solid var(--border);
   border-radius: var(--card-radius); background: var(--inset);
 }
 .research-segments .research-segment-thumb {
@@ -147,7 +147,7 @@
 }
 #research-view .report-reading-layout { justify-content: start; }
 #research-view .report-prose { font-size: var(--text-lead); line-height: 1.75; }
-#research-view .report-prose h3 { border: 0; padding: 0; margin-top: 1.55em; }
+#research-view .report-prose h3 { border: 0; padding: 0; margin-top: 24px; }
 #research-view .report-prose > h3:first-child { margin-top: 0; }
 #research-view .research-run-header h2 { font-size: clamp(24px, 3.8cqi, 35px); }
 #research-view :is(.research-journal, .research-article > .research-candidates) { border-block-start: 1px solid var(--border); }
@@ -169,7 +169,7 @@
 #research-view .archive-filter-disclosure > summary svg { color: var(--accent-text); }
 #research-view .archive-filter-disclosure[open] > summary svg:last-child { transform: rotate(180deg); }
 #research-view .archive-filter-disclosure .archive-filters { border: 0; padding-block-start: 0; }
-#research-view .tracking-panel > summary { background: transparent; border-radius: 0; }
+#research-view .tracking-panel > summary { background: transparent; border-radius: var(--control-radius); }
 #research-view .tracking-panel > summary:hover { background: var(--inset); }
 #research-view .tracking-panel[open] > summary { color: var(--accent-text); }
 #research-view .tracking-content { padding-block-start: var(--space-3); }
@@ -213,7 +213,7 @@
 #mind-view #mind-options-panel .button { justify-content: start; background: transparent; border: 0; }
 #mind-view #mind-options-panel .button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent-dim); }
 #mind-view #mind-options-panel .button:hover { background: var(--hover); }
-#mind-view #mind-options-panel p { margin: 6px 8px; display: block; }
+#mind-view #mind-options-panel p { margin: 8px 8px; display: block; }
 @keyframes mind-pop-in { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { #mind-view #mind-options-panel:popover-open { animation: none; } }
 #mind-view .mind-reader { border-radius: var(--card-radius); background: var(--panel); }

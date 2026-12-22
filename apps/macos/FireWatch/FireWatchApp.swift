@@ -4,10 +4,12 @@ import AppKit
 @main
 struct FireWatchApp: App {
     @StateObject private var model = AppModel()
+    @AppStorage("fw-theme") private var themeMode = "system"
 
     var body: some Scene {
         WindowGroup("吹哨人 · FireWatch") {
             RootView(model: model)
+                .preferredColorScheme(FWTheme.colorScheme(themeMode))
                 .frame(minWidth: 1080, minHeight: 720)
                 .task { await model.bootstrapBackend(); await model.start() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
@@ -35,6 +37,7 @@ private let sidebarGroups = [
 struct RootView: View {
     @ObservedObject var model: AppModel
     @AppStorage("native-sidebar-compact") private var sidebarCompact = false
+    @AppStorage("fw-theme") private var themeMode = "system"
 
     private let expandedWidth: CGFloat = 212
     private let compactWidth: CGFloat = 64
@@ -51,6 +54,8 @@ struct RootView: View {
             }
         }
         .background(FWColors.canvas)
+        .onAppear { FWTheme.applyAppKitAppearance(themeMode) }
+        .onChange(of: themeMode) { _, next in FWTheme.applyAppKitAppearance(next) }
     }
 
     private var mainSplit: some View {
@@ -89,7 +94,7 @@ struct RootView: View {
                 FWIcon("lucide-message-circle", size: 16)
                 Text("研究助手").font(FWTypography.bodySemibold)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(FWColors.accentInk)
             .padding(.horizontal, FWSpacing.lg)
             .padding(.vertical, FWSpacing.md)
             .background(FWColors.accent, in: Capsule())
@@ -193,7 +198,11 @@ struct RootView: View {
 
     private var bottomSection: some View {
         VStack(alignment: .leading, spacing: FWSpacing.md) {
-            navButton(.settings)
+            if sidebarCompact {
+                VStack(spacing: FWSpacing.sm) { navButton(.settings); themeToggleButton }
+            } else {
+                HStack(spacing: FWSpacing.sm) { navButton(.settings); themeToggleButton }
+            }
             Rectangle()
                 .fill(FWColors.navLine)
                 .frame(height: 1)
@@ -262,6 +271,23 @@ struct RootView: View {
         .padding(sidebarCompact ? FWSpacing.sm : FWSpacing.md)
     }
 
+    private var themeToggleButton: some View {
+        Button {
+            themeMode = FWTheme.next(themeMode)
+        } label: {
+            Image(systemName: FWTheme.symbol(themeMode))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(FWColors.ink)
+                .frame(width: 32, height: 32)
+                .background(FWColors.navRaised, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+        }
+        .buttonStyle(.plain)
+        .help("主题：\(FWTheme.label(themeMode))，点击切换为\(FWTheme.label(FWTheme.next(themeMode)))")
+        .accessibilityLabel("切换主题")
+    }
+
     private var userAvatarAction: some View {
         Button {
             Task {
@@ -285,15 +311,16 @@ struct RootView: View {
 
     private var connectionBadge: some View {
         let color = model.connected ? FWColors.connected : FWColors.warning
+        let textColor = model.connected ? FWColors.connected : FWColors.warningText
         return HStack(spacing: FWSpacing.sm) {
             Circle().fill(color).frame(width: 7, height: 7)
             if !sidebarCompact {
                 Text(model.connected ? "后端已连接" : "后端未连接")
-                    .font(FWTypography.caption).foregroundStyle(color)
+                    .font(FWTypography.caption).foregroundStyle(textColor)
             }
         }
         .padding(.horizontal, sidebarCompact ? 4 : FWSpacing.sm)
-        .padding(.vertical, 5)
+        .padding(.vertical, 6)
         .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill))
         .frame(maxWidth: sidebarCompact ? nil : .infinity, alignment: .center)
         .help(model.connected ? "后端已连接" : "后端未连接")
@@ -312,7 +339,7 @@ struct RootView: View {
                 }
             }
             .font(FWTypography.body)
-            .foregroundStyle(selected ? FWColors.accent : FWColors.ink)
+            .foregroundStyle(selected ? FWColors.accentText : FWColors.ink)
             .frame(maxWidth: .infinity, alignment: sidebarCompact ? .center : .leading)
             .padding(.horizontal, sidebarCompact ? 0 : FWSpacing.md)
             .padding(.vertical, 10)
