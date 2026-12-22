@@ -4,7 +4,6 @@ import Charts
 struct MarketOverviewView: View {
     @ObservedObject var model: AppModel
     @State private var symbol = ""
-    @State private var stockDetail: String?
     @State private var paper: JSONValue?
     @State private var recent: [JSONValue] = []
     @State private var sectors: [String] = []
@@ -48,7 +47,7 @@ struct MarketOverviewView: View {
                             } else {
                                 ForEach(model.account.stocks) { stock in
                                     Button {
-                                        stockDetail = stock.symbol
+                                        model.detailSymbol = stock.symbol
                                     } label: {
                                         HStack {
                                             VStack(alignment: .leading) {
@@ -119,14 +118,11 @@ struct MarketOverviewView: View {
             .padding(.bottom, FWSpacing.xl)
         }
         .task(id: model.activeAccountID) { await load() }
-        .sheet(isPresented: Binding(get: { stockDetail != nil }, set: { if !$0 { stockDetail = nil } })) {
-            StockDetailView(model: model, symbol: stockDetail ?? "")
-        }
     }
 
     func openStock() {
         let value = symbol.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !value.isEmpty { stockDetail = value }
+        if !value.isEmpty { model.detailSymbol = value }
     }
 
     func load() async {
@@ -403,7 +399,6 @@ struct StockPoolView: View {
     @State private var total = 0
     @State private var loading = false
     @State private var error: String?
-    @State private var detail: String?
     @State private var sortMetric: PoolMetric = .changePct
     @State private var ascending = false
     @State private var ranges: [PoolMetric: PoolRange] = [:]
@@ -469,9 +464,6 @@ struct StockPoolView: View {
             paginationBar
         }
         .task(id: model.market) { await load(reset: true) }
-        .sheet(isPresented: Binding(get: { detail != nil }, set: { if !$0 { detail = nil } })) {
-            StockDetailView(model: model, symbol: detail ?? "")
-        }
     }
 
     var headerBar: some View {
@@ -639,7 +631,7 @@ struct StockPoolView: View {
                     .frame(minWidth: 64, idealWidth: 80, maxWidth: 80, alignment: .trailing)
             }
             HStack(spacing: FWSpacing.sm) {
-                Button("研究") { detail = row.stock.symbol }.buttonStyle(FWSecondaryButtonStyle())
+                Button("研究") { model.detailSymbol = row.stock.symbol }.buttonStyle(FWSecondaryButtonStyle())
                 if row.watched {
                     Button("移除") { Task { await model.removeWatch(symbol: row.stock.symbol) } }
                         .buttonStyle(FWPrimaryButtonStyle())
@@ -653,7 +645,7 @@ struct StockPoolView: View {
         .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
         .background(Color.accentColor.opacity(0.025))
         .contentShape(Rectangle())
-        .onTapGesture { detail = row.stock.symbol }
+        .onTapGesture { model.detailSymbol = row.stock.symbol }
     }
 
     var paginationBar: some View {
@@ -839,6 +831,7 @@ private func isMainlandSymbol(_ symbol: String) -> Bool {
 struct StockDetailView: View {
     @ObservedObject var model: AppModel
     let symbol: String
+    var onClose: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var tab: StockDetailTab = .chart
     @State private var period = "day"
@@ -862,28 +855,37 @@ struct StockDetailView: View {
     @State private var error: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            HStack {
-                Button("返回") { dismiss() }
-                Spacer()
-                Picker("详情页", selection: $tab) {
-                    ForEach(StockDetailTab.allCases) { Text($0.title).tag($0) }
+        ScrollView {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                HStack {
+                    Button {
+                        if let onClose { onClose() } else { dismiss() }
+                    } label: {
+                        HStack(spacing: FWSpacing.xs) {
+                            FWIcon("lucide-chevron-down", size: 12).rotationEffect(.degrees(90))
+                            Text("返回")
+                        }
+                    }
+                    .buttonStyle(FWSecondaryButtonStyle())
+                    Spacer()
+                    FWSegmentedControl(
+                        options: StockDetailTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                        selection: $tab
+                    )
+                    .frame(maxWidth: 520)
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 260)
+                if let error { ErrorBanner(text: error) { Task { await load() } } }
+                headerCard
+                switch tab {
+                case .chart: chartTab
+                case .book: bookTab
+                case .profile: profileTab
+                case .disclosures: disclosuresTab
+                case .annotations: annotationsTab
+                }
             }
-            if let error { ErrorBanner(text: error) { Task { await load() } } }
-            headerCard
-            switch tab {
-            case .chart: chartTab
-            case .book: bookTab
-            case .profile: profileTab
-            case .disclosures: disclosuresTab
-            case .annotations: annotationsTab
-            }
+            .padding(.bottom, FWSpacing.xxl)
         }
-        .padding(FWSpacing.xxl)
-        .frame(minWidth: 820, minHeight: 650)
         .task(id: "\(tab)-\(period)-\(adjustment)-\(symbol)") { model.focus(on: symbol); await load() }
     }
 
@@ -902,30 +904,36 @@ struct StockDetailView: View {
 
     var chartTab: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            HStack {
-                Picker("周期", selection: $period) {
-                    Text("日线").tag("day")
-                    Text("周线").tag("week")
-                    Text("月线").tag("month")
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                HStack(spacing: FWSpacing.lg) {
+                    Text("周期").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                    FWSegmentedControl(
+                        options: [FWSegmentedOption(value: "day", label: "日线"), FWSegmentedOption(value: "week", label: "周线"), FWSegmentedOption(value: "month", label: "月线")],
+                        selection: $period
+                    )
+                    .frame(width: 240)
+                    Text("复权").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                    FWDropdown(
+                        selection: $adjustment,
+                        options: [FWDropdownOption(value: "qfq", label: "前复权"), FWDropdownOption(value: "raw", label: "不复权")],
+                        minWidth: 100
+                    )
+                    Spacer()
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 220)
-                Picker("复权", selection: $adjustment) {
-                    Text("前复权").tag("qfq")
-                    Text("不复权").tag("raw")
+                HStack(spacing: FWSpacing.lg) {
+                    Text("主图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                    FWSegmentedControl(
+                        options: PriceStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                        selection: $priceStudy
+                    )
+                    .frame(width: 300)
+                    Text("副图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                    FWSegmentedControl(
+                        options: LowerStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                        selection: $lowerStudy
+                    )
+                    Spacer()
                 }
-                .pickerStyle(.menu)
-                Picker("主图", selection: $priceStudy) {
-                    ForEach(PriceStudy.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 180)
-                Picker("副图", selection: $lowerStudy) {
-                    ForEach(LowerStudy.allCases) { Text($0.title).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .frame(width: 180)
-                Spacer()
             }
             GlassPanel {
                 if loadingBars {
@@ -957,8 +965,7 @@ struct StockDetailView: View {
     }
 
     var bookTab: some View {
-        ScrollView {
-            GlassPanel {
+        GlassPanel {
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     SectionHeader(title: "盘口", subtitle: "买卖档位 · 随行情推送更新")
                     if model.market.indices.contains(symbol) {
@@ -969,13 +976,11 @@ struct StockDetailView: View {
                         EmptyState(title: "暂无盘口数据", detail: "等待行情连接或切换至支持档位的证券。", systemImage: "book.closed")
                     }
                 }
-            }
         }
     }
 
     var profileTab: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 if loadingCompany { GlassPanel { LoadingBlock(rows: 6) } }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
@@ -1018,12 +1023,10 @@ struct StockDetailView: View {
                 HoldersSection(value: holders)
                 NewsSection(value: news)
             }
-        }
     }
 
     var disclosuresTab: some View {
-        ScrollView {
-            GlassPanel {
+        GlassPanel {
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     SectionHeader(title: "公告披露")
                     if loadingDisclosures {
@@ -1053,7 +1056,6 @@ struct StockDetailView: View {
                     }
                 }
             }
-        }
     }
 
     var annotationsTab: some View {

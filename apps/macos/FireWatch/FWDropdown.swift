@@ -12,6 +12,7 @@ struct FWDropdown<Value: Hashable>: View {
     var placeholder: String = "请选择"
     var minWidth: CGFloat = 120
     var arrowEdge: Edge = .bottom
+    var compact: Bool = false
     @State private var open = false
 
     private var selectedLabel: String {
@@ -20,17 +21,19 @@ struct FWDropdown<Value: Hashable>: View {
 
     var body: some View {
         Button { open.toggle() } label: {
-            HStack(spacing: FWSpacing.md) {
-                Text(selectedLabel)
-                    .font(FWTypography.body)
-                    .foregroundStyle(FWColors.ink)
-                    .lineLimit(1)
+            HStack(spacing: compact ? 0 : FWSpacing.md) {
+                if !compact {
+                    Text(selectedLabel)
+                        .font(FWTypography.body)
+                        .foregroundStyle(FWColors.ink)
+                        .lineLimit(1)
+                }
                 FWIcon("lucide-chevron-down", size: 12)
                     .foregroundStyle(FWColors.muted)
             }
-            .padding(.horizontal, FWSpacing.md)
+            .padding(.horizontal, compact ? 10 : FWSpacing.md)
             .padding(.vertical, 7)
-            .frame(minWidth: minWidth)
+            .frame(minWidth: compact ? 0 : minWidth)
             .fixedSize(horizontal: true, vertical: false)
             .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
             .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))

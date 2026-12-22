@@ -1,8 +1,28 @@
 import Foundation
 import Darwin
 
+private let uvicornLauncherScript = """
+import os, sys, time, threading
+
+parent_pid = int(os.environ.get("FIREWATCH_PARENT_PID", "0"))
+def watchdog():
+    while True:
+        time.sleep(2)
+        if parent_pid <= 1:
+            os._exit(0)
+        try:
+            os.kill(parent_pid, 0)
+        except OSError:
+            os._exit(0)
+threading.Thread(target=watchdog, daemon=True).start()
+
+import uvicorn
+uvicorn.run("server:app", host="127.0.0.1", port=int(sys.argv[1]), log_level="info")
+"""
+
 final class BackendLauncher {
     private var process: Process?
+    private var logHandle: FileHandle?
     private(set) var baseURL: URL?
 
     private let applicationSupportDir: URL = {
@@ -31,7 +51,7 @@ final class BackendLauncher {
         let process = Process()
         process.executableURL = runtimePython
         process.currentDirectoryURL = apiDir
-        process.arguments = ["-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", "\(port)", "--log-level", "info"]
+        process.arguments = ["-c", uvicornLauncherScript, "\(port)"]
 
         var environment: [String: String] = [
             "PATH": "/usr/bin:/bin:/usr/sbin:/sbin",
@@ -46,11 +66,16 @@ final class BackendLauncher {
         environment["FIREWATCH_TRACKING_DB"] = dataDir.appendingPathComponent("tracking.sqlite3").path
         environment["FIREWATCH_MARKET_DB"] = dataDir.appendingPathComponent("market.sqlite3").path
         environment["FIREWATCH_MODEL_CONFIG"] = dataDir.appendingPathComponent("model-settings.json").path
+        environment["FIREWATCH_PARENT_PID"] = "\(ProcessInfo.processInfo.processIdentifier)"
         process.environment = environment
 
-        let outputPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = outputPipe
+        let logURL = dataDir.appendingPathComponent("python-backend.log")
+        FileManager.default.createFile(atPath: logURL.path, contents: nil)
+        let logHandle = try? FileHandle(forWritingTo: logURL)
+        try? logHandle?.truncate(atOffset: 0)
+        self.logHandle = logHandle
+        process.standardOutput = logHandle
+        process.standardError = logHandle
 
         do {
             try process.run()
@@ -73,6 +98,8 @@ final class BackendLauncher {
         if process.isRunning {
             process.terminate()
         }
+        try? logHandle?.close()
+        self.logHandle = nil
         self.process = nil
         self.baseURL = nil
     }
