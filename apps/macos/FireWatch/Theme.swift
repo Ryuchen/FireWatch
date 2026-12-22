@@ -6,11 +6,13 @@ struct GlassPanel<Content: View>: View {
 
     var body: some View {
         content
-            .padding(FWSpacing.lg)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
+            .padding(FWLayout.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous)
-                .stroke(Color.primary.opacity(0.08), lineWidth: 1))
-            .shadow(color: .black.opacity(0.06), radius: 16, x: 0, y: 8)
+                .stroke(FWColors.border, lineWidth: 1))
+            .shadow(color: Color.black.opacity(0.03), radius: 1.5, x: 0, y: 1)
+            .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 6)
     }
 }
 
@@ -18,10 +20,10 @@ struct PageHeader: View {
     let title: String
     var subtitle: String? = nil
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-            Text(title).font(FWTypography.pageTitle)
+        VStack(alignment: .leading, spacing: FWSpacing.xs) {
+            Text(title).font(FWTypography.pageTitle).foregroundStyle(FWColors.ink)
             if let subtitle {
-                Text(subtitle).font(FWTypography.pageSubtitle).foregroundStyle(.secondary)
+                Text(subtitle).font(FWTypography.pageSubtitle).foregroundStyle(FWColors.muted)
             }
         }
     }
@@ -32,10 +34,10 @@ struct SectionHeader: View {
     var subtitle: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: FWSpacing.sm) {
-            Text(title).font(FWTypography.cardTitle)
+            Text(title).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
             if let subtitle {
                 Spacer()
-                Text(subtitle).font(FWTypography.cardSubtitle).foregroundStyle(.secondary)
+                Text(subtitle).font(FWTypography.cardSubtitle).foregroundStyle(FWColors.quiet)
             }
         }
     }
@@ -47,8 +49,8 @@ struct MetricView: View {
     var tone: Color? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xs) {
-            Text(label).font(FWTypography.metricLabel).foregroundStyle(.secondary)
-            Text(value).font(FWTypography.metricValue).foregroundStyle(tone ?? .primary)
+            Text(label).font(FWTypography.metricLabel).foregroundStyle(FWColors.muted)
+            Text(value).font(FWTypography.metricValue).foregroundStyle(tone ?? FWColors.ink)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -58,15 +60,19 @@ struct ErrorBanner: View {
     let text: String
     var retry: (() -> Void)? = nil
     var body: some View {
-        HStack(alignment: .top) {
-            Image(systemName: "exclamationmark.triangle.fill")
-            Text(text).font(.callout).fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .center, spacing: FWSpacing.md) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(FWColors.up)
+            Text(text).font(FWTypography.body).foregroundStyle(FWColors.ink).fixedSize(horizontal: false, vertical: true)
             Spacer()
-            if let retry { Button("重试", action: retry).buttonStyle(.bordered) }
+            if let retry {
+                Button("重试", action: retry)
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+            }
         }
         .padding(FWSpacing.md)
-        .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.control))
-        .foregroundStyle(.red)
+        .background(FWColors.up.opacity(0.08), in: RoundedRectangle(cornerRadius: FWRadius.control))
+        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.up.opacity(0.2), lineWidth: 1))
     }
 }
 
@@ -76,54 +82,52 @@ struct EmptyState: View {
     var systemImage = "tray"
     var body: some View {
         VStack(spacing: FWSpacing.md) {
-            Image(systemName: systemImage).font(.largeTitle).foregroundStyle(.secondary)
-            Text(title).font(.headline)
-            Text(detail).font(.callout).foregroundStyle(.secondary)
+            Image(systemName: systemImage).font(.title).foregroundStyle(FWColors.quiet)
+            Text(title).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
+            Text(detail).font(FWTypography.body).foregroundStyle(FWColors.muted)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
-        .padding(FWSpacing.xxxl)
-        .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: FWRadius.card))
+        .padding(FWSpacing.xxl)
     }
 }
 
 struct StartupSkeleton: View {
     var body: some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(width: 96, height: 28)
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                RoundedRectangle(cornerRadius: FWRadius.pill).fill(FWColors.track).frame(width: 96, height: 28)
                 ForEach(0..<6, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(height: 36)
+                    RoundedRectangle(cornerRadius: FWRadius.control).fill(FWColors.track.opacity(0.6)).frame(height: 32)
                 }
             }
-            .padding(FWSpacing.xxl)
-            .frame(width: 204)
-            .background(.regularMaterial)
-            VStack(spacing: FWSpacing.xxl) {
+            .padding(FWSpacing.xl)
+            .frame(width: FWLayout.sidebarWidth)
+            .background(FWColors.navSurface)
+            VStack(spacing: FWSpacing.lg) {
                 HStack {
-                    RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(width: 240, height: 36)
+                    RoundedRectangle(cornerRadius: FWRadius.control).fill(FWColors.track).frame(width: 220, height: 32)
                     Spacer()
-                    RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(width: 112, height: 36)
+                    RoundedRectangle(cornerRadius: FWRadius.control).fill(FWColors.track).frame(width: 100, height: 32)
                 }
-                Text("正在恢复会话并准备工作台…").foregroundStyle(.secondary)
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 6), spacing: FWSpacing.md) {
-                    ForEach(0..<6, id: \.self) { _ in
-                        RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(height: 128)
+                Text("正在恢复会话并准备工作台…").font(FWTypography.body).foregroundStyle(FWColors.muted)
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
+                    ForEach(0..<4, id: \.self) { _ in
+                        RoundedRectangle(cornerRadius: FWRadius.card).fill(FWColors.track.opacity(0.5)).frame(height: 110)
                     }
                 }
-                HStack(alignment: .top, spacing: FWSpacing.xxl) {
-                    VStack(spacing: FWSpacing.xl) {
-                        RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(width: 180, height: 24)
+                HStack(alignment: .top, spacing: FWSpacing.lg) {
+                    VStack(spacing: FWSpacing.md) {
                         ForEach(0..<4, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: FWRadius.control).fill(.quaternary).frame(height: 48)
+                            RoundedRectangle(cornerRadius: FWRadius.control).fill(FWColors.track.opacity(0.5)).frame(height: 44)
                         }
                     }
-                    .padding(FWSpacing.xxl)
+                    .padding(FWLayout.cardPadding)
                     .frame(maxWidth: .infinity)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card))
-                    VStack(spacing: FWSpacing.lg) {
+                    .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+                    VStack(spacing: FWSpacing.md) {
                         ForEach(0..<3, id: \.self) { _ in
-                            RoundedRectangle(cornerRadius: FWRadius.card).fill(.quaternary).frame(height: 96)
+                            RoundedRectangle(cornerRadius: FWRadius.card).fill(FWColors.track.opacity(0.5)).frame(height: 80)
                         }
                     }
                     .frame(width: 240)
@@ -131,6 +135,7 @@ struct StartupSkeleton: View {
             }
             .padding(FWSpacing.xxl)
         }
+        .background(FWColors.canvas)
     }
 }
 
@@ -146,6 +151,13 @@ struct SymbolText: View {
 extension View {
     func glassInset() -> some View {
         padding(FWSpacing.md)
-            .background(.quaternary.opacity(0.32), in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
+    }
+
+    func fwCard() -> some View {
+        padding(FWLayout.cardPadding)
+            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
     }
 }

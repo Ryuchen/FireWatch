@@ -156,9 +156,12 @@ extension View {
 struct GlassTextFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<_Label>) -> some View {
         configuration
+            .font(FWTypography.body)
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
-            .background(.quaternary.opacity(0.22), in: RoundedRectangle(cornerRadius: FWRadius.control))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(.separator.opacity(0.3), lineWidth: 1))
+            .frame(minHeight: FWLayout.controlHeight)
+            .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+            .foregroundStyle(FWColors.ink)
     }
 }
 
@@ -170,8 +173,8 @@ struct Badge: View {
         Text(text)
             .font(.caption.weight(.medium))
             .padding(.horizontal, FWSpacing.sm)
-            .padding(.vertical, FWSpacing.xs)
-            .background((tone ?? Color.primary).opacity(0.1), in: Capsule())
-            .foregroundStyle(tone ?? .primary)
+            .padding(.vertical, 3)
+            .background((tone ?? FWColors.accent).opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill))
+            .foregroundStyle(tone ?? FWColors.accent)
     }
 }
