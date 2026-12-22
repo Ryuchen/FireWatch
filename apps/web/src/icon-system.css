@@ -1,0 +1,76 @@
+/* Canonical Lucide icon scale, stroke weight and alignment (DESIGN.md). Loaded last. */
+:root {
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 18px;
+  --icon-stroke: 1.75;
+}
+
+svg.lucide {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  stroke-width: var(--icon-stroke);
+  flex: none;
+  vertical-align: middle;
+}
+
+/* Sidebar and menu controls share the 16px base tier. */
+#workspace-menu .app-nav button svg,
+#workspace-menu .sidebar-utilities button svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  inline-size: var(--icon-md);
+  block-size: var(--icon-md);
+  stroke-width: var(--icon-stroke);
+}
+
+/* Dock header standalone icon actions use the 18px tier. */
+#research-dock .dock-header .chat-action svg,
+.password-visibility svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  inline-size: var(--icon-lg);
+  block-size: var(--icon-lg);
+}
+
+/* Inline/meta contexts use the 14px tier. */
+#research-dock .turn-tools svg,
+.context-attachment summary svg,
+.research-progress summary svg,
+.market-tag svg,
+.mode svg,
+#main .field small svg,
+#detail-view #detail-chart-tools > summary svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+  stroke-width: var(--icon-stroke);
+}
+
+/* Section summary chevrons align at the base tier without accent tint. */
+#station-briefs .station-schedule > summary svg,
+#detail-view .portfolio-details > summary svg {
+  color: var(--muted);
+}
+#station-briefs .station-schedule > summary svg,
+#thread-list .thread-button svg,
+.report-related svg.lucide {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  inline-size: var(--icon-sm);
+  block-size: var(--icon-sm);
+}
+
+/* Buttons with only an icon center cleanly; label+icon buttons keep rhythm. */
+#main .icon-button svg.lucide,
+#research-dock .chat-action svg.lucide {
+  margin: 0;
+}
+
+#workspace-search-open svg.lucide {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
