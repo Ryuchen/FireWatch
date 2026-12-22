@@ -71,6 +71,12 @@ enum LucideMapping {
         "file-text": "lucide-file-text",
         "info.circle": "lucide-info",
         "info": "lucide-info",
+        "calendar-days": "lucide-calendar-days",
+        "database": "lucide-database",
+        "network": "lucide-network",
+        "heart-pulse": "lucide-heart-pulse",
+        "shield-check": "lucide-shield-check",
+        "key-round": "lucide-key-round",
     ]
 
     static func lucide(_ sfName: String) -> String {
