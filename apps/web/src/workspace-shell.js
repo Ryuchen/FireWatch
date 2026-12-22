@@ -10,6 +10,13 @@ export function mountWorkspaceShell() {
   const menu = document.getElementById('workspace-menu');
   const menuToggle = document.getElementById('menu-toggle');
   const nav = menu.querySelector('.app-nav');
+  const connStatus = menu.querySelector('.connection');
+  const connLabel = document.getElementById('connection');
+  if (connStatus && connLabel) {
+    const syncConnTip = () => { connStatus.title = connLabel.textContent.trim() || '后端状态'; };
+    new MutationObserver(syncConnTip).observe(connLabel, {childList: true, characterData: true, subtree: true});
+    syncConnTip();
+  }
   const markets = document.getElementById('index-markets');
   const smallMenu = matchMedia('(max-width: 879px)');
   const split = matchMedia('(min-width: 1180px)');
