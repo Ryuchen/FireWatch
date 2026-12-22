@@ -231,6 +231,7 @@ private struct ProviderGridSection: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: FWSpacing.lg)], alignment: .leading, spacing: FWSpacing.lg) {
                 ForEach(providers) { provider in
                     ProviderCard(provider: provider)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
             }
         }
@@ -287,15 +288,15 @@ private struct ProviderCard: View {
                 }
             }
 
-            if provider.requiresKey {
-                HStack(spacing: FWSpacing.xs) {
-                    FWIcon("lucide-key-round", size: 12).foregroundStyle(FWColors.warning)
-                    Text("需在环境变量或后端配置对应密钥").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                }
+            Spacer(minLength: 0)
+            HStack(spacing: FWSpacing.xs) {
+                FWIcon("lucide-key-round", size: 12).foregroundStyle(provider.requiresKey ? FWColors.warning : FWColors.quiet)
+                Text(provider.requiresKey ? "需在环境变量或后端配置对应密钥" : "无需密钥，开箱即用")
+                    .font(FWTypography.caption).foregroundStyle(FWColors.muted)
             }
         }
         .padding(FWLayout.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 250, maxHeight: .infinity, alignment: .topLeading)
         .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
         .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
     }
