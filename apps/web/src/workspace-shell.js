@@ -6,6 +6,7 @@ export function mountWorkspaceShell() {
   const shell = document.getElementById('workspace-shell');
   const dock = document.getElementById('research-dock');
   const toggle = document.getElementById('research-toggle');
+  document.body.appendChild(toggle);
   const menu = document.getElementById('workspace-menu');
   const menuToggle = document.getElementById('menu-toggle');
   const nav = menu.querySelector('.app-nav');
@@ -96,14 +97,12 @@ export function mountWorkspaceShell() {
   }
   function fitDrawer() {
     if (dock.hidden) return;
-    const modal = !split.matches;
-    if (dock.open && dock.matches(':modal') === modal) return;
+    if (dock.open && dock.matches(':modal')) return;
     const tool = document.querySelector('dialog:modal:not(#research-dock)');
     if (tool) { tool.addEventListener('close', fitDrawer, {once: true}); return; }
     const focus = dock.contains(document.activeElement) ? document.activeElement : null;
     if (dock.open) dock.close();
-    if (modal) dock.showModal();
-    else dock.show();
+    dock.showModal();
     focus?.focus({preventScroll: true});
   }
   split.addEventListener('change', fitDrawer);
@@ -175,7 +174,7 @@ export function mountWorkspaceShell() {
 
   const handle = document.getElementById('dock-resizer');
   const key = workspaceKey() + ':dockWidth';
-  const maxWidth = () => Math.min(720, Math.max(332, shell.clientWidth - 494));
+  const maxWidth = () => Math.min(720, Math.max(360, window.innerWidth - 64));
   function applyWidth(width) {
     if (shell.hasAttribute('data-research-wide')) setWide(false);
     const value = Math.max(332, Math.min(Math.round(width), maxWidth()));
@@ -191,7 +190,7 @@ export function mountWorkspaceShell() {
   } catch { /* Use the responsive default if site storage is disabled. */ }
   new ResizeObserver(() => {
     const width = dock.getBoundingClientRect().width;
-    if (width && split.matches) {
+    if (width) {
       handle.setAttribute('aria-valuenow', String(Math.round(width)));
       handle.setAttribute('aria-valuemax', String(maxWidth()));
     }

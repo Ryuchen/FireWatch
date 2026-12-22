@@ -15,6 +15,7 @@ import './table-sort.css';
 import './liquid-glass.css';
 import './startup.css';
 import './portfolio-optimization.css';
+import './page-frame.css';
 import {renderIcons} from './icons.js';
 import {identity, identityRequest, restoreSession} from './identity.js';
 import { $ } from './dom.js';

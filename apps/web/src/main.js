@@ -222,7 +222,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
   $('portfolio-optimization-view').hidden = view !== 'allocation';
   $('settings-view').hidden = view !== 'settings';
   $('skill-library-view').hidden = view !== 'skills';
-  $('workspace-market').hidden = ['settings','skills','portfolio','allocation'].includes(view);
+  $('workspace-market').hidden = !['overview','stocks'].includes(view);
   if (view !== 'stocks') { marketCatalog.enter(null); candidates.show(null); }
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
   for (const item of document.querySelectorAll('[data-view]')) {
