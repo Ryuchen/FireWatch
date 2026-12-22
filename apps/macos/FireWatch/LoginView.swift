@@ -30,8 +30,8 @@ struct LoginView: View {
             LinearGradient(colors: [FWColors.brandBlue, FWColors.brandInk], startPoint: .topLeading, endPoint: .bottomTrailing)
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 HStack(spacing: FWSpacing.md) {
-                    Image(systemName: "dot.radiowaves.left.and.right")
-                        .font(.system(size: 32, weight: .semibold))
+                    Image("BrandLogo").resizable().renderingMode(.original).aspectRatio(contentMode: .fit)
+                        .frame(width: 44, height: 44)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("吹哨人").font(.title2.weight(.semibold))
                         Text("FIREWATCHER").font(.caption).tracking(1.5)

@@ -127,7 +127,7 @@ struct RootView: View {
         Group {
             if sidebarCompact {
                 VStack(spacing: FWSpacing.sm) {
-                    FWIcon("lucide-radio-tower", size: 24).foregroundStyle(FWColors.accent)
+                    Image("BrandLogo").resizable().renderingMode(.original).aspectRatio(contentMode: .fit).frame(width: 32, height: 32)
                     Button { sidebarCompact = false } label: {
                         FWIcon("lucide-chevrons-right", size: 13)
                             .foregroundStyle(FWColors.muted)
@@ -140,10 +140,10 @@ struct RootView: View {
                 }
             } else {
                 HStack(spacing: FWSpacing.md) {
-                    FWIcon("lucide-radio-tower", size: 24).foregroundStyle(FWColors.accent)
-                    VStack(alignment: .leading, spacing: 1) {
+                    Image("BrandLogo").resizable().renderingMode(.original).aspectRatio(contentMode: .fit).frame(width: 32, height: 32)
+                    VStack(alignment: .leading, spacing: FWSpacing.xxs) {
                         Text("吹哨人").font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                        Text("FIREWATCH").font(.system(size: 10, weight: .medium)).tracking(1.2).foregroundStyle(FWColors.quiet)
+                        Text("FIREWATCHER").font(.system(size: 9, weight: .medium)).tracking(1.2).foregroundStyle(FWColors.quiet)
                     }
                     Spacer(minLength: 0)
                     Button { sidebarCompact = true } label: {
