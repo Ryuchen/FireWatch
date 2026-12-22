@@ -195,7 +195,21 @@ async def list_models(client, config):
                    and row[field].strip() and len(row[field]) <= 200 and not re.search(r"[\x00-\x1f\x7f]", row[field])})
 
 
-async def stream_model(client, config, instructions, content, *, ranked_review=False):
+def apply_reasoning_effort(payload, config, effort):
+    if effort in (None, ""):
+        return payload
+    if effort not in ("low", "medium", "high"):
+        raise ValueError("推理强度仅支持 low、medium 或 high")
+    if config.provider == "openai":
+        payload["reasoning"] = {"effort": effort}
+    elif config.provider == "ollama":
+        payload["think"] = effort
+    else:
+        payload["reasoning_effort"] = effort
+    return payload
+
+
+async def stream_model(client, config, instructions, content, *, ranked_review=False, reasoning_effort=None):
     if config.provider == "openai":
         path = "/responses"
         payload = {"model": config.model, "stream": True, "store": False, "instructions": instructions,
@@ -209,6 +223,7 @@ async def stream_model(client, config, instructions, content, *, ranked_review=F
         if config.provider == "ollama":
             payload["options"] = {"num_predict": 2200}
 
+    apply_reasoning_effort(payload, config, reasoning_effort)
     async with client.stream("POST", config.base_url + path, headers=config.headers, json=payload) as response:
         response.raise_for_status()
         async for line in response.aiter_lines():

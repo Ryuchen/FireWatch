@@ -1386,8 +1386,6 @@
           <span id="run-mode" class="mode" hidden></span>
         </div>
         <div class="research-header-actions" role="group" aria-label="会话工具">
-          <button type="button" class="chat-action evidence-switch" data-dock-pane="evidence" aria-controls="evidence-pane" aria-label="查看数据与证据" title="数据与证据"><i data-lucide="book-open"></i><span>证据</span></button>
-          <button type="button" class="chat-action evidence-switch" data-dock-pane="chat" aria-controls="chat-pane" aria-label="返回研究对话" title="返回研究对话" hidden><i data-lucide="arrow-left"></i><span>对话</span></button>
           <button type="button" class="chat-action" id="thread-history" popovertarget="thread-list" aria-label="历史会话" title="历史会话"><i data-lucide="history"></i></button>
           <button type="button" class="chat-action" id="new-thread" aria-label="新建研究会话" title="新建研究会话"><i data-lucide="square-pen"></i></button>
           <button type="button" class="chat-action" id="research-layout" aria-label="加宽抽屉" title="加宽抽屉" aria-pressed="false"><i data-lucide="maximize-2"></i><i data-lucide="panel-right" hidden></i></button>
@@ -1397,6 +1395,10 @@
           <h3 id="thread-menu-title">历史会话</h3><ul id="threads" class="threads"></ul>
         </div>
       </header>
+      <div class="dock-tabs" role="group" aria-label="切换对话或证据面板">
+        <button type="button" class="dock-tab" data-dock-pane="chat" aria-pressed="true" aria-controls="chat-pane"><i data-lucide="messages-square"></i><span>对话</span></button>
+        <button type="button" class="dock-tab" data-dock-pane="evidence" aria-pressed="false" aria-controls="evidence-pane"><i data-lucide="book-open"></i><span>证据</span></button>
+      </div>
       <div id="chat-pane" class="chat-pane">
         <div id="conversation" class="conversation" tabindex="0" role="region" aria-label="研究对话记录"><div id="conversation-thread"></div></div>
         <button type="button" id="conversation-latest" class="chat-action" aria-label="跳到最新消息" title="跳到最新消息" hidden><i data-lucide="arrow-down"></i></button>
@@ -1427,7 +1429,6 @@
       </div>
       <div class="composer-area">
         <form id="composer" class="composer" method="post" aria-label="发起研究">
-          <span class="composer-glow" aria-hidden="true"></span>
           <div class="composer-attachments" aria-label="本次研究材料">
             <div class="dataset-control context-attachment" id="chart-context-draft" hidden>
               <details id="chart-context-details">
@@ -1454,6 +1455,30 @@
             </div>
           </div>
           <p id="active-skill-name" hidden></p>
+          <div class="assistant-params">
+            <label class="assistant-field">
+              <span class="assistant-field-label">证券账户</span>
+              <select id="assistant-account" aria-label="研究证券账户"></select>
+            </label>
+            <label class="assistant-field">
+              <span class="assistant-field-label">用户账户</span>
+              <select id="assistant-user" aria-label="研究用户账户"></select>
+            </label>
+            <label class="assistant-field assistant-scope-field scope-control">
+              <span class="assistant-field-label">研究范围</span>
+              <i data-lucide="scan-line" aria-hidden="true"></i>
+              <select id="scope" name="scope"><option value="auto">当前会话 / 自选池</option></select>
+            </label>
+            <label class="assistant-field">
+              <span class="assistant-field-label">推理强度</span>
+              <select id="reasoning-effort" aria-label="推理强度">
+                <option value="">默认</option>
+                <option value="low">低</option>
+                <option value="medium">中</option>
+                <option value="high">高</option>
+              </select>
+            </label>
+          </div>
           <label class="sr-only" for="prompt">输入研究问题</label>
           <textarea id="prompt" name="prompt" rows="1" maxlength="3000" required placeholder="输入研究问题，或带入一份材料…" aria-describedby="composer-note scope-summary"></textarea>
           <div class="composer-controls">
@@ -1463,11 +1488,6 @@
                 <span class="sr-only">研究模型</span>
                 <i data-lucide="settings-2" aria-hidden="true"></i>
                 <select id="dock-model" disabled><option>读取模型…</option></select>
-              </label>
-              <label class="scope-control">
-                <span class="sr-only">研究范围</span>
-                <i data-lucide="scan-line" aria-hidden="true"></i>
-                <select id="scope" name="scope"><option value="auto">当前会话 / 自选池</option></select>
               </label>
               <span id="scope-summary" class="sr-only"></span>
             </div>

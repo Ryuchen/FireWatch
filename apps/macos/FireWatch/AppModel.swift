@@ -340,7 +340,7 @@ final class AppModel: ObservableObject {
         providersLoading = false
     }
 
-    func askResearch() async {
+    func askResearch(symbols: [String]? = nil, reasoningEffort: String? = nil) async {
         let question = messages.last?.role == .user ? messages.last!.text : ""
         guard !question.isEmpty, !researchBusy else { return }
         researchBusy = true
@@ -353,11 +353,16 @@ final class AppModel: ObservableObject {
         let history = messages.suffix(8).map { message in
             JSONValue.object(["role": .text(message.role == .user ? "user" : "assistant"), "content": .text(message.text)])
         }
-        let payload: JSONValue = .object([
+        let scopeSymbols = symbols ?? account.stocks.map { $0.symbol }
+        var fields: [String: JSONValue] = [
             "type": .text("ask"), "id": .text(id), "message": .text(question), "locale": .text("zh"),
-            "symbols": .array(account.stocks.map { .text($0.symbol) }),
+            "symbols": .array(scopeSymbols.map { .text($0) }),
             "history": .array(history), "events": .boolean(true), "artifacts": .boolean(true),
-        ])
+        ]
+        if let reasoningEffort, !reasoningEffort.isEmpty {
+            fields["reasoning_effort"] = .text(reasoningEffort)
+        }
+        let payload = JSONValue.object(fields)
         socket.send(.string(Self.json(payload))) { _ in }
         do {
             while !Task.isCancelled {

@@ -1,5 +1,6 @@
 import {identity, identityRequest, userWorkspace, workspaceKey, researchHeaders, researchViewer} from './identity.js';
 import {mountWorkspaceShell} from './workspace-shell.js';
+import {assistantExamples, fetchResearchPortfolios, readReasoningEffort, saveResearchPortfolios, writeReasoningEffort} from './assistant-context.js';
 import {mountWorkspaceSearch} from './workspace-search.js';
 import {reviewLimit} from './ranked-review.js';
 import {inMarket, selectedMarket, setMarket, marketName, marketRows} from './market-scope.js';
@@ -144,19 +145,19 @@ function wsUrl(path) {
   return url;
 }
 
-let evidenceTrigger;
 function showResearchPane(name) {
   const chat = $('chat-pane'), showChat = name === 'chat';
   chat.hidden = !showChat;
   $('evidence-pane').hidden = showChat;
   $('research-dock').dataset.pane = name;
   for (const control of document.querySelectorAll('[data-dock-pane]')) {
-    control.hidden = control.dataset.dockPane === name;
+    control.setAttribute('aria-pressed', String(control.dataset.dockPane === name));
   }
 }
 
 function focusResearch(target = 'prompt') {
   workspaceShell.openResearch();
+  void pullAssistantPortfolios(account());
   if ($('thread-list').matches(':popover-open')) $('thread-list').hidePopover();
   showResearchPane('chat');
   $(target).focus({preventScroll: true});
@@ -164,7 +165,6 @@ function focusResearch(target = 'prompt') {
 
 function revealEvidence() {
   workspaceShell.openResearch();
-  evidenceTrigger = document.activeElement;
   showResearchPane('evidence');
   $('ledger-title').focus({preventScroll: true});
 }
@@ -405,6 +405,7 @@ function renderAccount() {
 
 function selectAccount(id) {
   if (!workspace.accounts.some((item) => item.id === id)) return;
+  composerAccountId = id;
   switchQuestionContext(() => { workspace.active = id; });
   setChartDraft(null);
   setPageDraft(null);
@@ -475,25 +476,89 @@ function renderThreads() {
   renderIcons();
 }
 
+let composerAccountId = '';
+const portfolioPullAt = new Map();
+const portfolioPushTimers = new Map();
+
+function scopeAccount() {
+  return workspace.accounts.find(item => item.id === composerAccountId) || account();
+}
+
+function schedulePortfolioPush(acct) {
+  if (!acct?.id || !Array.isArray(acct.portfolios)) return;
+  clearTimeout(portfolioPushTimers.get(acct.id));
+  portfolioPushTimers.set(acct.id, setTimeout(() => {
+    saveResearchPortfolios(acct.id, acct.portfolios).catch(() => {});
+  }, 400));
+}
+
+function persistCatalog() {
+  const ok = persist();
+  if (ok) schedulePortfolioPush(account());
+  return ok;
+}
+
+async function pullAssistantPortfolios(acct = scopeAccount()) {
+  if (!acct?.id) return;
+  const last = portfolioPullAt.get(acct.id) ?? 0;
+  if (Date.now() - last < 4000) return;
+  portfolioPullAt.set(acct.id, Date.now());
+  try {
+    const remote = await fetchResearchPortfolios(acct.id);
+    if (remote.length) {
+      const normalized = remote.filter(group => group && typeof group.id === 'string' && typeof group.name === 'string' && Array.isArray(group.stocks))
+        .map(group => ({...group, stocks: group.stocks.map(stock => ({...stock, sector: stock.sector ?? ''}))}));
+      acct.portfolios = normalized;
+      persist();
+      if (scopeAccount().id === acct.id) renderScope();
+    } else if (acct.portfolios?.length) {
+      await saveResearchPortfolios(acct.id, acct.portfolios);
+    }
+  } catch { /* Keep local groups when sync endpoint is unreachable. */ }
+}
+
+function renderAssistantAccountOptions() {
+  const accountSelect = $('assistant-account');
+  replaceSelectOptions(accountSelect, ...workspace.accounts.map(item =>
+    option(item.id, item.broker ? `${item.name} · ${item.broker}` : item.name)));
+  accountSelect.value = scopeAccount().id;
+  accountSelect.title = '选择研究使用的证券账户自选与组合';
+
+  const userSelect = $('assistant-user');
+  replaceSelectOptions(userSelect,
+    option('current', identity ? `${identity.username} · 当前` : '本机工作区 · 访客'),
+    option('switch-user', identity ? '切换 / 登录其他用户…' : '登录用户账户…'));
+  userSelect.value = 'current';
+}
+
 function renderScope() {
+  renderAssistantAccountOptions();
+  const ctx = scopeAccount();
   const select = $('scope');
   const prior = select.value;
   const watchScopes = el('optgroup');
   watchScopes.label = '自选股板块';
   watchScopes.append(option('watch-sector:', '自选 · 未分类'),
-    ...Object.entries(watchSectorLabels(account().stocks)).map(([id, label]) => option('watch-sector:' + id, '自选 · ' + label)));
+    ...Object.entries(watchSectorLabels(ctx.stocks)).map(([id, label]) => option('watch-sector:' + id, '自选 · ' + label)));
+  const groups = (ctx.portfolios ?? []).filter(group => group.stocks.length);
+  const groupOptions = el('optgroup');
+  groupOptions.label = '自建组合';
+  groupOptions.append(...groups.map(group => option('portfolio:' + group.id, `${group.name}（${group.stocks.length} 只）`)));
+  const stockOptions = el('optgroup');
+  stockOptions.label = '单只股票';
+  stockOptions.append(...ctx.stocks.map(stock => option('stock:' + stock.symbol, `${preferredName(stock.symbol) || stock.name} · ${displayTicker(stock.symbol)}`)));
+  if (researchDetailSymbol && !ctx.stocks.some(({symbol}) => symbol === researchDetailSymbol)) {
+    stockOptions.append(option('stock:' + researchDetailSymbol, preferredName(researchDetailSymbol) + ' · ' + displayTicker(researchDetailSymbol)));
+  }
   replaceSelectOptions(select,
-    option('auto', thread()?.symbols?.length ? '沿用会话范围' : '当前账户自选池'),
+    option('auto', thread()?.symbols?.length ? '沿用会话范围' : '会话默认范围'),
     ...(mindDraft ? [option('mind', '脑图 · ' + mindDraft.title)] : []),
-    option('account', '所有自选股'),
-    ...(poolResearchScope?.owner === account().id ? [option('pool-sample', poolResearchScope.title)] : []),
-    ...(paper.symbols().length ? [option('paper', '模拟持仓标的')] : []),
-    ...(account().portfolios ?? []).filter((group) => group.stocks.length)
-      .map((group) => option('portfolio:' + group.id, '组合 · ' + group.name)),
+    option('account', ctx.name + ' · 自选池'),
+    ...(poolResearchScope?.owner === ctx.id ? [option('pool-sample', poolResearchScope.title)] : []),
+    ...(paper.symbols().length && ctx.id === account().id ? [option('paper', '模拟持仓标的')] : []),
+    ...(groupOptions.children.length ? [groupOptions] : []),
+    ...(stockOptions.children.length ? [stockOptions] : []),
     watchScopes,
-    ...(researchDetailSymbol && !account().stocks.some(({symbol}) => symbol === researchDetailSymbol)
-      ? [option('stock:' + researchDetailSymbol, preferredName(researchDetailSymbol) + ' · ' + displayTicker(researchDetailSymbol))] : []),
-    ...account().stocks.map((stock) => option('stock:' + stock.symbol, preferredName(stock.symbol) + ' · ' + displayTicker(stock.symbol))),
     ...Object.entries(sectorNames).map(([id, label]) => option('sector:' + id, label + '板块样本')),
   );
   if ([...select.options].some((item) => item.value === prior)) select.value = prior;
@@ -501,12 +566,11 @@ function renderScope() {
 }
 
 function composerScope(value) {
-  if (value === 'pool-sample' && poolResearchScope?.owner === account().id) return {symbols: poolResearchScope.symbols};
+  if (value === 'pool-sample' && poolResearchScope?.owner === scopeAccount().id) return {symbols: poolResearchScope.symbols};
   if (value === 'mind' && mindDraft) return mindDraft.scope;
-  if (value === 'paper') return {symbols: paper.symbols()};
-  return resolveScope(value, account(), thread(), catalog);
+  if (value === 'paper' && scopeAccount().id === account().id) return {symbols: paper.symbols()};
+  return resolveScope(value, scopeAccount(), thread(), catalog);
 }
-
 function updateScope() {
   const attached = !$('screening-dataset-control').hidden && $('screening-dataset').files.length > 0;
   const selection = composerScope($('scope').value);
@@ -675,7 +739,7 @@ function renderTurn(turn, index, progressOpen) {
   if (turn.role === 'assistant' && (turn.mode || turn.skill)) {
     const method = turn.skill ? turn.skill.name + (turn.skill.version ? ' · v' + turn.skill.version : '')
       : turn.mode === 'model' ? [turn.agent?.name, turn.model?.id || '模型研究'].filter(Boolean).join(' · ') : '研究';
-    head.append(el('span', 'turn-mode', method));
+    head.append(el('span', 'turn-mode', method + (turn.reasoningEffort ? ` · 推理 ${{low: '低', medium: '中', high: '高'}[turn.reasoningEffort] || turn.reasoningEffort}` : '')));
   }
   if (turn.role === 'assistant' && turn.datasetName) head.append(el('span', 'turn-mode', '导入 · ' + turn.datasetName));
   const finished = turn.role === 'assistant' && turn.status === 'done' && turn.content;
@@ -795,7 +859,20 @@ function renderConversation({follow = followingLatest, resultId} = {}) {
   });
   else {
     const state = el('div', 'conversation-empty');
-    state.append(el('h3', '', '想研究什么？'), el('p', '', '输入股票代码或问题，也可以引用研报开始分析。'));
+    const logo = el('img', 'empty-logo');
+    logo.src = '/assets/brand/firewatcher.svg';
+    logo.alt = '';
+    logo.width = 40;
+    logo.height = 40;
+    const examples = el('div', 'conversation-examples');
+    for (const question of assistantExamples) {
+      const item = el('button', 'conversation-example');
+      item.type = 'button';
+      item.textContent = question;
+      item.dataset.example = question;
+      examples.append(item);
+    }
+    state.append(logo, el('h3', '', '想研究什么？'), el('p', '', '输入股票代码或问题，也可以引用研报开始分析。'), examples);
     transcript.append(state);
   }
   followingLatest = follow && !resultId;
@@ -1133,6 +1210,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
   }
   $('composer-alert').textContent = '';
   const selection = $('scope').value;
+  const reasoningEffort = $('reasoning-effort').value;
   const draftOrigin = pageDraft?.sourceNode ?? (selection === 'mind' ? mindDraft?.id : undefined);
   const origin = mindParent ?? (preserveDraft ? undefined : draftOrigin);
   const chosen = chartContext ? {symbols: [chartContext.symbol]} : pageContext ? {symbols: pageContext.symbols} : scope ?? composerScope(selection);
@@ -1143,7 +1221,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
   const imported = file ? {datasetName: file.name} : {};
   const prompt = {id: uuid(), role: 'user', content: question, ...imported};
   const response = {id: uuid(), market: selectedMarket, role: 'assistant', content: '', status: 'running', stage: 'observing', records: [],
-    requestedScope: chosen, ...imported,
+    requestedScope: chosen, ...imported, ...(reasoningEffort ? {reasoningEffort} : {}),
     ...(origin ? {mindParent: origin} : {}),
     ...(briefId ? {briefId} : {}),
     ...(chartContext ? {chartContext} : {}),
@@ -1218,6 +1296,7 @@ function startResearch(raw, {skillId = selectedSkill, scope, preserveDraft = fal
     sources, skill: skillId, plan, ...chosen, ...(chartContext ? {chart_context: chartContext} : {}),
     ...(pageContext ? {page_context: pageContext} : {}),
     ...(expectedRuntime ? {expected_runtime: expectedRuntime} : {}),
+    ...(reasoningEffort ? {reasoning_effort: reasoningEffort} : {}),
   })));
   socket.addEventListener('message', ({data}) => {
     if (run !== activeResearch) return;
@@ -1878,7 +1957,7 @@ const stockDetail = createStockDetail({workspace, account, quotes, catalog, pref
   },
 });
 
-const marketCatalog = createMarketCatalog({account, persist, openStock: openStockDetail,
+const marketCatalog = createMarketCatalog({account, persist: persistCatalog, openStock: openStockDetail,
   quotes,
   openPool: setPool,
   changed() { renderScope(); subscribe(); },
@@ -1961,13 +2040,34 @@ for (const item of document.querySelectorAll('[data-view]')) {
 $('tracking-go-research').addEventListener('click', () => chooseView('research', {focus: true}));
 $('tracking-page-refresh').addEventListener('click', () => tracking.refresh());
 for (const item of document.querySelectorAll('[data-dock-pane]')) {
-  item.addEventListener('click', () => {
-    if (item.dataset.dockPane === 'evidence') { revealEvidence(); return; }
-    showResearchPane('chat');
-    const target = evidenceTrigger?.isConnected && evidenceTrigger.getClientRects().length ? evidenceTrigger : $('conversation');
-    target.focus({preventScroll: true});
-  });
+  item.addEventListener('click', () => showResearchPane(item.dataset.dockPane));
 }
+$('conversation-thread').addEventListener('click', event => {
+  const buttonNode = event.target.closest('.conversation-example');
+  if (!buttonNode || activeResearch) return;
+  startResearch(buttonNode.dataset.example);
+});
+new MutationObserver(() => {
+  if (!$('research-dock').hidden) void pullAssistantPortfolios(scopeAccount());
+}).observe($('research-dock'), {attributes: true, attributeFilter: ['hidden', 'open']});
+$('assistant-account').addEventListener('change', event => {
+  composerAccountId = event.target.value;
+  $('scope').value = 'account';
+  renderScope();
+});
+$('assistant-user').addEventListener('change', event => {
+  if (event.target.value !== 'switch-user') return;
+  event.target.value = 'current';
+  if (identity) $('identity-logout').click();
+  else {
+    sessionStorage.removeItem('firewatch.guest');
+    location.reload();
+  }
+});
+$('reasoning-effort').value = readReasoningEffort(localStorage);
+$('reasoning-effort').addEventListener('change', event => {
+  writeReasoningEffort(localStorage, event.target.value);
+});
 for (const item of document.querySelectorAll('[data-pool]')) item.addEventListener('click', () => setPool(item.dataset.pool));
 for (const item of document.querySelectorAll('[data-close]')) {
   item.addEventListener('click', () => $(item.dataset.close).close());

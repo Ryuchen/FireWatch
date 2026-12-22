@@ -491,6 +491,11 @@ def register_chat(app, quote_lookup=None):
                         if not screening and body.get("plan") is not None:
                             raise ValueError("研究方案适用于「吹哨人 A 股选股」")
                         plan = parse_plan(body.get("plan"))
+                        reasoning_effort = body.get("reasoning_effort")
+                        if reasoning_effort in ("", None):
+                            reasoning_effort = None
+                        elif reasoning_effort not in ("low", "medium", "high"):
+                            raise ValueError("推理强度参数无效")
                     except (ValueError, OverflowError) as exc:
                         await send("error", error=tr("Invalid screening plan.", str(exc)))
                         continue
@@ -623,7 +628,7 @@ def register_chat(app, quote_lookup=None):
                                 instructions += (" report_index_metadata is bibliographic data, not report text. "
                                                  "Cite supplied links. Never infer findings from titles.")
                             async with model_client() as provider:
-                                async for piece in stream_model(provider, config, instructions, prompt, ranked_review=ranked):
+                                async for piece in stream_model(provider, config, instructions, prompt, ranked_review=ranked, reasoning_effort=reasoning_effort):
                                     await send("delta", text=piece)
                                     emitted = True
                                 if not emitted:
