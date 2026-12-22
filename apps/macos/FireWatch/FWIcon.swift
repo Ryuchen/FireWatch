@@ -74,6 +74,7 @@ enum LucideMapping {
         "calendar-days": "lucide-calendar-days",
         "database": "lucide-database",
         "network": "lucide-network",
+        "git-branch": "lucide-git-branch",
         "heart-pulse": "lucide-heart-pulse",
         "shield-check": "lucide-shield-check",
         "key-round": "lucide-key-round",

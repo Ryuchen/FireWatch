@@ -1,4 +1,4 @@
-"""FastAPI wiring: mounts the twelve domain routers, wires stores and environment config, and serves the built workbench."""
+"""FastAPI wiring: mounts the domain routers, wires stores and environment config, and serves the built workbench."""
 
 import asyncio
 import json
@@ -24,6 +24,7 @@ from firewatch_http import FIREWATCH_USER_AGENT, LOCAL_ORIGIN, http_client, rese
 from firewatch_ledger import LedgerStore, router as ledger_router
 from firewatch_market import MarketResearch, router as market_router
 from firewatch_models import ModelSettings, router as models_router
+from firewatch_evolution import EvolutionEngine, router as evolution_router
 from firewatch_plan import parse_plan
 from firewatch_paper import PaperStore, router as paper_router
 from firewatch_paper_strategy import PaperStrategies, router as paper_strategy_router, run_paper_strategies
@@ -193,6 +194,7 @@ async def lifespan(app):
         app.state.paper_strategies = PaperStrategies(app.state.paper)
         app.state.station_history = StationHistory(store.db, calendar)
         app.state.portfolio_runs = PortfolioRuns(store.db)
+        app.state.evolution = EvolutionEngine(store.db)
         worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_http)
         app.state.tracking = worker
         # Live HK/New York ticks and the cross-source sanity check run on their own slower cadence;
@@ -243,6 +245,7 @@ app.include_router(backtest_router)
 app.include_router(robustness_router)
 app.include_router(quant_integrations_router)
 app.include_router(portfolio_router)
+app.include_router(evolution_router)
 app.include_router(portfolio_optimization_router)
 
 
