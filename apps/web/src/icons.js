@@ -1,11 +1,11 @@
 import {
   Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, CornerDownRight,
-  Database, Download, Ellipsis, Eye, EyeOff, FileText, FileUp, GitFork, HardDrive, History, Layers3, Maximize2, MessagesSquare, Minus, Orbit, PanelLeft, PanelRight, Pause, Pencil, Play, Plus,
+  Database, Download, Ellipsis, Eye, EyeOff, FileText, FileUp, GitFork, HardDrive, History, Layers3, ListFilter, Maximize2, MessagesSquare, Minus, Orbit, PanelLeft, PanelRight, Pause, Pencil, PieChart, Play, Plus,
   RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X, createIcons,
 } from 'lucide';
 
 const icons = {Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck, BookmarkPlus, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, CornerDownRight,
-  Database, Download, Ellipsis, Eye, EyeOff, FileText, FileUp, GitFork, HardDrive, History, Layers3, Maximize2, MessagesSquare, Minus, Orbit, PanelLeft, PanelRight, Pause, Pencil, Play, Plus,
+  Database, Download, Ellipsis, Eye, EyeOff, FileText, FileUp, GitFork, HardDrive, History, Layers3, ListFilter, Maximize2, MessagesSquare, Minus, Orbit, PanelLeft, PanelRight, Pause, Pencil, PieChart, Play, Plus,
   RadioTower, RotateCcw, ScanLine, Search, Settings2, SlidersHorizontal, Square, SquarePen, Telescope, Trash2, Wallet, Workflow, X};
 export function renderIcons(root = document) {
   if (!root.querySelector('i[data-lucide]')) return;
