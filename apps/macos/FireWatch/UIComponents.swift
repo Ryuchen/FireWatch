@@ -156,6 +156,7 @@ extension View {
 struct GlassTextFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<_Label>) -> some View {
         configuration
+            .textFieldStyle(.plain)
             .font(FWTypography.body)
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
             .frame(minHeight: FWLayout.controlHeight)
