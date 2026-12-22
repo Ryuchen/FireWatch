@@ -17,16 +17,18 @@ struct SettingsView: View {
                         FWSegmentedOption(value: "agent", label: "Agent"),
                         FWSegmentedOption(value: "account", label: "账户与费率"),
                         FWSegmentedOption(value: "sources", label: "数据源口径"),
+                        FWSegmentedOption(value: "appearance", label: "外观"),
                     ],
                     selection: $section
                 )
-                .frame(maxWidth: 560, alignment: .leading)
+                .frame(maxWidth: 680, alignment: .leading)
             },
             content: {
                 switch section {
                 case "model": ModelSettingsView(model: model)
                 case "agent": AgentSettingsView(model: model)
                 case "account": AccountSettingsView(model: model)
+                case "appearance": AppearanceSettingsView()
                 default: DataSourcesSettingsView(model: model)
                 }
             }
@@ -626,11 +628,98 @@ private struct SettingsPolicyRow: View {
         HStack(alignment: .top, spacing: FWSpacing.sm) {
             FWIcon(icon, size: 14)
                 .foregroundStyle(FWColors.accent)
-                .padding(.top, 1)
+                .padding(.top, 2)
             Text(text)
                 .font(FWTypography.body)
                 .foregroundStyle(FWColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+struct AppearanceSettingsView: View {
+    @AppStorage("fw-theme") private var themeMode = "system"
+
+    private let lightSwatches: [(String, String)] = [
+        ("画布", "#ffffff"), ("侧栏", "#fafafa"), ("嵌入层", "#f5f5f5"), ("边框", "#e5e5e5"),
+        ("主色", "#0062c7"), ("正文", "#0a0a0a"), ("次文本", "#525252"), ("涨/跌", "#d93a55"),
+    ]
+    private let darkSwatches: [(String, String)] = [
+        ("画布", "#0a0a0a"), ("面板/侧栏", "#171717"), ("嵌入层", "#262626"), ("边框", "#2b2b2b"),
+        ("主色", "#51a2ff"), ("正文", "#fafafa"), ("次文本", "#a1a1a1"), ("涨", "#ff7d8c"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            GlassPanel {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                    SectionHeader(title: "界面外观", subtitle: "参考 shadcn/ui neutral 色阶：品牌蓝主色，A 股红涨绿跌")
+                    FWSegmentedControl(
+                        options: [
+                            FWSegmentedOption(value: "light", label: "浅色"),
+                            FWSegmentedOption(value: "dark", label: "深色"),
+                            FWSegmentedOption(value: "system", label: "跟随系统"),
+                        ],
+                        selection: $themeMode
+                    )
+                    .frame(maxWidth: 420)
+                    Text("当前选择：\(FWTheme.label(themeMode))。切换后立即作用于整个工作台与登录界面，并自动保存。")
+                        .font(FWTypography.body)
+                        .foregroundStyle(FWColors.muted)
+                }
+            }
+
+            GlassPanel {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                    SectionHeader(title: "两套色板对照", subtitle: "左/上为浅色 Light，下为深色 Dark；卡片背景随当前主题实时呈现")
+                    paletteRow(title: "浅色 Light · shadcn neutral", swatches: lightSwatches)
+                    Divider().overlay(FWColors.navLine)
+                    paletteRow(title: "深色 Dark · shadcn neutral dark", swatches: darkSwatches)
+                }
+            }
+
+            GlassPanel {
+                VStack(alignment: .leading, spacing: FWSpacing.md) {
+                    SectionHeader(title: "实时语义 token 预览", subtitle: "以下色块直接读取当前生效的动态 FWColors")
+                    HStack(spacing: FWSpacing.md) {
+                        liveSwatch("画布 canvas", FWColors.canvas)
+                        liveSwatch("面板 panel", FWColors.panel)
+                        liveSwatch("嵌入 inset", FWColors.inset)
+                        liveSwatch("强调 accent", FWColors.accent)
+                        liveSwatch("浅强调", FWColors.accentDim)
+                    }
+                }
+            }
+        }
+    }
+
+    private func paletteRow(title: String, swatches: [(String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: FWSpacing.sm) {
+            Text(title).font(FWTypography.cardTitle).foregroundStyle(FWColors.ink)
+            HStack(spacing: FWSpacing.sm) {
+                ForEach(Array(swatches.enumerated()), id: \.offset) { _, item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        RoundedRectangle(cornerRadius: FWRadius.pill, style: .continuous)
+                            .fill(Color(hex: item.1))
+                            .frame(height: 40)
+                            .overlay(RoundedRectangle(cornerRadius: FWRadius.pill).stroke(FWColors.border, lineWidth: 1))
+                        Text(item.0).font(FWTypography.captionMedium).foregroundStyle(FWColors.ink)
+                        Text(item.1).font(.system(size: 10, design: .monospaced)).foregroundStyle(FWColors.quiet)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+        }
+    }
+
+    private func liveSwatch(_ label: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            RoundedRectangle(cornerRadius: FWRadius.pill, style: .continuous)
+                .fill(color)
+                .frame(height: 36)
+                .overlay(RoundedRectangle(cornerRadius: FWRadius.pill).stroke(FWColors.border, lineWidth: 1))
+            Text(label).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+        }
+        .frame(maxWidth: .infinity)
     }
 }

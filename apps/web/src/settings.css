@@ -2,7 +2,7 @@
 .settings-page { min-width: 0; }
 /* Round 571: 设置分区留白进档——内边距用 --card-space（原 clamp 14→24 让同一层的
    分区与 inset 面板不同留白），外边距用 --section-space（与窄屏主题覆盖同值）。 */
-.settings-section { margin: 0 var(--section-space) var(--section-space); border: 1px solid var(--border); border-radius: 12px; background: var(--inset); padding: var(--card-space); }
+.settings-section { margin: 0 var(--section-space) var(--section-space); border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--inset); padding: var(--card-space); }
 .settings-section h2 { font-size: var(--text-heading-md); }
 .settings-section p { color: var(--muted); font-size: var(--text-body-sm); line-height: var(--leading-body); overflow-wrap: anywhere; }
 .settings-section header p { margin-top: 4px; }
@@ -25,7 +25,7 @@
 .report-archive-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .report-archive-heading h3 { font-size: var(--text-body-strong); }
 .report-archive-heading .button { min-height: 36px; }
-.archive-sector-tags, .archive-stock-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; margin: 8px 0px 0px; list-style: none; }
+.archive-sector-tags, .archive-stock-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; margin: 8px 0 0; list-style: none; }
 .archive-sector-tags:empty, .archive-stock-actions:empty, #archive-status:empty { display: none; }
 .archive-stock-actions li { display: flex; align-items: center; min-width: 0; gap: 8px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--panel); }
 .archive-stock-actions .button { min-height: 32px; padding-inline: 8px; font-size: var(--text-caption); }
@@ -54,15 +54,15 @@
 }
 .agent-settings-header > div, .library-skill-name { flex: 1 1 15rem; min-width: 0; }
 .agent-settings-header .button, .settings-jumps .button { white-space: nowrap; }
-#agent-settings-title, #skill-import-title { scroll-margin-block-start: 78px; }
-.agent-field-help { margin-block: 16px 6px; }
+#agent-settings-title, #skill-import-title { scroll-margin-block-start: 80px; }
+.agent-field-help { margin-block: 16px 8px; }
 .agent-blocks { display: grid; gap: 12px; }
 .agent-block {
   margin: 0;
   min-inline-size: 0;
   padding: 12px 16px 16px;
   border: 1px solid var(--border);
-  border-radius: var(--card-radius, 12px);
+  border-radius: var(--card-radius);
   background: var(--panel);
 }
 .agent-block legend { max-inline-size: 100%; padding-inline: 8px; }
@@ -105,7 +105,7 @@
   min-width: 0;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--card-radius, 12px);
+  border-radius: var(--card-radius);
   background: var(--panel);
 }
 /* Round 623: 显式字距——继承来的字距按父级字号换算（父 16px 的 -.01em 到 15px 子级变成 -.16px），
@@ -130,7 +130,7 @@
   padding: 16px 16px;
   min-width: 0;
   border: 1px solid var(--border);
-  border-radius: var(--card-radius, 12px);
+  border-radius: var(--card-radius);
   background: var(--inset);
 }
 .library-skill-head { align-items: start; }
@@ -143,7 +143,7 @@
 .library-metadata { gap: 6px 12px; }
 .library-metadata a { color: var(--accent); }
 .library-preview summary { width: fit-content; padding: 4px; color: var(--accent); cursor: pointer; min-height: 32px; }
-.library-preview-content { margin-block-start: 6px; }
+.library-preview-content { margin-block-start: 8px; }
 .skill-instructions {
   margin: 0;
   padding: 12px;
@@ -159,18 +159,18 @@
 .library-actions .button-quiet { color: var(--muted); }
 .agent-file-controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 8px 12px; margin-top: 12px; }
 .agent-file-controls .field { margin: 0; min-width: 0; }
-#model-settings-title, #agent-settings-title { scroll-margin-block-start: 78px; }
+#model-settings-title, #agent-settings-title { scroll-margin-block-start: 80px; }
 .agent-read-block h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--text-body-strong); }
 .agent-read-block dl { margin: 0; }
 .agent-read-block dt { font-size: var(--text-caption); font-weight: var(--weight-semibold); color: var(--muted); }
 .agent-read-block dd { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-body); line-height: var(--leading-body); }
 
 /* 数据来源面板：只读快照，没有开关。 */
-#data-sources-title { scroll-margin-block-start: 78px; }
+#data-sources-title { scroll-margin-block-start: 80px; }
 .data-source-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 12px; margin-block-start: 12px; }
-.data-source-block { min-inline-size: 0; padding: 12px 16px 16px; border: 1px solid var(--border); border-radius: var(--card-radius, 12px); background: var(--panel); }
+.data-source-block { min-inline-size: 0; padding: 12px 16px 16px; border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--panel); }
 .data-source-block h3 { margin: 0 0 8px; font-size: var(--text-body-strong); }
-.data-source-block .market-caption { margin-bottom: 6px; }
+.data-source-block .market-caption { margin-bottom: 8px; }
 .data-source-warning { margin: 0 0 8px; color: var(--muted); font-size: var(--text-body-sm); line-height: var(--leading-body); overflow-wrap: anywhere; }
 .data-source-warning:empty { display: none; }
 .data-source-warning[data-warning='true'] { color: var(--up); font-weight: var(--weight-semibold); }
@@ -305,13 +305,13 @@
 #settings-view { background: transparent; border: 0; box-shadow: none; }
 #settings-view > .workspace-heading { border: 0; padding: 0 0 var(--space-6); }
 .preferences-body { display: grid; grid-template-columns: minmax(148px, 185px) minmax(0,1fr); align-items: start; gap: clamp(16px,2.4cqi,32px); }
-#settings-view .settings-jumps { display: grid; align-content: start; gap: 3px; padding: 5px 0; }
+#settings-view .settings-jumps { display: grid; align-content: start; gap: 3px; padding: 6px 0; }
 #settings-view .settings-jumps button { justify-content: start; gap: 9px; width: 100%; padding: 6px 10px; min-height: 36px; box-shadow: none; font-weight: var(--weight-medium); color: var(--muted); }
 #settings-view .settings-jumps svg { width: 16px; height: 16px; }
 #settings-view .settings-jumps button[aria-pressed='true'] { background: var(--nav-selected); color: var(--nav-mark); font-weight: var(--weight-semibold); }
 .preferences-detail { min-width: 0; max-width: 900px; }
-#settings-view .preferences-detail > section { display: block; padding: clamp(15px,2.1cqi,28px); background: var(--panel); border: 1px solid var(--border); border-radius: var(--card-radius); }
-#settings-view .preferences-detail > section > header { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+#settings-view .preferences-detail > section { display: block; padding: var(--space-4); background: var(--panel); border: 1px solid var(--border); border-radius: var(--card-radius); }
+#settings-view .preferences-detail > section > header { padding-bottom: 14px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
 #settings-view .preferences-detail h2 { font-size: var(--text-heading); }
 #settings-view #model-form { margin: 0; max-width: none; }
 #settings-view #model-form .field { font-weight: var(--weight-medium); }
@@ -320,30 +320,30 @@
 .preferences-detail :is(.settings-market > .button,.settings-market > div + button) { margin-top: 12px; }
 #settings-view .font-credit { padding-inline: 0; margin-top: 16px; }
 @container desk (min-width:780px) {
-  #settings-view #model-form > .field, #settings-view #model-fields > .field { display: grid; grid-template-columns: 90px minmax(0,1fr); align-items: center; gap: 14px; margin-bottom: 5px; }
+  #settings-view #model-form > .field, #settings-view #model-fields > .field { display: grid; grid-template-columns: 90px minmax(0,1fr); align-items: center; gap: 14px; margin-bottom: 4px; }
   #settings-view #model-fields .dialog-context { padding-inline-start: 104px; }
   #settings-view #model-fields { margin-top: 12px; }
   #settings-view #model-form .workspace-actions { justify-content: end; }
 }
 @container desk (max-width:620px) {
   .preferences-body { display: block; }
-  #settings-view .settings-jumps { display: flex; flex-wrap: nowrap; overflow-x: auto; margin: 0 0 12px; padding: 3px; background: var(--track); border-radius: var(--control-radius); scrollbar-width: thin; }
-  #settings-view .settings-jumps button { flex: 1 0 auto; justify-content: center; width: auto; padding: 5px 8px; min-height: 38px; }
+  #settings-view .settings-jumps { display: flex; flex-wrap: nowrap; overflow-x: auto; margin: 0 0 12px; padding: 4px; background: var(--track); border-radius: var(--control-radius); scrollbar-width: thin; }
+  #settings-view .settings-jumps button { flex: 1 0 auto; justify-content: center; width: auto; padding: 6px 8px; min-height: 38px; }
   #settings-view .settings-jumps button[aria-pressed='true'] { background: var(--panel); color: var(--accent-text); box-shadow: var(--shadow); }
   #settings-view .settings-jumps svg { display: none; }
 }
 
 /* Lucian #023/#433 switch rows and #432 native file targets. */
 #settings-form input.preference-switch, #portfolio-form input.preference-switch {
-  appearance: none; position: relative; flex: none; display: inline-block; width: 31px; height: 18px; min-height: 0; min-width: 0; padding: 0; margin: 0; border: 1px solid var(--lighter-border); border-radius: 5px; background: var(--track); cursor: pointer;
+  appearance: none; position: relative; flex: none; display: inline-block; width: 31px; height: 18px; min-height: 0; min-width: 0; padding: 0; margin: 0; border: 1px solid var(--lighter-border); border-radius: 999px; background: var(--track); cursor: pointer;
   transition: background-color var(--dur-micro) var(--ease), border-color var(--dur-micro) var(--ease);
 }
-#settings-form input.preference-switch::after, #portfolio-form input.preference-switch::after { content: ''; position: absolute; inset: 2px auto auto 2px; width: 12px; height: 12px; background: var(--panel); border-radius: 3px; box-shadow: 0 1px 2px rgb(0 0 0 / .24); transition: transform var(--dur-panel) var(--ease); }
+#settings-form input.preference-switch::after, #portfolio-form input.preference-switch::after { content: ''; position: absolute; inset: 2px auto auto 2px; width: 12px; height: 12px; background: var(--panel); border-radius: 999px; box-shadow: 0 1px 2px rgb(0 0 0 / .24); transition: transform var(--dur-panel) var(--ease); }
 #settings-form input.preference-switch:checked, #portfolio-form input.preference-switch:checked { background: var(--accent); border-color: var(--accent); }
 #settings-form input.preference-switch:checked::after, #portfolio-form input.preference-switch:checked::after { transform: translateX(13px); background: white; }
 #settings-form input.preference-switch:disabled, #portfolio-form input.preference-switch:disabled { opacity: .58; }
 #portfolio-form .portfolio-walk-toggle { min-height: 40px; font-size: var(--text-body-sm); }
-#portfolio-form input[data-file-drop], #settings-view input[data-file-drop] { width: 100%; padding: 5px; min-height: 40px; border: 1px dashed var(--lighter-border); border-radius: var(--control-radius); background: var(--inset); cursor: pointer; }
-#portfolio-form input[data-file-drop]::file-selector-button, #settings-view input[data-file-drop]::file-selector-button { padding: 5px 10px; margin-inline-end: 8px; border: 1px solid var(--border); border-radius: 3px; background: var(--panel); color: var(--ink); cursor: pointer; }
+#portfolio-form input[data-file-drop], #settings-view input[data-file-drop] { width: 100%; padding: 6px; min-height: 40px; border: 1px dashed var(--lighter-border); border-radius: var(--control-radius); background: var(--inset); cursor: pointer; }
+#portfolio-form input[data-file-drop]::file-selector-button, #settings-view input[data-file-drop]::file-selector-button { padding: 6px 10px; margin-inline-end: 8px; border: 1px solid var(--border); border-radius: var(--control-radius); background: var(--panel); color: var(--ink); cursor: pointer; }
 #portfolio-form input[data-file-drop][data-drag], #settings-view input[data-file-drop][data-drag] { background: var(--accent-dim); border-color: var(--accent); border-style: solid; }
 @media (forced-colors:active) { #settings-form input.preference-switch, #portfolio-form input.preference-switch { appearance: auto; } #settings-form input.preference-switch::after, #portfolio-form input.preference-switch::after { display:none; } }

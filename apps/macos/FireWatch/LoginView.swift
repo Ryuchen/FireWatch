@@ -98,7 +98,7 @@ struct LoginView: View {
             if let error {
                 Text(error)
                     .font(FWTypography.caption)
-                    .foregroundStyle(FWColors.up)
+                    .foregroundStyle(FWColors.upText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

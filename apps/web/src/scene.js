@@ -101,6 +101,7 @@ export function mountWatchSignal(canvas, onFailure) {
   dimensions.observe(canvas);
   visibility.observe(canvas);
   appearance.addEventListener('change', updatePoints);
+  window.addEventListener('fw-theme-change', updatePoints);
   document.addEventListener('visibilitychange', motion);
   canvas.addEventListener('webglcontextlost', contextLost);
   canvas.addEventListener('webglcontextrestored', contextRestored);
@@ -118,6 +119,7 @@ export function mountWatchSignal(canvas, onFailure) {
       visibility.disconnect();
       document.removeEventListener('visibilitychange', motion);
       appearance.removeEventListener('change', updatePoints);
+      window.removeEventListener('fw-theme-change', updatePoints);
       canvas.removeEventListener('webglcontextlost', contextLost);
       canvas.removeEventListener('webglcontextrestored', contextRestored);
       for (const object of [points, disc]) { object.geometry.dispose(); object.material.dispose(); }

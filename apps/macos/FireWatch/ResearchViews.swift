@@ -72,7 +72,7 @@ struct BriefsView: View {
                                 FWField("盘后时间") { TextField("15:30", text: $post).textFieldStyle(GlassTextFieldStyle()) }.frame(width: 140)
                                 Button("保存定时") { Task { await saveSchedule() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy || (scheduled && !daily))
                             }
-                            if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").font(FWTypography.caption).foregroundStyle(FWColors.warning) }
+                            if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").font(FWTypography.caption).foregroundStyle(FWColors.warningText) }
                         }
                     }
                 }
@@ -332,7 +332,7 @@ struct ResearchAssistantDrawer: View {
                                 .font(FWTypography.body)
                                 .foregroundStyle(FWColors.quiet)
                                 .padding(.horizontal, 14)
-                                .padding(.vertical, 13)
+                                .padding(.vertical, 14)
                                 .allowsHitTesting(false)
                         }
                     }
@@ -601,7 +601,7 @@ struct SkillsView: View {
                                     }
                                     .padding(FWSpacing.md)
                                     .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(selected?.id == skill.id ? FWColors.accentDim : Color.white, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                                    .background(selected?.id == skill.id ? FWColors.accentDim : FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
                                     .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
                                 }
                                 .buttonStyle(.plain)

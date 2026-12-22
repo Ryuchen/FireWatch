@@ -15,10 +15,10 @@
 .brief-report-head { display: grid; gap: 6px; padding: 16px; border-radius: var(--card-radius); background: var(--inset); }
 .brief-headline, .brief-stock-head, .brief-stock-tags { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
 .brief-headline h3 { font-size: var(--text-display-sm); line-height: var(--leading-heading); }
-.brief-report-head .brief-metrics { margin: 6px; }
+.brief-report-head .brief-metrics { margin: 8px; }
 .brief-output small, #station-risk-output small { color: var(--muted); font-size: var(--text-caption); line-height: var(--leading-body); overflow-wrap: anywhere; }
 .brief-section { border-top: 1px solid var(--border); padding-top: 16px; margin-top: 20px; }
-.brief-section h4 { margin: 0px 0px 12px; font-size: var(--text-lead); }
+.brief-section h4 { margin: 0 0 12px; font-size: var(--text-lead); }
 .brief-section h5, #station-risk-output h4 { margin: 0; font-size: var(--text-body); line-height: var(--leading-heading-sm); overflow-wrap: anywhere; }
 .brief-note { color: var(--muted); font-size: var(--text-body-sm); margin-block: 8px; line-height: var(--leading-body); }
 .brief-wallet-list, .brief-observation-list, .brief-risk-list, .brief-trade-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -26,7 +26,7 @@
 .brief-wallet-list > * { display: grid; align-content: start; gap: 6px; background: var(--inset); border: 1px solid var(--border); padding: 12px; min-width: 0; }
 .brief-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr)); gap: 6px 8px; margin: 0; }
 .brief-metrics dt { color: var(--muted); line-height: var(--leading-micro); font-size: var(--text-micro); }
-.brief-metrics dd { margin: 4px 0px 0px; font-weight: var(--weight-semibold); font-size: var(--text-lead); line-height: var(--leading-value); overflow-wrap: anywhere; }
+.brief-metrics dd { margin: 4px 0 0; font-weight: var(--weight-semibold); font-size: var(--text-lead); line-height: var(--leading-value); overflow-wrap: anywhere; }
 .brief-wallet .brief-metrics > div:first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
 .brief-wallet .brief-metrics > div:first-child dd { font-size: var(--text-display-sm); }
 .brief-comparison-metrics { margin-block: 8px; }
@@ -57,9 +57,9 @@
 }
 .brief-history-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .brief-history-controls .brief-report-switch { flex: 0 1 auto; }
-.station-schedule { margin: 12px 0px 0px; border: 1px solid var(--border); background: var(--inset); padding: 0px 8px 8px; }
+.station-schedule { margin: 12px 0 0; border: 1px solid var(--border); background: var(--inset); padding: 0 8px 8px; }
 .station-schedule:not([open]) { padding-bottom: 0; }
-.station-schedule summary { cursor: pointer; min-height: 42px; padding: 12px 0px 8px; color: var(--accent); font-size: var(--text-body-sm); }
+.station-schedule summary { cursor: pointer; min-height: 42px; padding: 12px 0 8px; color: var(--accent); font-size: var(--text-body-sm); }
 .station-schedule-form { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 8px; }
 .station-schedule-form label { display: grid; min-width: 0; gap: 4px; color: var(--muted); font-size: var(--text-caption); }
 .station-schedule-form .station-schedule-enable { display: flex; flex-basis: 100%; align-items: center; min-height: 32px; }

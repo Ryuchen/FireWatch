@@ -3,24 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#edf1f6" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0c0f14" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" type="image/x-icon">
   <link rel="icon" href="/assets/brand/firewatcher.svg" sizes="any" type="image/svg+xml">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
   <link rel="stylesheet" href="/assets/fonts/misans/misans.css" media="print" onload="this.media='all'">
+  <script>
+    (() => {
+      let mode = 'system';
+      try { const saved = localStorage.getItem('fw-theme'); if (saved === 'light' || saved === 'dark') mode = saved; } catch {}
+      const dark = mode === 'dark' || (mode === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+      const theme = dark ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+      document.documentElement.style.colorScheme = theme;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
+    })();
+  </script>
   <style>
-    body { margin: 0; background: #0c0f14; color: #f0f3f7; }
-    body[data-entry='loading'] .entry-status { min-height: 100dvh; display: grid; grid-template-columns: 204px minmax(0, 1fr); background: #0c0f14; }
-    body[data-entry='loading'] .startup-sidebar { padding: 24px 16px; background: rgba(19, 24, 31, .8); border-inline-end: 1px solid rgba(151, 165, 182, .18); }
+
+    :root {
+      --boot-canvas: #ffffff; --boot-ink: #0a0a0a; --boot-muted: #525252;
+      --boot-sidebar: #fafafa; --boot-panel: #ffffff; --boot-border: #e5e5e5; --boot-input: #d4d4d4;
+      --boot-hover: #ebebeb; --boot-skel-a: rgba(245, 245, 245, .9); --boot-skel-b: rgba(229, 229, 229, .95);
+      color-scheme: light;
+    }
+    :root[data-theme="dark"] {
+      --boot-canvas: #0a0a0a; --boot-ink: #fafafa; --boot-muted: #a1a1a1;
+      --boot-sidebar: #171717; --boot-panel: #171717; --boot-border: rgba(255, 255, 255, .1); --boot-input: rgba(255, 255, 255, .16);
+      --boot-hover: #303030; --boot-skel-a: rgba(38, 38, 38, .72); --boot-skel-b: rgba(48, 48, 48, .85);
+      color-scheme: dark;
+    }
+    body { margin: 0; background: var(--boot-canvas); color: var(--boot-ink); }
+    body[data-entry='loading'] .entry-status { min-height: 100dvh; display: grid; grid-template-columns: 204px minmax(0, 1fr); background: var(--boot-canvas); }
+    body[data-entry='loading'] .startup-sidebar { padding: 24px 16px; background: var(--boot-sidebar); border-inline-end: 1px solid var(--boot-border); }
     body[data-entry='loading'] .startup-main { display: grid; align-content: start; gap: 32px; min-width: 0; padding: 36px; }
     body[data-entry='loading'] .startup-topbar, body[data-entry='loading'] .startup-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-    body[data-entry='loading'] .startup-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 44px; color: #acb6c3; font: 13px/1.6 system-ui, sans-serif; }
+    body[data-entry='loading'] .startup-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 44px; color: var(--boot-muted); font: 13px/1.6 system-ui, sans-serif; }
     body[data-entry='loading'] .startup-feedback p { margin: 0; }
     body[data-entry='loading'] .startup-indices { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
     body[data-entry='loading'] .startup-columns { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(240px, 1fr); gap: 24px; align-items: start; }
     body[data-entry='loading'] .startup-context { display: grid; gap: 16px; }
-    body[data-entry='loading'] .skeleton { display: block; border-radius: 8px; background: linear-gradient(100deg, rgba(36, 42, 51, .72) 20%, rgba(49, 58, 69, .78) 42%, rgba(36, 42, 51, .72) 64%); background-size: 240% 100%; animation: startup-shimmer-critical 1.6s linear infinite; }
+    body[data-entry='loading'] .skeleton { display: block; border-radius: 8px; background: linear-gradient(100deg, var(--boot-skel-a) 20%, var(--boot-skel-b) 42%, var(--boot-skel-a) 64%); background-size: 240% 100%; animation: startup-shimmer-critical 1.6s linear infinite; }
     body[data-entry='loading'] .skeleton-avatar { width: 36px; height: 36px; }
     body[data-entry='loading'] .skeleton-brand { width: 96px; height: 20px; }
     body[data-entry='loading'] .skeleton-nav { width: 100%; height: 36px; }
@@ -29,24 +52,16 @@
     body[data-entry='loading'] .skeleton-action { width: 112px; height: 36px; }
     body[data-entry='loading'] .skeleton-title { width: min(280px, 42%); height: 40px; }
     body[data-entry='loading'] .startup-search { width: min(320px, 38%); height: 40px; }
-    body[data-entry='loading'] .startup-index { height: 128px; border: 1px solid rgba(151, 165, 182, .18); }
-    body[data-entry='loading'] .startup-panel { display: grid; gap: 20px; min-height: 320px; padding: 40px; border: 1px solid rgba(151, 165, 182, .18); border-radius: 16px; background: rgba(28, 32, 39, .76); }
+    body[data-entry='loading'] .startup-index { height: 128px; border: 1px solid var(--boot-border); }
+    body[data-entry='loading'] .startup-panel { display: grid; gap: 20px; min-height: 320px; padding: 40px; border: 1px solid var(--boot-border); border-radius: 16px; background: var(--boot-panel); }
     body[data-entry='loading'] .skeleton-panel-title { width: 42%; height: 24px; }
     body[data-entry='loading'] .skeleton-row { height: 48px; }
-    body[data-entry='loading'] .startup-context-card { min-height: 96px; border: 1px solid rgba(151, 165, 182, .18); border-radius: 16px; background: rgba(28, 32, 39, .76); }
-    body[data-entry='loading'] .startup-error { flex-basis: 100%; padding: 12px; border: 1px solid #ff7d8c; border-radius: 8px; color: #ff7d8c; }
-    body[data-entry='loading'] #startup-retry { min-height: 40px; padding: 0 12px; border: 1px solid rgba(151, 165, 182, .34); border-radius: 8px; background: rgba(40, 47, 58, .72); color: #f0f3f7; }
+    body[data-entry='loading'] .startup-context-card { min-height: 96px; border: 1px solid var(--boot-border); border-radius: 16px; background: var(--boot-panel); }
+    body[data-entry='loading'] .startup-error { flex-basis: 100%; padding: 12px; border: 1px solid #b02a40; border-radius: 8px; color: #b02a40; }
+    :root[data-theme="dark"] body[data-entry='loading'] .startup-error { border-color: #ff7d8c; color: #ff7d8c; }
+    body[data-entry='loading'] #startup-retry { min-height: 40px; padding: 0 12px; border: 1px solid var(--boot-input); border-radius: 8px; background: var(--boot-panel); color: var(--boot-ink); }
     [hidden] { display: none !important; }
     @keyframes startup-shimmer-critical { to { background-position: -140% 0; } }
-    @media (prefers-color-scheme: light) {
-      body { background: #edf1f6; color: #191e26; }
-      body[data-entry='loading'] .entry-status { background: #edf1f6; }
-      body[data-entry='loading'] .startup-sidebar { background: rgba(235, 240, 246, .78); }
-      body[data-entry='loading'] .startup-feedback { color: #4e5867; }
-      body[data-entry='loading'] .skeleton { background: linear-gradient(100deg, rgba(244, 247, 251, .82) 20%, rgba(226, 233, 241, .82) 42%, rgba(244, 247, 251, .82) 64%); background-size: 240% 100%; }
-      body[data-entry='loading'] .startup-panel, body[data-entry='loading'] .startup-context-card { background: rgba(255, 255, 255, .76); }
-      body[data-entry='loading'] #startup-retry { background: rgba(255, 255, 255, .68); color: #191e26; }
-    }
     @media (max-width: 1100px) { body[data-entry='loading'] .startup-indices { grid-template-columns: repeat(3, minmax(0, 1fr)); } body[data-entry='loading'] .startup-indices > :nth-child(n + 4) { display: none; } }
     @media (max-width: 760px) { body[data-entry='loading'] .entry-status { grid-template-columns: minmax(0, 1fr); } body[data-entry='loading'] .startup-sidebar { display: none; } body[data-entry='loading'] .startup-main { padding: 16px; gap: 16px; } body[data-entry='loading'] .startup-columns { grid-template-columns: minmax(0, 1fr); gap: 16px; } body[data-entry='loading'] .startup-context { grid-template-columns: repeat(3, minmax(0, 1fr)); } body[data-entry='loading'] .startup-context-card { min-height: 80px; } }
     @media (max-width: 480px) { body[data-entry='loading'] .startup-indices { grid-template-columns: repeat(2, minmax(0, 1fr)); } body[data-entry='loading'] .startup-indices > :nth-child(3) { display: none; } body[data-entry='loading'] .startup-search { display: none; } body[data-entry='loading'] .startup-context { grid-template-columns: minmax(0, 1fr); } body[data-entry='loading'] .startup-context-card { min-height: 64px; } }
@@ -149,6 +164,7 @@
         </div></div>
         <div class="sidebar-utilities">
           <button type="button" id="settings-open" title="设置" aria-pressed="false"><i data-lucide="settings-2"></i><span>设置</span></button>
+          <button type="button" id="theme-toggle" data-mode="system" title="主题：跟随系统，点击切换为浅色" aria-label="主题：跟随系统，点击切换为浅色"><i data-lucide="sun" class="theme-icon theme-icon-light"></i><i data-lucide="moon" class="theme-icon theme-icon-dark"></i><i data-lucide="monitor" class="theme-icon theme-icon-system"></i><span id="theme-toggle-label">跟随系统</span></button>
           <button type="button" id="identity-user"><i data-lucide="circle-user-round"></i><span id="identity-user-label">用户</span></button>
         </div>
         <span class="connection"><span class="state-dot" id="connection-dot"></span><span id="connection">正在连接</span></span>
@@ -1197,6 +1213,7 @@
             <button type="button" class="button" data-settings-jump="skill-import-title" aria-controls="pref-skill-import-title" aria-pressed="false"><i data-lucide="workflow"></i><span>开源技能</span></button>
             <button type="button" class="button" data-settings-jump="market-settings-title" aria-controls="pref-market-settings-title" aria-pressed="false"><i data-lucide="activity"></i><span>行情数据</span></button>
             <button type="button" class="button" data-settings-jump="data-sources-title" aria-controls="pref-data-sources-title" aria-pressed="false"><i data-lucide="database"></i><span>数据来源</span></button>
+            <button type="button" class="button" data-settings-jump="appearance-settings-title" aria-controls="pref-appearance-title" aria-pressed="false"><i data-lucide="palette"></i><span>外观</span></button>
           </nav>
           <div class="preferences-detail">
         <section class="settings-section model-settings" id="pref-model-settings-title" aria-labelledby="model-settings-title">
@@ -1319,6 +1336,24 @@
               <ul class="data-source-list" id="data-source-gaps"></ul>
             </div>
           </div>
+        </section>
+        <section class="settings-section" id="pref-appearance-title" hidden aria-labelledby="appearance-settings-title">
+          <header><div><h2 id="appearance-settings-title" tabindex="-1">外观</h2><p>参考 shadcn/ui neutral 色阶的两套完整配色：瓷白浅色与近黑深色，主色沿用品牌蓝，涨跌保持红涨绿跌。</p></div></header>
+          <div class="theme-options" role="group" aria-label="界面主题">
+            <button type="button" class="theme-option" data-theme-option="light" aria-pressed="false">
+              <span class="theme-preview theme-preview-light" aria-hidden="true"><i></i><b></b><u></u></span>
+              <span class="theme-option-copy"><strong>浅色</strong><small>纯白画布、#FAFAFA 侧栏、#E5E5E5 发丝边</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme-option="dark" aria-pressed="false">
+              <span class="theme-preview theme-preview-dark" aria-hidden="true"><i></i><b></b><u></u></span>
+              <span class="theme-option-copy"><strong>深色</strong><small>#0A0A0A 画布、#171717 面板、#262626 嵌入层</small></span>
+            </button>
+            <button type="button" class="theme-option" data-theme-option="system" aria-pressed="true">
+              <span class="theme-preview theme-preview-system" aria-hidden="true"><i></i><b></b><u></u></span>
+              <span class="theme-option-copy"><strong>跟随系统</strong><small>随系统外观在浅色与深色之间自动切换</small></span>
+            </button>
+          </div>
+          <p class="settings-feedback" id="theme-status" role="status"></p>
         </section>
           </div>
         </div>

@@ -2,9 +2,9 @@ import {
   Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck,
   BookmarkPlus, CalendarClock, ChartPie, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound,
   Database, Download, Ellipsis, Eye, EyeOff, FileText, FileUp, GitFork,
-  HardDrive, History, Layers, ListFilter, Maximize2, MessagesSquare, Minus, PanelLeft,
+  HardDrive, History, Layers, ListFilter, Maximize2, MessagesSquare, Minus, Monitor, Moon, Palette, PanelLeft,
   PanelRight, Pause, Pencil, Play, Plus, RadioTower, RotateCcw, ScanLine,
-  Search, Settings2, SlidersHorizontal, Square, SquarePen, Trash2, Wallet, Workflow,
+  Search, Settings2, SlidersHorizontal, Square, SquarePen, Sun, Trash2, Wallet, Workflow,
   X, createIcons,
 } from 'lucide';
 
@@ -12,9 +12,9 @@ const icons = {
   Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck,
   BookmarkPlus, CalendarClock, ChartPie, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound,
   Database, Download, Ellipsis, Eye, EyeOff, FileText, FileUp, GitFork,
-  HardDrive, History, Layers, ListFilter, Maximize2, MessagesSquare, Minus, PanelLeft,
+  HardDrive, History, Layers, ListFilter, Maximize2, MessagesSquare, Minus, Monitor, Moon, Palette, PanelLeft,
   PanelRight, Pause, Pencil, Play, Plus, RadioTower, RotateCcw, ScanLine,
-  Search, Settings2, SlidersHorizontal, Square, SquarePen, Trash2, Wallet, Workflow,
+  Search, Settings2, SlidersHorizontal, Square, SquarePen, Sun, Trash2, Wallet, Workflow,
   X,
 };
 
