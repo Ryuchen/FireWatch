@@ -66,7 +66,7 @@ struct ErrorBanner: View {
             Spacer()
             if let retry {
                 Button("重试", action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(FWSecondaryButtonStyle())
                     .controlSize(.small)
             }
         }

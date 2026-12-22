@@ -51,7 +51,7 @@ struct PortfolioOptimizationView: View {
                         FlowLayout(spacing: FWSpacing.sm) {
                             ForEach(poPresets, id: \.name) { preset in
                                 Button(preset.name) { symbols = preset.symbols }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(FWSecondaryButtonStyle())
                                     .controlSize(.small)
                             }
                         }
@@ -127,7 +127,7 @@ struct PortfolioOptimizationView: View {
 
                         HStack {
                             Button("运行组合优化", action: run)
-                                .buttonStyle(.borderedProminent)
+                                .buttonStyle(FWPrimaryButtonStyle())
                                 .disabled(loading)
                             if loading { ProgressView().scaleEffect(0.7) }
                             Spacer()

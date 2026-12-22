@@ -29,7 +29,7 @@ struct MindMapView: View {
                             Button("", systemImage: "arrow.up.left.and.arrow.down.right") { engine.camera.reset() }
                             Button("", systemImage: "plus.magnifyingglass") { engine.camera.zoom(1.2, in: CGSize(width: 800, height: 600)) }
                             Button("适应画布", systemImage: "arrow.down.right.and.arrow.up.left") { fit(engine) }
-                            Button("添加笔记", systemImage: "plus") { addNote() }.buttonStyle(.borderedProminent)
+                            Button("添加笔记", systemImage: "plus") { addNote() }.buttonStyle(FWPrimaryButtonStyle())
                         }
                     }
                 }
@@ -83,7 +83,7 @@ struct MindMapView: View {
             HStack {
                 Spacer()
                 Button("取消") { editor = false }
-                Button("保存", action: save).buttonStyle(.borderedProminent)
+                Button("保存", action: save).buttonStyle(FWPrimaryButtonStyle())
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parent.isEmpty)
             }
         }

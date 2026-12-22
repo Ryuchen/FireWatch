@@ -384,7 +384,7 @@ struct BacktestView: View {
                             }.padding(.top, FWSpacing.md)
                         }
                         HStack {
-                            Button(walk ? "运行回测与滚动验证" : "运行两版回测") { Task { await createRun() } }.buttonStyle(.borderedProminent).disabled(busy || (!selectedVersion.isEmpty && definition == nil))
+                            Button(walk ? "运行回测与滚动验证" : "运行两版回测") { Task { await createRun() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || (!selectedVersion.isEmpty && definition == nil))
                             if busy { ProgressView("读取行情并计算…").controlSize(.small) }
                             Spacer(); Text(datasetName.isEmpty ? "行情来自后端仓库" : "使用 \(datasetName)").font(.caption).foregroundStyle(.secondary)
                         }
@@ -552,7 +552,7 @@ struct BacktestView: View {
                     }.padding(.top, FWSpacing.md)
                 }
 
-                HStack { Spacer(); Button("取消") { editor = false }; Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(.borderedProminent).disabled(form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+                HStack { Spacer(); Button("取消") { editor = false }; Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
             }.padding(FWSpacing.xxl).frame(width: 640)
         }
     }
@@ -850,7 +850,7 @@ struct SensitivityView: View {
                 HStack { LabeledContent("持有交易日") { TextField("1,3,5", text: $holding).textFieldStyle(GlassTextFieldStyle()) }
                     LabeledContent("单笔仓位 %") { TextField("5,10", text: $position).textFieldStyle(GlassTextFieldStyle()) }
                     LabeledContent("滑点 bp") { TextField("5,10", text: $slippage).textFieldStyle(GlassTextFieldStyle()) } }
-                HStack { Button("运行并保存检验") { Task { await start() } }.buttonStyle(.borderedProminent).disabled(busy)
+                HStack { Button("运行并保存检验") { Task { await start() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
                     Button("复跑当前检验") { Task { await verify() } }.disabled(study?["id"]?.stringValue == nil || busy)
                     if busy { ProgressView().controlSize(.small) } }
                 if let status { StatusMessage(text: status) }
@@ -940,7 +940,7 @@ struct RobustnessView: View {
                     LabeledContent("最少交易") { TextField("5", text: $minTrades).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
                     LabeledContent("截断尾期") { TextField("可选", text: $tail).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
                 }
-                HStack { Button("运行稳健性实验") { Task { await start() } }.buttonStyle(.borderedProminent).disabled(busy)
+                HStack { Button("运行稳健性实验") { Task { await start() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
                     if busy { ProgressView().controlSize(.small) } }
                 if let status { StatusMessage(text: status) }
                 if let error { ErrorBanner(text: error) }
@@ -1094,11 +1094,11 @@ struct QuantToolsView: View {
 
                 HStack(spacing: FWSpacing.lg) {
                     Button("运行风险分析") { Task { await analyzeRisk() } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(FWPrimaryButtonStyle())
                         .disabled(busy || selectedVariant == nil)
                     LabeledContent("预测步数") { TextField("5", text: $predLen).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
                     Button("运行 Kronos 预测") { Task { await forecastKronos() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(FWSecondaryButtonStyle())
                         .disabled(busy || selectedVariant == nil)
                     if busy { ProgressView().controlSize(.small) }
                 }

@@ -22,7 +22,7 @@ struct MarketOverviewView: View {
                             .textFieldStyle(GlassTextFieldStyle())
                             .frame(width: 280)
                             .onSubmit(openStock)
-                        Button("查看", action: openStock).buttonStyle(.borderedProminent)
+                        Button("查看", action: openStock).buttonStyle(FWPrimaryButtonStyle())
                     }
                 }
                 if let loadError { ErrorBanner(text: loadError) { Task { await load() } } }
@@ -491,7 +491,7 @@ struct StockPoolView: View {
                 }
                 HStack(spacing: FWSpacing.sm) {
                     Button("筛选") { Task { await load(reset: true) } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(FWPrimaryButtonStyle())
                     Button("重置") { resetFilters() }
                 }
             }
@@ -527,7 +527,7 @@ struct StockPoolView: View {
                     Toggle("仅看自选", isOn: $watchedOnly)
                     Spacer()
                     Button(showFilters ? "收起筛选" : "高级筛选") { showFilters.toggle() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(FWSecondaryButtonStyle())
                 }
                 if showFilters {
                     Divider().opacity(0.5)
@@ -537,7 +537,7 @@ struct StockPoolView: View {
                             Button(action: { apply(preset) }) {
                                 Label(preset.title, systemImage: preset.icon)
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(FWSecondaryButtonStyle())
                         }
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
@@ -635,13 +635,13 @@ struct StockPoolView: View {
                     .frame(minWidth: 64, idealWidth: 80, maxWidth: 80, alignment: .trailing)
             }
             HStack(spacing: FWSpacing.sm) {
-                Button("研究") { detail = row.stock.symbol }.buttonStyle(.bordered)
+                Button("研究") { detail = row.stock.symbol }.buttonStyle(FWSecondaryButtonStyle())
                 if row.watched {
                     Button("移除") { Task { await model.removeWatch(symbol: row.stock.symbol) } }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(FWPrimaryButtonStyle())
                 } else {
                     Button("自选") { Task { await add(row.stock) } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(FWSecondaryButtonStyle())
                 }
             }
             .frame(width: 116, alignment: .trailing)
