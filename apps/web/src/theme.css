@@ -899,15 +899,13 @@ input[type='range'] { accent-color: var(--accent); }
 
 .settings-section { border-radius: var(--card-radius); }
 .report-archive { border-radius: var(--control-radius); }
-.agent-block, .skill-import-forms form, .data-source-block, .library-skill {
+.agent-block, .skill-import-forms form, .library-skill {
   transition: border-color var(--dur-micro) var(--ease), box-shadow var(--dur-micro) var(--ease);
 }
-.agent-block:hover, .skill-import-forms form:hover, .data-source-block:hover { border-color: var(--accent-dim); }
+.agent-block:hover, .skill-import-forms form:hover { border-color: var(--accent-dim); }
 .skill-state { padding: 2px 8px; border-radius: var(--pill-radius); }
 .library-preview summary { padding: 4px 8px; border-radius: var(--pill-radius); }
 .library-preview summary:hover { background: var(--accent-dim); }
-.data-source-list li { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
-.data-source-list li:hover { border-color: var(--accent-dim); background: var(--hover); }
 
 /* Chart bars animate their value change only. No view-level entrance animation:
    motion is limited to press, expand/collapse and state changes, and quote
@@ -1120,7 +1118,6 @@ select:not([multiple], [size]):disabled, select option:disabled { color: var(--q
 .turn-status[data-error='true'], .error, .market-feedback, .tracking-feedback[data-error='true'],
 .tracking-state[data-state='failed'], .tracking-state[data-state='interrupted'],
 .report-import-status[data-error='true'], .settings-feedback[data-error='true'],
-.data-source-warning[data-warning='true'], .data-source-list li[data-warning='true'] small,
 .paper-status[data-error='true'] { color: var(--up-text); }
 .tracking-feedback, .tracking-state[data-state='done'], .report-import-status, .paper-status, tr[data-state='confirmed'] .candidate-state span, tr[data-match='pass'] .candidate-match { color: var(--green-text); }
 
@@ -1153,8 +1150,6 @@ select:not([multiple], [size]):disabled, select option:disabled { color: var(--q
 .library-preview summary:hover { background: var(--hover); color: var(--accent-hover); }
 .library-skill { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
 .library-skill:hover { border-color: var(--accent-dim); }
-.data-source-block { transition: border-color var(--dur-micro) var(--ease); }
-.data-source-block:hover { border-color: var(--accent-dim); }
 
 /* Round 37: report tabs, outline and source surfaces follow the same chip language. */
 .report-tabs button[aria-selected='true'] { color: var(--accent-text); }
@@ -1311,11 +1306,8 @@ input[type='checkbox']:hover, input[type='radio']:hover { accent-color: var(--ac
 .library-actions .button-quiet:hover { color: var(--accent-hover); background: var(--hover); }
 
 /* Round 98: 数据来源行与 Agent 只读块的层级、hover。 */
-.data-source-list li { transition: border-color var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease); }
-.data-source-list li:hover { border-color: var(--accent-dim); }
 .data-source-block h3, .agent-read-block h3 { letter-spacing: -.01em; }
 .agent-read-block dt { letter-spacing: .02em; }
-.data-source-grid { gap: 12px; }
 
 /* Round 99: 设置页标题与归档筛选行的可发现反馈。 */
 .settings-section h2 { letter-spacing: var(--tracking-heading); }
