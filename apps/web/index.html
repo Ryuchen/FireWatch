@@ -1382,7 +1382,10 @@
     <dialog id="research-dock" hidden class="research-dock" aria-labelledby="research-dock-title">
       <header class="dock-header">
         <div class="research-heading">
-          <h2 id="research-dock-title">研究助手</h2><span id="thread-title"></span>
+          <h2 id="research-dock-title" class="sr-only">研究助手</h2>
+          <button type="button" class="dock-tab" data-dock-pane="chat" aria-pressed="true" aria-controls="chat-pane">对话</button>
+          <button type="button" class="dock-tab" data-dock-pane="evidence" aria-pressed="false" aria-controls="evidence-pane">证据</button>
+          <span id="thread-title" hidden></span>
           <span id="run-mode" class="mode" hidden></span>
         </div>
         <div class="research-header-actions" role="group" aria-label="会话工具">
@@ -1395,10 +1398,6 @@
           <h3 id="thread-menu-title">历史会话</h3><ul id="threads" class="threads"></ul>
         </div>
       </header>
-      <div class="dock-tabs" role="group" aria-label="切换对话或证据面板">
-        <button type="button" class="dock-tab" data-dock-pane="chat" aria-pressed="true" aria-controls="chat-pane"><i data-lucide="messages-square"></i><span>对话</span></button>
-        <button type="button" class="dock-tab" data-dock-pane="evidence" aria-pressed="false" aria-controls="evidence-pane"><i data-lucide="book-open"></i><span>证据</span></button>
-      </div>
       <div id="chat-pane" class="chat-pane">
         <div id="conversation" class="conversation" tabindex="0" role="region" aria-label="研究对话记录"><div id="conversation-thread"></div></div>
         <button type="button" id="conversation-latest" class="chat-action" aria-label="跳到最新消息" title="跳到最新消息" hidden><i data-lucide="arrow-down"></i></button>
@@ -1418,13 +1417,11 @@
           <div id="ledger"></div>
         </section>
         <details class="dock-market">
-          <summary>行情看板</summary>
-          <header class="panel-header">
-            <div class="panel-title"><i data-lucide="activity"></i><h3>自选行情</h3></div>
-            <span id="market-tag" class="market-tag">等待行情</span>
-          </header>
-          <div id="market-list" class="market-list"></div>
-          <button type="button" class="market-link" id="market-open">管理自选 <i data-lucide="arrow-up-right"></i></button>
+          <summary><span class="dock-summary-label">行情看板</span><span id="market-tag" class="market-tag">等待行情</span></summary>
+          <div class="dock-market-body">
+            <div id="market-list" class="market-list"></div>
+            <button type="button" class="market-link" id="market-open">管理自选 <i data-lucide="arrow-up-right"></i></button>
+          </div>
         </details>
       </div>
       <div class="composer-area">
@@ -1455,7 +1452,33 @@
             </div>
           </div>
           <p id="active-skill-name" hidden></p>
-          <div class="assistant-params">
+          <label class="sr-only" for="prompt">输入研究问题</label>
+          <textarea id="prompt" name="prompt" rows="1" maxlength="3000" required placeholder="输入研究问题…" aria-describedby="composer-note scope-summary"></textarea>
+          <div class="composer-controls">
+            <button type="button" id="composer-tools" class="chat-action add-material" popovertarget="composer-menu" aria-label="添加材料与研究工具" title="添加材料与研究工具"><i data-lucide="plus"></i></button>
+            <button type="button" id="assistant-params-open" class="chat-action param-trigger" popovertarget="assistant-param-popover" aria-label="研究参数设置" title="范围、账户与推理强度"><i data-lucide="sliders-horizontal"></i></button>
+            <span id="scope-summary" class="composer-scope-brief"></span>
+            <div class="composer-selects">
+              <label class="model-control">
+                <span class="sr-only">研究模型</span>
+                <i data-lucide="settings-2" aria-hidden="true"></i>
+                <select id="dock-model" disabled><option>读取模型…</option></select>
+              </label>
+            </div>
+            <div class="composer-submit-slot">
+              <button type="button" class="chat-action stop-button" id="stop" title="停止研究" aria-label="停止研究" hidden><i data-lucide="square"></i></button>
+              <button type="submit" class="chat-action submit-button" id="send" title="发送问题" aria-label="发送问题"><i data-lucide="arrow-up"></i></button>
+            </div>
+          </div>
+        </form>
+        <div class="chat-menu composer-menu" id="composer-menu" popover="auto" aria-label="材料与研究工具">
+          <button type="button" id="reports-cite" aria-haspopup="dialog"><i data-lucide="book-open"></i>引用研报</button>
+          <button type="button" id="skills-open" aria-haspopup="dialog" disabled><i data-lucide="workflow"></i><span id="skill-label">研究技能</span></button>
+          <button type="button" id="plan-open" aria-haspopup="dialog" hidden><i data-lucide="sliders-horizontal"></i><span id="plan-label">研究方案</span></button>
+        </div>
+        <div class="assistant-param-popover" id="assistant-param-popover" popover="auto" aria-label="研究参数设置">
+          <h3>研究参数</h3>
+          <div class="assistant-param-list">
             <label class="assistant-field">
               <span class="assistant-field-label">证券账户</span>
               <select id="assistant-account" aria-label="研究证券账户"></select>
@@ -1464,9 +1487,8 @@
               <span class="assistant-field-label">用户账户</span>
               <select id="assistant-user" aria-label="研究用户账户"></select>
             </label>
-            <label class="assistant-field assistant-scope-field scope-control">
+            <label class="assistant-field scope-control">
               <span class="assistant-field-label">研究范围</span>
-              <i data-lucide="scan-line" aria-hidden="true"></i>
               <select id="scope" name="scope"><option value="auto">当前会话 / 自选池</option></select>
             </label>
             <label class="assistant-field">
@@ -1479,28 +1501,6 @@
               </select>
             </label>
           </div>
-          <label class="sr-only" for="prompt">输入研究问题</label>
-          <textarea id="prompt" name="prompt" rows="1" maxlength="3000" required placeholder="输入研究问题，或带入一份材料…" aria-describedby="composer-note scope-summary"></textarea>
-          <div class="composer-controls">
-            <button type="button" id="composer-tools" class="chat-action add-material" popovertarget="composer-menu" aria-label="添加材料与研究工具" title="添加材料与研究工具"><i data-lucide="plus"></i></button>
-            <div class="composer-selects">
-              <label class="model-control">
-                <span class="sr-only">研究模型</span>
-                <i data-lucide="settings-2" aria-hidden="true"></i>
-                <select id="dock-model" disabled><option>读取模型…</option></select>
-              </label>
-              <span id="scope-summary" class="sr-only"></span>
-            </div>
-            <div class="composer-submit-slot">
-              <button type="button" class="chat-action stop-button" id="stop" title="停止研究" aria-label="停止研究" hidden><i data-lucide="square"></i></button>
-              <button type="submit" class="chat-action submit-button" id="send" title="发送问题" aria-label="发送问题"><i data-lucide="arrow-up"></i></button>
-            </div>
-          </div>
-        </form>
-        <div class="chat-menu composer-menu" id="composer-menu" popover="auto" aria-label="材料与研究工具">
-          <button type="button" id="reports-cite" aria-haspopup="dialog"><i data-lucide="book-open"></i>引用研报</button>
-          <button type="button" id="skills-open" aria-haspopup="dialog" disabled><i data-lucide="workflow"></i><span id="skill-label">研究技能</span></button>
-          <button type="button" id="plan-open" aria-haspopup="dialog" hidden><i data-lucide="sliders-horizontal"></i><span id="plan-label">研究方案</span></button>
         </div>
         <div class="composer-foot">
           <span id="composer-note">Enter 发送 · Shift + Enter 换行</span>
