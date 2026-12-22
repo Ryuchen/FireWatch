@@ -5,16 +5,16 @@ const CAMPAIGN_STATUS = {
 
 const HYPOTHESIS_STATUS = {
   proposed: ['待处理', 'muted'], validating: ['验证中', 'accent'], critic_rejected: ['红队否决', 'warning'],
-  gate_passed: ['通过门控', 'down'], gate_failed: ['未过门控', 'muted'], error: ['验证异常', 'up'],
+  gate_passed: ['通过门控', 'down'], gate_failed: ['未过门控', 'muted'], error: ['验证异常', 'up'], ai_error: ['AI 异常', 'up'],
 };
 
 const STAGE_LABELS = {
-  idle: '就绪', alpha: '生成假设', critic: '红队审查', validation: '回测与稳健性验证',
+  idle: '就绪', cio: 'CIO ReAct 决策', alpha: '生成假设', critic: '红队审查', validation: '回测与稳健性验证',
   attribution: '归因复盘', done: '已完成', paused: '已暂停',
 };
 
 export const FAILURE_LABELS = {
-  none: '通过全部门控', insufficient_trades: '样本外交易不足', signal_negative: '信号收益不足',
+  alpha_confirmed: '信号机制得到验证', none: '通过全部门控', insufficient_trades: '样本外交易不足', signal_negative: '信号收益不足',
   overfit_oos_decay: '样本外过拟合衰减', drawdown_excess: '回撤超出预算', robustness_fragile: '邻域稳健性脆弱',
   cost_sensitive: '成本吞噬收益', shadow_decay: '近期留出恶化', data_or_engine_error: '数据或引擎异常',
 };
@@ -44,16 +44,37 @@ export function failureModeLabel(mode) {
 
 export function modeMeta(mode) {
   const map = {
+    react_ai: ['AI 驱动 · ReAct', 'accent'], model_required: ['需配置模型', 'warning'],
     model: ['模型驱动', 'accent'], heuristic_fallback: ['启发式降级', 'warning'],
-    heuristic: ['启发式进化', 'muted'], rule_engine: ['规则审查', 'muted'], deterministic: ['纯代码', 'accent'],
   };
-  const [label, tone] = map[mode] ?? ['规则驱动', 'muted'];
+  const [label, tone] = map[mode] ?? ['规则记录', 'muted'];
   return {label, tone};
 }
 
 export function generatorLabel(hypothesis) {
+  if (hypothesis.generator === 'react_ai') return 'AI · ReAct';
   if (hypothesis.generator === 'model') return '模型生成';
-  return hypothesis.model?.mode === 'heuristic_fallback' ? '启发式降级' : '启发式变异';
+  return '历史代码记录';
+}
+
+const ROLE_TRACE_LABELS = {
+  cio: 'CIO 总调度', alpha: 'Alpha 研究员', critic: '红队审查官',
+  validator: '回测验证器', attribution: '归因分析师',
+};
+
+export function roleTraceLabel(role) {
+  return ROLE_TRACE_LABELS[role] ?? role ?? '智能体';
+}
+
+export function traceSummaryLabel(t) {
+  const steps = Number(t?.steps) || 0;
+  const tools = Number(t?.tool_calls) || 0;
+  const suffix = t?.status === 'error' ? ' · 执行异常' : '';
+  return `${roleTraceLabel(t?.role)} · ${steps} 步 / ${tools} 次工具${suffix}`;
+}
+
+export function traceKindLabel(kind) {
+  return ({tool_call: '调用工具', final: '输出结论', final_error: '结论自纠', tool_error: '工具异常', format_error: '格式自纠'})[kind] || kind;
 }
 
 export function formatPct(value) {

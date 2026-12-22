@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  campaignProgress, formatPct, gateSummary, groupByGeneration, hypothesisStatusMeta, modeMeta, specChips,
+  campaignProgress, formatPct, gateSummary, groupByGeneration, hypothesisStatusMeta, modeMeta, roleTraceLabel,
+  specChips, traceKindLabel, traceSummaryLabel,
 } from '../src/evolution-view-model.js';
 
 test('formatPct distinguishes zero from missing or non-finite values', () => {
@@ -16,7 +17,10 @@ test('formatPct distinguishes zero from missing or non-finite values', () => {
 test('hypothesisStatusMeta prioritizes deployed paper badge and maps states', () => {
   assert.deepEqual(hypothesisStatusMeta({status: 'gate_passed', paper_strategy_id: 'p1'}), {label: '已部署模拟', tone: 'accent'});
   assert.deepEqual(hypothesisStatusMeta({status: 'critic_rejected'}), {label: '红队否决', tone: 'warning'});
-  assert.equal(modeMeta('deterministic').label, '纯代码');
+  assert.equal(modeMeta('react_ai').label, 'AI 驱动 · ReAct');
+  assert.equal(roleTraceLabel('validator'), '回测验证器');
+  assert.equal(traceKindLabel('tool_call'), '调用工具');
+  assert.equal(traceSummaryLabel({role: 'alpha', steps: 4, tool_calls: 3, status: 'done'}), 'Alpha 研究员 · 4 步 / 3 次工具');
 });
 
 test('groupByGeneration sorts generations and seq and specChips renders key parameters', () => {
@@ -45,4 +49,22 @@ test('evolution.js module loads cleanly and imports the pure helpers it renders'
   assert.ok(names.includes('universeCapsuleItems'));
   const mod = await import('../src/evolution.js');
   assert.equal(typeof mod.createEvolution, 'function');
+});
+
+test('every evolution-view-model export called in evolution.js is explicitly imported', async () => {
+  const {readFileSync} = await import('node:fs');
+  const vmSource = readFileSync(new URL('../src/evolution-view-model.js', import.meta.url), 'utf8');
+  const appSource = readFileSync(new URL('../src/evolution.js', import.meta.url), 'utf8');
+  const exports = [...vmSource.matchAll(/export (?:function|const) (\w+)/g)].map(m => m[1]);
+  const block = appSource.match(/import\s*\{([^{}]+)\}\s*from\s*'\.\/evolution-view-model\.js'/);
+  assert.ok(block);
+  const imported = new Set(block[1].split(',').map(x => x.trim()).filter(Boolean));
+  let checked = 0;
+  for (const name of exports) {
+    if (new RegExp('\\b' + name + '\\s*\\(').test(appSource)) {
+      checked++;
+      assert.ok(imported.has(name), `missing import for ${name}`);
+    }
+  }
+  assert.ok(checked >= 10, `expected many exports checked, got ${checked}`);
 });

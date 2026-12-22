@@ -15,6 +15,7 @@ func evoCampaignStatusMeta(_ status: String) -> (label: String, tone: String) {
 func evoHypothesisStatusMeta(status: String, paperStrategyID: String?) -> (label: String, tone: String) {
     if let ps = paperStrategyID, !ps.isEmpty { return ("已部署模拟", "accent") }
     switch status {
+    case "ai_error": return ("AI 异常", "up")
     case "proposed": return ("待处理", "muted")
     case "validating": return ("验证中", "accent")
     case "critic_rejected": return ("红队否决", "warning")
@@ -30,6 +31,7 @@ func evoStageLabel(_ stage: String) -> String {
     case "idle": "就绪"
     case "alpha": "生成假设"
     case "critic": "红队审查"
+    case "cio": "CIO ReAct 决策"
     case "validation": "回测与稳健性验证"
     case "attribution": "归因复盘"
     case "done": "已完成"
@@ -38,8 +40,31 @@ func evoStageLabel(_ stage: String) -> String {
     }
 }
 
+func evoRoleTraceLabel(_ role: String) -> String {
+    switch role {
+    case "cio": "CIO 总调度"
+    case "alpha": "Alpha 研究员"
+    case "critic": "红队审查官"
+    case "validator": "回测验证器"
+    case "attribution": "归因分析师"
+    default: role
+    }
+}
+
+func evoTraceKindLabel(_ kind: String) -> String {
+    switch kind {
+    case "tool_call": "调用工具"
+    case "final": "输出结论"
+    case "final_error": "结论自纠"
+    case "tool_error": "工具异常"
+    case "format_error": "格式自纠"
+    default: kind
+    }
+}
+
 func evoFailureModeLabel(_ mode: String) -> String {
     switch mode {
+    case "alpha_confirmed": "信号机制得到验证"
     case "none": "通过全部门控"
     case "insufficient_trades": "样本外交易不足"
     case "signal_negative": "信号收益不足"
@@ -55,6 +80,8 @@ func evoFailureModeLabel(_ mode: String) -> String {
 
 func evoModeMeta(_ mode: String) -> (label: String, tone: String) {
     switch mode {
+    case "react_ai": return ("AI 驱动 · ReAct", "accent")
+    case "model_required": return ("需配置模型", "warning")
     case "model": return ("模型驱动", "accent")
     case "heuristic_fallback": return ("启发式降级", "warning")
     case "heuristic": return ("启发式进化", "muted")
@@ -155,6 +182,8 @@ struct EvolutionView: View {
 
     @State private var goalText = "在样本外与稳健性约束下改进模拟盘收益回撤表现"
     @State private var selectedStocks: [StockCapsuleItem] = []
+    @State private var fullTraces: [String: JSONValue] = [:]
+    @State private var openTraceIDs: Set<String> = []
     @State private var startText = ""
     @State private var endText = ""
     @State private var maxGenText = "3"
@@ -262,17 +291,16 @@ struct EvolutionView: View {
     }
 
     private var rolesPanel: some View {
-        let configured = roles.contains { $0["model"]?["model"]?.stringValue?.isEmpty == false }
-        let anyFallback = roles.contains { $0["effective_mode"]?.stringValue == "heuristic_fallback" }
+        let configured = roles.allSatisfy { $0["effective_mode"]?.stringValue == "react_ai" } && !roles.isEmpty
         return EvoPanel {
             HStack {
                 Text("智能体角色").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
                 Spacer()
-                Text("P0 五角色").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                Text("全 AI · ReAct").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
             }
             Text(configured
-                 ? (anyFallback ? "当前模型已连接；部分角色回退至确定性生成" : "模型角色按所选推理强度工作")
-                 : "未配置可用大模型 · 使用确定性启发式进化（硬门控由代码执行）")
+                 ? "5 个角色全部为 AI 驱动 ReAct · 模型已配置"
+                 : "全部角色均为 AI 驱动 ReAct · 未配置模型前无法启动（不会冒充 AI）")
                 .font(.system(size: 12)).foregroundStyle(configured ? FWColors.downText : FWColors.warningText)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
@@ -288,7 +316,6 @@ struct EvolutionView: View {
         let mode = role["effective_mode"]?.stringValue ?? ""
         let mm = evoModeMeta(mode)
         let effort = role["reasoning_effort"]?.stringValue ?? ""
-        let useModel = role["use_model"]?.boolValue ?? false
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Text(role["name"]?.stringValue ?? id).font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink)
@@ -298,24 +325,11 @@ struct EvolutionView: View {
             Text(role["description"]?.stringValue ?? "")
                 .font(.system(size: 12)).foregroundStyle(FWColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
-            if role["llm_capable"]?.boolValue == true {
-                HStack(spacing: 8) {
-                    Button {
-                        Task { await saveRole(id, useModel: !useModel, effort: effort) }
-                    } label: {
-                        HStack(spacing: 4) {
-                            FWIcon(useModel ? "lucide-check-square" : "lucide-square", size: 12)
-                                .opacity(useModel ? 1 : 0.6)
-                            Text("调用模型").font(.system(size: 12))
-                        }
-                        .foregroundStyle(FWColors.ink)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    Spacer(minLength: 0)
-                    EvoRoleEffortPicker(effort: effort) { newEffort in
-                        Task { await saveRole(id, useModel: useModel, effort: newEffort) }
-                    }
+            HStack(spacing: 8) {
+                Text("推理强度").font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                Spacer(minLength: 0)
+                EvoRoleEffortPicker(effort: effort.isEmpty ? "high" : effort) { newEffort in
+                    Task { await saveRole(id, effort: newEffort) }
                 }
             }
         }
@@ -501,6 +515,27 @@ struct EvolutionView: View {
                 }
             }
 
+            if !cioTraces.isEmpty {
+                EvoPanel {
+                    HStack {
+                        Text("CIO ReAct 决策").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
+                        Spacer()
+                        Text("AI 方向与风险取向").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(cioTraces.indices, id: \.self) { i in
+                            let t = cioTraces[i]
+                            if let brief = t["final"]?["focus_brief"]?.stringValue, !brief.isEmpty {
+                                Text("G\(t["generation"]?.intValue ?? 1) 方向：\(brief)")
+                                    .font(.system(size: 12)).foregroundStyle(FWColors.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            traceRowView(t)
+                        }
+                    }
+                }
+            }
+
             lineagePanel
 
             EvoPanel {
@@ -626,6 +661,13 @@ struct EvolutionView: View {
                     .font(.system(size: 11)).foregroundStyle(run["status"]?.stringValue == "error" ? FWColors.upText : FWColors.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            let hTraces = allTraces.filter { $0["hypothesis_id"]?.stringValue == hid }
+            if !hTraces.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("ReAct 轨迹").font(.system(size: 11, weight: .medium)).foregroundStyle(FWColors.quiet)
+                    ForEach(hTraces.indices, id: \.self) { idx in traceRowView(hTraces[idx]) }
+                }
+            }
             VStack(alignment: .leading, spacing: 6) {
                 if hyp["backtest_run_id"]?.stringValue != nil {
                     Button("查看回测") { model.selected = .portfolio }
@@ -649,9 +691,94 @@ struct EvolutionView: View {
             .stroke(isChamp ? FWColors.accent : FWColors.border, lineWidth: 1))
     }
 
+    private var allTraces: [JSONValue] { detail?["traces"]?.arrayValue ?? [] }
+    private var cioTraces: [JSONValue] { allTraces.filter { $0["role"]?.stringValue == "cio" } }
+
+    private func traceRowView(_ t: JSONValue) -> some View {
+        let tid = t["id"]?.stringValue ?? ""
+        let isOpen = openTraceIDs.contains(tid)
+        let isError = t["status"]?.stringValue == "error"
+        let role = t["role"]?.stringValue ?? ""
+        let steps = t["steps"]?.intValue ?? 0
+        let tools = t["tool_calls"]?.intValue ?? 0
+        return VStack(alignment: .leading, spacing: 6) {
+            Button {
+                if isOpen { openTraceIDs.remove(tid) }
+                else {
+                    openTraceIDs.insert(tid)
+                    if fullTraces[tid] == nil { Task { await loadFullTrace(tid) } }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    FWIcon(isOpen ? "lucide-chevron-down" : "lucide-chevron-right", size: 11)
+                        .foregroundStyle(FWColors.muted).frame(width: 12, height: 12)
+                    Text("\(evoRoleTraceLabel(role)) · \(steps) 步 / \(tools) 次工具")
+                        .font(.system(size: 11)).foregroundStyle(FWColors.accentText).lineLimit(1)
+                    Spacer(minLength: 0)
+                    EvoBadge(text: isError ? "异常" : "完成", tone: isError ? "up" : "down")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if isOpen {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let full = fullTraces[tid] {
+                        if let err = full["error"]?.stringValue, !err.isEmpty {
+                            Text(err).font(.system(size: 11)).foregroundStyle(FWColors.upText)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        ForEach(Array((full["trace"]?.arrayValue ?? []).enumerated()), id: \.offset) { _, step in
+                            traceStepView(step)
+                        }
+                    } else {
+                        Text("加载轨迹中…").font(.system(size: 11)).foregroundStyle(FWColors.quiet)
+                    }
+                }
+                .padding(6)
+                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+            }
+        }
+    }
+
+    private func traceStepView(_ step: JSONValue) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            let kind = step["kind"]?.stringValue ?? ""
+            let action = step["action"]?.stringValue ?? ""
+            Text("步骤 \(step["step"]?.intValue ?? 0) · \(evoTraceKindLabel(kind))\(action.isEmpty ? "" : " " + action)")
+                .font(.system(size: 11, weight: .semibold)).foregroundStyle(FWColors.ink)
+            if let thought = step["thought"]?.stringValue, !thought.isEmpty {
+                Text("思考：" + thought).font(.system(size: 11)).foregroundStyle(FWColors.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let obs = step["observation_preview"]?.stringValue, !obs.isEmpty {
+                Text("观察：" + String(obs.prefix(360))).font(.system(size: 10)).foregroundStyle(FWColors.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let err = step["error"]?.stringValue, !err.isEmpty {
+                Text("错误：" + err).font(.system(size: 11)).foregroundStyle(FWColors.upText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(6)
+        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
+    }
+
+    private func loadFullTrace(_ tid: String) async {
+        guard let selectedID, !tid.isEmpty else { return }
+        do {
+            let value = try await model.api.request("/api/evolution/campaigns/\(selectedID)/traces/\(tid)",
+                                                    account: model.activeAccountID, timeout: 20)
+            fullTraces[tid] = value
+        } catch {
+            errorText = (error as? APIError)?.message ?? error.fireWatchMessage
+        }
+    }
+
     private func generatorLabel(_ hyp: JSONValue) -> String {
+        if hyp["generator"]?.stringValue == "react_ai" { return "AI · ReAct" }
         if hyp["generator"]?.stringValue == "model" { return "模型生成" }
-        return hyp["model"]?["mode"]?.stringValue == "heuristic_fallback" ? "启发式降级" : "启发式变异"
+        return "历史代码记录"
     }
 
     private func memoryCard(_ m: JSONValue) -> some View {
@@ -739,14 +866,14 @@ struct EvolutionView: View {
         await loadDetailQuiet()
     }
 
-    private func saveRole(_ role: String, useModel: Bool, effort: String) async {
+    private func saveRole(_ role: String, effort: String) async {
         errorText = ""
         do {
-            let body: JSONValue = .object(["use_model": .boolean(useModel), "reasoning_effort": .text(effort)])
+            let body: JSONValue = .object(["use_model": .boolean(true), "reasoning_effort": .text(effort)])
             _ = try await model.api.request("/api/evolution/roles/\(role)", method: "PUT", body: body,
-                                                    account: model.activeAccountID, timeout: 30)
+                                            account: model.activeAccountID, timeout: 30)
             await loadOverview()
-            notice = "角色设置已保存。"
+            notice = "角色推理强度已保存。"
         } catch { errorText = (error as? APIError)?.message ?? error.fireWatchMessage }
     }
 
