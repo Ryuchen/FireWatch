@@ -1072,10 +1072,7 @@ private struct EvoRoleEffortPicker: View {
                 FWDropdownOption(value: "medium", label: "medium"),
                 FWDropdownOption(value: "high", label: "high"),
             ],
-            minWidth: 88,
-            compact: false,
-            fieldStyle: true,
-            boxHeight: 28
+            minWidth: 108
         )
         .onChange(of: selection) { _, value in onChange(value) }
     }

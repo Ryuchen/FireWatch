@@ -337,7 +337,8 @@ private struct AppSidebar: View {
                             selection: Binding(get: { model.activeAccountID }, set: { model.changeAccount($0) }),
                             options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.name) },
                             arrowEdge: .top,
-                            fillWidth: true
+                            fillWidth: true,
+                            boxHeight: 36
                         )
                         manageAccountButton
                     }
