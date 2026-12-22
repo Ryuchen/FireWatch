@@ -504,24 +504,28 @@ struct StockPoolView: View {
                 HStack(spacing: FWSpacing.md) {
                     HStack(spacing: FWSpacing.sm) {
                         Text("排序").font(.callout).foregroundStyle(.secondary)
-                        Picker("排序指标", selection: $sortMetric) {
-                            ForEach(PoolMetric.allCases) { metric in Text(metric.label).tag(metric) }
-                        }
-                        .frame(width: 140)
-                        Picker("方向", selection: $ascending) {
-                            Text("降序").tag(false)
-                            Text("升序").tag(true)
-                        }
-                        .frame(width: 100)
+                        FWDropdown(
+                            selection: $sortMetric,
+                            options: PoolMetric.allCases.map { FWDropdownOption(value: $0, label: $0.label) },
+                            minWidth: 130
+                        )
+                        FWDropdown(
+                            selection: $ascending,
+                            options: [FWDropdownOption(value: false, label: "降序"), FWDropdownOption(value: true, label: "升序")],
+                            minWidth: 90
+                        )
                     }
                     if model.market == .CN {
-                        Picker("交易所", selection: $exchange) {
-                            Text("全部").tag("")
-                            Text("上交所").tag("sh")
-                            Text("深交所").tag("sz")
-                            Text("北交所").tag("bj")
-                        }
-                        .frame(width: 120)
+                        FWDropdown(
+                            selection: $exchange,
+                            options: [
+                                FWDropdownOption(value: "", label: "全部"),
+                                FWDropdownOption(value: "sh", label: "上交所"),
+                                FWDropdownOption(value: "sz", label: "深交所"),
+                                FWDropdownOption(value: "bj", label: "北交所"),
+                            ],
+                            minWidth: 110
+                        )
                         .onChange(of: exchange) { _, _ in Task { await load(reset: true) } }
                     }
                     Toggle("仅看自选", isOn: $watchedOnly)

@@ -64,13 +64,11 @@ struct PortfolioOptimizationView: View {
                             }
                             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                 Text("优化方法").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                                Picker("优化方法", selection: $method) {
-                                    ForEach(poMethods, id: \.key) { item in
-                                        Text(item.label).tag(item.key)
-                                    }
-                                }
-                                .pickerStyle(.menu)
-                                .labelsHidden()
+                                FWDropdown(
+                                    selection: $method,
+                                    options: poMethods.map { FWDropdownOption(value: $0.key, label: $0.label) },
+                                    minWidth: 144
+                                )
                             }
                             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                 Text("回看交易日数").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)

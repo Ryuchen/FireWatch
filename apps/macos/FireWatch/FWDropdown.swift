@@ -1,0 +1,71 @@
+import SwiftUI
+
+struct FWDropdownOption<Value: Hashable>: Identifiable {
+    let value: Value
+    let label: String
+    var id: Value { value }
+}
+
+struct FWDropdown<Value: Hashable>: View {
+    @Binding var selection: Value
+    let options: [FWDropdownOption<Value>]
+    var placeholder: String = "请选择"
+    var minWidth: CGFloat = 120
+    var arrowEdge: Edge = .bottom
+    @State private var open = false
+
+    private var selectedLabel: String {
+        options.first(where: { $0.value == selection })?.label ?? placeholder
+    }
+
+    var body: some View {
+        Button { open.toggle() } label: {
+            HStack(spacing: FWSpacing.md) {
+                Text(selectedLabel)
+                    .font(FWTypography.body)
+                    .foregroundStyle(FWColors.ink)
+                    .lineLimit(1)
+                FWIcon("lucide-chevron-down", size: 12)
+                    .foregroundStyle(FWColors.muted)
+            }
+            .padding(.horizontal, FWSpacing.md)
+            .padding(.vertical, 7)
+            .frame(minWidth: minWidth)
+            .fixedSize(horizontal: true, vertical: false)
+            .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+        .popover(isPresented: $open, arrowEdge: arrowEdge) {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(options) { option in
+                    let isSelected = option.value == selection
+                    Button {
+                        selection = option.value
+                        open = false
+                    } label: {
+                        HStack(spacing: FWSpacing.sm) {
+                            Text(option.label)
+                                .font(FWTypography.body)
+                                .foregroundStyle(isSelected ? FWColors.accent : FWColors.ink)
+                            Spacer()
+                            if isSelected {
+                                FWIcon("lucide-check", size: 12)
+                                    .foregroundStyle(FWColors.accent)
+                            }
+                        }
+                        .padding(.horizontal, FWSpacing.md)
+                        .padding(.vertical, 7)
+                        .frame(minWidth: 180, alignment: .leading)
+                        .background(isSelected ? FWColors.accentDim : Color.clear,
+                                    in: RoundedRectangle(cornerRadius: FWRadius.control - 2))
+                    }
+                    .buttonStyle(.plain)
+                    .contentShape(Rectangle())
+                }
+            }
+            .padding(FWSpacing.sm)
+        }
+    }
+}
