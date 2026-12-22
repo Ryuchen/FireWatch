@@ -9,6 +9,7 @@ import numpy as np
 
 from firewatch_http import body_for
 from firewatch_sources import CN, INDEX_SYMBOLS, normalize
+from firewatch_symbol_names import ETF_NAMES, names_for_symbols, resolve_tokens
 
 router = APIRouter(prefix="/api/research/portfolio-optimization")
 
@@ -492,7 +493,16 @@ async def list_models():
 async def optimize_portfolio(request: Request):
     body = await body_for(request, "组合优化请求", max_bytes=2 * 1024 * 1024)
     try:
-        symbols = normalize_symbols(body.get("symbols"))
+        db = getattr(getattr(request.app.state, "identity", None), "db", None)
+        resolved_names = {}
+        if db is not None and isinstance(body.get("symbols"), list) and body["symbols"]:
+            raw_codes, resolved_names = resolve_tokens(db, body["symbols"])
+            symbols = normalize_symbols(raw_codes)
+        else:
+            symbols = normalize_symbols(body.get("symbols"))
+            resolved_names = {s: ETF_NAMES.get(s, s) for s in symbols}
+        names_map = names_for_symbols(db, symbols) if db is not None else resolved_names
+        names_map = {s: resolved_names.get(s) or names_map.get(s, s) for s in symbols}
         method = body.get("method", "max_sharpe")
         if method not in MODEL_CATALOG:
             raise ValueError(f"不支持的优化方法 · {method}")
@@ -535,6 +545,7 @@ async def optimize_portfolio(request: Request):
             "method": method,
             "method_title": MODEL_CATALOG[method]["title"],
             "symbols": symbols,
+            "names": names_map,
             "weights": weights_map,
             "sample_start": dates[0] if dates else None,
             "sample_end": dates[-1] if dates else None,

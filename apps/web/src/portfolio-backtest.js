@@ -155,7 +155,7 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
     codes.dataset.groupSymbols = '';
     codes.value = (group.symbols ?? []).map(displayTicker).join(' ');
     const nameField = el('label', 'field', '板块名称');
-    const codesField = el('label', 'field', 'A 股成分代码');
+    const codesField = el('label', 'field', 'A 股成分股名称');
     nameField.append(name);
     codesField.append(codes);
     row.append(nameField, codesField, remove);

@@ -19,6 +19,12 @@ final class EvolutionTests: XCTestCase {
         XCTAssertEqual(evoStageLabel("validation"), "回测与稳健性验证")
     }
 
+    func testUniverseNamesUsesResolvedChineseNames() {
+        let campaign = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"symbols":["sh600519","sz000001"],"names":{"sh600519":"贵州茅台","sz000001":"平安银行"}}"#.utf8))
+        XCTAssertEqual(evoUniverseNames(campaign: campaign), "贵州茅台、平安银行")
+        XCTAssertEqual(evoUniverseNames(campaign: nil), "—")
+    }
+
     func testGateSummaryShowsErrorReasonAndPassCount() {
         let ok = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"status":"done","gate":{"passed":true,"checks":[{"passed":true}]}}"#.utf8))
         XCTAssertEqual(evoGateSummary(ok), "通过 1/1 项硬门控")

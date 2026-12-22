@@ -24,7 +24,7 @@ private let poPresets = [
 
 struct PortfolioOptimizationView: View {
     @ObservedObject var model: AppModel
-    @State private var symbols = "sh510300 sh510500 sh511010 sh518880"
+    @State private var symbols = "沪深300ETF 中证500ETF 国债ETF 黄金ETF"
     @State private var method = "max_sharpe"
     @State private var lookbackDays = 252
     @State private var riskFreeRate = 2.0
@@ -50,15 +50,19 @@ struct PortfolioOptimizationView: View {
                         Text("快捷填入资产类别").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
                         FWFlowLayout(spacing: FWSpacing.sm) {
                             ForEach(poPresets, id: \.name) { preset in
-                                Button(preset.name) { symbols = preset.symbols }
+                                Button(preset.name) {
+                                    var tokens = symbols.split(whereSeparator: { $0.isWhitespace || $0 == "," || $0 == "，" || $0 == "、" }).map(String.init)
+                                    if !tokens.contains(preset.name) { tokens.append(preset.name) }
+                                    symbols = tokens.joined(separator: " ")
+                                }
                                     .buttonStyle(FWSecondaryButtonStyle())
                                     .controlSize(.small)
                             }
                         }
 
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
-                            FWField("标的代码（2–40 个）") {
-                                TextField("sh510300 sh510500", text: $symbols).textFieldStyle(GlassTextFieldStyle())
+                            FWField("标的名称（2–40 个）") {
+                                TextField("如：贵州茅台 沪深300ETF 黄金ETF", text: $symbols).textFieldStyle(GlassTextFieldStyle())
                             }
                             FWField("优化方法") {
                                 FWDropdown(
@@ -165,7 +169,7 @@ struct PortfolioOptimizationView: View {
                 SectionHeader(title: "配置权重")
                 ForEach(sortedWeights(weights), id: \.symbol) { item in
                     HStack(spacing: FWSpacing.md) {
-                        Text(item.symbol).frame(width: 90, alignment: .leading).font(FWTypography.body.monospacedDigit())
+                        Text(result["names"]?[item.symbol]?.stringValue ?? item.symbol).frame(width: 112, alignment: .leading).font(FWTypography.body)
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
                                 RoundedRectangle(cornerRadius: FWRadius.pill).fill(FWColors.track.opacity(0.5))

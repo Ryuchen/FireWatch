@@ -379,13 +379,13 @@ struct BacktestView: View {
                         }
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             FWFormRow(label: "回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(GlassTextFieldStyle()) }
-                            FWFormRow(label: "证券代码") { TextField("留空使用自选；多个代码用空格分隔", text: $symbols).textFieldStyle(GlassTextFieldStyle()) }
+                            FWFormRow(label: "证券名称") { TextField("股票名称或代码，空格分隔；留空用自选", text: $symbols).textFieldStyle(GlassTextFieldStyle()) }
                         }
                         DisclosureGroup("概念板块与滚动验证") {
                             VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                                Text("指定板块后会替代上方的自由证券代码。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
+                                Text("指定板块后会替代上方的自由证券名称。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
                                 HStack { TextField("板块名称", text: $groupName).textFieldStyle(GlassTextFieldStyle())
-                                    TextField("成分代码，以空格分隔", text: $groupSymbols).textFieldStyle(GlassTextFieldStyle()) }
+                                    TextField("成分名称，以空格分隔", text: $groupSymbols).textFieldStyle(GlassTextFieldStyle()) }
                                 Toggle("启用滚动样本外验证", isOn: $walk)
                                 if walk {
                                     HStack(spacing: FWSpacing.lg) {
@@ -660,7 +660,7 @@ struct BacktestView: View {
         do { run = try await model.api.request("/api/research/portfolio-backtests/\(id)", account: model.activeAccountID) }
         catch { self.error = error.fireWatchMessage }
     }
-    static func codes(_ text: String) -> [String] { text.split { $0.isWhitespace || $0 == "," || $0 == "，" }.map(String.init) }
+    static func codes(_ text: String) -> [String] { text.split { $0.isWhitespace || $0 == "," || $0 == "，" || $0 == "、" }.map(String.init) }
     func importDataset() {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.json]; panel.allowsMultipleSelection = false
         guard panel.runModal() == .OK, let url = panel.url else { return }
