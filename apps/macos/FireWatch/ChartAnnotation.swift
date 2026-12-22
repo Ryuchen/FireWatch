@@ -184,7 +184,8 @@ struct ChartAnnotationListView: View {
                                     }
                                     Spacer()
                                     Button("删除", role: .destructive) { delete(annotation) }
-                                        .buttonStyle(.borderless)
+                                        .buttonStyle(FWSecondaryButtonStyle())
+                                        .controlSize(.small)
                                 }
                                 .padding(FWSpacing.sm)
                                 .background(.quaternary.opacity(0.15), in: RoundedRectangle(cornerRadius: FWRadius.control))

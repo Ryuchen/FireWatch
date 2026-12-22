@@ -58,7 +58,7 @@ struct CommandPaletteView: View {
                     .font(.title3)
                     .focusedValue(\.commandPaletteQuery, $query)
                 if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).padding(4).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
                 }
             }

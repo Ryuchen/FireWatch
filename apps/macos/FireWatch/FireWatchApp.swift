@@ -89,7 +89,11 @@ struct RootView: View {
                 VStack(spacing: FWSpacing.sm) {
                     FWIcon("lucide-radio-tower", size: 24).foregroundStyle(FWColors.accent)
                     Button { sidebarCompact = false } label: {
-                        FWIcon("lucide-chevrons-right", size: 13).foregroundStyle(FWColors.muted)
+                        FWIcon("lucide-chevrons-right", size: 13)
+                            .foregroundStyle(FWColors.muted)
+                            .frame(width: 28, height: 24)
+                            .background(FWColors.navRaised, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
                     }
                     .buttonStyle(.plain)
                     .help("展开侧边栏")
@@ -103,7 +107,11 @@ struct RootView: View {
                     }
                     Spacer(minLength: 0)
                     Button { sidebarCompact = true } label: {
-                        FWIcon("lucide-chevrons-left", size: 14).foregroundStyle(FWColors.muted).padding(4)
+                        FWIcon("lucide-chevrons-left", size: 14)
+                            .foregroundStyle(FWColors.muted)
+                            .frame(width: 28, height: 28)
+                            .background(FWColors.navRaised, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
                     }
                     .buttonStyle(.plain)
                     .help("收起侧边栏")
@@ -232,6 +240,7 @@ struct RootView: View {
                 FWIcon("lucide-user", size: 16).foregroundStyle(FWColors.accent)
             }
             .frame(width: 32, height: 32)
+            .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .help(model.userID != nil ? "\(model.userName) · 点击退出登录" : "登录账户")
@@ -272,6 +281,7 @@ struct RootView: View {
             .padding(.vertical, 10)
             .background(selected ? FWColors.navSelected : Color.clear,
                         in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
         }
         .buttonStyle(.plain)
         .help(section.title)

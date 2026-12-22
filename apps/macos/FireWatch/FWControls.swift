@@ -90,6 +90,7 @@ struct FWSegmentedControl<Value: Hashable>: View {
                             in: RoundedRectangle(cornerRadius: FWRadius.control - 2, style: .continuous)
                         )
                         .shadow(color: selected ? Color.black.opacity(0.06) : Color.clear, radius: 2, x: 0, y: 1)
+                        .contentShape(RoundedRectangle(cornerRadius: FWRadius.control - 2))
                 }
                 .buttonStyle(.plain)
                 .contentShape(Rectangle())
