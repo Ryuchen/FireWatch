@@ -125,6 +125,10 @@ class EvolutionFlowTests(unittest.TestCase):
         self.db = sqlite3.connect(":memory:", check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys = ON")
+        self.db.execute("CREATE TABLE IF NOT EXISTS catalog_securities (symbol TEXT, name TEXT, market TEXT)")
+        self.db.executemany("INSERT INTO catalog_securities VALUES (?, ?, 'CN')",
+                            [("sh600017", "日照港"), ("sh600018", "上港集团")])
+        self.db.commit()
         self.runs = PortfolioRuns(self.db)
         self.paper = PaperStore(self.db)
         self.paper_strategies = PaperStrategies(self.paper)
@@ -262,6 +266,20 @@ class EvolutionFlowTests(unittest.TestCase):
         self.assertEqual(len(self.paper_strategies.list(self.owner, "one")), 1)
         gone = self.client.get(f"{BASE}/campaigns/{cid}", headers=self.headers, params=self.params)
         self.assertEqual(gone.status_code, 404)
+
+    def test_campaign_accepts_stock_names_and_rejects_unknown_names(self):
+        body = make_body(min_trades=0, max_gens=1, per_gen=1)
+        body["symbols"] = ["日照港", "上港集团"]
+        created = self.client.post(f"{BASE}/campaigns", json=body, headers=self.headers, params=self.params)
+        self.assertEqual(created.status_code, 201, created.text)
+        camp = created.json()["campaign"]
+        self.assertEqual(camp["symbols"], ["sh600017", "sh600018"])
+        self.assertEqual(camp["names"], {"sh600017": "日照港", "sh600018": "上港集团"})
+        bad = make_body(min_trades=0, max_gens=1, per_gen=1)
+        bad["symbols"] = ["完全不存在的名称XYZ"]
+        rejected = self.client.post(f"{BASE}/campaigns", json=bad, headers=self.headers, params=self.params)
+        self.assertEqual(rejected.status_code, 422)
+        self.assertIn("完全不存在的名称XYZ", rejected.json()["detail"])
 
     def test_role_settings_and_input_validation(self):
         ok = self.client.put(f"{BASE}/roles/alpha", json={"reasoning_effort": "medium", "use_model": True},

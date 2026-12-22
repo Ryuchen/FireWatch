@@ -44,6 +44,7 @@ from firewatch_sources import INDEX_SYMBOLS, DataSources, cnkey, market_for, nor
 from firewatch_station import router as station_router, run_station
 from firewatch_station_history import StationHistory, TradingCalendar
 from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router
+from firewatch_symbol_names import router as symbol_names_router
 from firewatch_warehouse import WarehouseStore, WarehouseSync
 from firewatch_universe import sector_catalog
 
@@ -231,6 +232,7 @@ async def lifespan(app):
 app = FastAPI(title="Firewatcher", lifespan=lifespan)
 app.include_router(identity_router)
 app.include_router(tracking_router)
+app.include_router(symbol_names_router)
 app.include_router(paper_router)
 app.include_router(ledger_router)
 app.include_router(eod_audit_router)

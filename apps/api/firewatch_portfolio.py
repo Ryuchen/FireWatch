@@ -27,6 +27,7 @@ from firewatch_sensitivity import (VERSION as SENSITIVITY_VERSION, attribute, ex
 from firewatch_sources import CN, INDEX_SYMBOLS, normalize
 from firewatch_station_history import CLOSE
 from firewatch_strategy_definitions import ENTRY_DAYS, RULES, StrategyDefinitions, strategy_spec
+from firewatch_symbol_names import names_for_symbols, resolve_tokens
 from firewatch_strategy_risk import budget_fit_lots, has_exposure_limit, sized_entry
 from firewatch_http import body_for
 from firewatch_tracking import local_client
@@ -998,9 +999,20 @@ async def create_run(request: Request, account: str):
     state = request.app.state
     try:
         catalog = getattr(state, "catalog_sync", None)
+        db = store.db
+        resolved_names = {}
+        if body.get("symbols") and isinstance(body["symbols"], list):
+            body["symbols"], resolved_names = resolve_tokens(db, body["symbols"])
+        if isinstance(body.get("groups"), list):
+            for group in body["groups"]:
+                if isinstance(group, dict) and "catalog_board" not in group and group.get("symbols"):
+                    group["symbols"], group_names = resolve_tokens(db, group["symbols"])
+                    resolved_names.update(group_names)
         definition = store.definitions.get(client, account, body["definition"]) if "definition" in body else None
         spec, records = backtest_input(body, state.station_history.calendar, datetime.now(CN),
                                        catalog.store if catalog else None, definition=definition)
+        catalog_names = names_for_symbols(db, list(spec["names"]))
+        spec["names"] = {s: resolved_names.get(s) or catalog_names.get(s) or n for s, n in spec["names"].items()}
         if records is None:
             records = await fill_warehouse_gaps(state.warehouse, state.market_research, spec)
         history = freeze_history(spec, records)

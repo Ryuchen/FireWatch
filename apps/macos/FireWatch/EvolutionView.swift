@@ -90,6 +90,15 @@ func evoCampaignRatio(done: Int, max maxValue: Int) -> Double {
     return Swift.min(1.0, Swift.max(0.0, Double(done) / Double(maxValue)))
 }
 
+func evoUniverseNames(campaign: JSONValue?) -> String {
+    let symbols = campaign?["symbols"]?.arrayValue?.compactMap { $0.stringValue } ?? []
+    let names = campaign?["names"]?.objectValue ?? [:]
+    let labels = symbols.map { names[$0]?.stringValue ?? $0 }
+    guard !labels.isEmpty else { return "—" }
+    let head = labels.prefix(8).joined(separator: "、")
+    return labels.count > 8 ? "\(head) 等 \(labels.count) 只" : head
+}
+
 func evoSpecChips(_ spec: JSONValue?) -> [String] {
     let strategy = spec?["strategy"]
     let template = strategy?["template"]?.stringValue ?? "breakout"
@@ -136,6 +145,8 @@ struct EvolutionView: View {
 
     @State private var goalText = "在样本外与稳健性约束下改进模拟盘收益回撤表现"
     @State private var symbolsText = ""
+    @State private var symbolsPreview = "输入名称后自动识别并显示标的"
+    @State private var symbolsPreviewError = false
     @State private var startText = ""
     @State private var endText = ""
     @State private var maxGenText = "3"
@@ -362,13 +373,20 @@ struct EvolutionView: View {
                     .font(.system(size: 12)).foregroundStyle(FWColors.accentText)
             }
             formField("研究目标") { TextField("研究目标", text: $goalText).textFieldStyle(.roundedBorder) }
-            formField("股票池（A 股代码，逗号分隔）") {
+            formField("股票名称（逗号分隔）") {
                 VStack(alignment: .leading, spacing: 8) {
-                    TextField("sh600519, sz000001, sh600036", text: $symbolsText).textFieldStyle(.roundedBorder)
-                    Button("使用当前自选 A 股") { useWatchlistSymbols() }
-                        .buttonStyle(FWSecondaryButtonStyle())
+                    TextField("贵州茅台, 平安银行, 招商银行", text: $symbolsText).textFieldStyle(.roundedBorder)
+                    Text(symbolsPreview).font(.system(size: 11))
+                        .foregroundStyle(symbolsPreviewError ? FWColors.warningText : FWColors.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button("使用当前自选 A 股") { useWatchlistSymbols() }
+                            .buttonStyle(FWSecondaryButtonStyle())
+                        Spacer()
+                    }
                 }
             }
+            .task(id: symbolsText) { await previewSymbols(symbolsText) }
             HStack(spacing: 12) {
                 formField("开始日期（可留空）") { TextField("YYYY-MM-DD", text: $startText).textFieldStyle(.roundedBorder) }
                 formField("结束日期（可留空）") { TextField("YYYY-MM-DD", text: $endText).textFieldStyle(.roundedBorder) }
@@ -430,6 +448,9 @@ struct EvolutionView: View {
                             .foregroundStyle(FWColors.ink).fixedSize(horizontal: false, vertical: true)
                         Text("区间 \(campaign?["start"]?.stringValue ?? "") → \(campaign?["end"]?.stringValue ?? "") · 已完成 \(done)/\(maxG) 代 · \(evoStageLabel(campaign?["stage"]?.stringValue ?? ""))")
                             .font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                        Text("股票池：" + evoUniverseNames(campaign: campaign))
+                            .font(.system(size: 12)).foregroundStyle(FWColors.ink)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
                     HStack(spacing: 8) {
@@ -662,13 +683,42 @@ struct EvolutionView: View {
 
     private func useWatchlistSymbols() {
         let prefixOK = { (s: String) -> Bool in s.hasPrefix("sh") || s.hasPrefix("sz") || s.hasPrefix("bj") }
-        let syms = model.account.stocks.map(\.symbol).filter(prefixOK)
+        let labels = model.account.stocks.filter { prefixOK($0.symbol) }.map { $0.name.isEmpty ? $0.symbol : $0.name }
         var seen = Set<String>()
-        let unique = syms.filter { seen.insert($0).inserted }
+        let unique = labels.filter { seen.insert($0).inserted }
         if unique.isEmpty {
-            notice = "当前账户自选没有可用的 A 股代码，请手动输入。"
+            notice = "当前账户自选没有可用的 A 股名称，请手动输入。"
         } else {
             symbolsText = Array(unique.prefix(12)).joined(separator: ", ")
+        }
+    }
+
+    private func previewSymbols(_ raw: String) async {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty {
+            symbolsPreview = "输入名称后自动识别并显示标的"
+            symbolsPreviewError = false
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(300))
+        if Task.isCancelled { return }
+        do {
+            let value = try await model.api.request("/api/symbols/resolve", method: "POST",
+                                                    body: .object(["text": .text(text)]),
+                                                    account: model.activeAccountID, timeout: 15)
+            if Task.isCancelled { return }
+            let items = value["items"]?.arrayValue ?? []
+            let parts = items.prefix(8).compactMap { item -> String? in
+                guard let name = item["name"]?.stringValue, let symbol = item["symbol"]?.stringValue else { return nil }
+                return "\(name)（\(symbol)）"
+            }
+            let count = value["symbols"]?.arrayValue?.count ?? items.count
+            symbolsPreview = "已识别 \(count) 只：" + parts.joined(separator: "、") + (items.count > 8 ? " 等 \(items.count) 项" : "")
+            symbolsPreviewError = false
+        } catch {
+            if Task.isCancelled { return }
+            symbolsPreview = (error as? APIError)?.message ?? error.fireWatchMessage
+            symbolsPreviewError = true
         }
     }
 
@@ -728,7 +778,7 @@ struct EvolutionView: View {
         defer { busy = false }
         do {
             let parts = symbolsText.components(separatedBy: CharacterSet(charactersIn: " ,，、\n")).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            guard !parts.isEmpty else { throw APIError.http(status: 422, detail: "请填写至少一个 A 股代码，或点击「使用当前自选」。") }
+            guard !parts.isEmpty else { throw APIError.http(status: 422, detail: "请填写至少一个股票名称（如 贵州茅台），或点击「使用当前自选」。") }
             guard let maxG = Int(maxGenText), let perG = Int(perGenText) else {
                 throw APIError.http(status: 422, detail: "代数与候选数须为整数。")
             }

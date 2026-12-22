@@ -351,7 +351,7 @@
               <label class="field">结束日期<input name="end" type="date" required></label>
               <label class="field">起始资金（元）<input name="capital" type="number" step="0.01" min="1" max="100000000" value="200000" required></label>
               <label class="field">样本名称<input name="label" maxlength="80" placeholder="例如：港口概念"></label>
-              <label class="field portfolio-symbols" id="portfolio-symbol-field">样本 A 股代码<input name="symbols" placeholder="以空格分隔，留空使用本账户 A 股自选"></label>
+              <label class="field portfolio-symbols" id="portfolio-symbol-field">样本股票名称<input name="symbols" placeholder="股票名称，空格分隔（如 贵州茅台 平安银行），留空用自选"></label>
             </div>
             <div class="portfolio-actions">
               <button type="submit" class="button button-accent">运行两版回测</button>
@@ -1151,7 +1151,7 @@
           <div class="po-presets" id="po-presets" aria-label="资产类别快捷填入"></div>
           <form id="po-form">
             <div class="po-fields">
-              <label class="field">标的代码（2–40 个）<input name="symbols" required placeholder="sh510300 sh511010 sh518880" value="sh510300 sh510500 sh511010 sh518880"></label>
+              <label class="field">标的名称（2–40 个）<input name="symbols" required placeholder="如：贵州茅台 沪深300ETF 黄金ETF" value="沪深300ETF 中证500ETF 国债ETF 黄金ETF"></label>
               <label class="field">优化方法<select name="method" id="po-method">
                 <option value="min_variance">最小方差</option>
                 <option value="max_sharpe" selected>最大夏普</option>
@@ -1448,7 +1448,7 @@
               <div class="evo-panel-head"><h3>新建自进化计划</h3><button type="button" class="evo-link-btn" id="evolution-cancel-create">收起</button></div>
               <form id="evolution-form" class="evo-form">
                 <label class="field">研究目标<input name="goal" type="text" maxlength="200" required value="在样本外与稳健性约束下改进模拟盘收益回撤表现"></label>
-                <label class="field">股票池（A 股代码，逗号分隔）<input name="symbols" type="text" placeholder="sh600519, sz000001, sh600036" required></label>
+                <div class="field"><label for="evolution-symbols-input">股票名称（逗号分隔）</label><input id="evolution-symbols-input" name="symbols" type="text" placeholder="贵州茅台, 平安银行, 招商银行" autocomplete="off" required><p class="evo-symbol-preview" id="evolution-symbols-preview">输入名称后自动识别并显示标的</p><div class="evo-suggest-list" id="evolution-suggest-list" hidden></div></div>
                 <div class="evo-form-row">
                   <button type="button" class="button" id="evolution-use-watch">使用当前自选 A 股</button>
                 </div>

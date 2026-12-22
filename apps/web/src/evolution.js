@@ -3,7 +3,7 @@ import {renderIcons} from './icons.js';
 import {clientId} from './tracking.js';
 import {
   campaignProgress, campaignStatusMeta, failureModeLabel, formatNumber, formatPct, gateSummary,
-  generatorLabel, groupByGeneration, hypothesisStatusMeta, modeMeta, specChips, stageLabel,
+  generatorLabel, groupByGeneration, hypothesisStatusMeta, modeMeta, specChips, stageLabel, universeNamesLabel,
 } from './evolution-view-model.js';
 
 const GATE_INPUTS = [
@@ -38,25 +38,34 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     feedback.dataset.error = String(Boolean(error));
   }
 
-  async function request(path = '/overview', {method = 'GET', body} = {}) {
-    const account = getAccount();
+  async function apiFetch(url, {method = 'GET', body, timeout = 180000, offlineMessage}) {
     const client = clientId(true);
-    const params = new URLSearchParams({account});
     const headers = {};
     if (client) headers['X-FireWatch-Client'] = client;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let response, data;
     try {
-      response = await fetch('/api/evolution' + path + '?' + params, {
+      response = await fetch(url, {
         method, headers, body: body !== undefined ? JSON.stringify(body) : undefined,
-        cache: 'no-store', signal: AbortSignal.timeout(180000),
+        cache: 'no-store', signal: AbortSignal.timeout(timeout),
       });
       data = await response.json().catch(() => ({}));
     } catch {
-      throw new Error('无法连接进化实验服务，请确认本地后端已更新并启动。');
+      throw new Error(offlineMessage || '无法连接进化实验服务，请确认本地后端已更新并启动。');
     }
-    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '进化请求未完成。');
+    if (!response.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '请求未完成。');
     return data;
+  }
+
+  async function request(path = '/overview', {method = 'GET', body} = {}) {
+    const params = new URLSearchParams({account: getAccount()});
+    return apiFetch('/api/evolution' + path + '?' + params, {method, body});
+  }
+
+  function symbolsRequest(path, {method = 'GET', body, query} = {}) {
+    const params = new URLSearchParams({account: getAccount(), ...(query || {})});
+    return apiFetch('/api/symbols' + path + '?' + params, {method, body, timeout: 15000,
+      offlineMessage: '无法连接股票名称查询服务。'});
   }
 
   function badge(text, tone = 'muted') {
@@ -225,6 +234,9 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     const titleBox = el('div', '');
     titleBox.append(el('h2', '', campaign.goal));
     titleBox.append(el('p', 'evo-muted', `区间 ${campaign.start} → ${campaign.end} · ${campaign.symbols.length} 只 A 股 · 已完成 ${prog.done}/${prog.max} 代 · ${stageLabel(campaign.stage)}`));
+    const namesLine = el('p', 'evo-universe-names', '股票池：' + universeNamesLabel(campaign));
+    namesLine.title = (campaign.symbols ?? []).map(s => `${campaign.names?.[s] || s}（${s}）`).join('、');
+    titleBox.append(namesLine);
     const badges = el('div', 'evo-detail-badges');
     badges.append(badge(meta.label, meta.tone));
     badges.append(badge(campaign.config.auto_deploy ? '自动晋级模拟' : '人工确认晋级', campaign.config.auto_deploy ? 'accent' : 'muted'));
@@ -390,8 +402,72 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
   }
 
   function currentUniverseSuggestion() {
-    const stocks = (accountStocks?.() ?? []).map(s => s.symbol).filter(s => /^(sh|sz|bj)\d{6}$/.test(s));
-    return [...new Set(stocks)].slice(0, 12).join(', ');
+    const stocks = (accountStocks?.() ?? []).filter(s => /^(sh|sz|bj)\d{6}$/.test(s?.symbol || ''));
+    const labels = stocks.map(s => s.name || s.symbol);
+    return [...new Set(labels)].slice(0, 12).join(', ');
+  }
+
+  let previewTimer = null;
+  let previewSeq = 0;
+
+  function schedulePreview() {
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(() => { void updateSymbolPreview(); }, 260);
+  }
+
+  async function updateSymbolPreview() {
+    const input = $('evolution-symbols-input');
+    const preview = $('evolution-symbols-preview');
+    const suggestBox = $('evolution-suggest-list');
+    const text = input.value;
+    const seq = ++previewSeq;
+    if (!text.trim()) {
+      preview.textContent = '输入名称后自动识别并显示标的';
+      preview.dataset.error = 'false';
+      suggestBox.hidden = true;
+      suggestBox.replaceChildren();
+      return;
+    }
+    let resolved = null;
+    let resolveError = null;
+    try {
+      resolved = await symbolsRequest('/resolve', {method: 'POST', body: {text}});
+    } catch (error) {
+      resolveError = error;
+    }
+    if (seq !== previewSeq) return;
+    if (resolved) {
+      preview.dataset.error = 'false';
+      const names = resolved.items.slice(0, 8).map(item => `${item.name}（${item.symbol}）`).join('、');
+      preview.textContent = `已识别 ${resolved.symbols.length} 只：` + names + (resolved.items.length > 8 ? ` 等 ${resolved.items.length} 项` : '');
+    } else {
+      preview.dataset.error = 'true';
+      preview.textContent = resolveError?.message || '名称待核对';
+    }
+
+    const lastToken = text.split(/[,，、\s]+/).filter(Boolean).at(-1) || '';
+    if (resolved || !lastToken || lastToken.length > 24) {
+      suggestBox.hidden = true;
+      suggestBox.replaceChildren();
+      return;
+    }
+    try {
+      const found = await symbolsRequest('/search', {query: {q: lastToken}});
+      if (seq !== previewSeq) return;
+      const rows = (found.results ?? []).slice(0, 6);
+      if (!rows.length) { suggestBox.hidden = true; suggestBox.replaceChildren(); return; }
+      const buttons = rows.map(row => button(`${row.name}（${row.symbol}）`, 'evo-suggest-chip', null, () => {
+        const idx = input.value.lastIndexOf(lastToken);
+        if (idx >= 0) {
+          input.value = input.value.slice(0, idx) + row.name + input.value.slice(idx + lastToken.length);
+        }
+        schedulePreview();
+      }));
+      suggestBox.replaceChildren(el('span', 'evo-suggest-hint', '选择名称：'), ...buttons);
+      suggestBox.hidden = false;
+    } catch {
+      suggestBox.hidden = true;
+    }
   }
 
   async function submitForm(event) {
@@ -403,7 +479,7 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     try {
       const fd = new FormData(form);
       const symbols = String(fd.get('symbols') || '').split(/[\s,，、]+/).map(s => s.trim()).filter(Boolean);
-      if (!symbols.length) throw new Error('请填写至少一个 A 股代码（如 sh600519）或点击「使用当前自选」。');
+      if (!symbols.length) throw new Error('请填写至少一个股票名称（如 贵州茅台）或点击「使用当前自选」。');
       const gate = {};
       for (const [key] of GATE_INPUTS) gate[key] = Number(fd.get(key));
       const config = {
@@ -523,11 +599,13 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
   $('evolution-cancel-create').addEventListener('click', () => { createPanel.hidden = true; });
   $('evolution-use-watch').addEventListener('click', () => {
     const suggestion = currentUniverseSuggestion();
-    if (!suggestion) { announce('当前账户自选没有可用的 A 股代码，请手动输入。', true); return; }
+    if (!suggestion) { announce('当前账户自选没有可用的 A 股名称，请手动输入。', true); return; }
     form.elements.symbols.value = suggestion;
+    schedulePreview();
   });
   $('evolution-refresh').addEventListener('click', () => loadOverview({quiet: false}));
   form.addEventListener('submit', submitForm);
+  form.elements.symbols.addEventListener('input', schedulePreview);
   fillGateDefaults({min_oos_trades: 3, min_oos_return_pct: 0, min_oos_sharpe: 0, max_oos_drawdown_pct: 15,
     min_robust_positive_ratio: 0.4, min_stress_return_pct: -2, shadow_min_return_pct: -3});
   $('evolution-max-gen').value = '3';
@@ -541,6 +619,7 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     },
     leave() {
       if (timer) { clearInterval(timer); timer = null; }
+      if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
     },
   };
 }

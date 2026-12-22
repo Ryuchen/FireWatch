@@ -106,3 +106,12 @@ export function campaignProgress(campaign) {
   const done = Math.max(0, Number(campaign?.completed_generations) || 0);
   return {done, max, ratio: Math.min(1, done / max)};
 }
+
+export function universeNamesLabel(campaign, max = 8) {
+  const symbols = campaign?.symbols ?? [];
+  const names = campaign?.names ?? {};
+  const labels = symbols.map(symbol => names[symbol] ?? symbol);
+  if (!labels.length) return '—';
+  const head = labels.slice(0, max).join('、');
+  return labels.length > max ? `${head} 等 ${labels.length} 只` : head;
+}

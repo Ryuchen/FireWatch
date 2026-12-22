@@ -132,7 +132,9 @@ export function createPortfolioOptimization({account}) {
       presetsWrap.replaceChildren();
       for (const preset of data.presets || []) {
         const btn = button(preset.name, 'po-preset-chip', '', () => {
-          fields.symbols.value = preset.symbols.join(' ');
+          const tokens = fields.symbols.value.split(/[\s,，、]+/).map((s) => s.trim()).filter(Boolean);
+          if (!tokens.includes(preset.name)) tokens.push(preset.name);
+          fields.symbols.value = tokens.join(' ');
         });
         btn.type = 'button';
         presetsWrap.append(btn);
@@ -183,7 +185,7 @@ export function createPortfolioOptimization({account}) {
       if (scenarios) body.scenarios = scenarios;
 
       const data = await request('/optimize', body);
-      labels = Object.fromEntries((data.symbols || []).map((s) => [s, s]));
+      labels = Object.fromEntries((data.symbols || []).map((s) => [s, data.names?.[s] || s]));
       renderResults(data);
       statusEl.textContent = `样本 ${data.sample_start} 至 ${data.sample_end} · 共 ${data.sample_sessions} 个交易日`;
       resultsEl.hidden = false;
