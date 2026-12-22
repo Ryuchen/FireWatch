@@ -15,6 +15,8 @@ struct FWDropdown<Value: Hashable>: View {
     var compact: Bool = false
     var fillWidth: Bool = false
     var compactIcon: String? = nil
+    var fieldStyle: Bool = false
+    var boxHeight: CGFloat? = nil
     @State private var open = false
 
     private var selectedLabel: String {
@@ -23,10 +25,10 @@ struct FWDropdown<Value: Hashable>: View {
 
     var body: some View {
         Button { open.toggle() } label: {
-            HStack(spacing: fillWidth ? 8 : (compact ? 2 : FWSpacing.md)) {
+            HStack(spacing: fieldStyle ? 4 : (fillWidth ? 8 : (compact ? 2 : FWSpacing.md))) {
                 if !compact {
                     Text(selectedLabel)
-                        .font(FWTypography.body)
+                        .font(fieldStyle ? .system(size: 12, weight: .medium) : FWTypography.body)
                         .foregroundStyle(FWColors.ink)
                         .lineLimit(1)
                     if fillWidth { Spacer(minLength: 4) }
@@ -34,16 +36,17 @@ struct FWDropdown<Value: Hashable>: View {
                     FWIcon(compactIcon, size: 16)
                         .foregroundStyle(FWColors.navMuted)
                 }
-                FWIcon("lucide-chevron-down", size: compact ? 10 : (fillWidth ? 14 : 12))
+                FWIcon("lucide-chevron-down", size: compact ? 10 : (fieldStyle ? 12 : (fillWidth ? 14 : 12)))
                     .foregroundStyle(FWColors.muted)
             }
-            .padding(.horizontal, compact ? 4 : (fillWidth ? 10 : FWSpacing.md))
-            .padding(.vertical, 8)
+            .padding(.horizontal, fieldStyle ? 8 : (compact ? 4 : (fillWidth ? 10 : FWSpacing.md)))
+            .padding(.vertical, fieldStyle ? 0 : 8)
             .fixedSize(horizontal: !fillWidth, vertical: false)
-            .frame(minWidth: compact ? 0 : (fillWidth ? 0 : minWidth), minHeight: (fillWidth || compact) ? 36 : nil)
-            .frame(maxWidth: fillWidth ? .infinity : nil, alignment: .leading)
-            .background(fillWidth ? FWColors.panel : FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(fillWidth ? FWColors.border : FWColors.lighterBorder, lineWidth: 1))
+            .frame(minWidth: compact ? 0 : (fillWidth ? 0 : minWidth), minHeight: fieldStyle ? nil : ((fillWidth || compact) ? 36 : nil))
+            .frame(maxWidth: fillWidth ? .infinity : nil)
+            .frame(height: boxHeight, alignment: .center)
+            .background(fieldStyle ? FWColors.inset : (fillWidth ? FWColors.panel : FWColors.inset), in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(fieldStyle || fillWidth ? FWColors.border : FWColors.lighterBorder, lineWidth: 1))
         }
         .buttonStyle(.plain)
         .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))

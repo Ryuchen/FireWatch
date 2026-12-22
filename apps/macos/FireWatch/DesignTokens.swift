@@ -142,6 +142,7 @@ enum FWColors {
     static let chart = fwDynamicColor("#0062c7", "#51a2ff")
     static let benchmark = fwDynamicColor("#8660aa", "#c1a6dd")
     static let connected = fwDynamicColor("#187856", "#73cfad")
+    static let scrim = fwDynamicColor("#0a0a0a", "#000000", lightAlpha: 0.32, darkAlpha: 0.62)
 }
 
 enum FWLayout {

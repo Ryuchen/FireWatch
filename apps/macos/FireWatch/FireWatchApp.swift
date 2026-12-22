@@ -83,22 +83,22 @@ struct RootView: View {
 
     private var assistantFAB: some View {
         Button {
-            withAnimation(.easeOut(duration: 0.24)) { model.assistantOpen = true }
+            withAnimation(.easeOut(duration: 0.2)) { model.assistantOpen = true }
         } label: {
             HStack(spacing: FWSpacing.sm) {
-                FWIcon("lucide-message-circle", size: 16)
-                Text("研究助手").font(FWTypography.bodySemibold)
+                FWIcon("lucide-messages-square", size: 16)
+                Text("研究助手").font(.system(size: 13, weight: .semibold))
             }
             .foregroundStyle(FWColors.accentInk)
-            .padding(.horizontal, FWSpacing.lg)
-            .padding(.vertical, FWSpacing.md)
-            .background(FWColors.accent, in: Capsule())
+            .padding(.horizontal, 16)
+            .frame(height: 44)
+            .background(FWColors.accent, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
             .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
-            .contentShape(Capsule())
+            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
         }
         .buttonStyle(.plain)
-        .padding(.trailing, FWSpacing.xxl)
-        .padding(.bottom, FWSpacing.xxl)
+        .padding(.trailing, 24)
+        .padding(.bottom, 24)
         .help("打开研究助手")
         .accessibilityLabel("研究助手")
     }

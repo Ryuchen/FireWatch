@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import re
 import secrets
 import sqlite3
 import time
@@ -55,6 +56,11 @@ class Identity:
             CREATE TABLE IF NOT EXISTS brokerage_reference (
                 account TEXT PRIMARY KEY REFERENCES brokerage_accounts(id) ON DELETE CASCADE,
                 payload TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS research_portfolios (
+                owner TEXT NOT NULL, account TEXT NOT NULL, id TEXT NOT NULL,
+                name TEXT NOT NULL, stocks TEXT NOT NULL,
+                PRIMARY KEY (owner, account, id)
+            );
         """)
 
     def current(self, request):
@@ -86,6 +92,55 @@ class Identity:
                 "SELECT 1 FROM brokerage_reference WHERE account=?", (row["id"],)
             ).fetchone() is not None
         }
+
+    def portfolios(self, owner, account):
+        rows = self.db.execute(
+            "SELECT id,name,stocks FROM research_portfolios WHERE owner=? AND account=? ORDER BY rowid",
+            (owner, account),
+        ).fetchall()
+        return [{"id": row["id"], "name": row["name"], "stocks": json.loads(row["stocks"])} for row in rows]
+
+    def replace_portfolios(self, owner, account, groups):
+        if not isinstance(groups, list) or len(groups) > 40:
+            raise ValueError("自建组合列表无效或超过 40 个上限")
+        cleaned = []
+        seen_ids = set()
+        for group in groups:
+            if not isinstance(group, dict):
+                raise ValueError("组合条目格式无效")
+            gid = group.get("id")
+            if not isinstance(gid, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", gid) or gid in seen_ids:
+                raise ValueError("组合 ID 无效或重复")
+            seen_ids.add(gid)
+            name = label(group.get("name"), 80, "组合名称")
+            if not name:
+                raise ValueError("组合名称不能为空")
+            raw_stocks = group.get("stocks", [])
+            if not isinstance(raw_stocks, list) or len(raw_stocks) > 50:
+                raise ValueError("单个组合股票数需在 0–50 只之间")
+            stocks, seen_symbols = [], set()
+            for item in raw_stocks:
+                if not isinstance(item, dict):
+                    raise ValueError("组合内股票格式无效")
+                try:
+                    symbol = normalize(item.get("symbol"))
+                except ValueError as exc:
+                    raise ValueError("组合内包含无效股票代码") from exc
+                if symbol in seen_symbols:
+                    continue
+                seen_symbols.add(symbol)
+                sname = item.get("name") if isinstance(item.get("name"), str) else symbol
+                sector = item.get("sector") if isinstance(item.get("sector"), str) else ""
+                stocks.append({"symbol": symbol, "name": (sname or symbol)[:120], "sector": sector[:64]})
+            cleaned.append({"id": gid, "name": name, "stocks": stocks})
+        with self.db as db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("DELETE FROM research_portfolios WHERE owner=? AND account=?", (owner, account))
+            db.executemany(
+                "INSERT INTO research_portfolios (owner,account,id,name,stocks) VALUES(?,?,?,?,?)",
+                [(owner, account, item["id"], item["name"], json.dumps(item["stocks"], ensure_ascii=False)) for item in cleaned],
+            )
+        return cleaned
 
     def workspace(self, user):
         accounts = self.db.execute("SELECT * FROM brokerage_accounts WHERE user=? ORDER BY rowid", (user["id"],))
@@ -329,3 +384,36 @@ async def watch(request: Request, account: str, ticker: str):
                 (account, symbol, name, sector),
             )
     return identity.describe(row)
+
+
+def _portfolio_owner(request: Request):
+    guard(request)
+    user = request.app.state.identity.current(request)
+    if user is None and session_token(request):
+        raise HTTPException(401, "请重新登录")
+    return f"user:{user['id']}" if user else "local-workspace"
+
+
+def _portfolio_account(value):
+    if not isinstance(value, str) or not 1 <= len(value) <= 80:
+        raise HTTPException(422, "证券账户标识无效")
+    return value
+
+
+@router.get("/portfolios")
+async def get_research_portfolios(request: Request, account: str = ""):
+    owner = _portfolio_owner(request)
+    identity = request.app.state.identity
+    return {"portfolios": identity.portfolios(owner, _portfolio_account(account))}
+
+
+@router.put("/portfolios")
+async def put_research_portfolios(request: Request):
+    owner = _portfolio_owner(request)
+    data = await body_for(request, "自建组合", max_bytes=200000)
+    identity = request.app.state.identity
+    try:
+        groups = identity.replace_portfolios(owner, _portfolio_account(data.get("account")), data.get("portfolios"))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"portfolios": groups}

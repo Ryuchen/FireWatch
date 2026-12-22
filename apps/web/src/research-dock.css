@@ -162,8 +162,7 @@ body.dock-resizing { cursor: col-resize; user-select: none; }
 @container research (max-width: 550px) {
   #research-dock .dock-header { gap: 6px; min-height: 50px; }
   .research-heading { display: block; overflow: hidden; }
-  #thread-title { display: block; font-size: var(--text-caption); }
-  #thread-title:empty, .evidence-switch span { display: none; }
+  #thread-title { display: block; font-size: var(--text-caption); }#thread-title:empty { display: none; }
 }
 @container research (max-width: 330px) {
   #research-dock :is(.model-control, .scope-control) { padding-inline-start: 4px; }
@@ -252,19 +251,6 @@ html { scroll-padding-block-start: 12px; }
   box-shadow: inset 0 1px var(--chrome-line, transparent);
 }
 #research-dock .composer { position: relative; }
-.composer-glow {
-  position: absolute;
-  pointer-events: none;
-  inset: -1px;
-  padding: 2px;
-  border-radius: inherit;
-  background: conic-gradient(from var(--composer-sweep), transparent 47%, var(--accent-dim) 68%, var(--accent) 87%, transparent);
-  mask: linear-gradient(white 0 0) content-box exclude, linear-gradient(white 0 0);
-  opacity: 0;
-}
-@property --composer-sweep { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
-#composer[data-generating] .composer-glow { opacity: 1; animation: composer-sweep 2.4s linear infinite; }
-@keyframes composer-sweep { to { --composer-sweep: 360deg; } }
 #composer[data-generating] { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .composer-submit-slot { display: grid; flex: none; }
 .composer-submit-slot > button { grid-area: 1 / 1; }
@@ -335,8 +321,6 @@ html { scroll-padding-block-start: 12px; }
 #research-dock .evidence-meta { padding-block-start: 0; border: 0; }
 #research-dock .evidence-heading h4 { line-height: 1.5; }
 
-@media (prefers-reduced-motion: reduce) {
-  #composer[data-generating] .composer-glow, .composer-submit-slot #stop:not([hidden]) svg,
-  .research-progress[data-phase='running'] .research-progress-mark, .chat-menu:popover-open { animation: none; }
+@media (prefers-reduced-motion: reduce) {.composer-submit-slot #stop:not([hidden]) svg, .research-progress[data-phase='running'] .research-progress-mark, .chat-menu:popover-open { animation: none; }
   #composer-tools svg, .research-progress summary svg { transition: none; }
 }
