@@ -32,7 +32,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var userID: String?
     @Published private(set) var userName = ""
 
-    let api: APIClient
+    private(set) var api: APIClient
+    private let clientID: String
+    private(set) var backendLauncher: BackendLauncher?
     private var tickTask: URLSessionWebSocketTask?
     private var receiveTask: Task<Void, Never>?
     private var researchTask: URLSessionWebSocketTask?
@@ -49,7 +51,8 @@ final class AppModel: ObservableObject {
         let environment = ProcessInfo.processInfo.environment
         let fallback = "http://127.0.0.1:\(environment["FIREWATCH_PORT"] ?? "8765")"
         let url = URL(string: environment["FIREWATCH_URL"] ?? fallback) ?? URL(string: "http://127.0.0.1:8765")!
-        api = APIClient(baseURL: url, clientID: clientID.lowercased())
+        self.clientID = clientID.lowercased()
+        api = APIClient(baseURL: url, clientID: self.clientID)
     }
 
     func start() async {
@@ -57,6 +60,21 @@ final class AppModel: ObservableObject {
         started = true
         await refreshSession()
         startTicks()
+    }
+
+    func bootstrapBackend() async {
+        if ProcessInfo.processInfo.environment["FIREWATCH_URL"] != nil { return }
+        if (try? await api.request("/health")) != nil { return }
+        let launcher = BackendLauncher()
+        if let url = await launcher.start() {
+            backendLauncher = launcher
+            api = APIClient(baseURL: url, clientID: clientID)
+        }
+    }
+
+    func stopBackend() {
+        backendLauncher?.stop()
+        backendLauncher = nil
     }
 
     func refreshSession() async {

@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 @main
 struct FireWatchApp: App {
@@ -8,7 +9,10 @@ struct FireWatchApp: App {
         WindowGroup("吹哨人 · FireWatch") {
             RootView(model: model)
                 .frame(minWidth: 1080, minHeight: 720)
-                .task { await model.start() }
+                .task { await model.bootstrapBackend(); await model.start() }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
+                    model.stopBackend()
+                }
                 .tint(FWColors.accent)
         }
         .windowStyle(.hiddenTitleBar)
