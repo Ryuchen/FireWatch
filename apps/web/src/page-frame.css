@@ -1,0 +1,602 @@
+/* Canonical page-frame & component layer (DESIGN.md). Loaded last so shared
+   rules win over earlier incremental layers without breaking JS contracts. */
+:root {
+  --surface-card: #ffffff;
+  --surface-nav: #f7f9fc;
+  --surface-chrome: #edf1f6;
+  --shadow-card: 0 1px 2px rgba(24, 42, 64, .05);
+  --top-chrome-height: 52px;
+  --mobile-chrome-height: 48px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-card: #1c2027;
+    --surface-nav: #141920;
+    --surface-chrome: #0c0f14;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .28);
+  }
+}
+
+body {
+  background-image: none;
+  background-color: var(--canvas);
+}
+
+/* Solid, single-level cards: hairline border and hairline shadow, no data blur. */
+.panel,
+.settings-page .preferences-detail > section {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#stocks-view > .panel,
+#paper-view .panel.market-block,
+#research-view .panel {
+  background-color: var(--surface-card);
+  border-color: var(--border);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* Workbench shell: consistent gutter and content measure, clearance for FAB. */
+@media (min-width: 880px) {
+  body[data-entry='workbench'] { --sidebar-width: 212px; }
+  body[data-entry='workbench'][data-sidebar-collapsed] { --sidebar-width: 64px; }
+}
+.app-sidebar {
+  background: var(--surface-nav);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding-top: 20px;
+}
+.sidebar-menu { margin-top: 20px; }
+.nav-caption { font-size: var(--text-caption); font-weight: var(--weight-semibold); letter-spacing: var(--tracking-subhead); padding-bottom: var(--space-2); }
+.app-nav button, .sidebar-utilities button { min-height: 36px; border-radius: var(--control-radius); }
+.app-nav button[aria-pressed='true'], .sidebar-utilities button[aria-pressed='true'] {
+  color: var(--accent-text);
+  background: var(--accent-dim);
+}
+.app-nav::before { display: none; }
+.app-sidebar .brand-mark { border-radius: var(--control-radius); }
+
+#workspace-shell {
+  --gutter: 24px;
+  --research-width: 440px;
+}
+#workspace-shell > .main {
+  width: 100%;
+  max-width: 1400px;
+  padding: 0 var(--gutter) 104px;
+  margin-inline: auto;
+  overflow-x: clip;
+}
+
+/* Slim sticky top chrome: local market switcher left, search launcher right. */
+.workspace-toolbar {
+  position: sticky;
+  inset-block-start: var(--bar-height);
+  z-index: 5;
+  block-size: var(--top-chrome-height);
+  min-height: var(--top-chrome-height);
+  padding: 7px var(--gutter);
+  margin: 0 calc(-1 * var(--gutter)) var(--space-5);
+  background: var(--surface-chrome);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#workspace-market .index-markets {
+  padding: 2px;
+  background: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+}
+#index-markets[data-positioned]::before { display: none; }
+#workspace-market .index-market {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: var(--control-radius);
+}
+#workspace-market .index-market[aria-pressed='true'] {
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card);
+}
+#workspace-search-open {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--lighter-border);
+  border-radius: var(--control-radius);
+  background: var(--surface-card);
+  color: var(--muted);
+  font-weight: var(--weight-medium);
+  box-shadow: none;
+}
+#workspace-search-open:hover { background: var(--hover); color: var(--ink); }
+#workspace-search-open kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--inset);
+  color: var(--muted);
+  font-size: var(--text-micro);
+}
+
+/* Global floating research assistant trigger. */
+#research-toggle {
+  position: fixed;
+  inset: auto 24px 24px auto;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: auto;
+  min-width: 0;
+  block-size: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-semibold);
+  box-shadow: var(--shadow-floating);
+  opacity: 1;
+  transform: none;
+  transition: opacity var(--dur-micro) var(--ease), transform var(--dur-micro) var(--ease), background-color var(--dur-micro) var(--ease);
+}
+#research-toggle:hover:not(:disabled) { background: var(--accent-hover); color: var(--accent-ink); }
+#research-toggle svg { width: 16px; height: 16px; }
+#research-toggle[aria-expanded='true'] {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+/* Research assistant: overlay right drawer on every viewport width. */
+#workspace-shell[data-research-open],
+#workspace-shell[data-research-wide] { grid-template-columns: minmax(0, 1fr); }
+#workspace-shell > #research-dock {
+  position: fixed;
+  inset: 0 0 0 auto;
+  grid-area: auto;
+  block-size: 100dvh;
+  min-height: 0;
+  max-height: 100dvh;
+  width: min(var(--research-width, 440px), calc(100vw - 16px));
+  min-width: 0;
+  max-width: calc(100vw - 16px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-inline-start: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: var(--shadow-floating);
+  background: var(--surface-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#workspace-shell[data-research-wide] > #research-dock {
+  width: min(640px, calc(100vw - 16px));
+}
+#research-dock::backdrop {
+  background: var(--scrim);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#research-dock .dock-header {
+  background: var(--surface-card);
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+}
+#research-dock .chat-pane { background: var(--canvas); }
+#research-dock .evidence-pane { background: var(--surface-card); }
+#research-dock .composer-area {
+  background: var(--surface-card);
+  border-top: 1px solid var(--border);
+}
+#research-dock .composer {
+  border-radius: var(--control-radius);
+  background: var(--inset);
+}
+.dock-resizer { width: 12px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  #research-dock[open] { animation: page-drawer-slide var(--dur-panel) var(--ease); }
+  @keyframes page-drawer-slide {
+    from { transform: translateX(40px); opacity: .3; }
+    to { transform: translateX(0); opacity: 1; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #research-dock[open] { animation: none; }
+  #research-toggle { transition: none; }
+}
+
+/* Page frame headers: one title scale, one subtitle rhythm, no focus box. */
+#main h1 {
+  font-size: var(--text-display);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-title);
+  font-weight: var(--weight-bold);
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  margin: 0;
+}
+#main h1:focus, #main h1:focus-visible { outline: none; box-shadow: none; }
+#main :is(.market-workspace-heading, .workspace-heading, .pool-heading, .research-space-heading, .stock-detail-head) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+  padding: 0 0 var(--space-4);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#main :is(.market-workspace-heading, .workspace-heading, .pool-heading, .research-space-heading) p {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-body-sm);
+}
+#main :is(.market-block, .preferences-detail, .portfolio-panel) > h2,
+#main .market-section-head h2,
+#main .settings-section h2 {
+  font-size: var(--text-lead);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-heading-sm);
+  letter-spacing: var(--tracking-heading);
+  color: var(--ink);
+}
+
+/* Views formerly wrapped in a giant .panel card: unwrap so cards sit once. */
+#main > :is(#stocks-view, #research-view, #paper-view, #skill-library-view).panel,
+#main > #mind-view.panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#main > :is(#stocks-view, #research-view, #paper-view, #skill-library-view) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--space-4);
+}
+#main > :is(#stocks-view, #research-view, #paper-view, #skill-library-view) > * { min-width: 0; }
+.market-overview, .stock-detail { gap: var(--space-5); }
+#main .panel, #main .market-block { min-width: 0; }
+
+/* Primary underline tabs vs local segmented filters. */
+#detail-tabs.panel.detail-tabs,
+#main .stock-pool .pool-controls .pool-tabs,
+#settings-view .settings-jumps {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#detail-tabs button,
+#main .stock-pool .pool-controls .pool-tabs button,
+#settings-view .settings-jumps button {
+  flex: none;
+  width: auto;
+  min-height: 42px;
+  padding: 0 14px;
+  justify-content: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  box-shadow: none;
+}
+#detail-tabs button::after { content: none; }
+#detail-tabs button:hover, #detail-tabs button[aria-selected='true'],
+#main .stock-pool .pool-controls .pool-tabs button:hover,
+#main .stock-pool .pool-controls .pool-tabs button[aria-pressed='true'],
+#settings-view .settings-jumps button:hover,
+#settings-view .settings-jumps button[aria-pressed='true'] {
+  background: transparent;
+  color: var(--accent-text);
+}
+#detail-tabs button[aria-selected='true'],
+#main .stock-pool .pool-controls .pool-tabs button[aria-pressed='true'],
+#settings-view .settings-jumps button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: var(--weight-semibold);
+}
+#detail-tabs.panel.detail-tabs {
+  position: sticky;
+  inset-block-start: calc(var(--bar-height) + var(--top-chrome-height));
+  z-index: 4;
+  background: var(--surface-chrome);
+}
+#settings-view .settings-jumps button svg { width: 14px; height: 14px; }
+
+/* Settings: underline jump tabs above one aligned full-width card. */
+#settings-view .preferences-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+#settings-view .preferences-detail { max-width: none; width: 100%; }
+#settings-view .preferences-detail > section {
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-card);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+#settings-view #model-fields { margin-top: var(--space-4); }
+#settings-view .preferences-detail :is(.agent-block, .data-source-block, .skill-import-forms form) {
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  background: var(--inset);
+  box-shadow: none;
+}
+@media (min-width: 900px) {
+  #settings-view #model-form > .field, #settings-view #model-fields > .field {
+    display: grid;
+    grid-template-columns: 128px minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-4);
+    row-gap: var(--space-1);
+    margin-bottom: var(--space-3);
+  }
+  #settings-view #model-fields .dialog-context { padding-inline-start: 144px; }
+}
+@media (max-width: 899px) {
+  #settings-view #model-form .field, #settings-view #model-fields .field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+  }
+}
+
+/* Workload-style KPI strip: one shared frame with internal hairlines. */
+@media (min-width: 900px) {
+  #detail-snapshot.detail-metrics, .performance-metric-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0;
+    margin: 0;
+    padding: var(--space-4) 0;
+    border: 1px solid var(--border);
+    border-radius: var(--card-radius);
+    background: var(--surface-card);
+    overflow: hidden;
+  }
+  #detail-snapshot.detail-metrics > div,
+  .performance-metric-grid > div {
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+  #detail-snapshot.detail-metrics > div + div,
+  .performance-metric-grid > div + div { border-inline-start: 1px solid var(--border); }
+}
+
+/* Controls and forms: unified 38px dense target, aligned field grid. */
+body input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+body select:not([multiple], [size]) {
+  min-height: 38px;
+  block-size: 38px;
+  min-block-size: 38px;
+}
+#main .button { min-height: 38px; }
+#main .icon-button { min-height: 38px; min-width: 38px; }
+#main .field { min-width: 0; margin-bottom: var(--space-3); }
+#main .field :is(input:not([type='checkbox']), select, textarea) { width: 100%; max-width: 100%; }
+.po-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr));
+  gap: var(--space-4);
+}
+.po-fields .field { margin-bottom: 0; }
+
+/* Tables: tabular digits, solid sticky-safe headers, clean hover. */
+#main table { font-variant-numeric: lining-nums tabular-nums; }
+#main :is(.pool-table, .market-table, .candidate-table, .paper-table, .catalog-table) thead th {
+  background-color: var(--inset);
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+.text-button { min-height: 32px; padding-inline: 6px; }
+
+@media (pointer: coarse) {
+  body input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']),
+  body select:not([multiple], [size]) {
+    min-height: 44px;
+    block-size: 44px;
+    min-block-size: 44px;
+  }
+  #main .button, #main .icon-button { min-height: 44px; }
+}
+
+@media (max-width: 1179px) {
+  .dock-resizer { display: none; }
+}
+@media (max-width: 879px) {
+  #workspace-shell { --gutter: 16px; }
+  .workspace-toolbar {
+    block-size: var(--mobile-chrome-height);
+    min-height: var(--mobile-chrome-height);
+    margin-bottom: var(--space-4);
+  }
+  #workspace-shell > .main { padding-bottom: 96px; }
+  #research-toggle { inset: auto 16px 16px auto; padding-inline: 14px; }
+  #detail-tabs.panel.detail-tabs { position: static; }
+  #research-dock { --reader-width: 100%; }
+  #main :is(.market-workspace-heading, .workspace-heading, .pool-heading, .research-space-heading) {
+    align-items: flex-start;
+  }
+}
+
+/* Specificity fix for JS-mounted .market-segments tracks on primary tabs. */
+#main #detail-tabs.market-segments,
+#main #stocks-view .pool-tabs.market-segments {
+  display: flex;
+  width: 100%;
+  align-self: stretch;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  isolation: auto;
+}
+#main #detail-tabs.market-segments::before,
+#main #stocks-view .pool-tabs.market-segments::before { content: none; }
+#main #detail-tabs.market-segments button,
+#main #stocks-view .pool-tabs.market-segments button,
+#main #detail-tabs.market-segments button:hover,
+#main #stocks-view .pool-tabs.market-segments button:hover {
+  min-height: 42px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-body-sm);
+  font-weight: var(--weight-medium);
+  box-shadow: none;
+}
+#main #detail-tabs.market-segments button[aria-selected='true'],
+#main #detail-tabs.market-segments button[aria-selected='true']:hover,
+#main #stocks-view .pool-tabs.market-segments button[aria-pressed='true'],
+#main #stocks-view .pool-tabs.market-segments button[aria-pressed='true']:hover {
+  background: transparent;
+  color: var(--accent-text);
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: var(--weight-semibold);
+}
+#main #detail-tabs.market-segments button::after,
+#main #stocks-view .pool-tabs.market-segments button::after { content: none; display: none; }
+
+/* Stock pool filter form: aligned label-above fields and bottom-aligned actions. */
+#stocks-view .pool-controls { min-width: 0; }
+
+/* Detail tabs sit full-width under the header without crossing the sticky rail. */
+#main #detail-tabs.panel.detail-tabs { position: static; }
+
+/* Intentional inset empty-state card for report library. */
+#research-view #research-empty.research-space-empty {
+  padding: var(--space-8) var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  background: var(--inset);
+  text-align: center;
+}
+#research-view #research-empty h2 { font-size: var(--text-body-strong); color: var(--ink); }
+#research-view #research-empty p { color: var(--muted); font-size: var(--text-body-sm); margin-top: var(--space-2); }
+#research-view #research-empty .button { margin-top: var(--space-4); }
+
+/* Detail side metrics: clean inset chips without double frame lines. */
+#detail-view .detail-metrics > div {
+  border: 0;
+  border-radius: var(--control-radius);
+  background: var(--inset);
+}
+
+/* Form footer alignment: primary action aligns under input column, away from FAB. */
+@media (min-width: 900px) {
+  #settings-view .preferences-detail form > .workspace-actions {
+    justify-content: flex-start;
+    padding-inline-start: 144px;
+    margin-top: var(--space-4);
+  }
+}
+
+/* Stock pool filter row: generous keyword field, compact sort select, end-aligned actions. */
+@media (min-width: 768px) {
+  #candidate-filters .pool-filter-main {
+    grid-template-columns: minmax(0, 1fr) minmax(168px, 220px);
+    align-items: end;
+    column-gap: var(--space-3);
+    width: 100%;
+  }
+  #candidate-filters .pool-filter-main > .pool-sector:not(:only-child) { grid-column: auto; }
+  #candidate-filters .pool-filter-actions { align-self: end; }
+}
+@media (max-width: 767px) {
+  #main #candidate-filters { grid-template-columns: minmax(0, 1fr); }
+  #candidate-filters .pool-filter-main { grid-template-columns: minmax(0, 1fr); width: 100%; }
+  #candidate-filters .pool-filter-main,
+  #candidate-filters .pool-filter-actions,
+  #candidate-filters .pool-extra { grid-column: 1 / -1; }
+}
+
+/* Narrow screens: icon-only search launcher and circular research FAB. */
+@media (max-width: 679px) {
+  #workspace-search-open {
+    width: 38px;
+    min-width: 38px;
+    padding: 0;
+    flex: none;
+  }
+  #workspace-search-open span, #workspace-search-open kbd { display: none; }
+  #research-toggle {
+    inset: auto 16px 16px auto;
+    width: 46px;
+    min-width: 46px;
+    block-size: 46px;
+    min-height: 46px;
+    padding: 0;
+    border-radius: 50%;
+  }
+  #research-toggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #workspace-shell > #research-dock { width: 100vw; max-width: 100vw; }
+}
+
+/* Composer bottom bar: selects shrink inside container so send stays in frame. */
+#research-dock .composer-controls { flex-wrap: nowrap; }
+#research-dock .composer-selects { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; }
+#research-dock .composer-selects :is(.model-control, .scope-control) { flex: 1 1 0; min-width: 0; max-width: 100%; overflow: hidden; }
+#research-dock .composer-selects :is(.model-control, .scope-control) select { width: 100%; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+#research-dock .composer-submit-slot, #research-dock #composer-tools { flex: none; }
