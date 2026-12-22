@@ -38,6 +38,20 @@ struct RootView: View {
     @State private var commandStock: String?
 
     var body: some View {
+        Group {
+            switch model.authMode {
+            case .loading:
+                StartupSkeleton()
+            case .login:
+                LoginView(model: model)
+            case .ready:
+                mainSplit
+            }
+        }
+        .background(FWColors.canvas)
+    }
+
+    private var mainSplit: some View {
         NavigationSplitView {
             sidebar
         } detail: {
@@ -93,6 +107,25 @@ struct RootView: View {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 navButton(.settings)
                 Divider().padding(.horizontal, FWSpacing.sm)
+                VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                    HStack {
+                        Text(model.userID != nil ? model.userName : "本机工作区")
+                            .font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
+                        Spacer()
+                    }
+                    Button(model.userID != nil ? "退出登录" : "登录账户") {
+                        Task {
+                            if model.userID != nil {
+                                await model.signOut()
+                            } else {
+                                model.requestLogin()
+                            }
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                }
+                .padding(.horizontal, FWSpacing.md)
                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
                     Text("当前账户").font(FWTypography.captionMedium).foregroundStyle(FWColors.quiet)
                     Picker("当前账户", selection: $model.activeAccountID) {

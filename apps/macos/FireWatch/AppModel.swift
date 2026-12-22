@@ -14,8 +14,13 @@ struct ChatMessage: Identifiable, Equatable, Codable {
     }
 }
 
+enum AuthMode {
+    case loading, login, ready
+}
+
 @MainActor
 final class AppModel: ObservableObject {
+    @Published var authMode: AuthMode = .loading
     @Published var selected: WorkspaceSection = .overview
     @Published var market: Market = .CN
     @Published var accounts: [BrokerAccount] = []
@@ -58,8 +63,63 @@ final class AppModel: ObservableObject {
     func start() async {
         guard !started else { return }
         started = true
+        if UserDefaults.standard.string(forKey: "native-auth-preference") == "localWorkspace" {
+            await refreshSession()
+            authMode = .ready
+            startTicks()
+            return
+        }
+        do {
+            let data = try await api.request("/api/identity/session")
+            if data["user"]?["id"]?.stringValue != nil {
+                await refreshSession()
+                authMode = .ready
+                startTicks()
+                return
+            }
+        } catch {
+            // fall through to login screen
+        }
+        loading = false
+        authMode = .login
+    }
+
+    func login(username: String, password: String) async throws {
+        let body = JSONValue.object(["username": .text(username), "password": .text(password)])
+        _ = try await api.request("/api/identity/login", method: "POST", body: body)
         await refreshSession()
+        UserDefaults.standard.set("loggedIn", forKey: "native-auth-preference")
+        authMode = .ready
         startTicks()
+    }
+
+    func register(username: String, password: String, broker: String, accountName: String) async throws {
+        var obj: [String: JSONValue] = ["username": .text(username), "password": .text(password), "broker": .text(broker)]
+        let trimmedName = accountName.trimmingCharacters(in: .whitespaces)
+        if !trimmedName.isEmpty { obj["name"] = .text(trimmedName) }
+        _ = try await api.request("/api/identity/register", method: "POST", body: .object(obj))
+        await refreshSession()
+        UserDefaults.standard.set("loggedIn", forKey: "native-auth-preference")
+        authMode = .ready
+        startTicks()
+    }
+
+    func enterLocalWorkspace() async {
+        UserDefaults.standard.set("localWorkspace", forKey: "native-auth-preference")
+        await refreshSession()
+        authMode = .ready
+        startTicks()
+    }
+
+    func requestLogin() {
+        authMode = .login
+    }
+
+    func signOut() async {
+        _ = try? await api.request("/api/identity/logout", method: "POST", body: .object([:]))
+        UserDefaults.standard.removeObject(forKey: "native-auth-preference")
+        await logout()
+        authMode = .login
     }
 
     func bootstrapBackend() async {
