@@ -485,7 +485,7 @@ struct StockPoolView: View {
                 HStack(spacing: FWSpacing.sm) {
                     Button("筛选") { Task { await load(reset: true) } }
                         .buttonStyle(FWPrimaryButtonStyle())
-                    Button("重置") { resetFilters() }
+                    Button("重置") { resetFilters() }.buttonStyle(FWSecondaryButtonStyle())
                 }
             }
         }
@@ -553,12 +553,12 @@ struct StockPoolView: View {
                     }
                 }
                 if activeFilterCount > 0 {
-                    HStack(spacing: FWSpacing.sm) {
-                        Text("已启用 \(activeFilterCount) 项筛选").font(.caption).foregroundStyle(.secondary)
-                        ForEach(activeLabels, id: \.self) { label in
-                            Text(label).font(.caption)
-                                .padding(.horizontal, FWSpacing.sm).padding(.vertical, FWSpacing.xs)
-                                .background(Color.accentColor.opacity(0.12), in: Capsule())
+                    HStack(alignment: .top, spacing: FWSpacing.sm) {
+                        Text("已启用 \(activeFilterCount) 项筛选").font(FWTypography.caption).foregroundStyle(FWColors.muted).padding(.top, 3)
+                        FWFlowLayout(spacing: FWSpacing.sm) {
+                            ForEach(activeLabels, id: \.self) { label in
+                                Badge(text: label, tone: FWColors.accent)
+                            }
                         }
                     }
                 }
@@ -571,7 +571,7 @@ struct StockPoolView: View {
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 tableHeader
                 if loading && stocks.isEmpty {
-                    ProgressView("正在读取证券目录…").frame(maxWidth: .infinity, minHeight: 200, maxHeight: .infinity)
+                    LoadingBlock(rows: 6).padding(FWSpacing.lg).frame(maxWidth: .infinity, minHeight: 200, alignment: .top)
                 } else if filteredRows.isEmpty {
                     EmptyState(title: stocks.isEmpty ? "没有符合条件的数据" : "没有符合条件的股票", detail: "可放宽筛选条件或重置。")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -652,11 +652,11 @@ struct StockPoolView: View {
 
     var paginationBar: some View {
         HStack {
-            Button("上一页") { Task { await previous() } }.disabled(offset == 0 || loading)
+            Button("上一页") { Task { await previous() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset == 0 || loading)
             Spacer()
-            Text("每批 \(batchSize) 只 · 本批显示前 64 只匹配结果").foregroundStyle(.secondary)
+            Text("每批 \(batchSize) 只 · 本批显示前 64 只匹配结果").font(FWTypography.caption).foregroundStyle(FWColors.muted)
             Spacer()
-            Button("下一页") { Task { await next() } }.disabled(offset + stocks.count >= total || loading)
+            Button("下一页") { Task { await next() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset + stocks.count >= total || loading)
         }
     }
 
@@ -894,9 +894,9 @@ struct StockDetailView: View {
     var headerCard: some View {
         GlassPanel {
             HStack {
-                VStack(alignment: .leading) {
-                    Text(model.quotes[symbol]?.name ?? symbol).font(.title.bold())
-                    SymbolText(symbol: symbol).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                    Text(model.quotes[symbol]?.name ?? symbol).font(FWTypography.pageTitle).foregroundStyle(FWColors.ink)
+                    SymbolText(symbol: symbol).font(FWTypography.body).foregroundStyle(FWColors.muted)
                 }
                 Spacer()
                 QuoteValue(symbol: symbol, model: model)
@@ -906,6 +906,7 @@ struct StockDetailView: View {
 
     var chartTab: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 HStack(spacing: FWSpacing.lg) {
                     Text("周期").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
@@ -936,6 +937,7 @@ struct StockDetailView: View {
                     )
                     Spacer()
                 }
+            }
             }
             GlassPanel {
                 if loadingBars {

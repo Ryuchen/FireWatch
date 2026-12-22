@@ -349,8 +349,8 @@ struct BacktestView: View {
                     PageHeader(title: "策略回测", subtitle: "A 股 · 冻结行情快照 · 两种入场规则")
                     Spacer()
                     HStack(spacing: FWSpacing.sm) {
-                        Button("导入行情 JSON", action: importDataset)
-                        if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" } }
+                        Button("导入行情 JSON", action: importDataset).buttonStyle(FWSecondaryButtonStyle())
+                        if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" }.buttonStyle(FWSecondaryButtonStyle()) }
                     }
                 }
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
@@ -360,27 +360,39 @@ struct BacktestView: View {
                         HStack(alignment: .firstTextBaseline) {
                             SectionHeader(title: "策略与样本")
                             Spacer()
-                            Button("编辑并保存新版本") { editVersion() }.disabled(defaults == nil)
+                            Button("编辑并保存新版本") { editVersion() }.buttonStyle(FWSecondaryButtonStyle()).disabled(defaults == nil)
                         }
-                        Picker("策略版本", selection: $selectedVersion) {
-                            Text("内置放量突破 · 首次使用").tag("")
-                            ForEach(versions, id: \.selectionID) { version in Text("\(version.name) · V\(version.revision) · \(version.template.title)").tag(version.selectionID) }
-                        }.onChange(of: selectedVersion) { _, _ in applyVersion() }
+                        FWFormRow(label: "策略版本") {
+                            FWDropdown(
+                                selection: $selectedVersion,
+                                options: [FWDropdownOption(value: "", label: "内置放量突破 · 首次使用")] + versions.map {
+                                    FWDropdownOption(value: $0.selectionID, label: "\($0.name) · V\($0.revision) · \($0.template.title)")
+                                },
+                                minWidth: 420
+                            )
+                            .onChange(of: selectedVersion) { _, _ in applyVersion() }
+                        }
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.lg) {
-                            LabeledContent("开始日期") { TextField("YYYY-MM-DD", text: $start).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("结束日期") { TextField("YYYY-MM-DD", text: $end).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("初始资金") { TextField("200000", text: $capital).textFieldStyle(GlassTextFieldStyle()).frame(width: 140) }
+                            FWField("开始日期") { TextField("YYYY-MM-DD", text: $start).textFieldStyle(GlassTextFieldStyle()) }
+                            FWField("结束日期") { TextField("YYYY-MM-DD", text: $end).textFieldStyle(GlassTextFieldStyle()) }
+                            FWField("初始资金") { TextField("200000", text: $capital).textFieldStyle(GlassTextFieldStyle()) }
                         }
-                        LabeledContent("回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(GlassTextFieldStyle()) }
-                        LabeledContent("证券代码") { TextField("留空使用自选；多个代码用空格分隔", text: $symbols).textFieldStyle(GlassTextFieldStyle()) }
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
+                            FWFormRow(label: "回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(GlassTextFieldStyle()) }
+                            FWFormRow(label: "证券代码") { TextField("留空使用自选；多个代码用空格分隔", text: $symbols).textFieldStyle(GlassTextFieldStyle()) }
+                        }
                         DisclosureGroup("概念板块与滚动验证") {
                             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                                 Text("指定板块后会替代上方的自由证券代码。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
                                 HStack { TextField("板块名称", text: $groupName).textFieldStyle(GlassTextFieldStyle())
                                     TextField("成分代码，以空格分隔", text: $groupSymbols).textFieldStyle(GlassTextFieldStyle()) }
                                 Toggle("启用滚动样本外验证", isOn: $walk)
-                                if walk { HStack { LabeledContent("训练交易日") { TextField("20", text: $training).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) }
-                                    LabeledContent("测试交易日") { TextField("5", text: $testing).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) } } }
+                                if walk {
+                                    HStack(spacing: FWSpacing.lg) {
+                                        FWField("训练交易日") { TextField("20", text: $training).textFieldStyle(GlassTextFieldStyle()) }.frame(maxWidth: 180)
+                                        FWField("测试交易日") { TextField("5", text: $testing).textFieldStyle(GlassTextFieldStyle()) }.frame(maxWidth: 180)
+                                    }
+                                }
                             }.padding(.top, FWSpacing.md)
                         }
                         HStack {
@@ -438,11 +450,17 @@ struct BacktestView: View {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "历史回测")
-                        Picker("选择记录", selection: Binding(get: { run?["id"]?.stringValue ?? "" }, set: { id in Task { await open(id) } })) {
-                            Text("请选择一条回测").tag("")
-                            ForEach(Array(history.enumerated()), id: \.offset) { _, item in
-                                Text("\(item["label"]?.stringValue ?? "A 股样本") · \(item["strategy_label"]?.stringValue ?? "") · \(item["start"]?.stringValue ?? "") 至 \(item["end"]?.stringValue ?? "")").tag(item["id"]?.stringValue ?? "")
-                            }
+                        FWFormRow(label: "选择记录") {
+                            FWDropdown(
+                                selection: Binding(get: { run?["id"]?.stringValue ?? "" }, set: { id in if !id.isEmpty { Task { await open(id) } } }),
+                                options: [FWDropdownOption(value: "", label: "请选择一条回测")] + history.map { item in
+                                    FWDropdownOption(
+                                        value: item["id"]?.stringValue ?? "",
+                                        label: "\(item["label"]?.stringValue ?? "A 股样本") · \(item["strategy_label"]?.stringValue ?? "") · \(item["start"]?.stringValue ?? "") 至 \(item["end"]?.stringValue ?? "")"
+                                    )
+                                },
+                                minWidth: 480
+                            )
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -455,37 +473,56 @@ struct BacktestView: View {
     var versionSheet: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                Text(editorTitle).font(FWTypography.pageTitle)
-                LabeledContent("策略名称") { TextField("策略名称", text: $form.name).textFieldStyle(GlassTextFieldStyle()) }
-                Picker("策略模板", selection: $form.template) {
-                    ForEach(StrategyTemplate.allCases) { Text($0.title).tag($0) }
-                }.onChange(of: form.template) { _, _ in form.applyTemplateDefaults(templates: templates, preserving: [:]) }
-                Text(templateDescription).font(.callout).foregroundStyle(.secondary)
+                Text(editorTitle).font(FWTypography.pageTitle).foregroundStyle(FWColors.ink)
+                VStack(alignment: .leading, spacing: FWSpacing.md) {
+                    FWField("策略名称") { TextField("策略名称", text: $form.name).textFieldStyle(GlassTextFieldStyle()) }
+                    FWField("策略模板") {
+                        FWDropdown(
+                            selection: $form.template,
+                            options: StrategyTemplate.allCases.map { FWDropdownOption(value: $0, label: $0.title) },
+                            minWidth: 280
+                        )
+                        .onChange(of: form.template) { _, _ in form.applyTemplateDefaults(templates: templates, preserving: [:]) }
+                    }
+                    Text(templateDescription).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                }
 
                 DisclosureGroup("入场条件") {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        Picker("同日信号", selection: $form.variant) {
-                            ForEach(variantOptions, id: \.0) { Text($0.1).tag($0.0) }
-                        }.onChange(of: form.variant) { _, newValue in
-                            if newValue != "top" { form.requireCompleteRanking = false }
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                            FWField("同日信号") {
+                                FWDropdown(
+                                    selection: $form.variant,
+                                    options: variantOptions.map { FWDropdownOption(value: $0.0, label: $0.1) },
+                                    minWidth: 200
+                                )
+                                .onChange(of: form.variant) { _, newValue in
+                                    if newValue != "top" { form.requireCompleteRanking = false }
+                                }
+                            }
+                            FWField("排名行情") {
+                                FWDropdown(
+                                    selection: $form.requireCompleteRanking,
+                                    options: rankingOptions.map { FWDropdownOption(value: $0.0, label: $0.1) },
+                                    minWidth: 200
+                                )
+                                .disabled(strictDisabled)
+                            }
+                            FWField("入场检查日") {
+                                FWDropdown(selection: $form.entryDay, options: entryDayOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 200)
+                            }
+                            FWField("研究深度") {
+                                FWDropdown(selection: $form.planDepth, options: planDepthOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 200)
+                            }
                         }
-                        Picker("排名行情", selection: $form.requireCompleteRanking) {
-                            ForEach(rankingOptions, id: \.0) { Text($0.1).tag($0.0) }
-                        }.disabled(strictDisabled)
-                        Picker("入场检查日", selection: $form.entryDay) {
-                            ForEach(entryDayOptions, id: \.0) { Text($0.1).tag($0.0) }
+                        FWField("突破条件") {
+                            FWDropdown(selection: $form.breakout, options: breakoutOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 280)
                         }
-                        Picker("研究深度", selection: $form.planDepth) {
-                            ForEach(planDepthOptions, id: \.0) { Text($0.1).tag($0.0) }
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                            FWField("最低量比（倍）") { TextField("不限", text: $form.minRvol).textFieldStyle(GlassTextFieldStyle()) }
+                            FWField("近 5 日最低超额（百分点）") { TextField("不限", text: $form.minExcess5).textFieldStyle(GlassTextFieldStyle()) }
                         }
-                        Picker("突破条件", selection: $form.breakout) {
-                            ForEach(breakoutOptions, id: \.0) { Text($0.1).tag($0.0) }
-                        }
-                        HStack {
-                            LabeledContent("最低量比（倍）") { TextField("不限", text: $form.minRvol).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("近 5 日最低超额（百分点）") { TextField("不限", text: $form.minExcess5).textFieldStyle(GlassTextFieldStyle()) }
-                        }
-                        LabeledContent("最少多头周期") {
+                        FWField("最少多头周期") {
                             TextField("不限", text: $form.minBullish)
                                 .textFieldStyle(GlassTextFieldStyle())
                                 .disabled(form.planDepth == "light")
@@ -497,14 +534,16 @@ struct BacktestView: View {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         let schema = templates[form.template.rawValue]?["parameters"]?.objectValue ?? [:]
                         if schema.isEmpty {
-                            Text("当前模板无需额外参数").font(.callout).foregroundStyle(.secondary)
+                            Text("当前模板无需额外参数").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                         } else {
-                            ForEach(schema.keys.sorted(), id: \.self) { key in
-                                LabeledContent(schema[key]?["label"]?.stringValue ?? key) {
-                                    TextField("参数", text: Binding(
-                                        get: { form.parameters[key] ?? "" },
-                                        set: { form.parameters[key] = $0 }
-                                    )).textFieldStyle(GlassTextFieldStyle())
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                                ForEach(schema.keys.sorted(), id: \.self) { key in
+                                    FWField(schema[key]?["label"]?.stringValue ?? key) {
+                                        TextField("参数", text: Binding(
+                                            get: { form.parameters[key] ?? "" },
+                                            set: { form.parameters[key] = $0 }
+                                        )).textFieldStyle(GlassTextFieldStyle())
+                                    }
                                 }
                             }
                         }
@@ -512,48 +551,36 @@ struct BacktestView: View {
                 }
 
                 DisclosureGroup("风控规则") {
-                    VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        HStack {
-                            LabeledContent("单股预算上限（%）") { TextField("10", text: $form.positionPct).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("最多持仓（只）") { TextField("4", text: $form.positions).textFieldStyle(GlassTextFieldStyle()) }
-                        }
-                        HStack {
-                            LabeledContent("现金预留（%）") { TextField("60", text: $form.reservePct).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("最长持有（交易日）") { TextField("3", text: $form.holdSessions).textFieldStyle(GlassTextFieldStyle()) }
-                        }
-                        LabeledContent("开盘保护幅度（±%）") { TextField("10", text: $form.openProtectionPct).textFieldStyle(GlassTextFieldStyle()) }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                        FWField("单股预算上限（%）") { TextField("10", text: $form.positionPct).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("最多持仓（只）") { TextField("4", text: $form.positions).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("现金预留（%）") { TextField("60", text: $form.reservePct).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("最长持有（交易日）") { TextField("3", text: $form.holdSessions).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("开盘保护幅度（±%）") { TextField("10", text: $form.openProtectionPct).textFieldStyle(GlassTextFieldStyle()) }
                     }.padding(.top, FWSpacing.md)
                 }
 
                 DisclosureGroup("敞口控制") {
-                    VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        HStack {
-                            LabeledContent("单股敞口（%）") { TextField("不限", text: $form.stockExposurePct).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("单板块敞口（%）") { TextField("不限", text: $form.groupExposurePct).textFieldStyle(GlassTextFieldStyle()) }
-                        }
-                        LabeledContent("总持仓敞口（%）") { TextField("不限", text: $form.grossExposurePct).textFieldStyle(GlassTextFieldStyle()) }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                        FWField("单股敞口（%）") { TextField("不限", text: $form.stockExposurePct).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("单板块敞口（%）") { TextField("不限", text: $form.groupExposurePct).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("总持仓敞口（%）") { TextField("不限", text: $form.grossExposurePct).textFieldStyle(GlassTextFieldStyle()) }
                     }.padding(.top, FWSpacing.md)
                 }
 
                 DisclosureGroup("交易成本") {
-                    VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        HStack {
-                            LabeledContent("买入佣金（基点）") { TextField("2.5", text: $form.buyBps).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("卖出佣金（基点）") { TextField("2.5", text: $form.sellBps).textFieldStyle(GlassTextFieldStyle()) }
-                        }
-                        HStack {
-                            LabeledContent("每笔最低佣金（元）") { TextField("5.00", text: $form.minimumCommission).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("过户费（基点）") { TextField("0.1", text: $form.transferBps).textFieldStyle(GlassTextFieldStyle()) }
-                        }
-                        HStack {
-                            LabeledContent("卖出税费（基点）") { TextField("5", text: $form.sellTaxBps).textFieldStyle(GlassTextFieldStyle()) }
-                            LabeledContent("双边滑点（基点）") { TextField("5", text: $form.slippageBps).textFieldStyle(GlassTextFieldStyle()) }
-                        }
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                        FWField("买入佣金（基点）") { TextField("2.5", text: $form.buyBps).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("卖出佣金（基点）") { TextField("2.5", text: $form.sellBps).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("每笔最低佣金（元）") { TextField("5.00", text: $form.minimumCommission).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("过户费（基点）") { TextField("0.1", text: $form.transferBps).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("卖出税费（基点）") { TextField("5", text: $form.sellTaxBps).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("双边滑点（基点）") { TextField("5", text: $form.slippageBps).textFieldStyle(GlassTextFieldStyle()) }
                     }.padding(.top, FWSpacing.md)
                 }
 
-                HStack { Spacer(); Button("取消") { editor = false }; Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
-            }.padding(FWSpacing.xxl).frame(width: 640)
+                HStack { Spacer(); Button("取消") { editor = false }.buttonStyle(FWSecondaryButtonStyle()); Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+            }.padding(FWSpacing.xxl).frame(width: 680)
         }
     }
 
@@ -685,21 +712,34 @@ struct BacktestResultView: View {
                     HStack {
                         SectionHeader(title: run["label"]?.stringValue ?? "A 股样本", subtitle: "\(run["start"]?.stringValue ?? "") 至 \(run["end"]?.stringValue ?? "")")
                         Spacer()
-                        Button("复跑核验") { Task { await verify() } }.disabled(verifying)
-                        Button("版本对比", action: compare).disabled(compareID.isEmpty)
+                        if verifying { ProgressView().controlSize(.small) }
+                        Button("复跑核验") { Task { await verify() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(verifying)
+                        Button("版本对比", action: compare).buttonStyle(FWSecondaryButtonStyle()).disabled(compareID.isEmpty)
                     }
                     if let status { StatusMessage(text: status) }
                     if let error { ErrorBanner(text: error) }
                     Text("期初资金 \(RecordText.value(run["capital"], key: "capital")) · 基准区间 \(RecordText.value(run["benchmark_pct"], key: "benchmark_pct")) · 来源 \(run["source"]?.stringValue ?? "—")")
-                        .font(.callout).foregroundStyle(.secondary)
-                    Picker("版本对照", selection: $compareID) { Text("选择策略版本").tag(""); ForEach(versions, id: \.selectionID) { Text("\($0.name) · V\($0.revision)").tag($0.selectionID) } }
-                    Text("输入快照 SHA-256 · \(run["input_hash"]?.stringValue ?? "—")").font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
-                    HStack {
-                        Picker("绩效版本", selection: $arm) { Text("集中度限制").tag("top"); Text("所有确认信号").tag("all") }.pickerStyle(.segmented).frame(maxWidth: 400)
+                        .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    FWFormRow(label: "版本对照") {
+                        FWDropdown(
+                            selection: $compareID,
+                            options: [FWDropdownOption(value: "", label: "选择策略版本")] + versions.map { FWDropdownOption(value: $0.selectionID, label: "\($0.name) · V\($0.revision)") },
+                            minWidth: 320
+                        )
+                    }
+                    Text("输入快照 SHA-256 · \(run["input_hash"]?.stringValue ?? "—")").font(FWTypography.caption).foregroundStyle(FWColors.quiet).textSelection(.enabled)
+                    HStack(spacing: FWSpacing.sm) {
+                        FWSegmentedControl(
+                            options: [FWSegmentedOption(value: "top", label: "集中度限制"), FWSegmentedOption(value: "all", label: "所有确认信号")],
+                            selection: $arm
+                        )
+                        .frame(maxWidth: 340, alignment: .leading)
                         Spacer()
-                        if run["walk_forward"] != nil { Button("稳健性实验室") { robustness.toggle() } }
-                        Button("参数敏感性") { sensitivity.toggle() }
-                        Button("量化工具") { quantTools.toggle() }
+                        if run["walk_forward"] != nil {
+                            Button(robustness ? "收起稳健性" : "稳健性实验室") { robustness.toggle() }.buttonStyle(FWSecondaryButtonStyle())
+                        }
+                        Button(sensitivity ? "收起敏感性" : "参数敏感性") { sensitivity.toggle() }.buttonStyle(FWSecondaryButtonStyle())
+                        Button(quantTools ? "收起量化工具" : "量化工具") { quantTools.toggle() }.buttonStyle(FWSecondaryButtonStyle())
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -847,11 +887,13 @@ struct SensitivityView: View {
         GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "参数敏感性", subtitle: "相同冻结行情 · 重算信号、成本与净值")
-                HStack { LabeledContent("持有交易日") { TextField("1,3,5", text: $holding).textFieldStyle(GlassTextFieldStyle()) }
-                    LabeledContent("单笔仓位 %") { TextField("5,10", text: $position).textFieldStyle(GlassTextFieldStyle()) }
-                    LabeledContent("滑点 bp") { TextField("5,10", text: $slippage).textFieldStyle(GlassTextFieldStyle()) } }
-                HStack { Button("运行并保存检验") { Task { await start() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
-                    Button("复跑当前检验") { Task { await verify() } }.disabled(study?["id"]?.stringValue == nil || busy)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                    FWField("持有交易日（逗号分隔）") { TextField("1,3,5", text: $holding).textFieldStyle(GlassTextFieldStyle()) }
+                    FWField("单笔仓位 %") { TextField("5,10", text: $position).textFieldStyle(GlassTextFieldStyle()) }
+                    FWField("滑点 bp") { TextField("5,10", text: $slippage).textFieldStyle(GlassTextFieldStyle()) }
+                }
+                HStack(spacing: FWSpacing.sm) { Button("运行并保存检验") { Task { await start() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
+                    Button("复跑当前检验") { Task { await verify() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(study?["id"]?.stringValue == nil || busy)
                     if busy { ProgressView().controlSize(.small) } }
                 if let status { StatusMessage(text: status) }
                 if let error { ErrorBanner(text: error) }
@@ -925,20 +967,28 @@ struct RobustnessView: View {
         GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "稳健性实验室", subtitle: "双因素网格 · 训练期选参 · 验证期评估")
-                HStack {
-                    Picker("参数一", selection: $firstFactor) { ForEach(Array(factors.keys.sorted()), id: \.self) { Text(factors[$0] ?? $0).tag($0) } }
-                    TextField("取值，如 2,5,10", text: $firstValues).textFieldStyle(GlassTextFieldStyle())
-                }
-                HStack {
-                    Picker("参数二（可选）", selection: $secondFactor) { Text("无").tag(""); ForEach(Array(factors.keys.sorted()), id: \.self) { Text(factors[$0] ?? $0).tag($0) } }
-                    TextField("取值，如 5,10", text: $secondValues).textFieldStyle(GlassTextFieldStyle())
-                }
-                HStack {
-                    LabeledContent("训练窗") { TextField("60", text: $training).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
-                    LabeledContent("验证窗") { TextField("10", text: $testing).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
-                    Picker("选择目标", selection: $objective) { ForEach(Array(objectives.keys.sorted()), id: \.self) { Text(objectives[$0] ?? $0).tag($0) } }
-                    LabeledContent("最少交易") { TextField("5", text: $minTrades).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
-                    LabeledContent("截断尾期") { TextField("可选", text: $tail).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
+                VStack(alignment: .leading, spacing: FWSpacing.md) {
+                    FWFormRow(label: "参数一", labelWidth: 112) {
+                        HStack(spacing: FWSpacing.sm) {
+                            FWDropdown(selection: $firstFactor, options: Array(factors.keys.sorted()).map { FWDropdownOption(value: $0, label: factors[$0] ?? $0) }, minWidth: 170)
+                            TextField("取值，如 2,5,10", text: $firstValues).textFieldStyle(GlassTextFieldStyle())
+                        }
+                    }
+                    FWFormRow(label: "参数二（可选）", labelWidth: 112) {
+                        HStack(spacing: FWSpacing.sm) {
+                            FWDropdown(selection: $secondFactor, options: [FWDropdownOption(value: "", label: "无")] + Array(factors.keys.sorted()).map { FWDropdownOption(value: $0, label: factors[$0] ?? $0) }, minWidth: 170)
+                            TextField("取值，如 5,10", text: $secondValues).textFieldStyle(GlassTextFieldStyle())
+                        }
+                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 5), spacing: FWSpacing.md) {
+                        FWField("训练窗") { TextField("60", text: $training).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("验证窗") { TextField("10", text: $testing).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("优化目标") {
+                            FWDropdown(selection: $objective, options: Array(objectives.keys.sorted()).map { FWDropdownOption(value: $0, label: objectives[$0] ?? $0) }, minWidth: 110)
+                        }
+                        FWField("最少交易") { TextField("5", text: $minTrades).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("截断尾期") { TextField("可选", text: $tail).textFieldStyle(GlassTextFieldStyle()) }
+                    }
                 }
                 HStack { Button("运行稳健性实验") { Task { await start() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
                     if busy { ProgressView().controlSize(.small) } }
@@ -1083,20 +1133,25 @@ struct QuantToolsView: View {
         GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "量化工具", subtitle: "quant-trading-math 风险分析 · Kronos K 线预测")
-                Picker("规则", selection: $variant) {
-                    ForEach(Array(variants.enumerated()), id: \.offset) { _, item in
-                        Text(captions[item["id"]?.stringValue ?? ""] ?? (item["id"]?.stringValue ?? ""))
-                            .tag(item["id"]?.stringValue ?? "")
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 520)
+                FWSegmentedControl(
+                    options: variants.map { item in
+                        FWSegmentedOption(
+                            value: item["id"]?.stringValue ?? "",
+                            label: captions[item["id"]?.stringValue ?? ""] ?? (item["id"]?.stringValue ?? "")
+                        )
+                    },
+                    selection: $variant
+                )
+                .frame(maxWidth: 560, alignment: .leading)
 
                 HStack(spacing: FWSpacing.lg) {
                     Button("运行风险分析") { Task { await analyzeRisk() } }
                         .buttonStyle(FWPrimaryButtonStyle())
                         .disabled(busy || selectedVariant == nil)
-                    LabeledContent("预测步数") { TextField("5", text: $predLen).textFieldStyle(GlassTextFieldStyle()).frame(width: 80) }
+                    HStack(spacing: FWSpacing.sm) {
+                        Text("预测步数").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                        TextField("5", text: $predLen).textFieldStyle(GlassTextFieldStyle()).frame(width: 80)
+                    }
                     Button("运行 Kronos 预测") { Task { await forecastKronos() } }
                         .buttonStyle(FWSecondaryButtonStyle())
                         .disabled(busy || selectedVariant == nil)

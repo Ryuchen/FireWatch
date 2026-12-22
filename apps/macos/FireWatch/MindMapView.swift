@@ -15,6 +15,8 @@ struct MindMapView: View {
     @State private var parent = ""
     @State private var error: String?
     @State private var status: String?
+    @State private var canvasSize = CGSize(width: 900, height: 640)
+    @State private var didInitialFit = false
 
     var body: some View {
         HStack(alignment: .top, spacing: FWSpacing.xl) {
@@ -23,22 +25,22 @@ struct MindMapView: View {
                     PageHeader(title: "选股脑图", subtitle: "自选 · 研究 · 假设 · 风险 · 验证")
                     Spacer()
                     if let engine {
-                        HStack(spacing: FWSpacing.md) {
-                            Text("\(Int(engine.camera.scale * 100))%").font(FWTypography.caption).monospacedDigit().frame(width: 48)
-                            Button("", systemImage: "minus.magnifyingglass") { engine.camera.zoom(1 / 1.2, in: CGSize(width: 800, height: 600)) }
-                            Button("", systemImage: "arrow.up.left.and.arrow.down.right") { engine.camera.reset() }
-                            Button("", systemImage: "plus.magnifyingglass") { engine.camera.zoom(1.2, in: CGSize(width: 800, height: 600)) }
-                            Button("适应画布", systemImage: "arrow.down.right.and.arrow.up.left") { fit(engine) }
-                            Button("添加笔记", systemImage: "plus") { addNote() }.buttonStyle(FWPrimaryButtonStyle())
+                        HStack(spacing: FWSpacing.sm) {
+                            Text("\(Int(engine.camera.scale * 100))%").font(FWTypography.caption).monospacedDigit().foregroundStyle(FWColors.muted).frame(width: 44, alignment: .trailing)
+                            Button("缩小") { engine.camera.zoom(1 / 1.2, in: canvasSize) }.buttonStyle(FWSecondaryButtonStyle())
+                            Button("重置") { fit(engine) }.buttonStyle(FWSecondaryButtonStyle())
+                            Button("放大") { engine.camera.zoom(1.2, in: canvasSize) }.buttonStyle(FWSecondaryButtonStyle())
+                            Button("适应画布") { fit(engine) }.buttonStyle(FWSecondaryButtonStyle())
+                            Button("添加笔记") { addNote() }.buttonStyle(FWPrimaryButtonStyle())
                         }
                     }
                 }
                 if let error { ErrorBanner(text: error) { rebuild() } }
                 if let status { StatusMessage(text: status) }
                 if let engine {
-                    MindGraphCanvas(engine: engine, model: model, onNote: addNote(parent:))
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card))
-                        .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(Color.primary.opacity(0.08), lineWidth: 1))
+                    MindGraphCanvas(engine: engine, model: model, onNote: addNote(parent:), onSizeChange: handleCanvasSize)
+                        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+                        .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     GlassPanel { LoadingBlock(rows: 6) }
@@ -53,42 +55,55 @@ struct MindMapView: View {
         .onAppear { rebuild() }
         .onChange(of: model.activeAccountID) { _, _ in rebuild() }
         .onChange(of: model.messages.count) { _, _ in rebuild() }
+        .onChange(of: engine?.positions.count ?? 0) { _, count in if count > 0, !didInitialFit { handleCanvasSize(canvasSize) } }
         .sheet(isPresented: $editor) { noteEditor }
     }
 
     private var noteEditor: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            Text(editing == nil ? "添加研究笔记" : "编辑研究笔记").font(FWTypography.pageTitle)
-            LabeledContent("关联标的") {
-                Picker("关联标的", selection: $parent) {
-                    ForEach(model.account.stocks) { Text($0.name).tag($0.symbol) }
-                }.labelsHidden()
+            PageHeader(title: editing == nil ? "添加研究笔记" : "编辑研究笔记", subtitle: "记录可追溯的假设、证据、风险与验证事项")
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                FWFormRow(label: "关联标的") {
+                    FWDropdown(
+                        selection: $parent,
+                        options: model.account.stocks.map { FWDropdownOption(value: $0.symbol, label: $0.name) },
+                        placeholder: "选择关联标的",
+                        minWidth: 240
+                    )
+                }
+                FWFormRow(label: "类型") {
+                    FWDropdown(
+                        selection: $kind,
+                        options: [FWDropdownOption(value: "thesis", label: "研究假设"), FWDropdownOption(value: "evidence", label: "证据"), FWDropdownOption(value: "risk", label: "风险"), FWDropdownOption(value: "check", label: "验证事项")],
+                        minWidth: 240
+                    )
+                }
+                FWFormRow(label: "状态") {
+                    FWSegmentedControl(
+                        options: [FWSegmentedOption(value: "open", label: "待复核"), FWSegmentedOption(value: "verified", label: "已验证"), FWSegmentedOption(value: "invalid", label: "已失效")],
+                        selection: $noteStatus
+                    )
+                    .frame(maxWidth: 280, alignment: .leading)
+                }
+                FWFormRow(label: "笔记", alignment: .top) { TextEditor(text: $title).fwEditorBox(minHeight: 140) }
             }
-            LabeledContent("类型") {
-                Picker("类型", selection: $kind) {
-                    Text("研究假设").tag("thesis")
-                    Text("证据").tag("evidence")
-                    Text("风险").tag("risk")
-                    Text("验证事项").tag("check")
-                }.labelsHidden()
-            }
-            LabeledContent("状态") {
-                Picker("状态", selection: $noteStatus) {
-                    Text("待复核").tag("open")
-                    Text("已验证").tag("verified")
-                    Text("已失效").tag("invalid")
-                }.pickerStyle(.segmented)
-            }
-            LabeledContent("笔记") { TextEditor(text: $title).frame(height: 160).border(.quaternary) }
             HStack {
                 Spacer()
-                Button("取消") { editor = false }
+                Button("取消") { editor = false }.buttonStyle(FWSecondaryButtonStyle())
                 Button("保存", action: save).buttonStyle(FWPrimaryButtonStyle())
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || parent.isEmpty)
             }
         }
         .padding(FWSpacing.xxl)
-        .frame(width: 520)
+        .frame(width: 560)
+    }
+
+    private func handleCanvasSize(_ newSize: CGSize) {
+        canvasSize = newSize
+        if !didInitialFit, newSize.width > 100, newSize.height > 100, let engine, !engine.positions.isEmpty {
+            didInitialFit = true
+            fit(engine)
+        }
     }
 
     private func rebuild() {
@@ -97,6 +112,7 @@ struct MindMapView: View {
         engine.build(stocks: model.account.stocks, messages: model.messages, notes: notes)
         if engine.positions.isEmpty { engine.layout() }
         self.engine = engine
+        didInitialFit = false
     }
 
     private func fit(_ engine: MindGraphEngine) {
@@ -107,7 +123,12 @@ struct MindMapView: View {
               let maxY = points.max(by: { $0.y < $1.y })?.y else { return }
         let rect = CGRect(x: minX - nodeWidth / 2, y: minY - nodeHeight / 2,
                           width: maxX - minX + nodeWidth, height: maxY - minY + nodeHeight)
-        engine.camera.fit(rect: rect, into: CGSize(width: 800, height: 600))
+        engine.camera.fit(rect: rect, into: canvasSize, padding: 64)
+        if engine.camera.scale > 1.0 {
+            engine.camera.scale = 1.0
+            engine.camera.offset = CGSize(width: canvasSize.width / 2 - (minX + maxX) / 2,
+                                          height: canvasSize.height / 2 - (minY + maxY) / 2)
+        }
     }
 
     private func addNote(parent: String = "") {
@@ -169,6 +190,7 @@ struct MindGraphCanvas: View {
     @ObservedObject var engine: MindGraphEngine
     @ObservedObject var model: AppModel
     let onNote: (String) -> Void
+    var onSizeChange: (CGSize) -> Void = { _ in }
 
     @State private var size: CGSize = .zero
     @State private var dragNode: String?
@@ -183,10 +205,11 @@ struct MindGraphCanvas: View {
                 nodesLayer
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .clipShape(Rectangle())
             .contentShape(Rectangle())
             .gesture(canvasPanGesture)
-            .onAppear { size = geo.size }
-            .onChange(of: geo.size) { _, new in size = new }
+            .onAppear { size = geo.size; onSizeChange(geo.size) }
+            .onChange(of: geo.size) { _, new in size = new; onSizeChange(new) }
             .onTapGesture { engine.selected = nil }
         }
     }
@@ -361,7 +384,7 @@ struct MindReaderPanel: View {
                             Text(node.kind.label).font(FWTypography.captionMedium).foregroundStyle(.secondary)
                             Spacer()
                         }
-                        Text(node.displayTitle).font(FWTypography.pageTitle).textSelection(.enabled)
+                        Text(node.displayTitle).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink).textSelection(.enabled)
                         if let summary = node.summary, !summary.isEmpty {
                             Text(summary).font(FWTypography.body).foregroundStyle(.secondary).textSelection(.enabled)
                         }
@@ -374,9 +397,9 @@ struct MindReaderPanel: View {
                         } else if !node.symbols.isEmpty {
                             Text("\(node.symbols.count) 只标的").font(FWTypography.caption).foregroundStyle(.secondary)
                         }
-                        HStack(spacing: FWSpacing.md) {
-                            Button("从此追问") { onFollowup(node) }
-                            if let note = findNote(for: node) { Button("编辑笔记") { onEdit(note) } }
+                        HStack(spacing: FWSpacing.sm) {
+                            Button("从此追问") { onFollowup(node) }.buttonStyle(FWPrimaryButtonStyle())
+                            if let note = findNote(for: node) { Button("编辑笔记") { onEdit(note) }.buttonStyle(FWSecondaryButtonStyle()) }
                         }
                         let related = engine.edges(connectedTo: node.id)
                         if !related.isEmpty {

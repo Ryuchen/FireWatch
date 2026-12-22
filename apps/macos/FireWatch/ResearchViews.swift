@@ -21,11 +21,18 @@ struct BriefsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.xxl) {
-                HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                HStack(alignment: .center) {
                     PageHeader(title: "计划与复盘", subtitle: "交易日快照 · 数据与模型分开标注")
                     Spacer()
-                    Button("刷新") { Task { await load() } }.disabled(loading)
+                    Button { Task { await load() } } label: {
+                        HStack(spacing: FWSpacing.xs) {
+                            FWIcon("lucide-refresh-cw", size: 13)
+                            Text(loading ? "刷新中…" : "刷新")
+                        }
+                    }
+                    .buttonStyle(FWSecondaryButtonStyle())
+                    .disabled(loading)
                 }
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
@@ -35,15 +42,18 @@ struct BriefsView: View {
                         SectionHeader(title: "生成观测报告", subtitle: model.market.title)
                         HStack(spacing: FWSpacing.lg) {
                             if model.market == .CN {
-                                Picker("板块样本", selection: $board) {
-                                    Text("全部板块").tag("")
-                                    ForEach(sectors, id: \.self) { Text($0).tag($0) }
-                                }.frame(maxWidth: 260)
+                                FWDropdown(
+                                    selection: $board,
+                                    options: ([""] + sectors).map { FWDropdownOption(value: $0, label: $0.isEmpty ? "全部板块" : $0) },
+                                    placeholder: "全部板块",
+                                    minWidth: 200
+                                )
                             } else {
-                                TextField("计划交易日 YYYY-MM-DD", text: $planDay).textFieldStyle(GlassTextFieldStyle())
+                                TextField("计划交易日 YYYY-MM-DD", text: $planDay).textFieldStyle(GlassTextFieldStyle()).frame(maxWidth: 240)
                             }
                             Toggle("读取日 K 线", isOn: $daily)
                             Toggle("生成模型解读", isOn: $useModel)
+                            Spacer(minLength: 0)
                         }
                         HStack {
                             Button("生成盘前计划") { Task { await generate("pre") } }.buttonStyle(FWPrimaryButtonStyle())
@@ -57,10 +67,10 @@ struct BriefsView: View {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             SectionHeader(title: "定时报告", subtitle: "下次盘前 \(schedule?["next_at"]?["pre"]?.stringValue ?? "—") · 盘后 \(schedule?["next_at"]?["post"]?.stringValue ?? "—")")
                             Toggle("按交易日自动生成", isOn: $scheduled)
-                            HStack {
-                                LabeledContent("盘前时间") { TextField("08:30", text: $pre).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) }
-                                LabeledContent("盘后时间") { TextField("15:30", text: $post).textFieldStyle(GlassTextFieldStyle()).frame(width: 100) }
-                                Button("保存定时") { Task { await saveSchedule() } }.disabled(busy || (scheduled && !daily))
+                            HStack(alignment: .bottom, spacing: FWSpacing.lg) {
+                                FWField("盘前时间") { TextField("08:30", text: $pre).textFieldStyle(GlassTextFieldStyle()) }.frame(width: 140)
+                                FWField("盘后时间") { TextField("15:30", text: $post).textFieldStyle(GlassTextFieldStyle()) }.frame(width: 140)
+                                Button("保存定时") { Task { await saveSchedule() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy || (scheduled && !daily))
                             }
                             if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").font(.caption).foregroundStyle(.orange) }
                         }
@@ -76,7 +86,6 @@ struct BriefsView: View {
                                 ForEach(Array(history.enumerated()), id: \.offset) { _, item in
                                     Button { Task { await open(item) } } label: {
                                         HStack {
-                                            Image(systemName: item["kind"]?.stringValue == "pre" ? "sunrise" : "moon.stars").foregroundStyle(.tint)
                                             VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                                 Text(RecordText.value(item["kind"], key: "kind")).font(.headline)
                                                 Text("\(item["session_day"]?.stringValue ?? "交易日待确认") · \(item["origin"]?.stringValue == "scheduled" ? "定时" : "手动")")
@@ -193,8 +202,15 @@ struct ResearchView: View {
                 PageHeader(title: "研究空间", subtitle: "研究结论与行情证据可追溯")
                 Spacer()
                 HStack(spacing: FWSpacing.sm) {
-                    Button("检索机构研报") { reportsOpen = true }
-                    Button("新建研究") { if !model.researchBusy { model.messages = []; model.researchEvidence = [] } }
+                    Button { reportsOpen = true } label: {
+                        HStack(spacing: FWSpacing.xs) { FWIcon("lucide-file-text", size: 13); Text("检索机构研报") }
+                    }
+                    .buttonStyle(FWSecondaryButtonStyle())
+                    Button { if !model.researchBusy { model.messages = []; model.researchEvidence = [] } } label: {
+                        HStack(spacing: FWSpacing.xs) { FWIcon("lucide-plus", size: 13); Text("新建研究") }
+                    }
+                    .buttonStyle(FWSecondaryButtonStyle())
+                    .disabled(model.researchBusy)
                 }
             }
             HSplitView {
@@ -210,13 +226,15 @@ struct ResearchView: View {
                                     HStack {
                                         if message.role == .user { Spacer(minLength: 64) }
                                         VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                            Text(message.role == .user ? "我" : "FireWatch Agent").font(FWTypography.captionMedium).foregroundStyle(.secondary)
+                                            Text(message.role == .user ? "我" : "FireWatch Agent").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
                                             if message.text.isEmpty && model.researchBusy {
-                                                HStack { ProgressView().controlSize(.small); Text("正在读取证据并组织研究…").foregroundStyle(.secondary) }
+                                                HStack { ProgressView().controlSize(.small); Text("正在读取证据并组织研究…").foregroundStyle(FWColors.muted) }
                                             } else {
-                                                Text(message.text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                                                Text(message.text).font(FWTypography.body).foregroundStyle(FWColors.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                                             }
-                                        }.padding(FWSpacing.lg).background(message.role == .user ? Color.accentColor.opacity(0.12) : Color(nsColor: .controlBackgroundColor).opacity(0.7), in: RoundedRectangle(cornerRadius: FWRadius.card))
+                                        }
+                                        .padding(FWSpacing.lg)
+                                        .background(message.role == .user ? FWColors.accentDim : FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.card))
                                         if message.role == .assistant { Spacer(minLength: 32) }
                                     }.id(message.id)
                                 }
@@ -227,20 +245,21 @@ struct ResearchView: View {
                     }
                     Divider()
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        TextEditor(text: $draft).font(.body).frame(minHeight: 76, maxHeight: 120)
-                            .overlay(alignment: .topLeading) { if draft.isEmpty { Text("输入研究问题，支持 /reports 检索与引用研报").foregroundStyle(.tertiary).padding(FWSpacing.sm).allowsHitTesting(false) } }
+                        TextEditor(text: $draft).fwEditorBox(minHeight: 76)
+                            .frame(maxHeight: 120)
+                            .overlay(alignment: .topLeading) { if draft.isEmpty { Text("输入研究问题，支持 /reports 检索与引用研报").font(FWTypography.body).foregroundStyle(FWColors.quiet).padding(.horizontal, 14).padding(.vertical, 13).allowsHitTesting(false) } }
                         HStack {
-                            Text("\(model.account.stocks.count) 只自选作为研究范围").font(.caption).foregroundStyle(.secondary)
+                            Text("\(model.account.stocks.count) 只自选作为研究范围").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                             Spacer()
                             if model.researchBusy {
-                                Button("停止生成", systemImage: "stop.fill") { model.stopResearch() }
+                                Button("停止生成") { model.stopResearch() }.buttonStyle(FWSecondaryButtonStyle())
                             } else {
                                 Button("发送", systemImage: "arrow.up") { send() }.buttonStyle(FWPrimaryButtonStyle())
                                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                                     .keyboardShortcut(.return, modifiers: .command)
                             }
                         }
-                    }.padding(FWSpacing.lg).background(.regularMaterial)
+                    }.padding(FWSpacing.lg)
                 }.frame(minWidth: 480)
                 ScrollView {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
@@ -257,7 +276,9 @@ struct ResearchView: View {
                         }
                     }.padding(FWSpacing.lg)
                 }.frame(minWidth: 260, maxWidth: 360, maxHeight: .infinity)
-            }.background(.regularMaterial, in: RoundedRectangle(cornerRadius: FWRadius.card))
+            }
+            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
         }.sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
     }
 
@@ -284,10 +305,14 @@ struct ReportLibraryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xl) {
-            HStack(alignment: .firstTextBaseline) { PageHeader(title: "机构研报索引", subtitle: "共 \(total) 篇"); Spacer(); Button("完成") { dismiss() } }
-            HStack {
+            HStack(alignment: .center) { PageHeader(title: "机构研报索引", subtitle: "共 \(total) 篇"); Spacer(); Button("完成") { dismiss() }.buttonStyle(FWSecondaryButtonStyle()) }
+            HStack(spacing: FWSpacing.sm) {
                 TextField("标题或关键词", text: $query).textFieldStyle(GlassTextFieldStyle()).onSubmit { Task { await search(0) } }
-                Picker("机构", selection: $institution) { Text("全部机构").tag(""); ForEach(institutions, id: \.self) { Text($0).tag($0) } }.frame(width: 200)
+                FWDropdown(
+                    selection: $institution,
+                    options: [FWDropdownOption(value: "", label: "全部机构")] + institutions.map { FWDropdownOption(value: $0, label: $0) },
+                    minWidth: 180
+                )
                 Button("搜索") { Task { await search(0) } }.buttonStyle(FWPrimaryButtonStyle())
             }
             if let error { ErrorBanner(text: error) { Task { await search(offset) } } }
@@ -311,18 +336,21 @@ struct ReportLibraryView: View {
                                         let tag = "[[report:\(report.id)]]"
                                         if !draft.contains(tag) { draft += (draft.isEmpty ? "" : "\n") + "《\(report.title)》\(tag)" }
                                         dismiss()
-                                    }.disabled(draft.components(separatedBy: "[[report:").count > 8 && !draft.contains(report.id))
+                                    }
+                                    .buttonStyle(FWSecondaryButtonStyle())
+                                    .controlSize(.small)
+                                    .disabled(draft.components(separatedBy: "[[report:").count > 8 && !draft.contains(report.id))
                                 }
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, minHeight: 116, maxHeight: .infinity, alignment: .topLeading)
                             .glassInset()
                         }
                     }
                 }
             }
-            HStack { Button("上一页") { Task { await search(max(0, offset - 10)) } }.disabled(offset == 0 || loading)
-                Spacer(); Text("第 \(offset / 10 + 1) 页").foregroundStyle(.secondary); Spacer()
-                Button("下一页") { Task { await search(offset + 10) } }.disabled(offset + reports.count >= total || loading) }
+            HStack { Button("上一页") { Task { await search(max(0, offset - 10)) } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset == 0 || loading)
+                Spacer(); Text("第 \(offset / 10 + 1) 页").font(FWTypography.caption).foregroundStyle(FWColors.muted); Spacer()
+                Button("下一页") { Task { await search(offset + 10) } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset + reports.count >= total || loading) }
         }.padding(FWSpacing.xxl).frame(minWidth: 820, minHeight: 620).task { await search(0) }
     }
 
@@ -385,46 +413,61 @@ struct SkillsView: View {
     var body: some View {
         HStack(alignment: .top, spacing: FWSpacing.xl) {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack(alignment: .firstTextBaseline) { PageHeader(title: "技能库", subtitle: "显式启用后才可用于研究"); Spacer(); Button("导入技能") { importer = true }.buttonStyle(FWPrimaryButtonStyle()) }
-                HStack(spacing: FWSpacing.md) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                HStack(alignment: .center) {
+                    PageHeader(title: "技能库", subtitle: "显式启用后才可用于研究")
+                    Spacer()
+                    Button { importer = true } label: {
+                        HStack(spacing: FWSpacing.xs) { FWIcon("lucide-plus", size: 13); Text("导入技能") }
+                    }
+                    .buttonStyle(FWPrimaryButtonStyle())
+                }
+                HStack(spacing: FWSpacing.sm) {
+                    FWIcon("lucide-search", size: 14).foregroundStyle(FWColors.muted)
                     TextField("搜索技能名称或 ID", text: $query)
                         .textFieldStyle(.plain)
+                        .font(FWTypography.body)
                 }
-                .padding(FWSpacing.md)
-                .background(.quaternary.opacity(0.32), in: RoundedRectangle(cornerRadius: FWRadius.control))
-                HStack(spacing: FWSpacing.sm) {
-                    ForEach(SkillFilter.allCases, id: \.self) { item in
-                        Button(item.title) { filter = item }
-                            .buttonStyle(FWSecondaryButtonStyle())
-                            .tint(filter == item ? .accentColor : .secondary)
-                            .controlSize(.small)
-                    }
-                }
+                .padding(.horizontal, FWSpacing.md)
+                .frame(minHeight: FWLayout.controlHeight)
+                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+                FWSegmentedControl(
+                    options: SkillFilter.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                    selection: $filter
+                )
+                .frame(maxWidth: 440, alignment: .leading)
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
-                if loading { GlassPanel { LoadingBlock(rows: 6) } }
-                ForEach(filteredSkills) { skill in
-                    Button { Task { await open(skill) } } label: {
-                        HStack(spacing: FWSpacing.lg) {
-                            Image(systemName: skill.enabled ? "checkmark.circle.fill" : "circle").foregroundStyle(skill.enabled ? .green : .secondary)
-                            VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                Text(skill.title).font(FWTypography.bodySemibold)
-                                HStack(spacing: FWSpacing.xs) {
-                                    Text(skill.id).font(FWTypography.caption).foregroundStyle(.secondary)
-                                    if builtInIDs.contains(skill.id) {
-                                        Badge(text: "内置", tone: .blue)
-                                    } else {
-                                        Badge(text: "自定义", tone: .orange)
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: FWSpacing.sm) {
+                        if loading { GlassPanel { LoadingBlock(rows: 6) } }
+                        ForEach(filteredSkills) { skill in
+                            Button { Task { await open(skill) } } label: {
+                                HStack(spacing: FWSpacing.md) {
+                                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                                        Text(skill.title).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
+                                        HStack(spacing: FWSpacing.xs) {
+                                            Text(skill.id).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                            Badge(text: builtInIDs.contains(skill.id) ? "内置" : "自定义", tone: builtInIDs.contains(skill.id) ? FWColors.accent : FWColors.warning)
+                                        }
                                     }
+                                    Spacer(minLength: FWSpacing.sm)
+                                    Badge(text: skill.enabled ? "已启用" : "未启用", tone: skill.enabled ? FWColors.connected : FWColors.quiet)
                                 }
+                                .padding(FWSpacing.md)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(selected?.id == skill.id ? FWColors.accentDim : FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(selected?.id == skill.id ? FWColors.accent.opacity(0.35) : FWColors.border, lineWidth: 1))
+                                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
                             }
-                            Spacer(); Text(skill.enabled ? "已启用" : "未启用").font(.caption).foregroundStyle(.secondary)
-                        }.padding(FWSpacing.lg).background(selected?.id == skill.id ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: FWRadius.card)).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                            .buttonStyle(.plain)
+                        }
+                        if !loading && filteredSkills.isEmpty {
+                            GlassPanel { EmptyState(title: skills.isEmpty ? "还没有技能" : "无匹配技能", detail: skills.isEmpty ? "从 GitHub 的 SKILL.md 导入研究流程。" : "尝试更换搜索词或筛选条件。") }
+                        }
+                    }
                 }
-                if !loading && filteredSkills.isEmpty { EmptyState(title: skills.isEmpty ? "还没有技能" : "无匹配技能", detail: skills.isEmpty ? "从 GitHub 的 SKILL.md 导入研究流程。" : "尝试更换搜索词或筛选条件。") }
-            }.frame(maxWidth: .infinity)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             GlassPanel {
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     if let selected {
@@ -436,7 +479,10 @@ struct SkillsView: View {
                             model.messages.append(ChatMessage(role: .user, text: "/\(selected.id) 请按该技能复核当前自选股"))
                             Task { await model.askResearch() }
                         }
-                        Button("删除技能", role: .destructive) { Task { await remove(selected) } }.disabled(busy)
+                        .buttonStyle(FWPrimaryButtonStyle())
+                        Button("删除技能", role: .destructive) { Task { await remove(selected) } }
+                            .buttonStyle(FWSecondaryButtonStyle())
+                            .disabled(busy)
                     } else { EmptyState(title: "选择技能", detail: "查看说明并明确启用。导入内容只作为研究指令，不会自动执行本机操作。") }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -446,10 +492,9 @@ struct SkillsView: View {
 
     var importSheet: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            Text("导入 SKILL.md").font(FWTypography.pageTitle)
-            Text("支持 GitHub 文件链接、raw 地址，或直接粘贴技能文本。").foregroundStyle(.secondary)
-            TextEditor(text: $source).frame(height: 260).border(.quaternary)
-            HStack { Spacer(); Button("取消") { importer = false }; Button("导入") { Task { await importSkill() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+            PageHeader(title: "导入 SKILL.md", subtitle: "支持 GitHub 文件链接、raw 地址，或直接粘贴技能文本。")
+            TextEditor(text: $source).fwEditorBox(minHeight: 240).frame(height: 260)
+            HStack { Spacer(); Button("取消") { importer = false }.buttonStyle(FWSecondaryButtonStyle()); Button("导入") { Task { await importSkill() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
         }.padding(FWSpacing.xxl).frame(width: 620)
     }
 

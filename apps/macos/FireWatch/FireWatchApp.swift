@@ -193,7 +193,7 @@ struct RootView: View {
                         }
                         Spacer(minLength: 0)
                     }
-                    Button(model.userID != nil ? "退出登录" : "登录账户") {
+                    Button {
                         Task {
                             if model.userID != nil {
                                 await model.signOut()
@@ -201,9 +201,11 @@ struct RootView: View {
                                 model.requestLogin()
                             }
                         }
+                    } label: {
+                        Text(model.userID != nil ? "退出登录" : "登录账户")
+                            .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(FWSecondaryButtonStyle())
-                    .controlSize(.small)
 
                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
                         Text("当前账户").font(FWTypography.captionMedium).foregroundStyle(FWColors.quiet)

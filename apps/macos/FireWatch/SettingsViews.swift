@@ -62,7 +62,7 @@ struct ModelSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
             if let error { ErrorBanner(text: error) { Task { await load() } } }
-            if let status { SettingsStatusBanner(text: status) }
+            if let status { StatusMessage(text: status) }
 
             if loading {
                 GlassPanel { LoadingBlock(rows: 4) }
@@ -76,7 +76,7 @@ struct ModelSettingsView: View {
                         }
 
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
-                            SettingsFieldRow(label: "服务商") {
+                            FWFormRow(label: "服务商") {
                                 FWDropdown(
                                     selection: Binding(
                                         get: { provider },
@@ -96,18 +96,18 @@ struct ModelSettingsView: View {
                             }
 
                             if provider.hasPrefix("custom") {
-                                SettingsFieldRow(label: "连接名称") {
+                                FWFormRow(label: "连接名称") {
                                     TextField("自定义连接名称", text: $label)
                                         .textFieldStyle(GlassTextFieldStyle())
                                 }
                             }
 
-                            SettingsFieldRow(label: "接口根地址") {
+                            FWFormRow(label: "接口根地址") {
                                 TextField("https://…/v1", text: $baseURL)
                                     .textFieldStyle(GlassTextFieldStyle())
                             }
 
-                            SettingsFieldRow(label: "API 密钥") {
+                            FWFormRow(label: "API 密钥") {
                                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                     SecureField(hasKey ? "已保存，留空继续使用" : "按需填写", text: $key)
                                         .textFieldStyle(GlassTextFieldStyle())
@@ -119,7 +119,7 @@ struct ModelSettingsView: View {
                                 }
                             }
 
-                            SettingsFieldRow(label: "模型 ID") {
+                            FWFormRow(label: "模型 ID") {
                                 HStack(spacing: FWSpacing.sm) {
                                     TextField("例如 qwen3:latest", text: $modelID)
                                         .textFieldStyle(GlassTextFieldStyle())
@@ -217,7 +217,7 @@ struct AgentSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
             if let error { ErrorBanner(text: error) { Task { await load() } } }
-            if let status { SettingsStatusBanner(text: status) }
+            if let status { StatusMessage(text: status) }
 
             if loading {
                 GlassPanel { LoadingBlock(rows: 6) }
@@ -249,7 +249,7 @@ struct AgentSettingsView: View {
                             .buttonStyle(FWSecondaryButtonStyle())
                         }
 
-                        SettingsFieldRow(label: "Agent 名称") {
+                        FWFormRow(label: "Agent 名称") {
                             TextField("FireWatch Agent", text: $name)
                                 .textFieldStyle(GlassTextFieldStyle())
                         }
@@ -405,20 +405,20 @@ struct AccountSettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
             if let error { ErrorBanner(text: error) }
-            if let status { SettingsStatusBanner(text: status) }
+            if let status { StatusMessage(text: status) }
 
             if model.userID == nil {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "登录或创建本机账户", subtitle: "用于跨会话保留你的账户与研究设置")
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
-                            SettingsFieldRow(label: "用户名") {
+                            FWFormRow(label: "用户名") {
                                 TextField("1–48 个字符", text: $username).textFieldStyle(GlassTextFieldStyle())
                             }
-                            SettingsFieldRow(label: "密码") {
+                            FWFormRow(label: "密码") {
                                 SecureField("8–128 个字符", text: $password).textFieldStyle(GlassTextFieldStyle())
                             }
-                            SettingsFieldRow(label: "首个证券公司") {
+                            FWFormRow(label: "首个证券公司") {
                                 TextField("例如：模拟证券", text: $broker).textFieldStyle(GlassTextFieldStyle())
                             }
                         }
@@ -459,10 +459,10 @@ struct AccountSettingsView: View {
                     SectionHeader(title: "当前证券账户", subtitle: model.account.id)
                     if model.userID != nil {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
-                            SettingsFieldRow(label: "账户名称") {
+                            FWFormRow(label: "账户名称") {
                                 TextField("账户名称", text: $name).textFieldStyle(GlassTextFieldStyle())
                             }
-                            SettingsFieldRow(label: "证券公司") {
+                            FWFormRow(label: "证券公司") {
                                 TextField("证券公司", text: $broker).textFieldStyle(GlassTextFieldStyle())
                             }
                         }
@@ -479,9 +479,9 @@ struct AccountSettingsView: View {
                     if model.userID != nil {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.md) {
-                                SettingsLabeledInput(label: "买入费率（基点）", placeholder: "2.5", text: $buy)
-                                SettingsLabeledInput(label: "卖出费率（基点）", placeholder: "2.5", text: $sell)
-                                SettingsLabeledInput(label: "最低费用（元）", placeholder: "5.00", text: $minimum)
+                                FWField("买入费率（基点）") { TextField("2.5", text: $buy).textFieldStyle(GlassTextFieldStyle()) }
+                                FWField("卖出费率（基点）") { TextField("2.5", text: $sell).textFieldStyle(GlassTextFieldStyle()) }
+                                FWField("最低费用（元）") { TextField("5.00", text: $minimum).textFieldStyle(GlassTextFieldStyle()) }
                             }
                             Text("1 基点 = 0.01%。费率修改仅影响之后提交的模拟成交。")
                                 .font(FWTypography.caption)
@@ -616,58 +616,6 @@ struct DataSourcesSettingsView: View {
 
     func load() async {
         do { catalog = try await model.api.request("/api/research-catalog") } catch { self.error = error.fireWatchMessage }
-    }
-}
-
-private struct SettingsFieldRow<Content: View>: View {
-    let label: String
-    let content: Content
-
-    init(label: String, @ViewBuilder content: () -> Content) {
-        self.label = label
-        self.content = content()
-    }
-
-    var body: some View {
-        HStack(alignment: .center, spacing: FWSpacing.lg) {
-            Text(label)
-                .font(FWTypography.body)
-                .foregroundStyle(FWColors.muted)
-                .frame(width: 104, alignment: .leading)
-            content
-                .frame(maxWidth: 520, alignment: .leading)
-        }
-    }
-}
-
-private struct SettingsLabeledInput: View {
-    let label: String
-    let placeholder: String
-    @Binding var text: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.xs) {
-            Text(label).font(FWTypography.caption).foregroundStyle(FWColors.muted)
-            TextField(placeholder, text: $text).textFieldStyle(GlassTextFieldStyle())
-        }
-    }
-}
-
-private struct SettingsStatusBanner: View {
-    let text: String
-
-    var body: some View {
-        HStack(spacing: FWSpacing.sm) {
-            FWIcon("lucide-circle-check", size: 14)
-            Text(text).font(FWTypography.body)
-            Spacer(minLength: 0)
-        }
-        .foregroundStyle(FWColors.connected)
-        .padding(.horizontal, FWSpacing.md)
-        .padding(.vertical, FWSpacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FWColors.connected.opacity(0.08), in: RoundedRectangle(cornerRadius: FWRadius.control))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.connected.opacity(0.2), lineWidth: 1))
     }
 }
 

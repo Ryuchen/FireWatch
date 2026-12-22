@@ -274,42 +274,42 @@ struct TrackingEditSheet: View {
     }
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section {
-                    Picker("运行频率", selection: $frequency) {
-                        Text("工作日").tag("weekdays")
-                        Text("每周").tag("weekly")
-                    }
-                    if frequency == "weekly" {
-                        Picker("星期", selection: $weekday) {
-                            Text("周一").tag(0)
-                            Text("周二").tag(1)
-                            Text("周三").tag(2)
-                            Text("周四").tag(3)
-                            Text("周五").tag(4)
-                        }
-                    }
-                    HStack {
-                        Text("运行时间")
-                        Spacer()
-                        TextField("HH:MM", text: $time).frame(width: 80).multilineTextAlignment(.trailing)
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            PageHeader(title: "调整跟踪时间", subtitle: task.title)
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                FWFormRow(label: "运行频率", labelWidth: 88) {
+                    FWSegmentedControl(
+                        options: [FWSegmentedOption(value: "weekdays", label: "工作日"), FWSegmentedOption(value: "weekly", label: "每周")],
+                        selection: $frequency
+                    )
+                }
+                if frequency == "weekly" {
+                    FWFormRow(label: "星期", labelWidth: 88) {
+                        FWDropdown(
+                            selection: $weekday,
+                            options: [(0, "周一"), (1, "周二"), (2, "周三"), (3, "周四"), (4, "周五")].map { FWDropdownOption(value: $0.0, label: $0.1) },
+                            minWidth: 140
+                        )
                     }
                 }
-                if let error { ErrorBanner(text: error) }
+                FWFormRow(label: "运行时间", labelWidth: 88) {
+                    TextField("HH:MM", text: $time)
+                        .textFieldStyle(GlassTextFieldStyle())
+                        .frame(maxWidth: 140)
+                }
             }
-            .formStyle(.grouped)
-            .navigationTitle("调整跟踪时间")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("取消") { isPresented = false } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { Task { await save() } }
-                        .buttonStyle(FWPrimaryButtonStyle())
-                        .disabled(saving || !isValidTime(time))
-                }
+            if let error { ErrorBanner(text: error) }
+            HStack(spacing: FWSpacing.sm) {
+                Spacer()
+                if saving { ProgressView().controlSize(.small) }
+                Button("取消") { isPresented = false }.buttonStyle(FWSecondaryButtonStyle())
+                Button("保存") { Task { await save() } }
+                    .buttonStyle(FWPrimaryButtonStyle())
+                    .disabled(saving || !isValidTime(time))
             }
         }
-        .frame(width: 420, height: 260)
+        .padding(FWSpacing.xxl)
+        .frame(width: 440)
     }
 
     func isValidTime(_ value: String) -> Bool {
@@ -340,20 +340,27 @@ struct TrackingView: View {
     @State private var history: TrackingTask?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            HStack {
-                SectionHeader(title: "跟踪任务", subtitle: "按选股结果持续跟踪日线变化")
-                Spacer()
-                Button("刷新") { Task { await load() } }.disabled(loading || busy)
-            }
-            if let error { ErrorBanner(text: error) { Task { await load() } } }
-            if let status { StatusMessage(text: status) }
-            if loading && tasks.isEmpty {
-                LoadingBlock(rows: 5)
-            } else if tasks.isEmpty {
-                EmptyState(title: "还没有跟踪任务", detail: "完成一次 A 股选股研究后，可在 Web 工作台或研究空间建立跟踪。", systemImage: "clock.badge.xmark")
-            } else {
-                ScrollView {
+        ScrollView {
+            VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                HStack(alignment: .center) {
+                    PageHeader(title: "跟踪任务", subtitle: "按选股结果持续跟踪日线变化")
+                    Spacer()
+                    Button { Task { await load() } } label: {
+                        HStack(spacing: FWSpacing.xs) {
+                            FWIcon("lucide-refresh-cw", size: 13)
+                            Text(loading ? "刷新中…" : "刷新")
+                        }
+                    }
+                    .buttonStyle(FWSecondaryButtonStyle())
+                    .disabled(loading || busy)
+                }
+                if let error { ErrorBanner(text: error) { Task { await load() } } }
+                if let status { StatusMessage(text: status) }
+                if loading && tasks.isEmpty {
+                    GlassPanel { LoadingBlock(rows: 5) }
+                } else if tasks.isEmpty {
+                    GlassPanel { EmptyState(title: "还没有跟踪任务", detail: "完成一次 A 股选股研究后，可在 Web 工作台或研究空间建立跟踪。", systemImage: "clock.badge.xmark") }
+                } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: FWSpacing.lg)], spacing: FWSpacing.lg) {
                         ForEach(tasks) { task in
                             TrackingTaskCard(task: task, busy: busy,
@@ -365,6 +372,7 @@ struct TrackingView: View {
                     }
                 }
             }
+            .padding(.bottom, FWSpacing.xxl)
         }
         .task(id: model.activeAccountID) { await load() }
         .sheet(item: $editing) { task in

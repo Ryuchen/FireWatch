@@ -48,7 +48,7 @@ struct PortfolioOptimizationView: View {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "优化模型与参数")
                         Text("快捷填入资产类别").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                        FlowLayout(spacing: FWSpacing.sm) {
+                        FWFlowLayout(spacing: FWSpacing.sm) {
                             ForEach(poPresets, id: \.name) { preset in
                                 Button(preset.name) { symbols = preset.symbols }
                                     .buttonStyle(FWSecondaryButtonStyle())
@@ -98,17 +98,21 @@ struct PortfolioOptimizationView: View {
                                     Text("当前权重").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                     TextEditor(text: $currentWeightsText)
                                         .font(.system(size: 12, design: .monospaced))
+                                        .scrollContentBackground(.hidden)
                                         .frame(height: 70)
                                         .padding(4)
                                         .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                                        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
                                 }
                                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                     Text("现价").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                     TextEditor(text: $pricesText)
                                         .font(.system(size: 12, design: .monospaced))
+                                        .scrollContentBackground(.hidden)
                                         .frame(height: 70)
                                         .padding(4)
                                         .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                                        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
                                 }
                             }
                         }
@@ -117,9 +121,11 @@ struct PortfolioOptimizationView: View {
                         DisclosureGroup("压力测试情景 JSON（可选）") {
                             TextEditor(text: $scenariosText)
                                 .font(.system(size: 12, design: .monospaced))
+                                .scrollContentBackground(.hidden)
                                 .frame(height: 70)
                                 .padding(4)
                                 .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
                         }
                         .font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
 
@@ -323,44 +329,5 @@ private struct MetricCard: View {
         }
         .padding(FWSpacing.md)
         .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-    }
-}
-
-private struct FlowLayout: Layout {
-    var spacing: CGFloat = 8
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let result = FlowResult(in: proposal.replacingUnspecifiedDimensions().width, subviews: subviews, spacing: spacing)
-        return result.size
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let result = FlowResult(in: bounds.width, subviews: subviews, spacing: spacing)
-        for (index, item) in result.positions.enumerated() {
-            subviews[index].place(at: CGPoint(x: bounds.minX + item.x, y: bounds.minY + item.y), proposal: .unspecified)
-        }
-    }
-
-    private struct FlowResult {
-        var positions: [CGPoint] = []
-        var size: CGSize = .zero
-
-        init(in width: CGFloat, subviews: Subviews, spacing: CGFloat) {
-            var x: CGFloat = 0
-            var y: CGFloat = 0
-            var rowHeight: CGFloat = 0
-            for subview in subviews {
-                let size = subview.sizeThatFits(.unspecified)
-                if x + size.width > width, x > 0 {
-                    x = 0
-                    y += rowHeight + spacing
-                    rowHeight = 0
-                }
-                positions.append(CGPoint(x: x, y: y))
-                x += size.width + spacing
-                rowHeight = max(rowHeight, size.height)
-            }
-            size = CGSize(width: width, height: y + rowHeight)
-        }
     }
 }
