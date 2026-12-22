@@ -28,13 +28,12 @@ private struct SidebarGroup {
 
 private let sidebarGroups = [
     SidebarGroup(title: "行情", items: [.overview, .stocks]),
-    SidebarGroup(title: "研究", items: [.briefs, .research, .mind, .skills]),
+    SidebarGroup(title: "研究", items: [.briefs, .mind, .skills]),
     SidebarGroup(title: "模拟与回测", items: [.paper, .portfolio, .allocation, .tracking, .dataSources]),
 ]
 
 struct RootView: View {
     @ObservedObject var model: AppModel
-    @State private var commandPalette = false
     @AppStorage("native-sidebar-compact") private var sidebarCompact = false
 
     private let expandedWidth: CGFloat = 212
@@ -63,13 +62,49 @@ struct RootView: View {
             detail
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(isPresented: $commandPalette) {
-            CommandPaletteView(model: model, isPresented: $commandPalette,
-                openStock: { symbol in model.detailSymbol = symbol },
-                switchSection: { section in model.selected = section })
-            .frame(width: 680, height: 480)
+        .overlay(alignment: .bottomTrailing) {
+            if !model.assistantOpen { assistantFAB }
+        }
+        .overlay(alignment: .trailing) {
+            ZStack(alignment: .trailing) {
+                if model.assistantOpen {
+                    Color.black.opacity(0.12)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: closeAssistant)
+                        .transition(.opacity)
+                    ResearchAssistantDrawer(model: model, onClose: closeAssistant)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            .allowsHitTesting(model.assistantOpen)
         }
         .onChange(of: model.selected) { _, _ in model.detailSymbol = nil }
+    }
+
+    private var assistantFAB: some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.24)) { model.assistantOpen = true }
+        } label: {
+            HStack(spacing: FWSpacing.sm) {
+                FWIcon("lucide-message-circle", size: 16)
+                Text("研究助手").font(FWTypography.bodySemibold)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, FWSpacing.lg)
+            .padding(.vertical, FWSpacing.md)
+            .background(FWColors.accent, in: Capsule())
+            .shadow(color: Color.black.opacity(0.14), radius: 12, x: 0, y: 4)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.trailing, FWSpacing.xxl)
+        .padding(.bottom, FWSpacing.xxl)
+        .help("打开研究助手")
+        .accessibilityLabel("研究助手")
+    }
+
+    private func closeAssistant() {
+        withAnimation(.easeOut(duration: 0.2)) { model.assistantOpen = false }
     }
 
     private var sidebar: some View {
@@ -293,7 +328,16 @@ struct RootView: View {
 
     private var detail: some View {
         VStack(spacing: FWSpacing.lg) {
-            topBar
+            if showsMarketSwitcher {
+                HStack {
+                    FWSegmentedControl(
+                        options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                        selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
+                    )
+                    .frame(maxWidth: FWLayout.marketPickerWidth)
+                    Spacer()
+                }
+            }
             if let error = model.errorMessage {
                 ErrorBanner(text: error) { Task { await model.refreshSession() } }
             }
@@ -312,34 +356,6 @@ struct RootView: View {
         model.detailSymbol == nil && (model.selected == .overview || model.selected == .stocks)
     }
 
-    private var topBar: some View {
-        HStack(spacing: FWSpacing.md) {
-            if showsMarketSwitcher {
-                FWSegmentedControl(
-                    options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                    selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
-                )
-                .frame(maxWidth: FWLayout.marketPickerWidth)
-            }
-            Spacer()
-            Button { commandPalette = true } label: {
-                HStack(spacing: FWSpacing.xs) {
-                    FWIcon("lucide-search", size: 13)
-                    Text("搜索")
-                }
-            }
-            .buttonStyle(FWSecondaryButtonStyle())
-            .keyboardShortcut("k", modifiers: .command)
-            Button { model.selected = .research } label: {
-                HStack(spacing: FWSpacing.xs) {
-                    FWIcon("lucide-message-circle", size: 13)
-                    Text("研究助手")
-                }
-            }
-            .buttonStyle(FWSecondaryButtonStyle())
-        }
-    }
-
     @ViewBuilder
     private var contentView: some View {
         if let symbol = model.detailSymbol {
@@ -349,7 +365,7 @@ struct RootView: View {
             case .overview: MarketOverviewView(model: model)
             case .stocks: StockPoolView(model: model)
             case .briefs: BriefsView(model: model)
-            case .research: ResearchView(model: model)
+            case .research: MarketOverviewView(model: model)
             case .mind: MindMapView(model: model)
             case .skills: SkillsView(model: model)
             case .paper: PaperView(model: model)

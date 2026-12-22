@@ -22,6 +22,7 @@ enum AuthMode {
 final class AppModel: ObservableObject {
     @Published var authMode: AuthMode = .loading
     @Published var selected: WorkspaceSection = .overview
+    @Published var assistantOpen = false
     @Published var detailSymbol: String?
     @Published var market: Market = .CN
     @Published var accounts: [BrokerAccount] = []

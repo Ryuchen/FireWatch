@@ -658,6 +658,7 @@ struct StockPoolView: View {
             Spacer()
             Button("下一页") { Task { await next() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset + stocks.count >= total || loading)
         }
+        .padding(.trailing, 132)
     }
 
     var activeLabels: [String] {
