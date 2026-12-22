@@ -28,6 +28,7 @@ from firewatch_plan import parse_plan
 from firewatch_paper import PaperStore, router as paper_router
 from firewatch_paper_strategy import PaperStrategies, router as paper_strategy_router, run_paper_strategies
 from firewatch_portfolio import PortfolioRuns, router as portfolio_router
+from firewatch_portfolio_optimization import router as portfolio_optimization_router
 from firewatch_quant_integrations import router as quant_integrations_router
 from firewatch_robustness import router as robustness_router
 from firewatch_regional import REGIONAL_MARKETS
@@ -242,6 +243,7 @@ app.include_router(backtest_router)
 app.include_router(robustness_router)
 app.include_router(quant_integrations_router)
 app.include_router(portfolio_router)
+app.include_router(portfolio_optimization_router)
 
 
 @app.get("/health")

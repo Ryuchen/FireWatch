@@ -25,6 +25,7 @@ import {removeChartAnnotations} from './chart-annotations.js';
 import {chanLayerNames} from './chart-chan.js';
 import {createStationBrief} from './station-brief.js';
 import {createPortfolioBacktest} from './portfolio-backtest.js';
+import {createPortfolioOptimization} from './portfolio-optimization.js';
 import {createPaperStrategy} from './paper-strategy.js';
 import {createAccountReference} from './account-reference.js';
 import {setupReportLibrary} from './institutional-reports.js';
@@ -218,9 +219,10 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
   $('mind-view').hidden = view !== 'mind';
   $('paper-view').hidden = view !== 'paper';
   $('portfolio-backtest-view').hidden = view !== 'portfolio';
+  $('portfolio-optimization-view').hidden = view !== 'allocation';
   $('settings-view').hidden = view !== 'settings';
   $('skill-library-view').hidden = view !== 'skills';
-  $('workspace-market').hidden = ['settings','skills','portfolio'].includes(view);
+  $('workspace-market').hidden = ['settings','skills','portfolio','allocation'].includes(view);
   if (view !== 'stocks') { marketCatalog.enter(null); candidates.show(null); }
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
   for (const item of document.querySelectorAll('[data-view]')) {
@@ -268,6 +270,9 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
   } else if (view === 'portfolio') {
     portfolioBacktest.refresh();
     if (focus) $('portfolio-title').focus();
+  } else if (view === 'allocation') {
+    portfolioOptimization.refresh();
+    if (focus) $('po-title').focus();
   } else if (view === 'settings') {
     modelSettings.refresh();
     agentWorkbench.loadEditor();
@@ -1819,6 +1824,7 @@ const portfolioBacktest = createPortfolioBacktest({account, openStock: openStock
     chooseView('research', {runId: run.turn.id, focus: true});
     if (source.kind === 'conversation') openConversation(run);
   }});
+const portfolioOptimization = createPortfolioOptimization({account});
 const paperStrategies = createPaperStrategy({account, openStock: openStockDetail,
   openPaper() { setMarket('CN'); chooseView('paper', {focus: true}); },
   openSource(id) { chooseView('portfolio', {focus: true}); portfolioBacktest.openSaved(id); },
