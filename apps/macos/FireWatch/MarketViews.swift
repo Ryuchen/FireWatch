@@ -57,6 +57,7 @@ struct MarketOverviewView: View {
                                             Spacer()
                                             QuoteValue(symbol: stock.symbol, model: model)
                                         }
+                                        .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                     .padding(.vertical, FWSpacing.sm)
@@ -603,6 +604,7 @@ struct StockPoolView: View {
                             Image(systemName: ascending ? "chevron.up" : "chevron.down").font(FWTypography.caption)
                         }
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 // 指标列宽允许在 64–80 间弹性收缩：最小窗口宽度下优先压缩列宽而不是裁切尾部操作列

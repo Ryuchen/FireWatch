@@ -63,9 +63,9 @@ struct FWDropdown<Value: Hashable>: View {
                         .frame(minWidth: 180, alignment: .leading)
                         .background(isSelected ? FWColors.accentDim : Color.clear,
                                     in: RoundedRectangle(cornerRadius: FWRadius.control - 2))
+                        .contentShape(RoundedRectangle(cornerRadius: FWRadius.control - 2))
                     }
                     .buttonStyle(.plain)
-                    .contentShape(Rectangle())
                 }
             }
             .padding(FWSpacing.sm)

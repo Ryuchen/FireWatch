@@ -118,7 +118,9 @@ struct LoginView: View {
                 Text("进入原本机工作区（无需登录）")
                     .font(FWTypography.body)
                     .foregroundStyle(FWColors.muted)
+                    .padding(.vertical, FWSpacing.sm)
                     .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
