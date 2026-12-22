@@ -150,7 +150,7 @@ struct MindMapView: View {
     }
 
     private func followup(node: MindNode) {
-        model.selected = .research
+        model.assistantOpen = true
         model.messages.append(ChatMessage(role: .user, text: "继续验证：\(node.title)"))
         Task { await model.askResearch() }
     }
@@ -361,7 +361,7 @@ struct MindNodeCard: View {
     }
 
     private func followup() {
-        model.selected = .research
+        model.assistantOpen = true
         model.messages.append(ChatMessage(role: .user, text: "继续验证：\(node.title)"))
         Task { await model.askResearch() }
     }

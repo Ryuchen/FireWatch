@@ -191,101 +191,239 @@ struct BriefsSkeletonView: View {
     }
 }
 
-struct ResearchView: View {
+struct ResearchAssistantDrawer: View {
     @ObservedObject var model: AppModel
+    let onClose: () -> Void
     @State private var draft = ""
     @State private var reportsOpen = false
+    @State private var tab = "chat"
+
+    private let examples = [
+        "比较自选股最近 20 日的趋势、量能与风险",
+        "当前自选中有哪些标的存在明显回撤风险？",
+        "梳理自选股相关的近期研报观点与分歧",
+    ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.xl) {
-            HStack(alignment: .firstTextBaseline) {
-                PageHeader(title: "研究空间", subtitle: "研究结论与行情证据可追溯")
-                Spacer()
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                HStack(alignment: .center, spacing: FWSpacing.md) {
+                    FWIcon("lucide-message-circle", size: 18)
+                        .foregroundStyle(FWColors.accent)
+                        .frame(width: 36, height: 36)
+                        .background(FWColors.accentDim, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                    VStack(alignment: .leading, spacing: FWSpacing.xxs) {
+                        Text("研究助手").font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
+                        Text("结论与行情证据可追溯 · \(model.account.name)").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    }
+                    Spacer(minLength: FWSpacing.sm)
+                    Button {
+                        onClose()
+                    } label: {
+                        HStack(spacing: FWSpacing.xs) {
+                            FWIcon("lucide-chevrons-right", size: 13)
+                            Text("收起")
+                        }
+                    }
+                    .buttonStyle(FWSecondaryButtonStyle())
+                    .controlSize(.small)
+                    .keyboardShortcut(.escape, modifiers: [])
+                    .help("关闭研究助手（Esc）")
+                }
                 HStack(spacing: FWSpacing.sm) {
-                    Button { reportsOpen = true } label: {
-                        HStack(spacing: FWSpacing.xs) { FWIcon("lucide-file-text", size: 13); Text("检索机构研报") }
+                    Button {
+                        reportsOpen = true
+                    } label: {
+                        HStack(spacing: FWSpacing.xs) { FWIcon("lucide-file-text", size: 12); Text("检索机构研报") }
                     }
                     .buttonStyle(FWSecondaryButtonStyle())
-                    Button { if !model.researchBusy { model.messages = []; model.researchEvidence = [] } } label: {
-                        HStack(spacing: FWSpacing.xs) { FWIcon("lucide-plus", size: 13); Text("新建研究") }
+                    .controlSize(.small)
+                    Button {
+                        model.messages = []
+                        model.researchEvidence = []
+                    } label: {
+                        HStack(spacing: FWSpacing.xs) { FWIcon("lucide-plus", size: 12); Text("新对话") }
                     }
                     .buttonStyle(FWSecondaryButtonStyle())
-                    .disabled(model.researchBusy)
+                    .controlSize(.small)
+                    .disabled(model.researchBusy || model.messages.isEmpty)
+                    Spacer()
+                    if model.researchBusy { ProgressView().controlSize(.small) }
                 }
             }
-            HSplitView {
-                VStack(spacing: 0) {
-                    ScrollViewReader { proxy in
-                        ScrollView {
-                            LazyVStack(alignment: .leading, spacing: FWSpacing.lg) {
-                                if model.messages.isEmpty {
-                                    EmptyState(title: "从一个可验证的问题开始", detail: "例如：比较自选股最近 20 日的趋势、量能与风险。", systemImage: "bubble.left.and.text.bubble.right")
-                                        .frame(minHeight: 280)
-                                }
-                                ForEach(model.messages) { message in
-                                    HStack {
-                                        if message.role == .user { Spacer(minLength: 64) }
-                                        VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                            Text(message.role == .user ? "我" : "FireWatch Agent").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                                            if message.text.isEmpty && model.researchBusy {
-                                                HStack { ProgressView().controlSize(.small); Text("正在读取证据并组织研究…").foregroundStyle(FWColors.muted) }
-                                            } else {
-                                                Text(message.text).font(FWTypography.body).foregroundStyle(FWColors.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                            }
+            .padding(FWSpacing.lg)
+
+            Divider().overlay(FWColors.navLine)
+
+            FWSegmentedControl(
+                options: [
+                    FWSegmentedOption(value: "chat", label: "对话"),
+                    FWSegmentedOption(value: "evidence", label: model.researchEvidence.isEmpty ? "证据" : "证据（\(model.researchEvidence.count)）"),
+                ],
+                selection: $tab
+            )
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, FWSpacing.lg)
+            .padding(.vertical, FWSpacing.md)
+
+            if tab == "chat" { chatPane } else { evidencePane }
+        }
+        .frame(width: 480)
+        .frame(maxHeight: .infinity)
+        .background(FWColors.canvas)
+        .overlay(alignment: .leading) { Rectangle().fill(FWColors.lighterBorder).frame(width: 1) }
+        .shadow(color: Color.black.opacity(0.16), radius: 24, x: -6, y: 0)
+        .sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
+    }
+
+    private var chatPane: some View {
+        VStack(spacing: 0) {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: FWSpacing.md) {
+                        if model.messages.isEmpty { emptyChat }
+                        ForEach(model.messages) { message in
+                            HStack {
+                                if message.role == .user { Spacer(minLength: 40) }
+                                VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                                    Text(message.role == .user ? "我" : "研究助手")
+                                        .font(FWTypography.captionMedium)
+                                        .foregroundStyle(FWColors.muted)
+                                    if message.text.isEmpty && model.researchBusy {
+                                        HStack(spacing: FWSpacing.sm) {
+                                            ProgressView().controlSize(.small)
+                                            Text("正在读取证据并组织研究…").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                         }
-                                        .padding(FWSpacing.lg)
-                                        .background(message.role == .user ? FWColors.accentDim : FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.card))
-                                        if message.role == .assistant { Spacer(minLength: 32) }
-                                    }.id(message.id)
+                                    } else {
+                                        Text(message.text)
+                                            .font(FWTypography.body)
+                                            .foregroundStyle(FWColors.ink)
+                                            .textSelection(.enabled)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
-                            }.padding(FWSpacing.lg)
-                        }.onChange(of: model.messages.count) { _, _ in
-                            if let last = model.messages.last { withAnimation { proxy.scrollTo(last.id, anchor: .bottom) } }
+                                .padding(FWSpacing.md)
+                                .background(message.role == .user ? FWColors.accentDim : FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: FWRadius.card)
+                                        .stroke(message.role == .user ? Color.clear : FWColors.border, lineWidth: 1)
+                                )
+                                if message.role == .assistant { Spacer(minLength: 20) }
+                            }
+                            .id(message.id)
                         }
                     }
-                    Divider()
-                    VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        TextEditor(text: $draft).fwEditorBox(minHeight: 76)
-                            .frame(maxHeight: 120)
-                            .overlay(alignment: .topLeading) { if draft.isEmpty { Text("输入研究问题，支持 /reports 检索与引用研报").font(FWTypography.body).foregroundStyle(FWColors.quiet).padding(.horizontal, 14).padding(.vertical, 13).allowsHitTesting(false) } }
-                        HStack {
-                            Text("\(model.account.stocks.count) 只自选作为研究范围").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                            Spacer()
-                            if model.researchBusy {
-                                Button("停止生成") { model.stopResearch() }.buttonStyle(FWSecondaryButtonStyle())
-                            } else {
-                                Button("发送", systemImage: "arrow.up") { send() }.buttonStyle(FWPrimaryButtonStyle())
-                                    .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                                    .keyboardShortcut(.return, modifiers: .command)
-                            }
-                        }
-                    }.padding(FWSpacing.lg)
-                }.frame(minWidth: 480)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                        SectionHeader(title: "证据与引用")
-                        if model.researchEvidence.isEmpty {
-                            EmptyState(title: "证据随研究返回", detail: "报价、日线、研报和本地研究数据会保留来源。", systemImage: "books.vertical")
-                        } else {
-                            ForEach(Array(model.researchEvidence.enumerated()), id: \.offset) { _, item in
-                                VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                    Text(item["title"]?.stringValue ?? item["symbol"]?.stringValue ?? item["kind"]?.stringValue ?? "研究证据").font(.headline)
-                                    RecordInspector(value: item)
-                                }.glassInset()
-                            }
-                        }
-                    }.padding(FWSpacing.lg)
-                }.frame(minWidth: 260, maxWidth: 360, maxHeight: .infinity)
+                    .padding(FWSpacing.lg)
+                }
+                .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
+                .onChange(of: model.messages.last?.text) { _, _ in
+                    if model.researchBusy { scrollToBottom(proxy, animated: false) }
+                }
             }
-            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
-        }.sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
+
+            Divider().overlay(FWColors.navLine)
+
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                TextEditor(text: $draft).fwEditorBox(minHeight: 72)
+                    .frame(maxHeight: 120)
+                    .overlay(alignment: .topLeading) {
+                        if draft.isEmpty {
+                            Text("输入研究问题，⌘ + Return 发送")
+                                .font(FWTypography.body)
+                                .foregroundStyle(FWColors.quiet)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 13)
+                                .allowsHitTesting(false)
+                        }
+                    }
+                HStack {
+                    Text("\(model.account.stocks.count) 只自选作为研究范围").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    Spacer()
+                    if model.researchBusy {
+                        Button("停止生成") { model.stopResearch() }.buttonStyle(FWSecondaryButtonStyle())
+                    } else {
+                        Button("发送") { send() }
+                            .buttonStyle(FWPrimaryButtonStyle())
+                            .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .keyboardShortcut(.return, modifiers: .command)
+                    }
+                }
+            }
+            .padding(FWSpacing.lg)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var emptyChat: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.md) {
+            Text("从一个可验证的问题开始").font(FWTypography.cardTitle).foregroundStyle(FWColors.ink)
+            Text("研究会自动引用当前自选股的报价、日线、本地研究与研报索引，并在「证据」页保留来源。")
+                .font(FWTypography.caption)
+                .foregroundStyle(FWColors.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                ForEach(examples, id: \.self) { example in
+                    Button(example) { ask(example) }
+                        .buttonStyle(FWSecondaryButtonStyle())
+                        .controlSize(.small)
+                }
+            }
+            .padding(.top, FWSpacing.xs)
+        }
+        .padding(FWSpacing.lg)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+        .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
+        .padding(.top, FWSpacing.sm)
+    }
+
+    private var evidencePane: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: FWSpacing.md) {
+                if model.researchEvidence.isEmpty {
+                    EmptyState(title: "证据随研究返回", detail: "报价、日线、研报和本地研究数据会保留来源。", systemImage: "books.vertical")
+                        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+                        .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
+                } else {
+                    ForEach(Array(model.researchEvidence.enumerated()), id: \.offset) { _, item in
+                        VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                            Text(item["title"]?.stringValue ?? item["symbol"]?.stringValue ?? item["kind"]?.stringValue ?? "研究证据")
+                                .font(FWTypography.cardTitle)
+                                .foregroundStyle(FWColors.ink)
+                            RecordInspector(value: item)
+                        }
+                        .padding(FWSpacing.md)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+                        .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
+                    }
+                }
+            }
+            .padding(FWSpacing.lg)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
+        guard let id = model.messages.last?.id else { return }
+        if animated {
+            withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) }
+        } else {
+            proxy.scrollTo(id, anchor: .bottom)
+        }
+    }
+
+    private func ask(_ question: String) {
+        guard !model.researchBusy else { return }
+        model.messages.append(ChatMessage(role: .user, text: question))
+        Task { await model.askResearch() }
     }
 
     func send() {
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return }
-        model.messages.append(ChatMessage(role: .user, text: text)); draft = ""
+        guard !text.isEmpty, !model.researchBusy else { return }
+        model.messages.append(ChatMessage(role: .user, text: text))
+        draft = ""
         Task { await model.askResearch() }
     }
 }
@@ -475,7 +613,7 @@ struct SkillsView: View {
                         ScrollView { Text(selected.instructions).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                         Toggle("启用该技能", isOn: Binding(get: { selected.enabled }, set: { value in Task { await toggle(selected, enabled: value) } })).disabled(busy)
                         Button("在研究中提问") {
-                            model.selected = .research
+                            model.assistantOpen = true
                             model.messages.append(ChatMessage(role: .user, text: "/\(selected.id) 请按该技能复核当前自选股"))
                             Task { await model.askResearch() }
                         }
