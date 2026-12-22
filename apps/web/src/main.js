@@ -222,6 +222,8 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
   $('portfolio-optimization-view').hidden = view !== 'allocation';
   $('settings-view').hidden = view !== 'settings';
   $('skill-library-view').hidden = view !== 'skills';
+  $('tracking-view').hidden = view !== 'tracking';
+  $('data-sources-view').hidden = view !== 'data-sources';
   $('workspace-market').hidden = !['overview','stocks'].includes(view);
   if (view !== 'stocks') { marketCatalog.enter(null); candidates.show(null); }
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
@@ -254,7 +256,6 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
     if (focus) $('pool-title').focus();
   } else if (view === 'research') {
     researchSpace.refresh(runId);
-    tracking.refresh();
     if (focus) $('research-space-title').focus();
   } else if (view === 'mind') {
     mindMap.refresh(nodeId, fallbackNode);
@@ -276,8 +277,14 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
   } else if (view === 'settings') {
     modelSettings.refresh();
     agentWorkbench.loadEditor();
-    dataSources.refresh();
     if (focus) $('settings-page-title').focus();
+  } else if (view === 'tracking') {
+    $('tracking-panel').open = true;
+    tracking.refresh();
+    if (focus) $('tracking-page-title').focus();
+  } else if (view === 'data-sources') {
+    dataSources.refresh();
+    if (focus) $('data-sources-title').focus();
   } else if (view === 'skills') {
     agentWorkbench.refreshSkills();
     if (focus) $('skill-library-title').focus();
@@ -1000,10 +1007,8 @@ function renderWorkspace() {
   stationBrief.refresh();
   if (activeView === 'overview') marketOverview.refresh();
   else if (activeView === 'detail') stockDetail.show(stockDetail.current());
-  else if (activeView === 'research') {
-    researchSpace.refresh();
-    tracking.refresh();
-  } else if (activeView === 'mind') mindMap.refresh();
+  else if (activeView === 'research') researchSpace.refresh();
+  else if (activeView === 'tracking') tracking.refresh(); else if (activeView === 'mind') mindMap.refresh();
   else if (activeView === 'paper') { paper.refresh(); paperStrategies.refresh(); }
   else if (activeView === 'portfolio') portfolioBacktest.refresh();
   renderPool();
@@ -1570,7 +1575,7 @@ setInterval(() => {
   if (document.hidden) return;
   refreshOverviewLedger();
   requestRecommendations();
-  if (activeView === 'settings') dataSources.refresh();
+  if (activeView === 'data-sources') dataSources.refresh();
 }, 60000);
 
 function resolveStock(value) {
@@ -1688,7 +1693,7 @@ const planEditor = createPlanEditor({
 });
 $('prompt').addEventListener('input', refreshScreeningTools);
 
-const tracking = createTracking({getAccount: () => workspace.active, isVisible: () => activeView === 'research',
+const tracking = createTracking({getAccount: () => workspace.active, isVisible: () => activeView === 'tracking',
   renderIcons,
   openResult(owner, {task, run, result}) {
     if (owner !== workspace.active) return;
@@ -1953,6 +1958,8 @@ syncMarketControls();
 for (const item of document.querySelectorAll('[data-view]')) {
   item.addEventListener('click', () => chooseView(item.dataset.view, {focus: true}));
 }
+$('tracking-go-research').addEventListener('click', () => chooseView('research', {focus: true}));
+$('tracking-page-refresh').addEventListener('click', () => tracking.refresh());
 for (const item of document.querySelectorAll('[data-dock-pane]')) {
   item.addEventListener('click', () => {
     if (item.dataset.dockPane === 'evidence') { revealEvidence(); return; }

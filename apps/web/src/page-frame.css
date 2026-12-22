@@ -697,3 +697,24 @@ body select:not([multiple], [size]) {
 .theme-preview-system b { background: linear-gradient(90deg, #f5f5f5 0 50%, #262626 50% 100%); border-color: transparent; }
 
 @media (min-width: 1440px) { #workspace-shell { --gutter: 32px; } }
+
+/* Dedicated tracking and data-source pages (formerly nested in research space and settings). */
+#tracking-view .tracking-panel {
+  border: 1px solid var(--border); border-radius: var(--card-radius);
+  background: var(--surface-card); box-shadow: var(--shadow-card); overflow: clip;
+}
+#tracking-view .tracking-panel > summary {
+  min-height: 48px; padding: 12px 16px; background: transparent; border-radius: 0;
+}
+#tracking-view .tracking-panel > summary:hover { background: var(--hover); }
+#tracking-view .tracking-panel > summary span:last-child { margin-inline-start: auto; }
+#tracking-view .tracking-panel > summary::after { margin-inline-start: 0; }
+#tracking-view .tracking-panel[open] > summary { border-bottom: 1px solid var(--border); }
+#tracking-view .tracking-content { padding: 12px 16px 16px; background: transparent; }
+#tracking-view .tracking-help { margin-top: 0; padding: 0 0 8px; }
+#tracking-view .tracking-task { background: var(--inset); }
+#tracking-view .tracking-empty { padding: 24px; text-align: center; }
+.tracking-page-heading p { margin: 4px 0 0; color: var(--muted); font-size: var(--text-body-sm); }
+.data-sources-page .data-source-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); margin-block-start: 0; gap: var(--space-4); }
+.data-sources-page .data-source-block { background: var(--surface-card); box-shadow: var(--shadow-card); }
+.data-sources-page #data-sources-feedback:empty { display: none; }
