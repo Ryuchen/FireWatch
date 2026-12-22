@@ -1,6 +1,6 @@
 import {
   Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck,
-  BookmarkPlus, CalendarClock, ChartPie, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound,
+  BookmarkPlus, CalendarClock, ChartPie, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clock,
   Database, Download, Ellipsis, Eye, EyeOff, FileText, FileUp, GitFork,
   HardDrive, History, Layers, ListFilter, Maximize2, MessagesSquare, Minus, Monitor, Moon, Palette, PanelLeft,
   PanelRight, Pause, Pencil, Play, Plus, RadioTower, RotateCcw, ScanLine,
@@ -10,7 +10,7 @@ import {
 
 const icons = {
   Activity, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, BookOpen, BookmarkCheck,
-  BookmarkPlus, CalendarClock, ChartPie, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound,
+  BookmarkPlus, CalendarClock, ChartPie, ChevronDown, ChevronLeft, ChevronRight, CircleUserRound, Clock,
   Database, Download, Ellipsis, Eye, EyeOff, FileText, FileUp, GitFork,
   HardDrive, History, Layers, ListFilter, Maximize2, MessagesSquare, Minus, Monitor, Moon, Palette, PanelLeft,
   PanelRight, Pause, Pencil, Play, Plus, RadioTower, RotateCcw, ScanLine,

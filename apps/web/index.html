@@ -155,6 +155,8 @@
           <button type="button" data-view="paper" aria-pressed="false" title="模拟盘"><i data-lucide="wallet"></i><span>模拟盘</span></button>
           <button type="button" data-view="portfolio" aria-pressed="false" title="策略回测"><i data-lucide="activity"></i><span>策略回测</span></button>
           <button type="button" data-view="allocation" aria-pressed="false" title="组合优化"><i data-lucide="chart-pie"></i><span>组合优化</span></button>
+          <button type="button" data-view="tracking" aria-pressed="false" title="跟踪任务"><i data-lucide="clock"></i><span>跟踪任务</span></button>
+          <button type="button" data-view="data-sources" aria-pressed="false" title="数据源"><i data-lucide="database"></i><span>数据源</span></button>
         </div>
       </nav>
       <div class="sidebar-footer">
@@ -793,22 +795,6 @@
             <label for="archive-stock-filter">个股<select id="archive-stock-filter"></select></label>
           </search>
         </details>
-        <details class="tracking-panel" id="tracking-panel">
-          <summary><span><i data-lucide="calendar-clock"></i> 持续跟踪</span><span id="tracking-count">按账户</span></summary>
-          <div class="tracking-content">
-            <p class="tracking-help">按上海时间运行。关闭网页后，本地后端仍可执行已开启的任务。</p>
-            <p class="tracking-feedback" id="tracking-feedback" role="status"></p>
-            <div id="tracking-tasks"></div>
-            <section class="tracking-history" id="tracking-history" aria-labelledby="tracking-history-title" hidden>
-              <div class="tracking-history-head">
-                <h2 id="tracking-history-title" tabindex="-1">运行记录</h2>
-                <button type="button" class="button" id="tracking-history-close">收起记录</button>
-              </div>
-              <ol id="tracking-runs"></ol>
-              <button type="button" class="button" id="tracking-more" hidden>加载更早的运行</button>
-            </section>
-          </div>
-        </details>
         <div id="research-empty" class="research-space-empty" hidden>
           <h2 id="research-empty-title">还没有完成的研究</h2>
           <p id="research-empty-copy">发起研究或导入 Markdown 报告，建立当前账户的报告库。</p>
@@ -1219,7 +1205,6 @@
             <button type="button" class="button" data-settings-jump="agent-settings-title" aria-controls="pref-agent-settings-title" aria-pressed="false"><i data-lucide="square-pen"></i><span>Agent Prompt</span></button>
             <button type="button" class="button" data-settings-jump="skill-import-title" aria-controls="pref-skill-import-title" aria-pressed="false"><i data-lucide="workflow"></i><span>开源技能</span></button>
             <button type="button" class="button" data-settings-jump="market-settings-title" aria-controls="pref-market-settings-title" aria-pressed="false"><i data-lucide="activity"></i><span>行情数据</span></button>
-            <button type="button" class="button" data-settings-jump="data-sources-title" aria-controls="pref-data-sources-title" aria-pressed="false"><i data-lucide="database"></i><span>数据来源</span></button>
             <button type="button" class="button" data-settings-jump="appearance-settings-title" aria-controls="pref-appearance-title" aria-pressed="false"><i data-lucide="palette"></i><span>外观</span></button>
           </nav>
           <div class="preferences-detail">
@@ -1313,37 +1298,6 @@
           <div><h2 id="market-settings-title" tabindex="-1">行情数据</h2><p>配置报价、K 线通道和看板推送间隔。</p></div>
           <button id="market-settings-open" class="button" type="button" aria-haspopup="dialog">行情数据设置</button>
         </section>
-        <section class="settings-section data-sources" id="pref-data-sources-title" hidden aria-labelledby="data-sources-title">
-          <header class="agent-settings-header">
-            <div><h2 id="data-sources-title" tabindex="-1">数据来源</h2><p>只读快照：本机仓库覆盖、行情通道健康度、通道仲裁与交易日历缺口。这里不提供开关。</p></div>
-            <button class="button" type="button" id="data-sources-refresh"><i data-lucide="rotate-ccw"></i> 刷新</button>
-          </header>
-          <p class="settings-feedback" id="data-sources-feedback" role="status"></p>
-          <div class="data-source-grid">
-            <div class="data-source-block">
-              <h3>行情通道</h3>
-              <p class="market-caption" id="data-source-feed-caption">尚未读取。</p>
-              <p class="market-caption">声明延迟取自本轮比对的备源通道，后端没有声明的通道不显示。</p>
-              <ul class="data-source-list" id="data-source-providers"></ul>
-            </div>
-            <div class="data-source-block">
-              <h3>本机仓库覆盖</h3>
-              <p class="market-caption" id="data-source-coverage-caption">尚未读取。</p>
-              <ul class="data-source-list" id="data-source-coverage"></ul>
-            </div>
-            <div class="data-source-block">
-              <h3>通道仲裁</h3>
-              <p class="market-caption" id="data-source-channel-caption">尚未读取。</p>
-              <p class="data-source-warning" id="data-source-diverged" role="status"></p>
-              <ul class="data-source-list" id="data-source-channels"></ul>
-            </div>
-            <div class="data-source-block">
-              <h3>数据缺口</h3>
-              <p class="market-caption">缺口指连续 5 个工作日以上没有本地 bar；节假日与停牌也会记为缺口。美股整段缺口源于历史未回填，不构成交易建议。</p>
-              <ul class="data-source-list" id="data-source-gaps"></ul>
-            </div>
-          </div>
-        </section>
         <section class="settings-section" id="pref-appearance-title" hidden aria-labelledby="appearance-settings-title">
           <header><div><h2 id="appearance-settings-title" tabindex="-1">外观</h2><p>参考 shadcn/ui neutral 色阶的两套完整配色：瓷白浅色与近黑深色，主色沿用品牌蓝，涨跌保持红涨绿跌。</p></div></header>
           <div class="theme-options" role="group" aria-label="界面主题">
@@ -1365,6 +1319,64 @@
           </div>
         </div>
         <p class="font-credit">界面字体 <a href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noopener noreferrer">小米 MiSans</a> · <a href="/assets/fonts/misans/MiSans-LICENSE.pdf" target="_blank" rel="noopener noreferrer">字体许可</a></p>
+      </section>
+      <section class="market-overview" id="tracking-view" aria-labelledby="tracking-page-title" hidden>
+        <header class="market-workspace-heading tracking-page-heading">
+          <div><h1 id="tracking-page-title" tabindex="-1">跟踪任务</h1><p>按上海时间定时执行的研究跟踪；关闭网页后，本地后端仍会运行已开启的任务。</p></div>
+          <div class="workspace-actions">
+            <button type="button" class="button" id="tracking-go-research"><i data-lucide="calendar-clock"></i> 前往研究空间</button>
+            <button type="button" class="button button-accent" id="tracking-page-refresh"><i data-lucide="rotate-ccw"></i> 刷新任务</button>
+          </div>
+        </header>
+        <details class="tracking-panel" id="tracking-panel" open>
+          <summary><span><i data-lucide="calendar-clock"></i> 持续跟踪</span><span id="tracking-count">按账户</span></summary>
+          <div class="tracking-content">
+            <p class="tracking-help">按上海时间运行。关闭网页后，本地后端仍可执行已开启的任务。</p>
+            <p class="tracking-feedback" id="tracking-feedback" role="status"></p>
+            <div id="tracking-tasks"></div>
+            <section class="tracking-history" id="tracking-history" aria-labelledby="tracking-history-title" hidden>
+              <div class="tracking-history-head">
+                <h2 id="tracking-history-title" tabindex="-1">运行记录</h2>
+                <button type="button" class="button" id="tracking-history-close">收起记录</button>
+              </div>
+              <ol id="tracking-runs"></ol>
+              <button type="button" class="button" id="tracking-more" hidden>加载更早的运行</button>
+            </section>
+          </div>
+        </details>
+      </section>
+      <section class="market-overview data-sources-page" id="data-sources-view" aria-labelledby="data-sources-title" hidden>
+        <header class="market-workspace-heading">
+          <div><h1 id="data-sources-title" tabindex="-1">数据源</h1><p>只读快照：本机仓库覆盖、行情通道健康度、通道仲裁与交易日历缺口。这里不提供开关。</p></div>
+          <div class="workspace-actions">
+            <button class="button" type="button" id="data-sources-refresh"><i data-lucide="rotate-ccw"></i> 刷新</button>
+          </div>
+        </header>
+        <p class="settings-feedback" id="data-sources-feedback" role="status"></p>
+        <div class="data-source-grid">
+          <div class="data-source-block">
+            <h3>行情通道</h3>
+            <p class="market-caption" id="data-source-feed-caption">尚未读取。</p>
+            <p class="market-caption">声明延迟取自本轮比对的备源通道，后端没有声明的通道不显示。</p>
+            <ul class="data-source-list" id="data-source-providers"></ul>
+          </div>
+          <div class="data-source-block">
+            <h3>本机仓库覆盖</h3>
+            <p class="market-caption" id="data-source-coverage-caption">尚未读取。</p>
+            <ul class="data-source-list" id="data-source-coverage"></ul>
+          </div>
+          <div class="data-source-block">
+            <h3>通道仲裁</h3>
+            <p class="market-caption" id="data-source-channel-caption">尚未读取。</p>
+            <p class="data-source-warning" id="data-source-diverged" role="status"></p>
+            <ul class="data-source-list" id="data-source-channels"></ul>
+          </div>
+          <div class="data-source-block">
+            <h3>数据缺口</h3>
+            <p class="market-caption">缺口指连续 5 个工作日以上没有本地 bar；节假日与停牌也会记为缺口。美股整段缺口源于历史未回填，不构成交易建议。</p>
+            <ul class="data-source-list" id="data-source-gaps"></ul>
+          </div>
+        </div>
       </section>
     </main>
     <dialog id="research-dock" hidden class="research-dock" aria-labelledby="research-dock-title">
