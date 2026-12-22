@@ -46,3 +46,8 @@ test('main.js wires visibility, refresh and tracking polling for the new views',
   assert.ok(mainJs.includes("if (activeView === 'data-sources') dataSources.refresh()"));
   assert.ok(mainJs.includes("chooseView('research', {focus: true})"));
 });
+
+test('index.html has no duplicate element IDs', () => {
+  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'duplicate element IDs found in index.html');
+});

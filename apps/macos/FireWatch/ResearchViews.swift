@@ -202,6 +202,10 @@ struct ResearchAssistantDrawer: View {
     let onClose: () -> Void
     @State private var draft = ""
     @State private var reportsOpen = false
+    @State private var paramsOpen = false
+    @State private var toolsOpen = false
+    @State private var modelOpen = false
+    @State private var fieldOpen: String?
     @State private var tab = "chat"
     @State private var wide = false
     @FocusState private var draftFocused: Bool
@@ -231,11 +235,6 @@ struct ResearchAssistantDrawer: View {
         model.accounts.first(where: { $0.id == scopeAccountID }) ?? model.account
     }
 
-    private var editorHeight: CGFloat {
-        let lines = draft.components(separatedBy: "\n").count
-        return min(112, max(44, CGFloat(lines) * 21 + 12))
-    }
-
     private var scopeOptions: [FWDropdownOption<String>] {
         var items = [FWDropdownOption(value: "account", label: "自选池 · \(scopeAccount.name)")]
         items += scopeAccount.stocks.map { FWDropdownOption(value: "stock:\($0.symbol)", label: "个股 · \($0.name)") }
@@ -256,9 +255,20 @@ struct ResearchAssistantDrawer: View {
         return scopeAccount.stocks.map(\.symbol)
     }
 
-    private var threadSubtitle: String {
-        guard let first = model.messages.first(where: { $0.role == .user }), !first.text.isEmpty else { return "" }
-        return String(first.text.prefix(24))
+    private var scopeBrief: String {
+        if scopeValue.hasPrefix("stock:") {
+            let symbol = String(scopeValue.dropFirst(6))
+            return scopeAccount.stocks.first(where: { $0.symbol == symbol })?.name ?? "1 只标的"
+        }
+        if scopeValue.hasPrefix("group:"), let group = portfolios.first(where: { $0.id == String(scopeValue.dropFirst(6)) }) {
+            return "\(group.name)"
+        }
+        return resolvedSymbols.isEmpty ? "可输入股票" : "\(min(resolvedSymbols.count, 6)) 只标的 / 次"
+    }
+
+    private var editorHeight: CGFloat {
+        let lines = draft.components(separatedBy: "\n").count
+        return min(120, max(40, CGFloat(lines) * 22 + 18))
     }
 
     var body: some View {
@@ -266,15 +276,14 @@ struct ResearchAssistantDrawer: View {
             Rectangle().fill(FWColors.border).frame(width: 1)
             VStack(alignment: .leading, spacing: 0) {
                 headerBar
-                tabTrack
                 if tab == "chat" { chatPane } else { evidencePane }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(FWColors.panel)
+            .background(FWColors.canvas)
         }
         .frame(width: wide ? 640 : 440)
         .frame(maxHeight: .infinity)
-        .background(FWColors.panel)
+        .background(FWColors.canvas)
         .shadow(color: Color.black.opacity(0.18), radius: 24, x: -8, y: 0)
         .sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
         .task {
@@ -289,70 +298,41 @@ struct ResearchAssistantDrawer: View {
     }
 
     private var headerBar: some View {
-        HStack(spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("研究助手")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(FWColors.ink)
-                    .lineLimit(1)
-                if !threadSubtitle.isEmpty {
-                    Text(threadSubtitle)
-                        .font(.system(size: 12))
-                        .foregroundStyle(FWColors.muted)
-                        .lineLimit(1)
-                        .frame(maxWidth: 200, alignment: .leading)
-                }
+        HStack(spacing: 8) {
+            HStack(spacing: 4) {
+                tabButton(value: "chat", label: "对话")
+                tabButton(value: "evidence", label: "证据")
             }
             Spacer(minLength: 0)
-            HStack(spacing: 4) {
-                AssistantIconButton(icon: "lucide-book-open", label: "检索机构研报") { reportsOpen = true }
-                AssistantIconButton(icon: "lucide-square-pen", label: "新对话", disabled: model.researchBusy || model.messages.isEmpty) {
+            HStack(spacing: 2) {
+                AssistantIconButton(icon: "lucide-book-open", label: "检索机构研报", boxSize: 28) { reportsOpen = true }
+                AssistantIconButton(icon: "lucide-square-pen", label: "新对话", boxSize: 28, disabled: model.researchBusy || model.messages.isEmpty) {
                     model.messages = []
                     model.researchEvidence = []
                     draft = ""
                 }
-                AssistantIconButton(icon: "lucide-maximize-2", label: wide ? "恢复抽屉宽度" : "加宽抽屉", active: wide) {
+                AssistantIconButton(icon: "lucide-maximize-2", label: wide ? "恢复抽屉宽度" : "加宽抽屉", boxSize: 28, active: wide) {
                     withAnimation(.easeOut(duration: 0.2)) { wide.toggle() }
                 }
-                AssistantIconButton(icon: "lucide-x", label: "关闭研究助手", action: onClose)
-                    .keyboardShortcut(.escape, modifiers: [])
+                AssistantIconButton(icon: "lucide-x", label: "关闭研究助手", boxSize: 28, action: onClose)
             }
         }
-        .padding(.horizontal, 16)
-        .frame(height: 56)
-        .background(FWColors.panel)
+        .padding(.horizontal, 14)
+        .frame(height: 44)
+        .background(FWColors.canvas)
         .overlay(alignment: .bottom) { Rectangle().fill(FWColors.border).frame(height: 1) }
     }
 
-    private var tabTrack: some View {
-        HStack(spacing: 2) {
-            tabButton(value: "chat", icon: "lucide-messages-square", label: "对话")
-            tabButton(value: "evidence", icon: "lucide-book-open", label: "证据")
-        }
-        .padding(2)
-        .frame(height: 36)
-        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(FWColors.panel)
-    }
-
-    private func tabButton(value: String, icon: String, label: String) -> some View {
+    private func tabButton(value: String, label: String) -> some View {
         let selected = tab == value
-        return Button {
-            tab = value
-        } label: {
-            HStack(spacing: 6) {
-                FWIcon(icon, size: 14)
-                Text(label).lineLimit(1)
-            }
-            .font(.system(size: 12, weight: selected ? .semibold : .medium))
-            .foregroundStyle(selected ? FWColors.accentText : FWColors.muted)
-            .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
-            .background(RoundedRectangle(cornerRadius: 6).fill(selected ? FWColors.panel : Color.clear))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? FWColors.border : Color.clear, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 6))
+        return Button { tab = value } label: {
+            Text(label)
+                .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? FWColors.ink : FWColors.muted)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(selected ? FWColors.inset : Color.clear, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
         }
         .buttonStyle(.plain)
     }
@@ -360,8 +340,7 @@ struct ResearchAssistantDrawer: View {
     private var chatPane: some View {
         VStack(spacing: 0) {
             if model.messages.isEmpty {
-                emptyState
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScrollView { emptyState.padding(.horizontal, 20).padding(.top, 32).padding(.bottom, 16) }
                     .background(FWColors.canvas)
             } else {
                 messageScroll
@@ -375,12 +354,14 @@ struct ResearchAssistantDrawer: View {
     private var messageScroll: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 16) {
+                LazyVStack(alignment: .leading, spacing: 24) {
                     ForEach(model.messages) { message in
                         messageRow(message).id(message.id)
                     }
                 }
-                .padding(16)
+                .padding(.horizontal, 20)
+                .padding(.top, 20)
+                .padding(.bottom, 16)
             }
             .background(FWColors.canvas)
             .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
@@ -394,23 +375,23 @@ struct ResearchAssistantDrawer: View {
         Group {
             if message.role == .user {
                 HStack {
-                    Spacer(minLength: 107)
+                    Spacer(minLength: 79)
                     Text(message.text)
                         .font(.system(size: 14))
-                        .lineSpacing(6)
+                        .lineSpacing(8)
                         .foregroundStyle(FWColors.ink)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 12)
-                        .frame(maxWidth: 300, alignment: .leading)
-                        .background(FWColors.accentDim, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: 320, alignment: .leading)
+                        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: 12))
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
-                        Image("BrandLogo").resizable().renderingMode(.original).frame(width: 20, height: 20)
-                        Text("吹哨人").font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink)
+                        Image("BrandLogo").resizable().renderingMode(.original).cornerRadius(6).frame(width: 22, height: 22)
+                        Text("吹哨人").font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.muted)
                         Spacer(minLength: 0)
                     }
                     if message.text.isEmpty && model.researchBusy {
@@ -426,6 +407,20 @@ struct ResearchAssistantDrawer: View {
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 2) {
+                            Button {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(message.text, forType: .string)
+                            } label: {
+                                FWIcon("lucide-copy", size: 14)
+                                    .foregroundStyle(FWColors.quiet)
+                                    .frame(width: 28, height: 26)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("复制回复")
+                            .accessibilityLabel("复制回复")
+                        }
                     }
                 }
             }
@@ -434,117 +429,57 @@ struct ResearchAssistantDrawer: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 0) {
-            Image("BrandLogo").resizable().renderingMode(.original).frame(width: 40, height: 40).padding(.bottom, 12)
-            Text("想研究什么？").font(.system(size: 18, weight: .semibold)).foregroundStyle(FWColors.ink)
-            Text("输入股票代码或问题，也可以引用研报开始分析。")
-                .font(.system(size: 13))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image("BrandLogo").resizable().renderingMode(.original).cornerRadius(6).frame(width: 22, height: 22)
+                Text("吹哨人").font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.muted)
+            }
+            Text("想研究什么？可以直接输入股票或问题，也可以试试下面几个方向。")
+                .font(.system(size: 14))
                 .lineSpacing(4)
-                .foregroundStyle(FWColors.muted)
-                .multilineTextAlignment(.center)
-                .padding(.top, 8)
-            VStack(spacing: 8) {
+                .foregroundStyle(FWColors.ink)
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
                 ForEach(examples, id: \.self) { example in
                     Button { ask(example) } label: {
                         Text(example)
                             .font(.system(size: 13))
-                            .lineSpacing(3)
-                            .foregroundStyle(FWColors.ink)
+                            .foregroundStyle(FWColors.accentText)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 8)
-                            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
-                            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
-                            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .frame(minHeight: 30, alignment: .leading)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(model.researchBusy)
                 }
             }
-            .padding(.top, 16)
+            .padding(.top, 12)
         }
-        .frame(maxWidth: 336)
-        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var composerArea: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(FWColors.border).frame(height: 1)
-            VStack(alignment: .leading, spacing: 0) {
-                composerBox
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
-            .background(FWColors.panel)
+            composerBox
         }
-        .background(FWColors.panel)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 16)
+        .background(FWColors.canvas)
     }
 
     private var composerBox: some View {
         VStack(alignment: .leading, spacing: 0) {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                paramField("证券账户") {
-                    FWDropdown(
-                        selection: Binding(get: { scopeAccountID }, set: { next in
-                            scopeAccountID = next
-                            scopeValue = "account"
-                        }),
-                        options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.broker.isEmpty ? $0.name : "\($0.name) · \($0.broker)") },
-                        placeholder: "选择账户",
-                        arrowEdge: .bottom,
-                        fillWidth: true,
-                        fieldStyle: true,
-                        boxHeight: 30
-                    )
-                }
-                paramField("用户账户") {
-                    FWDropdown(
-                        selection: Binding(get: { "current" }, set: { next in
-                            if next == "switch" { switchUser() }
-                        }),
-                        options: [
-                            FWDropdownOption(value: "current", label: model.userID != nil ? "\(model.userName) · 当前" : "本机工作区 · 访客"),
-                            FWDropdownOption(value: "switch", label: model.userID != nil ? "切换 / 登录其他用户…" : "登录用户账户…"),
-                        ],
-                        arrowEdge: .bottom,
-                        fillWidth: true,
-                        fieldStyle: true,
-                        boxHeight: 30
-                    )
-                }
-                paramField("研究范围") {
-                    FWDropdown(
-                        selection: $scopeValue,
-                        options: scopeOptions,
-                        arrowEdge: .bottom,
-                        fillWidth: true,
-                        fieldStyle: true,
-                        boxHeight: 30
-                    )
-                }
-                paramField("推理强度") {
-                    FWDropdown(
-                        selection: $reasoningEffort,
-                        options: effortOptions,
-                        arrowEdge: .bottom,
-                        fillWidth: true,
-                        fieldStyle: true,
-                        boxHeight: 30
-                    )
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.top, 10)
-
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $draft)
                     .font(.system(size: 14))
-                    .lineSpacing(3)
+                    .lineSpacing(4)
                     .scrollContentBackground(.hidden)
                     .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 0)
                     .frame(height: editorHeight)
                     .focused($draftFocused)
                     .onKeyPress(.return, phases: .down) { press in
@@ -553,40 +488,112 @@ struct ResearchAssistantDrawer: View {
                         return .handled
                     }
                 if draft.isEmpty {
-                    Text("输入研究问题，或带入一份材料…")
+                    Text("输入研究问题…")
                         .font(.system(size: 14))
                         .foregroundStyle(FWColors.quiet)
                         .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
+                        .padding(.top, 13)
                         .allowsHitTesting(false)
                 }
             }
+            .padding(.top, 6)
 
-            HStack(spacing: 8) {
-                AssistantIconButton(icon: "lucide-plus", label: "添加材料 / 引用研报", filled: true) {
-                    reportsOpen = true
+            HStack(spacing: 4) {
+                Button { toolsOpen.toggle() } label: {
+                    FWIcon("lucide-plus", size: 16)
+                        .foregroundStyle(FWColors.muted)
+                        .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
                 }
-                FWDropdown(
-                    selection: Binding(get: { selectedModelID }, set: { next in
-                        guard !next.isEmpty, next != selectedModelID else { return }
-                        switchModel(next)
-                    }),
-                    options: modelOptions.isEmpty ? [FWDropdownOption(value: selectedModelID, label: "未配置模型")] : modelOptions,
-                    placeholder: "读取模型…",
-                    arrowEdge: .top,
-                    fillWidth: true,
-                    fieldStyle: true,
-                    boxHeight: 32
-                )
+                .buttonStyle(.plain)
+                .help("添加材料与研究工具")
+                .popover(isPresented: $toolsOpen, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Button {
+                            toolsOpen = false
+                            reportsOpen = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                FWIcon("lucide-book-open", size: 14).foregroundStyle(FWColors.muted)
+                                Text("引用研报").font(.system(size: 13)).foregroundStyle(FWColors.ink)
+                            }
+                            .padding(.horizontal, 10).frame(width: 150, height: 32, alignment: .leading)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(4)
+                    .background(FWColors.panel)
+                }
+
+                Button { paramsOpen.toggle() } label: {
+                    FWIcon("lucide-sliders-horizontal", size: 16)
+                        .foregroundStyle(paramsOpen ? FWColors.ink : FWColors.muted)
+                        .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+                }
+                .buttonStyle(.plain)
+                .help("范围、账户与推理强度")
+                .accessibilityLabel("研究参数设置")
+                .popover(isPresented: $paramsOpen, arrowEdge: .top) { paramsPopover }
+
+                Text(scopeBrief)
+                    .font(.system(size: 11))
+                    .foregroundStyle(FWColors.quiet)
+                    .lineLimit(1)
+                    .frame(maxWidth: 104, alignment: .leading)
+
+                Spacer(minLength: 4)
+
+                Button { modelOpen.toggle() } label: {
+                    HStack(spacing: 4) {
+                        Text(selectedModelLabel)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(FWColors.muted)
+                            .lineLimit(1)
+                        FWIcon("lucide-chevron-down", size: 12)
+                            .foregroundStyle(FWColors.quiet)
+                    }
+                    .padding(.horizontal, 4)
+                    .frame(height: 28)
+                    .contentShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .help("切换研究模型")
                 .disabled(modelSwitching)
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: 210, alignment: .trailing)
+                .popover(isPresented: $modelOpen, arrowEdge: .top) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if modelOptions.isEmpty {
+                            Text("未配置可用模型").font(.system(size: 12)).foregroundStyle(FWColors.muted).padding(10)
+                        } else {
+                            ForEach(modelOptions) { opt in
+                                Button {
+                                    modelOpen = false
+                                    switchModel(opt.value)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Text(opt.label).font(.system(size: 12)).foregroundStyle(opt.value == selectedModelID ? FWColors.accentText : FWColors.ink).lineLimit(1)
+                                        Spacer(minLength: 8)
+                                        if opt.value == selectedModelID { FWIcon("lucide-check", size: 12).foregroundStyle(FWColors.accent) }
+                                    }
+                                    .padding(.horizontal, 10).frame(minWidth: 230, minHeight: 30, alignment: .leading)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                    .padding(6)
+                    .background(FWColors.panel)
+                }
 
                 if model.researchBusy {
                     Button { model.stopResearch() } label: {
-                        RoundedRectangle(cornerRadius: 2).fill(FWColors.accentInk).frame(width: 10, height: 10)
-                            .frame(width: 32, height: 32)
-                            .background(FWColors.accent, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+                        RoundedRectangle(cornerRadius: 2).fill(FWColors.accentInk).frame(width: 9, height: 9)
+                            .frame(width: 28, height: 28)
+                            .background(FWColors.accent, in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .help("停止研究")
@@ -594,11 +601,11 @@ struct ResearchAssistantDrawer: View {
                 } else {
                     let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     Button { send() } label: {
-                        FWIcon("lucide-arrow-up", size: 16)
+                        FWIcon("lucide-arrow-up", size: 14)
                             .foregroundStyle(canSend ? FWColors.accentInk : FWColors.quiet)
-                            .frame(width: 32, height: 32)
-                            .background(canSend ? FWColors.accent : FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+                            .frame(width: 28, height: 28)
+                            .background(canSend ? FWColors.accent : FWColors.hover, in: Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .disabled(!canSend)
@@ -606,22 +613,91 @@ struct ResearchAssistantDrawer: View {
                     .accessibilityLabel("发送问题")
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 8)
+            .padding(.horizontal, 10)
+            .padding(.top, 4)
+            .padding(.bottom, 10)
         }
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
-        .overlay(
-            RoundedRectangle(cornerRadius: FWRadius.control)
-                .stroke(draftFocused ? FWColors.accent : FWColors.lighterBorder, lineWidth: 1)
-        )
+        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(draftFocused ? FWColors.lighterBorder : FWColors.border, lineWidth: 1))
     }
 
-    private func paramField<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(FWColors.muted)
-            content().frame(height: 30)
+    private var selectedModelLabel: String {
+        modelOptions.first(where: { $0.value == selectedModelID })?.label ?? "读取模型…"
+    }
+
+    private var paramsPopover: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("研究参数").font(.system(size: 12, weight: .semibold)).foregroundStyle(FWColors.muted)
+
+            paramFieldRow("证券账户", currentLabel: currentAccountLabel, options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.broker.isEmpty ? $0.name : "\($0.name) · \($0.broker)") }, selected: scopeAccountID) { next in
+                scopeAccountID = next
+                scopeValue = "account"
+            }
+
+            paramFieldRow("用户账户", currentLabel: model.userID != nil ? "\(model.userName) · 当前" : "本机工作区 · 访客",
+                          options: [FWDropdownOption(value: "switch", label: model.userID != nil ? "切换 / 登录其他用户…" : "登录用户账户…")], selected: "current") { _ in
+                switchUser()
+            }
+
+            paramFieldRow("研究范围", currentLabel: scopeOptions.first(where: { $0.value == scopeValue })?.label ?? "自选池", options: scopeOptions, selected: scopeValue) { next in
+                scopeValue = next
+            }
+
+            paramFieldRow("推理强度", currentLabel: effortOptions.first(where: { $0.value == reasoningEffort })?.label ?? "默认", options: effortOptions, selected: reasoningEffort) { next in
+                reasoningEffort = next
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .frame(width: 300)
+        .background(FWColors.panel)
+    }
+
+    private func paramFieldRow(_ title: String, currentLabel: String, options: [FWDropdownOption<String>], selected: String, onSelect: @escaping (String) -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.system(size: 11)).foregroundStyle(FWColors.muted)
+            Button {
+                fieldOpen = fieldOpen == title ? nil : title
+            } label: {
+                HStack(spacing: 6) {
+                    Text(currentLabel).font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.ink).lineLimit(1)
+                    Spacer(minLength: 4)
+                    FWIcon("lucide-chevron-down", size: 12).foregroundStyle(FWColors.muted)
+                }
+                .padding(.horizontal, 8)
+                .frame(height: 32)
+                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(fieldOpen == title ? FWColors.accent : FWColors.border, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+            }
+            .buttonStyle(.plain)
+            if fieldOpen == title {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(options) { opt in
+                        Button {
+                            onSelect(opt.value)
+                            fieldOpen = nil
+                        } label: {
+                            HStack {
+                                Text(opt.label).font(.system(size: 12)).foregroundStyle(opt.value == selected ? FWColors.accentText : FWColors.ink).lineLimit(1)
+                                Spacer(minLength: 8)
+                                if opt.value == selected { FWIcon("lucide-check", size: 12).foregroundStyle(FWColors.accent) }
+                            }
+                            .padding(.horizontal, 8).frame(minHeight: 28).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(4)
+                .frame(maxHeight: 180)
+                .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
+            }
+        }
+    }
+
+    private var currentAccountLabel: String {
+        let acct = scopeAccount
+        return acct.broker.isEmpty ? acct.name : "\(acct.name) · \(acct.broker)"
     }
 
     private var evidencePane: some View {
@@ -630,8 +706,9 @@ struct ResearchAssistantDrawer: View {
                 HStack {
                     Text("数据来源").font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink)
                     Spacer()
-                    Text(model.researchEvidence.isEmpty ? "" : "\(model.researchEvidence.count) 条")
-                        .font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                    if !model.researchEvidence.isEmpty {
+                        Text("\(model.researchEvidence.count) 条").font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                    }
                 }
                 if model.researchEvidence.isEmpty {
                     Text("证据随研究返回：报价、日线、研报和本地研究数据会保留来源。")
@@ -656,7 +733,7 @@ struct ResearchAssistantDrawer: View {
             }
             .padding(16)
         }
-        .background(FWColors.panel)
+        .background(FWColors.canvas)
     }
 
     private func switchUser() {
@@ -757,9 +834,9 @@ struct ResearchAssistantDrawer: View {
 private struct AssistantIconButton: View {
     let icon: String
     let label: String
+    var boxSize: CGFloat = 28
     var active = false
     var disabled = false
-    var filled = false
     let action: () -> Void
     @State private var hovering = false
 
@@ -767,9 +844,8 @@ private struct AssistantIconButton: View {
         Button(action: action) {
             FWIcon(icon, size: 16)
                 .foregroundStyle(iconColor)
-                .frame(width: 32, height: 32)
-                .background(backgroundColor, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(filled ? FWColors.border : Color.clear, lineWidth: 1))
+                .frame(width: boxSize, height: boxSize)
+                .background(hovering && !disabled ? FWColors.inset : (active ? FWColors.inset : Color.clear), in: RoundedRectangle(cornerRadius: FWRadius.control))
                 .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
         }
         .buttonStyle(.plain)
@@ -780,15 +856,9 @@ private struct AssistantIconButton: View {
     }
 
     private var iconColor: Color {
-        if disabled { return FWColors.quiet }
-        if active { return FWColors.accentText }
-        return hovering ? FWColors.ink : FWColors.muted
-    }
-
-    private var backgroundColor: Color {
-        if active { return FWColors.accentDim }
-        if hovering { return FWColors.hover }
-        return filled ? FWColors.inset : Color.clear
+        if disabled { return FWColors.quiet.opacity(0.5) }
+        if active { return FWColors.ink }
+        return hovering ? FWColors.ink : FWColors.quiet
     }
 }
 

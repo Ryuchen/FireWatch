@@ -583,7 +583,7 @@ function updateScope() {
   $('scope').disabled = attached || Boolean(pageDraft);
   $('scope').closest('label').hidden = $('scope').disabled;
   const scopeSummary = $('scope-summary');
-  scopeSummary.classList.toggle('sr-only', !$('scope').disabled);
+  scopeSummary.classList.remove('sr-only');
   $('dataset-clear').hidden = !attached;
   scopeSummary.textContent = attached ? '文件与问题定范围' : pageDraft ? '已带入研究范围' : label;
   $('scope').title = $('scope').selectedOptions[0]?.textContent ?? '';
@@ -759,21 +759,35 @@ function renderTurn(turn, index, progressOpen) {
   }
   if (turn.role !== 'assistant') return node;
   const controls = el('div', 'turn-tools');
+  if (turn.content) {
+    const copyBtn = button('', 'turn-icon-btn', 'copy', async () => {
+      try {
+        await navigator.clipboard.writeText(turn.content);
+        copyBtn.dataset.copied = 'true';
+        setTimeout(() => { delete copyBtn.dataset.copied; }, 1200);
+      } catch { /* clipboard unavailable */ }
+    }, '复制回复');
+    controls.append(copyBtn);
+  }
   if (turn.status === 'done' && turn.content) {
-    controls.append(button('查看研究成果', 'button', 'book-open', () =>
-      chooseView('research', {runId: turn.id, focus: true})));
+    controls.append(button('', 'turn-icon-btn', 'book-open', () =>
+      chooseView('research', {runId: turn.id, focus: true}), '查看研究成果'));
   }
   const more = el('details', 'turn-secondary');
-  more.append(el('summary', '', '更多操作'), button('在脑图定位', 'button', 'git-fork', () => chooseView('mind', {nodeId: runNode(turn.id)})));
+  const moreSummary = el('summary', 'turn-icon-btn');
+  moreSummary.append(icon('ellipsis'));
+  moreSummary.title = '更多操作';
+  moreSummary.setAttribute('aria-label', '更多操作');
+  more.append(moreSummary, button('在脑图定位', 'button', 'git-fork', () => chooseView('mind', {nodeId: runNode(turn.id)})));
   if (turn.briefId) more.append(button('查看原计划或复盘', 'button', 'calendar-clock', () => {
     setMarket(turn.market ?? 'CN');
     chooseView('briefs', {briefId: turn.briefId, focus: true});
   }));
   if (turn.records?.length) {
-    controls.append(button('证据 ' + turn.records.length, 'button', 'database', () => {
+    controls.append(button('', 'turn-icon-btn', 'database', () => {
       renderLedger(turn);
       revealEvidence();
-    }));
+    }, `证据 ${turn.records.length} 条`));
   }
   const pool = turn.resolvedSymbols ?? [...new Set(turn.records?.map((record) => record.symbol))];
   const savedScope = turn.skill?.version && pool.length
@@ -781,7 +795,7 @@ function renderTurn(turn, index, progressOpen) {
     : null;
   if (!turn.datasetName && ((turn.status === 'done' && savedScope) || ['failed', 'stopped', 'interrupted'].includes(turn.status))) {
     const label = savedScope ? '重跑原股票池' : '重新运行';
-    const retry = button(label, 'button', 'rotate-ccw', () => {
+    const retry = button('', 'turn-icon-btn', 'rotate-ccw', () => {
       const question = thread()?.turns[index - 1]?.content;
       if (question) {
         startResearch(question, {
@@ -798,12 +812,13 @@ function renderTurn(turn, index, progressOpen) {
       }
     }, savedScope ? '沿用原股票池和技能版本，按当前设置更新证据' : label);
     retry.dataset.replay = '';
+    retry.setAttribute('aria-label', label);
     if (turn.status === 'done') more.append(retry);
     else controls.prepend(retry);
   }
   // 模型不可用是这条回复的首要问题，按钮放在折叠区之外，直接可点。
   if (turn.modelUnavailable) {
-    controls.prepend(button('配置大模型 API', 'button', 'settings-2', openModelSettings, '打开设置中的大模型 API 配置'));
+    controls.prepend(button('', 'turn-icon-btn', 'settings-2', openModelSettings, '配置大模型 API'));
   }
   if (turn.status !== 'running') controls.append(more);
   node.append(controls);
@@ -859,11 +874,13 @@ function renderConversation({follow = followingLatest, resultId} = {}) {
   });
   else {
     const state = el('div', 'conversation-empty');
+    const head = el('div', 'empty-head');
     const logo = el('img', 'empty-logo');
     logo.src = '/assets/brand/firewatcher.svg';
     logo.alt = '';
-    logo.width = 40;
-    logo.height = 40;
+    logo.width = 22;
+    logo.height = 22;
+    head.append(logo, el('span', '', '吹哨人'));
     const examples = el('div', 'conversation-examples');
     for (const question of assistantExamples) {
       const item = el('button', 'conversation-example');
@@ -872,7 +889,7 @@ function renderConversation({follow = followingLatest, resultId} = {}) {
       item.dataset.example = question;
       examples.append(item);
     }
-    state.append(logo, el('h3', '', '想研究什么？'), el('p', '', '输入股票代码或问题，也可以引用研报开始分析。'), examples);
+    state.append(head, el('p', 'empty-greeting', '想研究什么？可以直接输入股票或问题，也可以试试下面几个方向。'), examples);
     transcript.append(state);
   }
   followingLatest = follow && !resultId;
@@ -2063,6 +2080,22 @@ $('assistant-user').addEventListener('change', event => {
     sessionStorage.removeItem('firewatch.guest');
     location.reload();
   }
+});
+const paramPop = $('assistant-param-popover');
+const positionParamPop = () => {
+  if (!paramPop.matches(':popover-open')) return;
+  const box = $('composer').getBoundingClientRect();
+  const width = Math.min(300, window.innerWidth - 24);
+  paramPop.style.width = width + 'px';
+  paramPop.style.left = Math.max(12, Math.min(box.left, window.innerWidth - width - 12)) + 'px';
+  paramPop.style.bottom = (window.innerHeight - box.top + 8) + 'px';
+  paramPop.style.top = 'auto';
+  paramPop.style.maxHeight = Math.max(200, box.top - 24) + 'px';
+};
+paramPop.addEventListener('toggle', event => {
+  const listen = event.newState === 'open' ? 'addEventListener' : 'removeEventListener';
+  window[listen]('resize', positionParamPop);
+  positionParamPop();
 });
 $('reasoning-effort').value = readReasoningEffort(localStorage);
 $('reasoning-effort').addEventListener('change', event => {
