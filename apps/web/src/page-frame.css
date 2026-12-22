@@ -59,18 +59,14 @@ body {
     color: var(--muted); box-shadow: none;
   }
   #accounts-open:hover { background: var(--nav-hover); }
-  .sidebar-utilities { display: grid; gap: 2px; }
 
   body[data-sidebar-collapsed] .app-sidebar { padding-inline: 12px; }
   body[data-sidebar-collapsed] .sidebar-head { flex-direction: column; gap: 8px; padding: 0; }
   body[data-sidebar-collapsed] .sidebar-menu { margin-top: 16px; }
   body[data-sidebar-collapsed] .nav-group { justify-items: center; gap: 4px; }
-  body[data-sidebar-collapsed] .nav-group + .nav-group { margin: 12px 8px 0; padding-top: 12px; border-top: 1px solid var(--nav-line); }
-  #workspace-menu .app-nav button, #workspace-menu .sidebar-utilities button {
+  body[data-sidebar-collapsed] .nav-group + .nav-group { margin: 12px 8px 0; padding-top: 12px; border-top: 1px solid var(--nav-line); }#workspace-menu .app-nav button {
     transition: background-color var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease);
-  }
-  body[data-sidebar-collapsed] #workspace-menu .app-nav button,
-  body[data-sidebar-collapsed] #workspace-menu .sidebar-utilities button {
+  }body[data-sidebar-collapsed] #workspace-menu .app-nav button {
     width: 40px; height: 36px; min-height: 36px; margin-inline: auto; padding: 0; justify-content: center;
   }
   body[data-sidebar-collapsed] .sidebar-footer { width: 100%; gap: 4px; padding-top: 10px; }
@@ -103,27 +99,19 @@ body {
   width: 28px; height: 28px; flex: none; padding: 0; border: 0; border-radius: var(--control-radius);
   background: transparent; color: var(--nav-muted);
 }
-#sidebar-collapse:hover { background: var(--nav-hover); color: var(--nav-ink); }
-
-#workspace-menu .app-nav button, #workspace-menu .sidebar-utilities button {
+#sidebar-collapse:hover { background: var(--nav-hover); color: var(--nav-ink); }#workspace-menu .app-nav button {
   display: flex; align-items: center; justify-content: flex-start; gap: 10px;
   width: 100%; min-width: 0; min-height: 36px; padding: 0 10px;
   border: 0; border-radius: var(--control-radius);
   background: transparent; color: var(--nav-muted);
   font-size: var(--text-body-sm); font-weight: var(--weight-medium); text-align: start; box-shadow: none;
-}
-#workspace-menu .app-nav button:hover, #workspace-menu .sidebar-utilities button:hover {
+}#workspace-menu .app-nav button:hover {
   background: var(--nav-hover); color: var(--nav-ink);
-}
-#workspace-menu .app-nav button[aria-pressed='true'],
-#workspace-menu .sidebar-utilities button[aria-pressed='true'] {
+}#workspace-menu .app-nav button[aria-pressed='true'] {
   background: var(--accent-dim); color: var(--accent-text); font-weight: var(--weight-semibold);
-}
-#workspace-menu .app-nav button[aria-pressed='true']:hover,
-#workspace-menu .sidebar-utilities button[aria-pressed='true']:hover {
+}#workspace-menu .app-nav button[aria-pressed='true']:hover {
   background: var(--accent-dim); color: var(--accent-text);
-}
-#workspace-menu .app-nav button svg, #workspace-menu .sidebar-utilities button svg {
+}#workspace-menu .app-nav button svg {
   width: 17px; height: 17px; flex: none; stroke-width: 1.7;
 }
 #workspace-menu .app-nav button[aria-pressed='true'] svg { color: var(--accent); }
@@ -135,11 +123,9 @@ body {
 
 @media (max-width: 879px) {
   #workspace-menu .app-nav button { min-height: 44px; }
-  #workspace-menu .sidebar-utilities button { width: auto; flex: 1; min-height: 44px; }
   .sidebar-menu[popover] { background: var(--surface-nav); }
 }
-@media (pointer: coarse) and (min-width: 880px) {
-  #workspace-menu .app-nav button, #workspace-menu .sidebar-utilities button { min-height: 44px; }
+@media (pointer: coarse) and (min-width: 880px) {#workspace-menu .app-nav button { min-height: 44px; }
 }
 
 #workspace-shell {

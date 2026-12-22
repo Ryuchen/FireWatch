@@ -142,17 +142,17 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
-        case .overview: "radio"
+        case .overview: "radio-tower"
         case .stocks: "square.stack.3d.up"
         case .briefs: "calendar.badge.clock"
         case .research: "book.open"
         case .mind: "point.topleft.down.curve.to.point.bottomright.up"
         case .skills: "point.3.connected.trianglepath.dotted"
         case .paper: "wallet.pass"
-        case .portfolio: "chart.line.uptrend.xyaxis"
+        case .portfolio: "activity"
         case .allocation: "chart.pie"
         case .tracking: "clock.arrow.2.circlepath"
-        case .dataSources: "antenna.radiowaves.left.and.right"
+        case .dataSources: "database"
         case .settings: "gearshape.2"
         }
     }

@@ -14,11 +14,7 @@ svg.lucide {
   stroke-width: var(--icon-stroke);
   flex: none;
   vertical-align: middle;
-}
-
-/* Sidebar and menu controls share the 16px base tier. */
-#workspace-menu .app-nav button svg,
-#workspace-menu .sidebar-utilities button svg {
+}#workspace-menu .app-nav button svg {
   width: var(--icon-md);
   height: var(--icon-md);
   inline-size: var(--icon-md);
