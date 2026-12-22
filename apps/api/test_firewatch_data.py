@@ -28,6 +28,36 @@ async def _silent_baostock(client, symbol, period, adjustment, cutoff, limit=102
     return [], None, None
 
 
+async def _silent_akshare(client, symbol, period, adjustment, cutoff):
+    """Hermetic stand-in for the akshare channel.
+
+    AkShare uses requests (not httpx), so MockTransport 500 responses do not block it.
+    This stand-in keeps chain-failure tests hermetic."""
+    return [], None, None
+
+
+async def _silent_yfinance(client, symbol, period, adjustment, cutoff):
+    """Hermetic stand-in for the yfinance channel.
+
+    yfinance performs its own HTTP calls, so MockTransport 500 responses do not block it.
+    This stand-in keeps chain-failure tests hermetic."""
+    return [], None, None
+
+
+async def _silent_coingecko(client, symbol, period, adjustment, cutoff):
+    """Hermetic stand-in for the CoinGecko channel.
+
+    CoinGecko would otherwise call its own public API; this keeps chain-failure tests hermetic."""
+    return [], None, None
+
+
+async def _silent_fred(client, symbol, period, adjustment, cutoff):
+    """Hermetic stand-in for the FRED channel.
+
+    FRED would otherwise call the St. Louis Fed API; this keeps chain-failure tests hermetic."""
+    return [], None, None
+
+
 class ParseTests(unittest.TestCase):
     def test_sina_quote_fields_become_share_counted_quotes(self):
         raw = ('hq_str_sh600519="贵州茅台,1470.580,1481.060,1486.070,1494.740,1462.000,1486.000,1486.060,'
@@ -187,6 +217,13 @@ class GateTests(unittest.TestCase):
         self.assertEqual(chain_for("quote", "SG"), ("yahoo",))
         self.assertEqual(chain_for("bars", "unknown"), chain_for("bars", "CN"))
 
+    def test_preferred_provider_is_moved_to_front(self):
+        self.assertEqual(chain_for("bars", "CN", preferred="apilot")[0], "apilot")
+        us = chain_for("bars", "US", preferred="apilot")
+        self.assertEqual(us[0], "apilot")
+        self.assertIn("tencent", us)
+        self.assertEqual(chain_for("bars", "HK", preferred="apilot"), chain_for("bars", "HK"))
+
 
 class FetchTests(unittest.IsolatedAsyncioTestCase):
     async def test_eastmoney_daily_bars_are_returned_with_their_own_provenance(self):
@@ -339,18 +376,46 @@ class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("yahoo", source)
 
     async def test_every_channel_failing_still_reports_no_rows(self):
-        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(500))) as client:
-            market = MarketResearch(client)
-            rows, basis, source, _ = await market.series("sh600519", "day", "qfq",
-                                                          datetime(2026, 11, 27, 16, tzinfo=CN))
+        with patch.dict("firewatch_data.BAR_CHANNELS",
+                        {"baostock": _silent_baostock, "akshare": _silent_akshare,
+                         "yfinance": _silent_yfinance, "coingecko": _silent_coingecko,
+                         "fred": _silent_fred},
+                        clear=False):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(500))) as client:
+                market = MarketResearch(client)
+                rows, basis, source, _ = await market.series("sh600519", "day", "qfq",
+                                                              datetime(2026, 11, 27, 16, tzinfo=CN))
         self.assertEqual((rows, basis, source), ([], "qfq", None))
-        self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo", "baostock"})
+        self.assertEqual(set(BAR_CHANNELS), {
+            "eastmoney", "sina", "yahoo", "baostock", "akshare",
+            "apilot", "yfinance", "coingecko", "fred"
+        })
+
+    async def test_preferred_provider_skips_primary_and_uses_named_channel(self):
+        seen = []
+
+        async def fake_apilot(client, symbol, period, adjustment, cutoff):
+            seen.append("apilot")
+            return [{"time": "2026-11-27T00:00:00+00:00", "open": 9.0, "high": 10.0,
+                     "low": 8.0, "close": 9.5, "volume": 1000.0,
+                     "source": "apilot", "source_url": "https://data.alphapilot.tech"}], "raw", "https://data.alphapilot.tech"
+
+        with patch.dict("firewatch_data.BAR_CHANNELS", {"apilot": fake_apilot}, clear=False):
+            async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(500))) as client:
+                market = MarketResearch(client)
+                rows, basis, source, _ = await market.series("sh600519", "day", "raw",
+                                                              datetime(2026, 11, 27, 16, tzinfo=CN),
+                                                              preferred="apilot")
+        self.assertEqual(seen, ["apilot"])
+        self.assertEqual(rows[0]["close"], 9.5)
+        self.assertEqual(basis, "raw")
+        self.assertIn("alphapilot", source)
 
 
 class ChainPriorityTests(unittest.TestCase):
     def test_default_order_is_unchanged(self):
         self.assertEqual(chain_for("quote", "CN"), ("tencent", "sina", "eastmoney"))
-        self.assertEqual(chain_for("bars", "US"), ("tencent", "yahoo"))
+        self.assertEqual(chain_for("bars", "US"), ("tencent", "yahoo", "apilot", "yfinance", "coingecko", "fred"))
 
     def test_priority_reorders_the_chain(self):
         with patch.dict(os.environ, {"FIREWATCH_PRIORITY_TENCENT": "5"}):
@@ -391,12 +456,15 @@ class ChainChannelConsistencyTests(unittest.TestCase):
         self.assertEqual(chain_for("intraday", "US"), ("tencent", "yahoo"))
 
     def test_baostock_joins_the_cn_bars_chain_last(self):
-        # Baostock is the qfq-native third fallback after eastmoney and sina: the wire
-        # protocol is the most fragile channel, but besides eastmoney it is a native qfq
-        # source. The channel guard (sh/sz only) makes the chain entry safe everywhere.
-        self.assertEqual(chain_for("bars", "CN"), ("tencent", "eastmoney", "sina", "baostock"))
+        # Baostock is near the end: the wire protocol is the most fragile channel, but
+        # besides eastmoney it is a native qfq source. AkShare sits ahead as a free,
+        # stable, native-qfq A-share source. apilot, yfinance and fred follow as
+        # additional optional daily sources after the existing free channels.
+        self.assertEqual(chain_for("bars", "CN"), ("tencent", "eastmoney", "sina", "akshare", "baostock", "apilot", "yfinance", "fred"))
         self.assertIn("baostock", BAR_CHANNELS)
+        self.assertIn("akshare", BAR_CHANNELS)
         self.assertIsNotNone(PROVIDERS["baostock"].supports("bars", "CN"))
+        self.assertIsNotNone(PROVIDERS["akshare"].supports("bars", "CN"))
 
 class CoverageMatrixTests(unittest.TestCase):
     """The capability boundary is a test, not a doc. Every chain entry must be

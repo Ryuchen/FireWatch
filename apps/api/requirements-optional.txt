@@ -1,0 +1,21 @@
+# Optional data-source and math adapters for FireWatch.
+# Install these only when you want to use the corresponding open-source integrations.
+# The backend starts and passes tests without them.
+
+# AlphaPilot/apilot: free US stocks, China A-shares and crypto perpetual bars.
+# https://github.com/AlphaPilotHQ/apilot
+apilot
+
+# quant-trading-math: tested statistical/risk/math functions.
+# https://github.com/51bodila/quant-trading-math
+quant-trading-math @ git+https://github.com/51bodila/quant-trading-math
+
+# Kronos foundation-model dependencies.
+# Kronos itself is not pip-installable; clone https://github.com/shiyu-coder/Kronos
+# and add its root directory to PYTHONPATH, then install the packages below.
+pandas
+torch>=2.0.0
+transformers
+huggingface_hub
+safetensors
+einops

@@ -55,6 +55,15 @@ class StrategyDefinitionsTests(unittest.TestCase):
             self.publish({**self.draft, "source": {**self.draft["source"], "symbols": ["sh000001"]}})
         self.assertFalse(self.versions.list("local", "one"))
 
+    def test_strategy_templates_are_versioned_and_validated(self):
+        for template in ("ma_cross", "rsi_reversion", "boll_reversion"):
+            with self.subTest(template=template):
+                saved = self.publish({**self.draft, "id": str(uuid4()), "spec": {"strategy": {"template": template}}})
+                self.assertEqual(saved["spec"]["strategy"]["template"], template)
+                self.assertEqual(self.versions.get("local", "one", {"id": saved["id"], "revision": 1}), saved)
+        with self.assertRaises(ValueError):
+            self.publish({**self.draft, "spec": {"strategy": {"template": "ma_cross", "parameters": {"fast": 30}}}})
+
     def test_sourced_sample_uses_original_stocks_even_with_a_larger_uploaded_file(self):
         version = self.publish(self.draft)
         payload = sample()

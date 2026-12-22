@@ -16,7 +16,10 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
+from firewatch_factors import (FACTOR_CATALOG, entry_signal as template_entry_signal, exit_signal as template_exit_signal,
+                               factor_snapshot, strategy_catalog)
 from firewatch_paper import cents, money
+from firewatch_performance import attach_performance
 from firewatch_plan import DEFAULT_PLAN
 from firewatch_screening import screening_snapshot, stock_dataset
 from firewatch_sensitivity import (VERSION as SENSITIVITY_VERSION, attribute, experiment_config,
@@ -88,6 +91,9 @@ def rule_version(config, engine, *, rules=None, plan=None, **policy):
         policy["entry_plan"] = plan
     if spec.get("entry_day", "daily") != "daily":
         policy["entry_day"] = spec["entry_day"]
+    strategy = spec.get("strategy", {"template": "breakout"})
+    if strategy["template"] != "breakout":
+        policy["strategy"] = strategy
     if config.get("ranking_policy") and (policy.get("top_only") or "walk_forward" in policy):
         policy["ranking_policy"] = config["ranking_policy"]
     return digest({"engine": engine, **(spec.get("rules", RULES) if rules is None else rules), **policy})
@@ -399,6 +405,8 @@ def build_signals(history, raw, *, plan=None):
     spec = history.get("definition", {}).get("spec", {})
     plan = spec.get("plan", DEFAULT_PLAN) if plan is None else plan
     entry_day = spec.get("entry_day", "daily")
+    strategy = spec.get("strategy", {"template": "breakout", "parameters": {}})
+    template, parameters = strategy["template"], strategy["parameters"]
     minute_days = {symbol: [row["time"][:10] for row in record["m15"]]
                    for symbol, record in history["instruments"].items() if record["m15"]}
     groups = history.get("groups", [])
@@ -438,7 +446,19 @@ def build_signals(history, raw, *, plan=None):
             ranked["rank_gaps"] = gaps
         group_ranks = Counter()
         for row in ranked["rows"]:
-            if plan["criteria"] or entry_day != "daily":
+            if template != "breakout" and row["state"] != "excluded":
+                adjusted = instruments[row["symbol"]]["daily"]
+                row["factors"] = factor_snapshot(adjusted, fast=parameters.get("fast", 12), slow=parameters.get("slow", 26),
+                                                rsi_period=parameters.get("period", 14),
+                                                boll_period=parameters.get("period", 20),
+                                                boll_multiple=parameters.get("multiple", 2))
+            if template != "breakout":
+                approved, reason = template_entry_signal(row.get("factors", {}), strategy)
+                row["entry_signal"] = entry_due and approved and row.get("match", "pass") == "pass"
+                row["signal_reason"] = reason
+                if not row["entry_signal"]:
+                    row["entry_reason"] = "非约定入场检查日" if not entry_due else reason
+            elif plan["criteria"] or entry_day != "daily":
                 row["entry_signal"] = entry_due and base_entry(row, plan) and row.get("match", "pass") == "pass"
                 if base_entry(row, plan) and not row["entry_signal"]:
                     row["entry_reason"] = ("非约定入场检查日" if not entry_due else "、".join(row["match_reasons"]))
@@ -453,6 +473,26 @@ def build_signals(history, raw, *, plan=None):
                     member_ranks[group] = group_ranks[group]
             if groups:
                 row["group_ranks"] = member_ranks
+        if template != "breakout":
+            def template_order(row):
+                if row["state"] == "excluded":
+                    return (1, 0, 0, row["symbol"])
+                factors = row.get("factors", {})
+                if template == "rsi_reversion":
+                    metric = factors.get("strategy_rsi")
+                    return (0, not row["entry_signal"], metric if metric is not None else float("inf"), row["symbol"])
+                if template == "boll_reversion":
+                    close, lower = factors.get("close"), factors.get("strategy_boll_lower")
+                    metric = (close - lower) / lower if close is not None and lower else float("inf")
+                    return (0, not row["entry_signal"], metric, row["symbol"])
+                metric = factors.get("strategy_macd_dif")
+                return (0, not row["entry_signal"], -(metric if metric is not None else float("-inf")), row["symbol"])
+            ranked["rows"].sort(key=template_order)
+            rank = 0
+            for row in ranked["rows"]:
+                if row["state"] != "excluded":
+                    rank += 1
+                    row["rank"] = rank
         signals[day] = ranked
     return signals
 
@@ -466,11 +506,17 @@ def entry_signal(row):
 
 
 def signal_reason(row):
+    if row.get("entry_signal") and row.get("signal_reason"):
+        return row["signal_reason"]
     return "收盘突破" if row["state"] == "breakout" else "收盘放量突破"
 
 
-def exit_reason(close, level, held, rules):
-    if close <= level:
+def exit_reason(close, level, held, rules, *, strategy=None, factors=None):
+    if strategy and strategy["template"] != "breakout":
+        reason = template_exit_signal(factors or {}, strategy)
+        if reason:
+            return reason
+    elif close <= level:
         return "收盘跌回突破位"
     if held >= rules["hold_sessions"]:
         return f"持满 {rules['hold_sessions']} 个交易日"
@@ -501,6 +547,7 @@ def replay(history, signals, raw, *, top_only, engine, schedule=None, rules=None
     cash = peak = capital = history["capital"]
     if rules is None:
         rules = history.get("definition", {}).get("spec", {}).get("rules", RULES)
+    strategy = history.get("definition", {}).get("spec", {}).get("strategy", {"template": "breakout", "parameters": {}})
     check_exposure = has_exposure_limit(rules)
     reserve = capital * rules["reserve_pct"] // 100
     position_cap = capital * rules["position_pct"] // 100
@@ -632,7 +679,9 @@ def replay(history, signals, raw, *, top_only, engine, schedule=None, rules=None
             position["age"] += 1
             if position["exit"]:
                 continue
-            position["exit"] = exit_reason(closes[symbol], position["signal"]["prior_high"], position["age"], rules)
+            factor_row = next((row for row in signals[day]["rows"] if row["symbol"] == symbol), {})
+            position["exit"] = exit_reason(closes[symbol], position["signal"]["prior_high"], position["age"], rules,
+                                           strategy=strategy, factors=factor_row.get("factors"))
 
         ranked = signals[day]
         confirmed = [row for row in ranked["rows"] if entry_signal(row)]
@@ -749,6 +798,9 @@ def compare(history):
         report["rank_gaps"] = {day: result["rank_gaps"] for day, result in signals.items() if result.get("rank_gaps")}
     if "walk_forward" in history:
         report["walk_forward"] = walk_forward(history, signals, raw, engine)
+    strategy = history.get("definition", {}).get("spec", {}).get("strategy", {"template": "breakout"})
+    if strategy["template"] != "breakout":
+        report["factor_catalog"] = FACTOR_CATALOG
     return report
 
 
@@ -925,7 +977,8 @@ async def list_runs(request: Request, account: str):
 @router.get("/definitions")
 async def list_definitions(request: Request, account: str):
     store, client = account_runs(request, account)
-    return {"defaults": strategy_spec({}), "versions": store.definitions.list(client, account)}
+    return {"defaults": strategy_spec({}), "versions": store.definitions.list(client, account),
+            "templates": strategy_catalog(), "factor_catalog": FACTOR_CATALOG}
 
 
 @router.post("/definitions")
@@ -957,7 +1010,7 @@ async def create_run(request: Request, account: str):
     local_client(request, account, "组合回测")
     if definition is not None:
         store.definitions.get(client, account, body["definition"])
-    return store.save(client, account, history, result)
+    return attach_performance(history, store.save(client, account, history, result))
 
 
 @router.post("/{run_id}/compare-version")
@@ -981,13 +1034,16 @@ async def compare_version(request: Request, account: str, run_id: str):
     local_client(request, account, "组合回测")
     # Account removal also deletes the source run, including for anonymous local workspaces.
     store.get(client, account, run_id)
-    return store.save(client, account, history, result)
+    return attach_performance(history, store.save(client, account, history, result))
 
 
 @router.get("/{run_id}")
 async def get_run(request: Request, account: str, run_id: str):
     store, client = account_runs(request, account)
-    return json.loads(decompress(store.get(client, account, run_id)["result"]))
+    row = store.get(client, account, run_id)
+    history = json.loads(decompress(row["input"]))
+    result = json.loads(decompress(row["result"]))
+    return attach_performance(history, result)
 
 
 @router.get("/{run_id}/sensitivity")

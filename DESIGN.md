@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: FireWatch 吹哨人
-description: 桌面 Web 研究工作台与经典 Flutter 客户端的视觉身份——瓷白画布、海军蓝墨色、单一琥珀信号，A 股红涨绿跌口径。token 值以 apps/web/src/theme.css 与 apps/flutter/lib/main.dart 为真源。
+description: 桌面 Web、经典 Flutter 与原生 SwiftUI macOS 工作台的视觉身份——Apple 风 Liquid Glass、Apple Blue、单一琥珀信号，A 股红涨绿跌口径。Web 与 Flutter 的 token 真源为 apps/web/src/theme.css 与 apps/flutter/lib/main.dart；原生端语义映射为 apps/macos/FireWatch/DesignTokens.swift。
 colors:
   primary: "#0062c7"
   primary-hover: "#004fa6"
@@ -9,15 +9,15 @@ colors:
   primary-dim: "#e5effc"
   brand-ink: "#153d64"
   signal: "#ffbf5d"
-  canvas: "#f3f5f8"
-  panel: "#ffffff"
-  inset: "#f3f5f8"
-  hover: "#e9edf3"
-  border: "#dce1e8"
-  lighter-border: "#bac3cf"
+  canvas: "#edf1f6"
+  panel: "rgba(255, 255, 255, .76)"
+  inset: "rgba(244, 247, 251, .82)"
+  hover: "rgba(226, 233, 241, .82)"
+  border: "rgba(151, 165, 182, .24)"
+  lighter-border: "rgba(130, 146, 165, .42)"
   ink: "#191e26"
   muted: "#4e5867"
-  quiet: "#737f90"
+  quiet: "#687587"
   up: "#d93a55"
   up-text: "#b02a40"
   down: "#119c72"
@@ -27,13 +27,13 @@ colors:
   chart-1: "#2775ca"
   chart-2: "#8660aa"
   chart-3: "#d6731e"
-  nav-surface: "#e9edf3"
+  nav-surface: "rgba(235, 240, 246, .78)"
   nav-selected: "#d4e2f5"
   nav-ink: "#202b39"
-  chrome: "rgba(244, 246, 249, .91)"
-  chrome-line: "rgba(29, 48, 73, .13)"
+  chrome: "rgba(244, 247, 251, .72)"
+  chrome-line: "rgba(112, 130, 151, .18)"
   scrim: "rgba(21, 33, 49, .30)"
-  track: "#e4e8ee"
+  track: "rgba(211, 218, 228, .72)"
 typography:
   label-micro:
     fontFamily: MiSans
@@ -70,19 +70,24 @@ typography:
     lineHeight: 1.15
     letterSpacing: -0.02em
 rounded:
-  pill: 4px
-  control: 6px
-  card: 10px
-  sheet: 12px
+  pill: 6px
+  control: 8px
+  card: 16px
+  sheet: 20px
   full: 9999px
 spacing:
   space-1: 4px
-  space-2: 6px
-  space-3: 8px
-  space-4: 12px
-  space-5: 16px
-  space-6: 20px
-  space-7: 24px
+  space-2: 8px
+  space-3: 12px
+  space-4: 16px
+  space-5: 20px
+  space-6: 24px
+  space-7: 28px
+  space-8: 32px
+  space-9: 36px
+  space-10: 40px
+  space-11: 44px
+  space-12: 48px
 components:
   page-canvas:
     backgroundColor: "{colors.canvas}"
@@ -193,27 +198,27 @@ components:
 
 ## Overview
 
-FireWatch 吹哨人是一个桌面 Web 研究工作台（附经典 Flutter 客户端）：安静 research desk，供个人投资者做行情研究——瓷白画布、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[标志母版](apps/web/public/assets/brand/firewatcher.svg) · [组合字标](apps/web/public/assets/brand/firewatcher-lockup.svg)
+FireWatch 吹哨人是一个桌面研究工作台（Web、经典 Flutter 与原生 SwiftUI macOS）：安静 research desk，供个人投资者做行情研究——Apple 风 Liquid Glass、瓷白画布、海军蓝墨色、单一琥珀信号。品牌标志是白色哨体与两道琥珀声迹（{colors.signal}）；登录、工作台、研究回复、浏览器标签页、安装图标与 macOS 应用图标沿用同一轮廓，组合字标使用 MiSans。[全彩母版](docs/brand/firewatch.png) · [网页图标](apps/web/public/assets/brand/firewatcher.svg) · [组合字标](apps/web/public/assets/brand/firewatcher-lockup.svg)
 
-设计意图是「研究台，不是交易大厅」：行情、表格与正文用实色底面，悬浮工具栏用轻透材质；密度服务扫读，首屏先说清标的、状态与下一步，再谈装饰。通用设计原则（层级、动效、组件用法、验收纪律）承自 XA 项目——迁移的是原则，不是它的页面布局、颜色或俱乐部业务规则。
+设计意图是「研究台，不是交易大厅」：导航、面板与浮层使用半透明材质，数据密集的嵌套指标和表格保留清晰 inset 底面；密度服务扫读，首屏先说清标的、状态与下一步，再谈装饰。视觉层级遵循格式塔的接近、相似、连续与共同区域原则，4px 间距体系统一组件内外关系。
 
-开工先打开一个最接近的真实页面：Web 查 [主题变量](apps/web/src/theme.css)、[布局变量](apps/web/src/layout.css) 与目标页面实现；Flutter 查 [应用入口与主题](apps/flutter/lib/main.dart) 及同类组件。截图辅助定位，不能代替当前运行结果。
+开工先打开一个最接近的真实页面：Web 查 [主题变量](apps/web/src/theme.css)、[布局变量](apps/web/src/layout.css) 与目标页面实现；Flutter 查 [应用入口与主题](apps/flutter/lib/main.dart) 及同类组件；原生 macOS 查 [语义 token](apps/macos/FireWatch/DesignTokens.swift)、[共享组件](apps/macos/FireWatch/Theme.swift) 及对应 SwiftUI 业务视图。原生端使用系统材质与 SF Symbols，不嵌入 WebView。截图辅助定位，不能代替当前运行结果。
 
 ## Colors
 
-瓷白画布、海军蓝墨色、单一琥珀信号；红绿属于行情，不属于装饰。
+Apple Blue、半透明中性材质、单一琥珀信号；红绿属于行情，不属于装饰。
 
 - **Primary（{colors.primary}）**——唯一的交互驱动：链接、选中态、主按钮；悬停 {colors.primary-hover}，文字保持 {colors.on-primary}，选中浅底用 {colors.primary-dim}。
 - **Brand ink（{colors.brand-ink}）**——哨体的海军蓝：字标、{colors.signal} 上的深色文字与深页头。
 - **Signal amber（{colors.signal}）**——两道声迹：徽章与唯一的暖色强调；它的稀缺才让它读作「信号」。
-- **画布与面板（{colors.canvas} / {colors.panel}）**——数据面保持实色；凹槽用 {colors.inset}，悬停用 {colors.hover}，强调描边用 {colors.lighter-border}（border-color 覆盖：输入聚焦、卡片悬停）。
+- **画布与面板（{colors.canvas} / {colors.panel}）**——导航、面板与浮层使用半透明材质并配合 `blur(18px) saturate(1.35)`；嵌套指标、表格和输入区使用 {colors.inset} 保持阅读清晰，悬停用 {colors.hover}，强调描边用 {colors.lighter-border}。
 - **墨色阶（{colors.ink} → {colors.muted} → {colors.quiet}）**——正文、次级与占位文字。着色底上的小字用 *-text 变体（{colors.up-text}、{colors.down-text}、{colors.warning-text}），保证 11px 标签可读。
 - **涨跌（{colors.up} / {colors.down}）**——A 股口径：红涨绿跌。涨跌永远同时带正负号或文字，不能只靠颜色。
 - **图表三联（{colors.chart-1}、{colors.chart-2}、{colors.chart-3}）**——绘图线与图例色块的系列色；图例文字读各自的 text-safe 变体。
 - **导航族（{colors.nav-surface}、{colors.nav-selected}、{colors.nav-ink}）**——侧栏比画布深一档，选中项抬到 {colors.nav-selected}。
 - **Chrome 与遮罩（{colors.chrome}、{colors.scrim}）**——悬浮工具栏轻透并带 {colors.chrome-line} 发丝线；对话框在页面后压一层 scrim。
 
-深色模式在 theme.css 的一个 `@media (prefers-color-scheme: dark)` 块里镜像同一组 token 名：canvas #15181d、panel #20242a、ink #f0f3f7、accent #68aaff（accent-ink #101d2e、accent-text #86bbff）、up #ff7d8c、green #7ee8c0、scrim rgba(5,9,16,.58)。Flutter 用 Material 3 镜像同一语义（seedColor #0062c7；primary 浅色 #0062c7 / 深色 #68aaff；primaryContainer #d4e2f5 / #213956；surface #fff / #181f29）——同一业务语义，不共用代码。
+深色模式在 theme.css 的一个 `@media (prefers-color-scheme: dark)` 块里镜像同一组 token 名：canvas #0c0f14、panel rgba(28,32,39,.76)、ink #f0f3f7、accent #68aaff（accent-ink #101d2e、accent-text #86bbff）、up #ff7d8c、green #7ee8c0、scrim rgba(5,9,16,.58)。Flutter 用 Material 3 镜像同一语义（seedColor #0062c7；primary 浅色 #0062c7 / 深色 #68aaff；primaryContainer #d4e2f5 / #213956；surface #fff / #181f29）——同一业务语义，不共用代码。
 
 ## Typography
 
@@ -229,7 +234,7 @@ MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完�
 
 - **层级：** 主任务、辅助信息、工具区。同层级用同规则，不同层级可以有不同密度；同组靠近、跨组拉开。
 - **密度随表面：** 行情表的密度不必套用研究卡片；图表工具不抢过当前标的与时间窗。
-- **间距档：** {spacing.space-1}–{spacing.space-7}（4–24px）；区块与卡片节奏 {spacing.space-4}，控件间隙 {spacing.space-2}。桌面在 .shell 上加宽，窄屏沿用同一档。
+- **间距档：** {spacing.space-1}–{spacing.space-12}（4–48px，全部为 4 的倍数）；区块与卡片节奏 {spacing.space-4}，控件间隙 {spacing.space-2}。桌面在 .shell 上加宽，窄屏沿用同一档。
 - **作用域纪律：** 同页特有逻辑留本页；同业务已有多处使用且语义一致，才抽到业务组件；共用层不为假想调用方增加配置。
 - **样式变量放最小有意义的作用域：** 跨端语义值留在 Web 主题；单端值留单端；局部需求不改全局变量。
 
@@ -237,10 +242,10 @@ MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完�
 
 深度靠分层，不靠装饰。
 
-- 数据面是实色 {colors.panel} 坐在 {colors.canvas} 上；面板带 {rounded.card} 且通常无阴影。
+- 面板以 {colors.panel} 的半透明材质、{colors.border} 和柔和阴影浮在 {colors.canvas} 上；嵌套指标与表格不叠加模糊。
 - 悬浮工具栏用轻透 chrome {colors.chrome} 加 {colors.chrome-line} 发丝线；开启减少透明度时改实色。
-- 对话框与弹出层用 floating 阴影（0 16px 38px −12px rgba(24,42,64,.25)）抬升，页面后压 {colors.scrim} 遮罩。
-- 卡片靠平面 {colors.border} 发丝边；细线分隔行与列，边框不框内容。
+- 对话框与弹出层用 floating 阴影（0 20px 60px −16px rgba(24,42,64,.22)）抬升，页面后压 {colors.scrim} 遮罩。
+- 细线分隔行与列，阴影只承担面板与浮层的层级，不为每个嵌套元素重复投影。
 
 ## Shapes
 
@@ -289,7 +294,7 @@ MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完�
 - **徽章与筹码**用 {rounded.pill}：信号徽章 {colors.signal} 底 brand-ink 字；涨跌筹码用 *-text 色配 tinted 底——CSS 在面板上合成 rgba(217,58,85,.1) / rgba(17,156,114,.12)，规格镜像合成后的实色；状态点是 {colors.up} / {colors.down} 真圆。
 - **文字角色：** 元信息行读 {colors.muted}（微标签档）；占位符读 {colors.quiet}。
 - **分隔与强调：** 行列分隔与面板边缘是 {colors.border} 发丝线，强调态换 {colors.lighter-border}；悬浮工具栏底部发丝线是 {colors.chrome-line}；风险卡与警示列表的左侧强调条是 {colors.warning}（3px）。
-- **组件先复用，按调用方抽象：** 先用已有组件与变体；同页逻辑留本页；晋升共享业务组件需要多处真实调用方且语义一致。shadcn 或 Web 样式不复制进 Flutter。
+- **组件先复用，按调用方抽象：** 先用已有组件与变体；同页逻辑留本页；晋升共享业务组件需要多处真实调用方且语义一致。Flutter 用自身的 Material 组件实现 shadcn 风格的细边框、等宽数字和低对比网格。
 
 ## Do's and Don'ts
 
@@ -301,4 +306,16 @@ MiSans 是界面与可编辑文本的产品字体（档位见上方 token；完�
 - **Don't** 为简洁藏起阻塞信息、关键金额或操作前提；不只靠悬停、颜色或动画传达状态。
 - **Don't** 把缺失数据填成零、把未知写成成功，或让刷新重排表格、闪动整屏。
 - **Don't** 嵌套模态框或抽屉、给静态元素逐个加进场动画、为局部需求改全局主题。
-- **Don't** 把 shadcn 或 Web 样式复制进 Flutter，也不顺手承诺新终端适配。
+- **Don't** 在密集表格、行情点或 K 线下逐项叠加背景模糊。
+
+## Flutter 跨平台界面
+
+Web、macOS、Windows 和 Linux 共用 [GlassSurface](apps/flutter/lib/design/glass_surface.dart)。宽屏侧栏、窄屏工具栏与底栏使用裁剪范围内的模糊、细描边和顶部高光。高对比度模式使用实色底。保持 MiSans 排版和既有涨跌配色。
+
+[图表](apps/flutter/lib/market/charts.dart)保持时间顺序和真实采样点。价格曲线下方使用渐隐填充，禁止曲线平滑制造额外峰值。日 K 图用五条水平网格线对齐价格。选中时显示收盘价水平虚线和圆点，图下保留日期和 OHLC 数值。
+
+桌面观测台把选中指数的价格与走势放在左边，右侧放可切换的行情列表。切换市场时重置选中指数，保留自选列表。日 K 图下分列显示开盘、最高、最低和收盘价。缺失值继续用短横线，缓存和断线行情保留状态提示。
+
+背景色带独立绘制。玻璃边缘随光标移动，减少动态效果时使用固定高光。侧栏和指数面板各做一次背景模糊，列表、迷你走势和单根蜡烛不单独使用滤镜。
+
+在仓库根目录运行 `swift apps/flutter/tool/icon.swift`，由全彩母版生成应用、网页和仓库字标。字标在 SVG 中嵌入 PNG，保留 MiSans 文字轮廓。

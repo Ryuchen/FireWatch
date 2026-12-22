@@ -472,6 +472,19 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
   const volumePeriod = $('detail-volume-period'), volumeStatus = $('detail-volume-status');
   const trade = $('detail-trade');
   const unsignedPercent = amount => Number.isFinite(amount) ? number(amount) + '%' : '—';
+  const providerLabels = Object.freeze({
+    tencent: '腾讯财经', eastmoney: '东方财富', sina: '新浪财经', baostock: 'Baostock',
+    akshare: 'AkShare', yahoo: 'Yahoo Finance', yfinance: 'yfinance', coingecko: 'CoinGecko',
+    fred: 'FRED', apilot: 'AlphaPilot/apilot',
+  });
+  const providersByMarket = Object.freeze({
+    CN: {day: ['tencent', 'eastmoney', 'sina', 'baostock', 'akshare', 'apilot', 'yfinance', 'fred'], line: ['tencent', 'eastmoney'], minute: ['tencent', 'eastmoney']},
+    US: {day: ['tencent', 'yahoo', 'apilot', 'yfinance', 'coingecko', 'fred'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    HK: {day: ['tencent', 'eastmoney', 'yahoo', 'yfinance', 'fred'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    JP: {day: ['tencent', 'yahoo', 'yfinance', 'fred'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    KR: {day: ['tencent', 'yahoo', 'yfinance', 'fred'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+    SG: {day: ['tencent', 'yahoo', 'yfinance', 'fred'], line: ['tencent', 'yahoo'], minute: ['tencent', 'yahoo']},
+  });
   let windowRows = [], bookSortRows, plottedPeriod;
   const bookSort = {}, historySort = {};
   const reorderBook = $('detail-book-reorder');
@@ -485,7 +498,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     $('detail-history-caption').textContent = `当前窗口 · ${rows.length} 条`;
     if (history.open) renderHistory();
   }, openChanResearch);
-  let symbol, period = 'day', chartLoad, disclosureLoad, books, metricNodes = new Map();
+  let symbol, period = 'day', provider = '', chartLoad, disclosureLoad, books, metricNodes = new Map();
   const metricSets = [
     ['detail-snapshot', [['开盘','open',price], ['最高','high',price], ['最低','low',price], ['昨收','previous_close',price]]],
     ['detail-volume-metrics', [['成交量','volume',quantity], ['成交额','turnover_amount',quantity],
@@ -588,6 +601,25 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     historyGrid.sort();
   }
 
+  function availableProviders() {
+    const market = marketFor(symbol);
+    const group = period === 'line' ? 'line' : /^m\d/.test(period) ? 'minute' : 'day';
+    return providersByMarket[market]?.[group] ?? [];
+  }
+
+  function renderProviderOptions() {
+    const select = $('detail-provider');
+    const options = availableProviders();
+    const current = options.includes(provider) ? provider : '';
+    provider = current;
+    select.replaceChildren(
+      new Option('自动回退', ''),
+      ...options.map(id => new Option(providerLabels[id] ?? id, id))
+    );
+    select.value = current;
+    select.closest('label').hidden = !options.length;
+  }
+
   function loadChart({silent = false} = {}) {
     chartLoad?.abort();
     const controller = new AbortController(); chartLoad = controller;
@@ -616,7 +648,9 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
       return;
     }
     if (!silent) status.textContent = '正在读取行情…';
-    fetchMarket('series', {symbol, period, adjustment: regional(symbol) ? 'raw' : $('detail-adjust').value}, controller.signal).then((result) => {
+    const params = {symbol, period, adjustment: regional(symbol) ? 'raw' : $('detail-adjust').value};
+    if (provider) params.provider = provider;
+    fetchMarket('series', params, controller.signal).then((result) => {
       if (chartLoad !== controller) return;
       if (!result.rows.length) {
         if (silent && windowRows.length) return;
@@ -632,10 +666,12 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
       const basis = result.adjustment === 'qfq' ? '前复权' : '不复权';
       retry.hidden = true;
       status.removeAttribute('data-error');
+      const providerName = provider ? (providerLabels[provider] ?? provider) : '自动回退';
       status.textContent = `${result.rows.length} ${plottedPeriod === 'line' ? '个分时点' : '根 K 线'} · 截至 ${last} · ${basis}`
         + (period === 'week' || period === 'month' ? ' · 按已有日线合成' : '')
         + (plottedPeriod !== period ? ' · 分时替代' : '')
-        + (result.stale ? ' · 本机仓库缓存' : '');
+        + (result.stale ? ' · 本机仓库缓存' : '')
+        + ` · 数据源：${providerName}`;
       const source = $('detail-chart-source');
       const sourceUrl = result.source?.split(' +warehouse')[0];
       source.hidden = !/^https?:\/\//i.test(sourceUrl ?? '');
@@ -720,7 +756,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
     symbol = next;
     if (changed) {
       period = 'day';
-      trade.open = false;
+      provider = '';
     }
     const isIndex = indexNames.has(symbol);
     $('detail-actions').hidden = $('detail-reports-section').hidden = trade.hidden = isIndex;
@@ -735,6 +771,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
       : !/^m\d/.test(name) || mainland(symbol)).map(([key, title]) => {
       const control = button(title.replace(' 分钟', '分'), 'button', null, () => {
         period = key;
+        renderProviderOptions();
         for (const item of $('detail-periods').children) item.setAttribute('aria-pressed', String(item === control));
         loadChart();
       });
@@ -744,6 +781,7 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
       return control;
     });
     $('detail-periods').replaceChildren(...buttons);
+    renderProviderOptions();
     const runs = relatedStockReports(workspace, account(), catalog, symbol).slice(0, 6);
     $('detail-reports').replaceChildren(runs.length ? reportsList(el, button, runs, openReport) : el('p', 'market-empty', '当前账户暂无这只证券的研究报告。'));
     loadChart();
@@ -751,6 +789,10 @@ export function createStockDetail({workspace, account, quotes, catalog, preferre
   }
 
   $('detail-adjust').addEventListener('change', loadChart);
+  $('detail-provider').addEventListener('change', () => {
+    provider = $('detail-provider').value;
+    loadChart();
+  });
   $('detail-chart-retry').addEventListener('click', () => {
     $('detail-chart-status').focus({preventScroll: true});
     loadChart();

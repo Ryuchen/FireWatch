@@ -9,6 +9,10 @@
   "quoteSnapshot": "Snapshot",
   "dataOffline": "Local cache",
   "stockBrief": "Stock overview",
+  "candleOpen": "Open",
+  "candleHigh": "High",
+  "candleLow": "Low",
+  "candleClose": "Close",
   "dayK": "Daily candles",
   "earnings": "Financials",
   "adjForward": "Forward adjusted",
@@ -364,7 +368,6 @@
   "@eodTurnoverCap": {
     "placeholders": {"value": {"type": "String"}}
   },
-  "eodTurnoverExceeded": "Turnover cap exceeded",
   "eodTurnoverWithin": "Turnover below cap",
   "eodNameCapText": "{symbol} weight {weight}% · cap {cap}%",
   "@eodNameCapText": {
@@ -417,5 +420,6 @@
   "eodNoEquity": "Nonpositive equity",
   "eodNoBaseline": "No positive cash baseline",
   "eodSession": "China session",
-  "eodTotalPositions": "Total positions"
+  "eodTotalPositions": "Total positions",
+  "dataSourceAuto": "Auto"
 }

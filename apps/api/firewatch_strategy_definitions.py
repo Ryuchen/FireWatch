@@ -8,6 +8,7 @@ import json
 
 from fastapi import HTTPException
 
+from firewatch_factors import strategy_definition
 from firewatch_plan import parse_plan
 from firewatch_sources import CN
 from firewatch_strategy_risk import EXPOSURES
@@ -48,7 +49,7 @@ def execution_rules(values):
 
 
 def strategy_spec(body):
-    if not isinstance(body, dict) or body.keys() - {"rules", "plan", "variant", "require_complete_ranking", "entry_day"}:
+    if not isinstance(body, dict) or body.keys() - {"rules", "plan", "variant", "require_complete_ranking", "entry_day", "strategy"}:
         raise ValueError("策略版本设置无效")
     variant = body.get("variant", "top")
     strict = body.get("require_complete_ranking", False)
@@ -58,7 +59,8 @@ def strategy_spec(body):
     if strict and variant != "top":
         raise ValueError("完整成分排名仅用于同日第一名规则")
     return {"variant": variant, "require_complete_ranking": strict, "entry_day": day,
-            "plan": parse_plan(body.get("plan")), "rules": execution_rules(body.get("rules", {}))}
+            "plan": parse_plan(body.get("plan")), "rules": execution_rules(body.get("rules", {})),
+            "strategy": strategy_definition(body.get("strategy"))}
 
 
 def source_reference(value, symbols_for):

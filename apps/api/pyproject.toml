@@ -13,3 +13,8 @@ exclude = [".venv", ".hypothesis", "__pycache__"]
 # Baseline: pycodestyle (E, W) + pyflakes (F).
 # Staged adoption (follow-ups): "I" isort, "B" bugbear, "UP" pyupgrade.
 select = ["E", "F", "W"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

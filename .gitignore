@@ -13,6 +13,8 @@ venv/
 .venv/
 .env
 __pycache__/
+# Optional third-party source checkouts (e.g. Kronos foundation model repo)
+apps/api/vendor/
 *.py[cod]
 .hypothesis/
 .ruff_cache/
@@ -33,6 +35,7 @@ market.sqlite3-wal
 .ui-tracker.db-wal
 # Build artifacts and caches at any depth (Flutter, Vite, coverage, sqlite journals)
 build/
+.build/
 dist/
 coverage/
 *.sqlite3-journal

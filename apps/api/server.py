@@ -28,6 +28,8 @@ from firewatch_plan import parse_plan
 from firewatch_paper import PaperStore, router as paper_router
 from firewatch_paper_strategy import PaperStrategies, router as paper_strategy_router, run_paper_strategies
 from firewatch_portfolio import PortfolioRuns, router as portfolio_router
+from firewatch_quant_integrations import router as quant_integrations_router
+from firewatch_robustness import router as robustness_router
 from firewatch_regional import REGIONAL_MARKETS
 from firewatch_screening import (
     DATASET_MAX_BYTES, SCREENING_ID, dataset_records, screening_report, screening_snapshot, stock_dataset,
@@ -237,6 +239,8 @@ app.include_router(catalog_router)
 app.include_router(agent_router)
 app.include_router(reports_router)
 app.include_router(backtest_router)
+app.include_router(robustness_router)
+app.include_router(quant_integrations_router)
 app.include_router(portfolio_router)
 
 
@@ -258,6 +262,8 @@ async def research_catalog(request: Request):
                  "coverage": "日经、韩国、新加坡的日线及补充报价"},
                 {"id": "dataset", "name": "研究 JSON", "mode": "本地导入",
                  "coverage": "行情与基准 · 官方涨停价 · 分单资金流 · 带来源的财报、市值和合同公告"},
+                {"id": "apilot", "name": "AlphaPilot/apilot", "mode": "公开数据目录",
+                 "coverage": "美股、A 股与加密永续的拆股复权日线/小时线（可选依赖）"},
             ]}
 
 

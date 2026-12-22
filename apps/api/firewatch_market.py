@@ -13,9 +13,10 @@ import httpx
 from firewatch_chat import Research, closing_time, parse_daily
 from firewatch_company import CompanyResearch, SECTIONS, source_link
 from firewatch_breaker import CircuitOpenError
-from firewatch_data import BAR_CHANNELS, INTRADAY_CHANNELS, chain_for
+from firewatch_data import BAR_CHANNELS, INTRADAY_CHANNELS, PROVIDERS, chain_for
 from firewatch_edgar import edgar_filings
 from firewatch_financial_series import SINA_GUIDE, financial_series
+from firewatch_factors import factor_snapshot
 from firewatch_hkex import hkex_announcements
 from firewatch_http import LOCAL_ORIGIN, LOCAL_HOST
 from firewatch_indices import HKEX_INDEXES, constituent_source, constituents
@@ -261,7 +262,7 @@ class MarketResearch(Research):
         self.warehouse = None
         self.chart_updates = OrderedDict()
 
-    async def series(self, symbol, period, adjustment, cutoff):
+    async def series(self, symbol, period, adjustment, cutoff, *, preferred=None):
         if market_for(symbol) in REGIONAL_MARKETS:
             if period not in ("day", "week", "month"):
                 return [], "raw", None, None
@@ -271,17 +272,20 @@ class MarketResearch(Research):
             return rows if period == "day" else rollup(rows, period), actual, regional_source(symbol), None
         code = tencent_code(symbol)
         if period == "line":
-            try:
-                payload = await self._get(self.client, (period, symbol), LINE_URL, {"code": code})
-                rows, previous = intraday_values(payload["data"][code], code, symbol, cutoff)
-            except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError):
-                rows, previous = [], None
-            if rows:
-                return rows, "raw", f"{LINE_URL}?code={code}", previous
-            return await self.minute_fallback(symbol, cutoff)
+            if not preferred:
+                try:
+                    payload = await self._get(self.client, (period, symbol), LINE_URL, {"code": code})
+                    rows, previous = intraday_values(payload["data"][code], code, symbol, cutoff)
+                except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError):
+                    rows, previous = [], None
+                if rows:
+                    return rows, "raw", f"{LINE_URL}?code={code}", previous
+            return await self.minute_fallback(symbol, cutoff, preferred=preferred)
         if period.startswith("m") and period != "month":
-            if not cnkey(symbol):
+            if not cnkey(symbol) and not preferred:
                 return await self.minute_fallback(symbol, cutoff)
+            if preferred:
+                return await self.minute_fallback(symbol, cutoff, preferred=preferred)
             param = f"{code},{period},,320"
             try:
                 payload = await self._get(self.client, (period, symbol), MINUTE_URL, {"param": param})
@@ -298,6 +302,8 @@ class MarketResearch(Research):
             if bars:
                 return bars, "raw", f"{MINUTE_URL}?param={param}", None
             return await self.minute_fallback(symbol, cutoff)
+        if preferred:
+            return await self.daily_fallback(symbol, period, adjustment, cutoff, preferred=preferred)
         param = f"{code},day,,,540,{adjustment if adjustment == 'qfq' else 'bfq'}"
         url = DAILY_URL if cnkey(symbol) or symbol.endswith(".HK") else US_DAILY_URL
         try:
@@ -382,9 +388,11 @@ class MarketResearch(Research):
             rows = rollup(rows, period)
         return rows, adjustment, "warehouse" if rows else None, None
 
-    async def daily_fallback(self, symbol, period, adjustment, cutoff, *, latest=None):
+    async def daily_fallback(self, symbol, period, adjustment, cutoff, *, latest=None, preferred=None):
         """Alt channels when the primary daily feed returns nothing; rows arrive already normalised."""
-        chain = [p for p in chain_for("bars", market_for(symbol)) if p != "tencent"]
+        chain = chain_for("bars", market_for(symbol), preferred=preferred)
+        if preferred is None:
+            chain = [p for p in chain if p != "tencent"]
         # Sina serves raw CN bars only, so a qfq request that finds nothing on the first pass
         # degrades to raw instead of handing the UI an empty series.
         passes = (adjustment, "raw") if adjustment == "qfq" else (adjustment,)
@@ -413,9 +421,9 @@ class MarketResearch(Research):
                 return raw
         return cached
 
-    async def minute_fallback(self, symbol, cutoff):
+    async def minute_fallback(self, symbol, cutoff, *, preferred=None):
         """Minute bars from alt channels when the primary minute feed comes back empty."""
-        for provider in chain_for("intraday", market_for(symbol)):
+        for provider in chain_for("intraday", market_for(symbol), preferred=preferred):
             fetch = INTRADAY_CHANNELS.get(provider)
             if fetch is None:
                 continue
@@ -522,14 +530,17 @@ def local_chart_origin(request: Request, response: Response):
 
 
 @router.get("/series", dependencies=[Depends(local_chart_origin)])
-async def series(request: Request, symbol: str, period: str = "day", adjustment: str = "qfq"):
+async def series(request: Request, symbol: str, period: str = "day", adjustment: str = "qfq",
+                 provider: str | None = None):
     key = ticker(symbol)
     if period not in PERIODS or adjustment not in ("raw", "qfq"):
         raise HTTPException(422, "不支持的行情周期或复权方式")
+    if provider is not None and not re.fullmatch(r"[a-z][a-z0-9_]{1,39}", provider):
+        raise HTTPException(422, "数据源标识格式不正确")
     try:
         research = request.app.state.market_research
         cutoff = now()
-        if cnkey(key) and period in ("day", "week", "month"):
+        if cnkey(key) and period in ("day", "week", "month") and not provider:
             try:
                 async with asyncio.timeout(14):
                     rows, actual, source, previous = await research.series(key, period, adjustment, cutoff)
@@ -538,7 +549,8 @@ async def series(request: Request, symbol: str, period: str = "day", adjustment:
                 if not rows:
                     raise
         else:
-            rows, actual, source, previous = await research.series(key, period, adjustment, cutoff)
+            rows, actual, source, previous = await research.series(key, period, adjustment, cutoff,
+                                                                   preferred=provider)
     except DATA_ERRORS:
         raise HTTPException(502, "行情源暂未返回可用数据") from None
     # Price-limit QC only makes sense on raw daily closes: qfq rows rescale around
@@ -546,6 +558,16 @@ async def series(request: Request, symbol: str, period: str = "day", adjustment:
     qc = limit_violations(rows, key) if period == "day" and actual == "raw" else []
     return {"symbol": key, "period": period, "adjustment": actual, "source": source, "previous_close": previous,
             "stale": source == "warehouse", "rows": rows, "qc_violations": qc}
+
+
+@router.get("/factors/{symbol}", dependencies=[Depends(local_chart_origin)])
+async def factors_route(request: Request, symbol: str):
+    """Expose the shared point-in-time factor snapshot with its market evidence."""
+    result = await series(request, symbol, "day", "qfq")
+    rows = [{**row, "date": row["time"]} for row in result["rows"][-260:]]
+    return {"symbol": result["symbol"], "as_of": rows[-1]["date"] if rows else None,
+            "source": result["source"], "adjustment": result["adjustment"], "stale": result["stale"],
+            "factors": factor_snapshot(rows) if rows else {}}
 
 
 @router.get("/warehouse")
@@ -568,6 +590,36 @@ async def feeds(request: Request):
                                        for symbol, quote in sorted(market.quotes.items())}
     return {"rounds": bus.rounds, "watched": sorted(market.symbols()) if market else [],
             "stored": stored, **bus.summary()}
+
+
+def _provider_spec(spec):
+    """Serialize a ProviderSpec for the workbench data-source panel."""
+    return {
+        "id": spec.id,
+        "name": spec.name,
+        "license": spec.license,
+        "official": spec.official,
+        "requires_key": spec.requires_key,
+        "rate_limit": spec.rate_limit,
+        "burst": spec.burst,
+        "capabilities": [
+            {
+                "name": cap.name,
+                "markets": sorted(cap.markets),
+                "history": cap.history,
+                "realtime": cap.realtime,
+                "delay_seconds": cap.delay_seconds,
+                "weight": cap.weight,
+            }
+            for cap in spec.capabilities
+        ],
+    }
+
+
+@router.get("/providers")
+async def providers():
+    """Installed market data providers and their declared capabilities."""
+    return {"providers": [_provider_spec(spec) for spec in PROVIDERS.values()]}
 
 
 @router.get("/fundamentals/{symbol}", dependencies=[Depends(local_chart_origin)])

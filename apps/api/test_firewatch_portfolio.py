@@ -1,7 +1,9 @@
+import json
 import sqlite3
 import unittest
 from contextlib import closing
 from datetime import date, datetime, timedelta
+from gzip import decompress
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -15,6 +17,7 @@ from firewatch_portfolio import (SINGLE_SAMPLE_ENGINE, PortfolioRuns, backtest_i
                                  freeze_history, router, walk_forward)
 from firewatch_sources import CN
 from firewatch_station_history import TradingCalendar
+from firewatch_strategy_definitions import strategy_spec
 from firewatch_warehouse import WarehouseStore
 
 CALENDAR = TradingCalendar(None)
@@ -248,6 +251,9 @@ class PortfolioTests(unittest.TestCase):
             response = client.post(path, params={"account": "one"}, headers=owner, json=sample())
             self.assertEqual(response.status_code, 200, response.text)
             result = response.json()
+            self.assertEqual(set(result["performance"]["variants"]), {"all", "top"})
+            archived = db.execute("SELECT result FROM portfolio_runs WHERE id=?", (result["id"],)).fetchone()
+            self.assertNotIn("performance", json.loads(decompress(archived[0])))
             saved = f"{path}/{result['id']}"
             self.assertEqual(client.get(saved, params={"account": "one"}, headers=owner).json(), result)
             self.assertEqual(client.get(saved, params={"account": "two"}, headers=owner).status_code, 404)
@@ -266,6 +272,7 @@ class PortfolioTests(unittest.TestCase):
             validated = client.post(path, params={"account": "one"}, headers=owner, json=extended_sample())
             self.assertEqual(validated.status_code, 200, validated.text)
             walk_run = validated.json()
+            self.assertEqual(set(walk_run["performance"]["walk_forward"]), {"walk", "all", "top"})
             self.assertTrue(walk_run["walk_forward"]["folds"])
             self.assertFalse(walk_run["walk_forward"]["fixed_membership_dated"])
             self.assertEqual(walk_run["walk_forward"]["folds"][-1]["test_sessions"], 1)
@@ -295,6 +302,61 @@ class PortfolioTests(unittest.TestCase):
             with db:
                 app.state.portfolio_runs.delete_account(owner["X-FireWatch-Client"], "one")
             self.assertEqual(client.get(path, params={"account": "one"}, headers=owner).json(), [])
+
+
+class StrategyTemplateTests(unittest.TestCase):
+    def run_template(self, template):
+        payload = sample()
+        payload["symbols"] = [SYMBOLS[0]]
+        for basis in ("raw", "qfq"):
+            rows = payload["dataset"]["data"][SYMBOLS[0]][basis]
+            if template == "ma_cross":
+                rows.insert(0, bar(date(2026, 9, 27), 10, 10, 200))
+            for index, row in enumerate(rows):
+                day = date.fromisoformat(row["date"])
+                if day < FIRST:
+                    close = 10
+                elif template == "ma_cross":
+                    close = 12
+                elif template == "rsi_reversion":
+                    close = max(2, 30 - index)
+                elif day == FIRST:
+                    close = 7
+                else:
+                    opening = 7.5 if day == FIRST + timedelta(days=1) else 10
+                    rows[index] = bar(day, opening, 10, 200)
+                    continue
+                rows[index] = bar(day, close, close, 200)
+        definition = {"spec": strategy_spec({"strategy": {"template": template}})}
+        return compare(freeze_history(*backtest_input(payload, CALENDAR, NOW, definition=definition)))
+
+    def test_ema_cross_template_enters_on_a_new_cross_and_exposes_factors(self):
+        result = self.run_template("ma_cross")
+        arm = result["variants"][0]
+        self.assertTrue(arm["fills"])
+        self.assertEqual(arm["fills"][0]["reason"], "DIF 上穿零轴 · EMA12/EMA26")
+        self.assertIn("macd_dif", result["signals"][str(FIRST)][0]["factors"])
+        self.assertIn("factor_catalog", result)
+        self.assertNotEqual(arm["strategy_version"], self.run_template("rsi_reversion")["variants"][0]["strategy_version"])
+
+    def test_rsi_template_uses_wilder_oversold_rule(self):
+        result = self.run_template("rsi_reversion")
+        arm = result["variants"][0]
+        self.assertTrue(arm["fills"])
+        self.assertEqual(arm["fills"][0]["reason"], "RSI14 ≤ 30 · 超卖观察")
+        self.assertLessEqual(result["signals"][str(FIRST)][0]["factors"]["rsi14"], 30)
+
+    def test_bollinger_template_exits_when_price_recovers_to_the_middle_band(self):
+        result = self.run_template("boll_reversion")
+        arm = result["variants"][0]
+        self.assertEqual([row["side"] for row in arm["fills"]], ["buy", "sell"])
+        self.assertEqual(arm["fills"][1]["reason"], "收盘回到 BOLL 中轨")
+        self.assertEqual(arm["fills"][1]["date"], str(FIRST + timedelta(days=2)))
+
+    def test_breakout_template_remains_the_default_without_factor_payload_changes(self):
+        result = compare(freeze_history(*backtest_input(sample(), CALENDAR, NOW)))
+        self.assertNotIn("factor_catalog", result)
+        self.assertNotIn("factors", result["signals"][str(FIRST)][0])
 
 
 class WalkForwardTests(unittest.TestCase):

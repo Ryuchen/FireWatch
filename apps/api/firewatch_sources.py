@@ -61,6 +61,8 @@ def normalize(value):
     if not isinstance(value, str):
         raise ValueError("Ticker must be a string")
     s = value.strip().upper()
+    if s.startswith("FRED:") and re.fullmatch(r"FRED:[A-Z0-9_-]{1,20}", s):
+        return s
     if s in INDEX_SYMBOLS:
         return s
     if s.lower() in INDEX_SYMBOLS:

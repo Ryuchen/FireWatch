@@ -9,6 +9,10 @@
   "quoteSnapshot": "快照",
   "dataOffline": "本机缓存",
   "stockBrief": "个股速览",
+  "candleOpen": "开盘",
+  "candleHigh": "最高",
+  "candleLow": "最低",
+  "candleClose": "收盘",
   "dayK": "日 K 线",
   "earnings": "财务指标",
   "adjForward": "前复权",
@@ -364,7 +368,6 @@
   "@eodTurnoverCap": {
     "placeholders": {"value": {"type": "String"}}
   },
-  "eodTurnoverExceeded": "换手率超出上限",
   "eodTurnoverWithin": "换手率低于上限",
   "eodNameCapText": "{symbol} 权重 {weight}% · 上限 {cap}%",
   "@eodNameCapText": {
@@ -417,5 +420,6 @@
   "eodNoEquity": "净资产非正",
   "eodNoBaseline": "缺少正数现金基准",
   "eodSession": "中国市场交易日",
-  "eodTotalPositions": "全部持仓"
+  "eodTotalPositions": "全部持仓",
+  "dataSourceAuto": "自动"
 }

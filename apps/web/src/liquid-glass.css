@@ -1,0 +1,166 @@
+body {
+  background-image: radial-gradient(circle at 12% -10%, rgba(0, 122, 255, .08), transparent 34%),
+    radial-gradient(circle at 94% 4%, rgba(134, 96, 170, .06), transparent 28%);
+  background-attachment: fixed;
+}
+
+.panel, .identity-card, dialog, .research-dock, .notice, .app-sidebar,
+.sidebar-menu[popover], .mind-floating-tools, .mind-camera-tools {
+  background-color: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+:is(#overview-view, #detail-view, #paper-view, #settings-view) .panel {
+  background-color: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+
+.panel { border-radius: var(--card-radius); }
+.identity-card { padding: var(--space-6); border-radius: var(--sheet-radius); }
+dialog, .notice { border-radius: var(--sheet-radius); box-shadow: var(--shadow-floating); }
+dialog::backdrop { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.app-sidebar { background-color: var(--nav-surface); border-inline-end: 1px solid var(--nav-line); }
+.workspace-toolbar, .research-dock { -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)); }
+.sidebar-menu[popover] { background-color: var(--nav-surface); border-radius: var(--card-radius); box-shadow: var(--shadow-floating); }
+.mind-floating-tools, .mind-camera-tools { border-radius: var(--card-radius); }
+
+:is(.market-index, .brief-wallet-list > *, .paper-wallet, .library-skill, .agent-block,
+.data-source-block, .tracking-task, .skill-option, .archive-stock-actions li,
+.brief-observation, .security-profile > div, .detail-metrics div,
+.performance-metric-grid > div, .source-profiles li, .portfolio-concept-row,
+.report-outline, .report-source, .research-record-bar, .agent-export > div) {
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.button, .icon-button, input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select {
+  border-color: var(--lighter-border);
+  border-radius: var(--control-radius);
+  background-color: var(--inset);
+}
+.button, .icon-button { background-color: var(--nav-raised); }
+.button-accent, .submit-button { background-color: var(--accent); border-color: var(--accent); }
+.button-accent:hover:not(:disabled), .submit-button:hover:not(:disabled) { background-color: var(--accent-hover); }
+.button:hover:not(:disabled), .icon-button:hover:not(:disabled) { background-color: var(--hover); }
+.button:focus-visible, .icon-button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--accent-dim);
+}
+input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select { color: var(--ink); }
+input::placeholder, textarea::placeholder { color: var(--quiet); opacity: 1; }
+input:disabled, textarea:disabled, select:disabled { opacity: .58; }
+
+.market-overview, .stock-detail, .observation-grid, .observation-main, .observation-context { gap: var(--space-6); }
+.market-section-head { margin-block-end: var(--space-3); }
+.market-workspace-heading { padding-block: var(--space-1) var(--space-2); }
+.workspace-heading, .research-space-heading { gap: var(--space-3); }
+.field { gap: var(--space-2); margin-block-end: var(--space-4); }
+.field small, .channel-fields small { color: var(--muted); }
+.portfolio-panel, .performance-report { gap: var(--space-4); }
+.performance-metric-grid { gap: var(--space-3); }
+.performance-chart-grid, .performance-period-grid { gap: var(--space-4); }
+
+:is(.pool-table, .market-table, .candidate-table, .paper-table, .catalog-table, .watch-quotes, .markdown-table table, .portfolio-table-wrap table) {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+:is(.pool-table, .market-table, .candidate-table, .paper-table, .catalog-table, .markdown-table, .portfolio-table-wrap) {
+  border-color: var(--border);
+  border-radius: var(--control-radius);
+  overflow: clip;
+}
+:is(.pool-table, .market-table, .candidate-table, .paper-table, .catalog-table, .watch-quotes, .markdown-table, .portfolio-table-wrap) thead th {
+  background-color: var(--inset);
+  color: var(--muted);
+  font-weight: var(--weight-semibold);
+}
+:is(.pool-table, .market-table, .candidate-table, .paper-table, .catalog-table, .watch-quotes, .portfolio-table-wrap) tbody tr:hover > * {
+  background-color: var(--hover);
+}
+
+.settings-page .preferences-detail > section {
+  background-color: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  box-shadow: var(--shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
+}
+.settings-page .settings-section { border-radius: var(--card-radius); }
+.settings-page .settings-jumps button { border-radius: var(--control-radius); }
+.settings-page .agent-block, .settings-page .skill-import-forms form, .settings-page .data-source-block {
+  background-color: var(--inset);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+}
+
+.research-dock .composer, .research-dock .thread-group, .research-dock .thread-button {
+  border-radius: var(--control-radius);
+}
+.research-dock .turn[data-role='user'] { border-radius: var(--control-radius); }
+.research-dock .turn-tools .button { border-radius: var(--control-radius); }
+.research-dock .conversation, .research-dock .evidence-pane, .research-dock .composer-area { padding-inline: var(--space-4); }
+.research-dock .dock-header { gap: var(--space-3); padding-block-start: var(--space-3); }
+
+:is(.error, .market-feedback, .settings-feedback[data-error='true'], .paper-status[data-error='true'], .portfolio-status[data-error='true'], .report-import-status[data-error='true'], .brief-feedback p[data-error='true']) {
+  padding: var(--space-3);
+  border: 1px solid var(--up);
+  border-radius: var(--control-radius);
+  background: var(--up-bg);
+  color: var(--up-text);
+  line-height: var(--leading-body);
+}
+:is(.error, .market-feedback, .settings-feedback, .paper-status, .portfolio-status, .report-import-status):empty { display: none; }
+:is(.empty, .market-empty, .paper-empty, .research-space-empty) {
+  padding: var(--space-5);
+  border: 1px dashed var(--lighter-border);
+  border-radius: var(--card-radius);
+  background: var(--inset);
+  color: var(--muted);
+  line-height: var(--leading-body);
+}
+.storage-alert { display: block; margin-block-end: var(--space-4); padding: var(--space-3); border: 1px solid var(--warning); border-radius: var(--control-radius); background: color-mix(in srgb, var(--warning) 10%, var(--panel)); color: var(--warning-text); }
+progress { accent-color: var(--accent); }
+[aria-busy='true'] .button { cursor: wait; }
+
+::selection { background: var(--accent-dim); color: var(--ink); }
+* { scrollbar-color: var(--lighter-border) transparent; scrollbar-width: thin; }
+*::-webkit-scrollbar { width: 8px; height: 8px; }
+*::-webkit-scrollbar-thumb { background: var(--lighter-border); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+@media (max-width: 680px) {
+  input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select { font-size: 16px; }
+  .identity-card { padding: var(--space-4); }
+  .market-overview, .stock-detail, .observation-grid, .observation-main, .observation-context { gap: var(--space-4); }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .panel, .identity-card, dialog, .research-dock, .notice, .app-sidebar,
+  .sidebar-menu[popover], .mind-floating-tools, .mind-camera-tools,
+  .settings-page .preferences-detail > section, .workspace-toolbar {
+    background-color: #fff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    .panel, .identity-card, dialog, .research-dock, .notice, .app-sidebar,
+    .sidebar-menu[popover], .mind-floating-tools, .mind-camera-tools,
+    .settings-page .preferences-detail > section, .workspace-toolbar { background-color: #1c2027; }
+  }
+}
+
+@media (forced-colors: active) {
+  .panel, .identity-card, dialog, .research-dock, .notice, .app-sidebar,
+  .sidebar-menu[popover], .mind-floating-tools, .mind-camera-tools { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

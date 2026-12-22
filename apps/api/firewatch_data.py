@@ -14,7 +14,12 @@ from time import monotonic
 
 import httpx
 
+from firewatch_akshare import akshare_bars
+from firewatch_apilot import apilot_bars
 from firewatch_baostock import baostock_bars
+from firewatch_coingecko import coingecko_bars
+from firewatch_fred import fred_bars
+from firewatch_yfinance import yfinance_bars
 from firewatch_breaker import CircuitOpenError, breaker_for
 from firewatch_config import provider_priority
 from firewatch_regional import REGIONAL_MARKETS
@@ -99,6 +104,9 @@ PROVIDERS = {
     # BJ codes are rejected, so the channel guards sh/sz and the spec stays CN-only.
     "baostock": ProviderSpec("baostock", "Baostock", "公开接口", False, False, 2.0, 4, (
         CAPS["bars"](frozenset({"CN"}), "full"),)),
+    # AkShare is an open-source Python library exposing free A-share daily bars (native qfq).
+    "akshare": ProviderSpec("akshare", "AkShare", "开源接口", False, False, 2.0, 4, (
+        CAPS["bars"](frozenset({"CN"}), "full"),)),
     # SEC answers only to a declared tool user agent; extra browser headers get a 403 block page.
     "edgar": ProviderSpec("edgar", "SEC EDGAR", "美国官方披露", True, False, 2.0, 4, (
         CAPS["disclosures"](frozenset({"US"})),)),
@@ -117,6 +125,20 @@ PROVIDERS = {
     "yahoo": ProviderSpec("yahoo", "Yahoo Finance", "公开接口", False, False, 2.0, 4, (
         CAPS["quote"](frozenset({"US", "HK", "JP", "KR", "SG"}), 15), CAPS["bars"](ALL_MARKETS, "20y"),
         CAPS["intraday"](frozenset({"US", "HK"})))),
+    # yfinance wraps Yahoo Finance with a stable local caching layer and native qfq support.
+    "yfinance": ProviderSpec("yfinance", "yfinance", "开源接口", False, False, 1.5, 4, (
+        CAPS["bars"](frozenset({"US", "HK", "JP", "KR", "SG", "CN"}), "20y"),)),
+    # CoinGecko serves free cryptocurrency spot OHLC.  It is gated on crypto-looking symbols.
+    "coingecko": ProviderSpec("coingecko", "CoinGecko", "公开接口", False, False, 1.0, 3, (
+        CAPS["bars"](frozenset({"US"}), "1y"),)),
+    # FRED serves free U.S. macroeconomic time-series observations for FRED:<series_id> symbols.
+    # The API key itself is free; deployments must set FRED_API_KEY.
+    "fred": ProviderSpec("fred", "FRED", "公开接口", True, False, 1.0, 3, (
+        CAPS["bars"](ALL_MARKETS, "20y"),)),
+    # AlphaPilot/apilot serves free split-adjusted daily/hourly bars for US stocks, A-shares and
+    # crypto perpetuals.  It is an optional dependency; the adapter degrades gracefully when absent.
+    "apilot": ProviderSpec("apilot", "AlphaPilot/apilot", "公开数据目录", False, False, 1.0, 2, (
+        CAPS["bars"](frozenset({"US", "CN"}), "10y"),)),
 }
 
 # Quotes and fundamentals walk ranked chains. Charts try the Tencent endpoint,
@@ -131,13 +153,14 @@ CHAIN = {
     ("quote", "KR"): ("tencent", "yahoo"),
     ("quote", "SG"): ("yahoo",),
     # Baostock is the last-resort CN bars fallback: the wire protocol is the most fragile
-    # channel, but besides eastmoney it is a native qfq source.
-    ("bars", "CN"): ("tencent", "eastmoney", "sina", "baostock"),
-    ("bars", "HK"): ("tencent", "eastmoney", "yahoo"),
-    ("bars", "US"): ("tencent", "yahoo"),
-    ("bars", "JP"): ("tencent", "yahoo"),
-    ("bars", "KR"): ("tencent", "yahoo"),
-    ("bars", "SG"): ("tencent", "yahoo"),
+    # channel, but besides eastmoney it is a native qfq source. AkShare sits in the middle as a
+    # free, stable, native-qfq A-share source.
+    ("bars", "CN"): ("tencent", "eastmoney", "sina", "akshare", "baostock", "apilot", "yfinance", "fred"),
+    ("bars", "HK"): ("tencent", "eastmoney", "yahoo", "yfinance", "fred"),
+    ("bars", "US"): ("tencent", "yahoo", "apilot", "yfinance", "coingecko", "fred"),
+    ("bars", "JP"): ("tencent", "yahoo", "yfinance", "fred"),
+    ("bars", "KR"): ("tencent", "yahoo", "yfinance", "fred"),
+    ("bars", "SG"): ("tencent", "yahoo", "yfinance", "fred"),
     ("intraday", "CN"): ("tencent", "eastmoney"),
     ("intraday", "HK"): ("tencent", "yahoo"),
     # US intraday: tencent's LINE_URL is the _get primary; minute_fallback walks [1:], so
@@ -156,13 +179,17 @@ CHAIN = {
 }
 
 
-def chain_for(capability, market):
+def chain_for(capability, market, preferred=None):
     """Providers worth trying, primary first. Unknown markets fall back to the CN chain.
 
     FIREWATCH_PRIORITY_<PROVIDER> retunes the order without a code change (see firewatch_config).
+    When ``preferred`` is given and it exists in the chain, it is tried first.
     """
     chain = CHAIN.get((capability, market), CHAIN.get((capability, "CN"), ("tencent",)))
-    return tuple(sorted(dict.fromkeys(chain), key=provider_priority))
+    chain = tuple(sorted(dict.fromkeys(chain), key=provider_priority))
+    if preferred and preferred in chain:
+        return (preferred,) + tuple(p for p in chain if p != preferred)
+    return chain
 
 
 class RateGate:
@@ -640,7 +667,8 @@ async def eastmoney_intraday(client, symbol, cutoff):
 QUOTE_CHANNELS = {"tencent": fetch_quotes, "sina": sina_quotes, "eastmoney": eastmoney_quotes,
                   "yahoo": yahoo_quotes}
 BAR_CHANNELS = {"eastmoney": eastmoney_bars, "sina": sina_bars, "yahoo": yahoo_bars,
-                "baostock": baostock_bars}
+                "baostock": baostock_bars, "apilot": apilot_bars, "akshare": akshare_bars,
+                "yfinance": yfinance_bars, "coingecko": coingecko_bars, "fred": fred_bars}
 INTRADAY_CHANNELS = {"eastmoney": eastmoney_intraday, "yahoo": yahoo_minutes}
 
 

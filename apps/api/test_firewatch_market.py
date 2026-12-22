@@ -4,8 +4,10 @@ from unittest.mock import patch
 from urllib.parse import parse_qs
 
 import httpx
+from fastapi.testclient import TestClient
 
 from firewatch_market import MarketResearch, board_of, intraday_values, limit_violations, rollup
+from server import app
 from firewatch_sources import CN, normalize, quote_details, tencent_code
 
 
@@ -25,7 +27,8 @@ class MarketWorkspaceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rows[0]["close"], 10)
             self.assertEqual(basis, "raw")
             self.assertTrue(source.endswith(",qfq"))
-            rows, basis, source, _ = await market.series("TSLA", "day", "raw", cutoff)
+            with patch("firewatch_market.chain_for", return_value=[]):
+                rows, basis, source, _ = await market.series("TSLA", "day", "raw", cutoff)
             self.assertEqual((rows, basis, source), ([], "raw", None))
 
     def test_mainland_intraday_counts_regular_session_shares(self):
@@ -196,3 +199,20 @@ class QcTests(unittest.TestCase):
         rows = [{"time": "d1", "close": 10.0}, {"time": "d2", "close": 99.0}]
         for symbol in ("sh000001", "sz399001", "sh900901", "0700.HK", "AAPL", "600519.T"):
             self.assertEqual(limit_violations(rows, symbol), [], symbol)
+
+
+class ProviderRouteTests(unittest.TestCase):
+    def test_providers_serializes_registry_with_sorted_markets(self):
+        with TestClient(app, base_url="http://localhost") as client:
+            response = client.get("/api/market/providers")
+        self.assertEqual(response.status_code, 200, response.text)
+        payload = response.json()
+        self.assertIn("providers", payload)
+        self.assertTrue(any(p["id"] == "tencent" for p in payload["providers"]))
+        tencent = next(p for p in payload["providers"] if p["id"] == "tencent")
+        self.assertEqual(tencent["name"], "腾讯财经")
+        self.assertFalse(tencent["requires_key"])
+        self.assertIn("capabilities", tencent)
+        bars = next(c for c in tencent["capabilities"] if c["name"] == "bars")
+        self.assertIn("CN", bars["markets"])
+        self.assertEqual(sorted(bars["markets"]), bars["markets"])

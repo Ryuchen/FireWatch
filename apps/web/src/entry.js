@@ -12,6 +12,8 @@ import './portfolio-backtest.css';
 import './research-dock.css';
 import './workspace-shell.css';
 import './table-sort.css';
+import './liquid-glass.css';
+import './startup.css';
 import {renderIcons} from './icons.js';
 import {identity, identityRequest, restoreSession} from './identity.js';
 import { $ } from './dom.js';
@@ -24,6 +26,25 @@ renderIcons(document.querySelector('.identity-entry'));
 
 function openLogin() {
   document.body.dataset.entry = 'login';
+  document.body.setAttribute('aria-busy', 'false');
+}
+
+function clearStartupError() {
+  $('startup-shell').dataset.error = 'false';
+  $('startup-message').textContent = '正在恢复会话并准备工作台…';
+  $('startup-error').hidden = true;
+  $('startup-retry').hidden = true;
+  document.body.setAttribute('aria-busy', 'true');
+}
+
+function showStartupError(error) {
+  document.body.dataset.entry = 'loading';
+  document.body.setAttribute('aria-busy', 'false');
+  $('startup-shell').dataset.error = 'true';
+  $('startup-message').textContent = '工作台暂时无法打开';
+  $('startup-error').textContent = `${error.message || '初始化失败'} 请确认本地后端已启动，然后重试。`;
+  $('startup-error').hidden = false;
+  $('startup-retry').hidden = false;
 }
 
 function sessionChanged() {
@@ -48,6 +69,7 @@ function setMode(register) {
 }
 
 async function start() {
+  clearStartupError();
   try {
     await restoreSession();
     if (!identity && !sessionStorage.getItem(guestKey)) { openLogin(); return; }
@@ -59,13 +81,14 @@ async function start() {
     $('password-panel').hidden = true;
     $('password-open').setAttribute('aria-expanded', 'false');
     document.body.dataset.entry = 'workbench';
+    document.body.setAttribute('aria-busy', 'false');
     openLinkedView();
   } catch (error) {
-    openLogin();
-    $('identity-error').textContent = error.message;
+    showStartupError(error);
   }
 }
 
+$('startup-retry').addEventListener('click', start);
 $('identity-mode').addEventListener('click', () => setMode(!registering));
 $('identity-show-password').addEventListener('click', event => {
   const field = $('identity-password');

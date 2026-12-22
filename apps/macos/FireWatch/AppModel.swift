@@ -1,0 +1,316 @@
+import Foundation
+import Combine
+
+struct ChatMessage: Identifiable, Equatable, Codable {
+    enum Role: Codable { case user, assistant }
+    let id: UUID
+    let role: Role
+    var text: String
+
+    init(id: UUID = UUID(), role: Role, text: String) {
+        self.id = id
+        self.role = role
+        self.text = text
+    }
+}
+
+@MainActor
+final class AppModel: ObservableObject {
+    @Published var selected: WorkspaceSection = .overview
+    @Published var market: Market = .CN
+    @Published var accounts: [BrokerAccount] = []
+    @Published var activeAccountID = "default"
+    @Published var quotes: [String: Quote] = [:]
+    @Published var connected = false
+    @Published var loading = true
+    @Published var errorMessage: String?
+    @Published var messages: [ChatMessage] = [] { didSet { scheduleResearchSave() } }
+    @Published var researchBusy = false
+    @Published var researchEvidence: [JSONValue] = []
+    @Published var providers: [Provider] = []
+    @Published var providersLoading = false
+    @Published private(set) var userID: String?
+    @Published private(set) var userName = ""
+
+    let api: APIClient
+    private var tickTask: URLSessionWebSocketTask?
+    private var receiveTask: Task<Void, Never>?
+    private var researchTask: URLSessionWebSocketTask?
+    private var started = false
+    private var focusedSymbol: String?
+    private var researchAccountID: String?
+    private var researchSaveTask: Task<Void, Never>?
+
+    var account: BrokerAccount {
+        accounts.first(where: { $0.id == activeAccountID }) ?? .local
+    }
+
+    init(clientID: String = UUID().uuidString.lowercased()) {
+        let environment = ProcessInfo.processInfo.environment
+        let fallback = "http://127.0.0.1:\(environment["FIREWATCH_PORT"] ?? "8765")"
+        let url = URL(string: environment["FIREWATCH_URL"] ?? fallback) ?? URL(string: "http://127.0.0.1:8765")!
+        api = APIClient(baseURL: url, clientID: clientID.lowercased())
+    }
+
+    func start() async {
+        guard !started else { return }
+        started = true
+        await refreshSession()
+        startTicks()
+    }
+
+    func refreshSession() async {
+        loading = true
+        errorMessage = nil
+        do {
+            let data = try await api.request("/api/identity/session")
+            if let id = data["user"]?["id"]?.stringValue {
+                userID = id
+                userName = data["user"]?["username"]?.stringValue ?? id
+                await api.updateClientID("user:\(id)")
+                accounts = data["accounts"]?.arrayValue?.compactMap(Self.account(from:)) ?? []
+                if accounts.isEmpty { accounts = [.local] }
+            } else {
+                if userID != nil { await api.updateClientID(UUID().uuidString.lowercased()) }
+                userID = nil
+                userName = ""
+                accounts = [BrokerAccount(id: "default", name: "我的研究", broker: "本机工作区", stocks: Self.localStocks())]
+            }
+            if !accounts.contains(where: { $0.id == activeAccountID }) {
+                activeAccountID = accounts[0].id
+            }
+        } catch {
+            if userID != nil { await api.updateClientID(UUID().uuidString.lowercased()) }
+            userID = nil
+            userName = ""
+            accounts = [BrokerAccount(id: "default", name: "我的研究", broker: "本机工作区", stocks: Self.localStocks())]
+            activeAccountID = "default"
+            errorMessage = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        loading = false
+        restoreResearch()
+        subscribe()
+    }
+
+    static func localStocks() -> [WatchStock] {
+        guard let data = UserDefaults.standard.data(forKey: "native-local-watchlist") else { return [] }
+        return (try? JSONDecoder().decode([WatchStock].self, from: data)) ?? []
+    }
+
+    func saveLocalStocks() {
+        guard userID == nil, let data = try? JSONEncoder().encode(account.stocks) else { return }
+        UserDefaults.standard.set(data, forKey: "native-local-watchlist")
+    }
+
+    func addWatch(symbol: String, name: String, sector: String) async {
+        guard !account.stocks.contains(where: { $0.symbol == symbol }) else { return }
+        errorMessage = nil
+        do {
+            if userID != nil {
+                let body = JSONValue.object(["name": .text(name), "sector": .text(sector)])
+                _ = try await api.request("/api/identity/accounts/\(activeAccountID)/watch/\(symbol)", method: "PUT", body: body)
+                await refreshSession()
+            } else if let index = accounts.firstIndex(where: { $0.id == activeAccountID }) {
+                accounts[index].stocks.append(WatchStock(symbol: symbol, name: name, sector: sector))
+                saveLocalStocks()
+            }
+            subscribe()
+        } catch { errorMessage = error.fireWatchMessage }
+    }
+
+    func removeWatch(symbol: String) async {
+        errorMessage = nil
+        do {
+            if userID != nil {
+                _ = try await api.request("/api/identity/accounts/\(activeAccountID)/watch/\(symbol)", method: "DELETE", body: .object([:]))
+                await refreshSession()
+            } else if let index = accounts.firstIndex(where: { $0.id == activeAccountID }) {
+                accounts[index].stocks.removeAll { $0.symbol == symbol }
+                saveLocalStocks()
+            }
+            subscribe()
+        } catch { errorMessage = error.fireWatchMessage }
+    }
+
+    func restoreResearch() {
+        guard researchAccountID != activeAccountID else { return }
+        researchAccountID = activeAccountID
+        let data = UserDefaults.standard.dictionary(forKey: "native-research-history")?[activeAccountID] as? Data
+        messages = data.flatMap { try? JSONDecoder().decode([ChatMessage].self, from: $0) } ?? []
+        researchEvidence = []
+    }
+
+    func scheduleResearchSave() {
+        guard researchAccountID == activeAccountID else { return }
+        researchSaveTask?.cancel()
+        researchSaveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled, let self, let data = try? JSONEncoder().encode(self.messages) else { return }
+            var all = UserDefaults.standard.dictionary(forKey: "native-research-history") ?? [:]
+            all[self.activeAccountID] = data
+            UserDefaults.standard.set(all, forKey: "native-research-history")
+        }
+    }
+
+    private static func account(from value: JSONValue) -> BrokerAccount? {
+        guard let id = value["id"]?.stringValue else { return nil }
+        let stocks = value["stocks"]?.arrayValue?.compactMap { stock -> WatchStock? in
+            guard let symbol = stock["symbol"]?.stringValue else { return nil }
+            return WatchStock(symbol: symbol, name: stock["name"]?.stringValue ?? symbol,
+                              sector: stock["sector"]?.stringValue ?? "")
+        } ?? []
+        return BrokerAccount(id: id, name: value["name"]?.stringValue ?? id,
+                             broker: value["broker"]?.stringValue ?? "", stocks: stocks)
+    }
+
+    func logout() async {
+        userID = nil
+        userName = ""
+        await api.updateClientID(UUID().uuidString)
+        accounts = [.local]
+        activeAccountID = "default"
+        messages = []
+        researchEvidence = []
+        researchAccountID = nil
+        restoreResearch()
+        startTicks()
+    }
+
+    func startTicks() {
+        receiveTask?.cancel()
+        tickTask?.cancel()
+        let socket = api.webSocket("/ws/ticks")
+        tickTask = socket
+        socket.resume()
+        subscribe()
+        receiveTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                while !Task.isCancelled {
+                    let message = try await socket.receive()
+                    if case .string(let text) = message {
+                        self.handleTick(text)
+                    }
+                }
+            } catch {
+                if !Task.isCancelled { self.connected = false }
+            }
+        }
+    }
+
+    func subscribe() {
+        let symbols = Set(market.indices + account.stocks.map(\.symbol) + (focusedSymbol.map { [$0] } ?? []))
+        guard !symbols.isEmpty, let tickTask else { return }
+        let payload: JSONValue = .object([
+            "type": .text("subscribe"),
+            "symbols": .array(symbols.sorted().map(JSONValue.text)),
+            "sources": .object(["provider": .text("tencent"), "quotes": .boolean(true),
+                                "daily": .boolean(true), "intraday": .boolean(true), "interval": .number(1)]),
+        ])
+        tickTask.send(.string(Self.json(payload))) { _ in }
+    }
+
+    private static func json(_ value: JSONValue) -> String {
+        guard let data = try? JSONEncoder().encode(value), let text = String(data: data, encoding: .utf8) else { return "{}" }
+        return text
+    }
+
+    private func handleTick(_ text: String) {
+        guard let data = text.data(using: .utf8), let value = try? JSONDecoder().decode(JSONValue.self, from: data) else { return }
+        connected = true
+        for item in value["quotes"]?.arrayValue ?? [] {
+            if let quote = Quote(value: item) { quotes[quote.symbol] = quote }
+        }
+    }
+
+    func focus(on symbol: String) {
+        focusedSymbol = symbol
+        subscribe()
+    }
+
+    func changeMarket(_ value: Market) {
+        market = value
+        quotes.removeAll()
+        subscribe()
+    }
+
+    func changeAccount(_ id: String) {
+        stopResearch()
+        activeAccountID = id
+        quotes.removeAll()
+        restoreResearch()
+        subscribe()
+    }
+
+    func bars(for symbol: String, period: String = "day", adjustment: String = "qfq") async throws -> [Bar] {
+        let value = try await api.request("/api/market/series?symbol=\(symbol)&period=\(period)&adjustment=\(adjustment)")
+        return value["rows"]?.arrayValue?.compactMap(Bar.init(value:)) ?? []
+    }
+
+    func loadProviders() async {
+        providersLoading = true
+        errorMessage = nil
+        do {
+            let value = try await api.request("/api/market/providers")
+            providers = value["providers"]?.arrayValue?.compactMap(Provider.init(value:)) ?? []
+        } catch {
+            errorMessage = error.fireWatchMessage
+        }
+        providersLoading = false
+    }
+
+    func askResearch() async {
+        let question = messages.last?.role == .user ? messages.last!.text : ""
+        guard !question.isEmpty, !researchBusy else { return }
+        researchBusy = true
+        errorMessage = nil
+        messages.append(ChatMessage(role: .assistant, text: ""))
+        let id = UUID().uuidString
+        let socket = api.webSocket("/ws/chat")
+        researchTask = socket
+        socket.resume()
+        let history = messages.suffix(8).map { message in
+            JSONValue.object(["role": .text(message.role == .user ? "user" : "assistant"), "content": .text(message.text)])
+        }
+        let payload: JSONValue = .object([
+            "type": .text("ask"), "id": .text(id), "message": .text(question), "locale": .text("zh"),
+            "symbols": .array(account.stocks.map { .text($0.symbol) }),
+            "history": .array(history), "events": .boolean(true), "artifacts": .boolean(true),
+        ])
+        socket.send(.string(Self.json(payload))) { _ in }
+        do {
+            while !Task.isCancelled {
+                let event = try await socket.receive()
+                guard case .string(let text) = event,
+                      let data = text.data(using: .utf8),
+                      let frame = try? JSONDecoder().decode(JSONValue.self, from: data),
+                      frame["id"]?.stringValue == id else { continue }
+                let type = frame["type"]?.stringValue
+                if type == "delta", let index = messages.indices.last {
+                    messages[index].text += frame["text"]?.stringValue ?? ""
+                } else if type == "evidence" {
+                    researchEvidence = frame["records"]?.arrayValue ?? []
+                } else if type == "error" {
+                    errorMessage = frame["error"]?.stringValue ?? "研究请求失败。"
+                    break
+                } else if type == "done" {
+                    break
+                }
+            }
+        } catch {
+            if !Task.isCancelled { errorMessage = (error as? APIError)?.message ?? error.localizedDescription }
+        }
+        researchTask?.cancel()
+        researchTask = nil
+        researchBusy = false
+    }
+
+    func stopResearch() {
+        researchTask?.cancel()
+        researchTask = nil
+        researchBusy = false
+        if messages.last?.role == .assistant, messages.last?.text.isEmpty == true {
+            messages.removeLast()
+        }
+    }
+}
