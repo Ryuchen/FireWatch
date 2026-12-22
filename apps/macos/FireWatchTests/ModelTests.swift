@@ -23,11 +23,12 @@ final class ModelTests: XCTestCase {
 
     func testWorkspaceCoversEveryNativeBusinessSection() {
         XCTAssertEqual(WorkspaceSection.allCases.map(\.rawValue), [
-            "overview", "stocks", "briefs", "research", "mind", "skills", "paper", "portfolio", "tracking", "dataSources", "settings",
+            "overview", "stocks", "briefs", "research", "mind", "skills", "paper", "portfolio", "allocation", "tracking", "dataSources", "settings",
         ])
         XCTAssertEqual(WorkspaceSection.overview.title, "市场观测台")
         XCTAssertEqual(WorkspaceSection.tracking.title, "跟踪任务")
         XCTAssertEqual(WorkspaceSection.portfolio.title, "策略回测")
+        XCTAssertEqual(WorkspaceSection.allocation.title, "组合优化")
         XCTAssertEqual(WorkspaceSection.dataSources.title, "数据源")
     }
 
