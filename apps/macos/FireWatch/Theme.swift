@@ -161,3 +161,70 @@ extension View {
             .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
     }
 }
+
+struct FWPage<Trailing: View, Bar: View, Content: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    var scrolls: Bool = true
+    let trailing: Trailing
+    let bar: Bar
+    let content: Content
+
+    init(title: String, subtitle: String? = nil, scrolls: Bool = true,
+         @ViewBuilder trailing: () -> Trailing,
+         @ViewBuilder bar: () -> Bar,
+         @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.subtitle = subtitle
+        self.scrolls = scrolls
+        self.trailing = trailing()
+        self.bar = bar()
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            HStack(alignment: .center, spacing: FWSpacing.lg) {
+                PageHeader(title: title, subtitle: subtitle)
+                    .layoutPriority(1)
+                Spacer(minLength: FWSpacing.lg)
+                trailing
+            }
+            bar
+            if scrolls {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) { content }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, FWSpacing.xxl)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) { content }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
+        }
+        .frame(maxWidth: FWLayout.contentMaxWidth, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+    }
+}
+
+extension FWPage where Trailing == EmptyView {
+    init(title: String, subtitle: String? = nil, scrolls: Bool = true,
+         @ViewBuilder bar: () -> Bar, @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, scrolls: scrolls, trailing: { EmptyView() }, bar: bar, content: content)
+    }
+}
+
+extension FWPage where Bar == EmptyView {
+    init(title: String, subtitle: String? = nil, scrolls: Bool = true,
+         @ViewBuilder trailing: () -> Trailing, @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, scrolls: scrolls, trailing: trailing, bar: { EmptyView() }, content: content)
+    }
+}
+
+extension FWPage where Trailing == EmptyView, Bar == EmptyView {
+    init(title: String, subtitle: String? = nil, scrolls: Bool = true,
+         @ViewBuilder content: () -> Content) {
+        self.init(title: title, subtitle: subtitle, scrolls: scrolls, trailing: { EmptyView() }, bar: { EmptyView() }, content: content)
+    }
+}

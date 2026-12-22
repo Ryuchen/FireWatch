@@ -7,10 +7,10 @@ struct SettingsView: View {
     @State private var section = "model"
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                PageHeader(title: "设置", subtitle: "本机研究环境 · 模型连接、Agent 提示词、账户费率与数据口径")
-
+        FWPage(
+            title: "设置",
+            subtitle: "本机研究环境 · 模型连接、Agent 提示词、账户费率与数据口径",
+            bar: {
                 FWSegmentedControl(
                     options: [
                         FWSegmentedOption(value: "model", label: "模型连接"),
@@ -21,7 +21,8 @@ struct SettingsView: View {
                     selection: $section
                 )
                 .frame(maxWidth: 560, alignment: .leading)
-
+            },
+            content: {
                 switch section {
                 case "model": ModelSettingsView(model: model)
                 case "agent": AgentSettingsView(model: model)
@@ -29,9 +30,7 @@ struct SettingsView: View {
                 default: DataSourcesSettingsView(model: model)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, FWSpacing.xxl)
-        }
+        )
     }
 }
 
