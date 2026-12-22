@@ -21,6 +21,7 @@ import './sidebar.css';
 import './research-assistant.css';
 import './data-sources-page.css';
 import './evolution.css';
+import './stock-capsules.css';
 import {renderIcons} from './icons.js';
 import {initTheme} from './theme.js';
 import {identity, identityRequest, restoreSession} from './identity.js';

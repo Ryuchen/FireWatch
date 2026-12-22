@@ -2,6 +2,16 @@ import XCTest
 @testable import FireWatch
 
 final class EvolutionTests: XCTestCase {
+    func testDisplayCodeUpperAndCapsuleMerge() {
+        XCTAssertEqual(displayCodeUpper("sh600037"), "600037.SH")
+        XCTAssertEqual(displayCodeUpper("SH600037"), "600037.SH")
+        XCTAssertEqual(displayCodeUpper("SZ000001"), "000001.SZ")
+        let merged = mergeCapsuleItems(existing: [StockCapsuleItem(symbol: "sh600037", name: "歌华有线")], incoming: [StockCapsuleItem(symbol: "SH600037", name: "歌华有线"), StockCapsuleItem(symbol: "sz000001", name: "平安银行")])
+        XCTAssertEqual(merged.count, 2)
+        let campaign = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"symbols":["sh600037"],"names":{"sh600037":"歌华有线"}}"#.utf8))
+        XCTAssertEqual(evoUniverseCapsules(campaign: campaign).first?.label, "歌华有线 · 600037.SH")
+    }
+
     func testFormatPctDistinguishesZeroFromMissing() {
         XCTAssertEqual(evoFormatPct(0), "0.00%")
         XCTAssertEqual(evoFormatPct(nil), "—")

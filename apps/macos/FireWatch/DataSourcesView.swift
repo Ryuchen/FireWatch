@@ -579,7 +579,7 @@ private struct ArbitrationSection: View {
     private func rowView(_ row: DSArbRow) -> some View {
         let badge = dsArbStateMeta(row)
         return HStack(alignment: .center, spacing: 12) {
-            Text(row.symbol)
+            Text(displayCodeUpper(row.symbol))
                 .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1)
                 .frame(width: 120, alignment: .leading)
             Text(dsArbPairText(row))
@@ -633,7 +633,7 @@ private struct CoverageSection: View {
     private func rowView(_ entry: JSONValue) -> some View {
         let incomplete = coverageIncomplete(entry)
         return HStack(alignment: .center, spacing: 12) {
-            Text(entry["symbol"]?.stringValue ?? "—")
+            Text(displayCodeUpper(entry["symbol"]?.stringValue ?? "—"))
                 .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1)
                 .frame(width: 100, alignment: .leading)
             DSBadge(text: incomplete ? "不完整" : "完整", color: incomplete ? FWColors.warning : FWColors.down)

@@ -1,3 +1,4 @@
+import {createStockCapsulePicker, symbolResolve, symbolSearch} from './stock-capsules.js';
 import {researchHeaders} from './identity.js';
 import { $, el, button } from './dom.js';
 import { money } from './format.js';
@@ -112,6 +113,12 @@ export function createPortfolioOptimization({account}) {
   const rebalanceFields = $('po-rebalance-fields');
   const stressFields = $('po-stress-fields');
   let labels = {};
+  const accId = () => typeof account === 'function' ? account().id : account;
+  const picker = createStockCapsulePicker({
+    box: $('po-symbols-box'), input: $('po-symbols-input'), hiddenInput: fields.symbols,
+    suggestBox: $('po-symbols-suggest'), search: q => symbolSearch(accId(), q), resolve: text => symbolResolve(accId(), text),
+    defaultHint: '点击资产预设或搜索名称加入标的胶囊（至少 2 个）',
+  });
 
   const methodLabels = {
     min_variance: '最小方差', max_sharpe: '最大夏普', risk_parity: '风险平价',
@@ -132,9 +139,7 @@ export function createPortfolioOptimization({account}) {
       presetsWrap.replaceChildren();
       for (const preset of data.presets || []) {
         const btn = button(preset.name, 'po-preset-chip', '', () => {
-          const tokens = fields.symbols.value.split(/[\s,，、]+/).map((s) => s.trim()).filter(Boolean);
-          if (!tokens.includes(preset.name)) tokens.push(preset.name);
-          fields.symbols.value = tokens.join(' ');
+          void picker.addText(preset.name);
         });
         btn.type = 'button';
         presetsWrap.append(btn);

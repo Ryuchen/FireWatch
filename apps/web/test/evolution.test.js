@@ -39,10 +39,10 @@ test('gateSummary summarizes pass ratio or first failure reason and campaignProg
 test('evolution.js module loads cleanly and imports the pure helpers it renders', async () => {
   const {readFileSync} = await import('node:fs');
   const source = readFileSync(new URL('../src/evolution.js', import.meta.url), 'utf8');
-  const vmBlock = source.match(/import\s*\{([\s\S]*?)\}\s*from '\.\/evolution-view-model\.js'/);
-  assert.ok(vmBlock, 'view-model import block missing');
+  const vmBlock = source.match(/import\s*\{([^{}]+)\}\s*from '\.\/stock-capsule-model\.js'/);
+  assert.ok(vmBlock, 'stock-capsule-model import block missing');
   const names = vmBlock[1].split(',').map(s => s.trim()).filter(Boolean);
-  assert.ok(names.includes('universeNamesLabel'));
+  assert.ok(names.includes('universeCapsuleItems'));
   const mod = await import('../src/evolution.js');
   assert.equal(typeof mod.createEvolution, 'function');
 });

@@ -97,7 +97,7 @@ test('radius tokens unify control arc and reserve full pill for switches and pro
     for (const m of clean.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const selector = m[1].trim();
       if (!/border-radius:\s*999px/.test(m[2])) continue;
-      assert.ok(/progress|bar-track|bar-fill|preference-switch/.test(selector), `${name}: unexpected 999px radius on ${selector}`);
+      assert.ok(/progress|bar-track|bar-fill|preference-switch|capsule/.test(selector), `${name}: unexpected 999px radius on ${selector}`);
     }
   }
 });

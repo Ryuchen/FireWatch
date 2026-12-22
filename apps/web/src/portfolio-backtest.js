@@ -9,6 +9,7 @@ import {sensitivityPanel} from './portfolio-sensitivity.js';
 import {robustnessPanel} from './portfolio-robustness.js';
 import {riskAnalysisPanel, kronosForecastPanel} from './portfolio-quant-tools.js';
 import {createPortfolioPerformance} from './portfolio-performance.js';
+import {createStockCapsulePicker, symbolResolve, symbolSearch} from './stock-capsules.js';
 import { $, el } from './dom.js';
 import { money } from './format.js';
 
@@ -40,6 +41,9 @@ async function request(account, path = '', {body, create = false} = {}) {
 export function createPortfolioBacktest({account, openStock, connectPaper, openResearch}) {
   const form = $('portfolio-form');
   const fields = form.elements;
+  const accIdOf = () => typeof account === 'function' ? account().id : account;
+  const searchSymbols = q => symbolSearch(accIdOf(), q);
+  const resolveSymbols = text => symbolResolve(accIdOf(), text);
   const today = Date.now();
   fields.start.value = calendar.format(new Date(today - 32 * 86400000));
   fields.end.value = calendar.format(new Date(today - 86400000));
@@ -68,6 +72,7 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
       if (item?.source && (applySample === 'research' || (applySample && !conceptRows.childElementCount && !fields.symbols.value.trim()))) {
         conceptRows.replaceChildren(); clearSearch();
         fields.symbols.value = item.source.symbols.map(displayTicker).join(' ');
+        void samplePicker.setText(fields.symbols.value);
         fields.label.value = item.name;
         updateGroupControls();
       }
@@ -109,10 +114,18 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
   function updateGroupControls() {
     const count = conceptRows.childElementCount;
     $('portfolio-symbol-field').hidden = fields.symbols.disabled = count > 0;
+    samplePicker.setDisabled(count > 0);
     conceptAdd.disabled = count >= 20;
     conceptPanel.querySelector('summary').textContent = count ? `概念板块（${count} 组）` : '按概念板块分组';
     updateAdvancedSelection();
   }
+
+  const samplePicker = createStockCapsulePicker({
+    box: $('portfolio-symbols-box'), input: $('portfolio-symbols-input'),
+    hiddenInput: fields.symbols, suggestBox: $('portfolio-symbols-suggest'),
+    search: searchSymbols, resolve: resolveSymbols,
+    defaultHint: '点选候选胶囊加入标的；全部移除时回测使用本账户 A 股自选',
+  });
 
   function addGroup(group = {}) {
     const existing = [...conceptRows.children].find(row => group.catalog_board
@@ -124,7 +137,9 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
     const row = el('div', 'portfolio-concept-row');
     const remove = el('button', 'button', '移除');
     remove.type = 'button';
+    let groupPicker = null;
     remove.addEventListener('click', () => {
+      groupPicker?.destroy();
       row.remove();
       updateGroupControls();
       (group.catalog_board ? boardQuery : conceptAdd).focus();
@@ -150,14 +165,27 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
     name.dataset.groupName = '';
     name.value = group.name ?? '';
     const codes = el('input');
-    codes.required = true;
-    codes.placeholder = '例如：601018.SH 600018.SH';
+    codes.type = 'hidden';
     codes.dataset.groupSymbols = '';
-    codes.value = (group.symbols ?? []).map(displayTicker).join(' ');
+    const typeInput = el('input');
+    typeInput.type = 'text';
+    typeInput.placeholder = '输入成分股名称搜索…';
+    typeInput.autocomplete = 'off';
+    const box = el('div', 'stock-capsule-box');
+    box.append(typeInput);
+    const suggest = el('div', 'stock-suggest-list');
+    suggest.hidden = true;
+    const status = el('p', 'stock-capsule-status', '成分股以胶囊展示');
     const nameField = el('label', 'field', '板块名称');
-    const codesField = el('label', 'field', 'A 股成分股名称');
+    const codesField = el('div', 'field');
+    codesField.append(el('label', '', 'A 股成分股名称（可多选）'), box, codes, suggest, status);
     nameField.append(name);
-    codesField.append(codes);
+    groupPicker = createStockCapsulePicker({
+      box, input: typeInput, hiddenInput: codes, suggestBox: suggest,
+      search: searchSymbols, resolve: resolveSymbols,
+      defaultHint: '点选候选加入成分股胶囊',
+    });
+    if ((group.symbols ?? []).length) void groupPicker.setText(group.symbols.join(' '));
     row.append(nameField, codesField, remove);
     if (group.as_of) {
       row.dataset.catalogName = group.name;
@@ -594,6 +622,7 @@ export function createPortfolioBacktest({account, openStock, connectPaper, openR
     fields.dataset.value = '';
     fields.label.value = '';
     fields.symbols.value = '';
+    samplePicker.clear();
     fields.walk_enabled.checked = false;
     fields.require_complete_ranking.checked = fields.require_complete_ranking.defaultChecked;
     updateWalkControls();
