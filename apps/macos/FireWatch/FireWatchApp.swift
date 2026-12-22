@@ -74,8 +74,7 @@ struct RootView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: FWSpacing.md) {
-                Image(systemName: "dot.radiowaves.left.and.right")
-                    .font(.system(size: 22, weight: .semibold))
+                FWIcon("lucide-radio-tower", size: 24)
                     .foregroundStyle(FWColors.accent)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("吹哨人").font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
@@ -128,14 +127,15 @@ struct RootView: View {
                 .padding(.horizontal, FWSpacing.md)
                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
                     Text("当前账户").font(FWTypography.captionMedium).foregroundStyle(FWColors.quiet)
-                    Picker("当前账户", selection: $model.activeAccountID) {
-                        ForEach(model.accounts) { account in
-                            Text(account.name).tag(account.id)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .onChange(of: model.activeAccountID) { _, id in model.changeAccount(id) }
+                    FWDropdown(
+                        selection: Binding(
+                            get: { model.activeAccountID },
+                            set: { model.changeAccount($0) }
+                        ),
+                        options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.name) },
+                        minWidth: 150,
+                        arrowEdge: .top
+                    )
                     HStack(spacing: FWSpacing.sm) {
                         Circle().fill(model.connected ? FWColors.connected : FWColors.warning)
                             .frame(width: 7, height: 7)
@@ -156,14 +156,17 @@ struct RootView: View {
         return Button {
             model.selected = section
         } label: {
-            Label(section.title, systemImage: section.icon)
-                .font(FWTypography.body)
-                .foregroundStyle(selected ? FWColors.accent : FWColors.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, FWSpacing.md)
-                .padding(.vertical, 9)
-                .background(selected ? FWColors.navSelected : Color.clear,
-                            in: RoundedRectangle(cornerRadius: FWRadius.control))
+            HStack(spacing: FWSpacing.md) {
+                FWIcon(section.lucideIcon, size: 16)
+                Text(section.title)
+            }
+            .font(FWTypography.body)
+            .foregroundStyle(selected ? FWColors.accent : FWColors.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, FWSpacing.md)
+            .padding(.vertical, 9)
+            .background(selected ? FWColors.navSelected : Color.clear,
+                        in: RoundedRectangle(cornerRadius: FWRadius.control))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(section.title)
@@ -195,12 +198,18 @@ struct RootView: View {
             .frame(maxWidth: FWLayout.marketPickerWidth)
             Spacer()
             Button { commandPalette = true } label: {
-                Label("搜索", systemImage: "magnifyingglass")
+                HStack(spacing: FWSpacing.xs) {
+                    FWIcon("lucide-search", size: 13)
+                    Text("搜索")
+                }
             }
             .buttonStyle(FWSecondaryButtonStyle())
             .keyboardShortcut("k", modifiers: .command)
             Button { model.selected = .research } label: {
-                Label("研究助手", systemImage: "message")
+                HStack(spacing: FWSpacing.xs) {
+                    FWIcon("lucide-message-circle", size: 13)
+                    Text("研究助手")
+                }
             }
             .buttonStyle(FWSecondaryButtonStyle())
         }

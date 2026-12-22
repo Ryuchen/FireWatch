@@ -61,7 +61,7 @@ struct ErrorBanner: View {
     var retry: (() -> Void)? = nil
     var body: some View {
         HStack(alignment: .center, spacing: FWSpacing.md) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(FWColors.up)
+            FWIcon("lucide-triangle-alert", size: 16).foregroundStyle(FWColors.up)
             Text(text).font(FWTypography.body).foregroundStyle(FWColors.ink).fixedSize(horizontal: false, vertical: true)
             Spacer()
             if let retry {
@@ -82,7 +82,7 @@ struct EmptyState: View {
     var systemImage = "tray"
     var body: some View {
         VStack(spacing: FWSpacing.md) {
-            Image(systemName: systemImage).font(.title).foregroundStyle(FWColors.quiet)
+            FWIcon(LucideMapping.lucide(systemImage), size: 26).foregroundStyle(FWColors.quiet)
             Text(title).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
             Text(detail).font(FWTypography.body).foregroundStyle(FWColors.muted)
                 .multilineTextAlignment(.center)
