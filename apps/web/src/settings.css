@@ -167,24 +167,9 @@
 
 /* 数据来源面板：只读快照，没有开关。 */
 #data-sources-title { scroll-margin-block-start: 80px; }
-.data-source-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 12px; margin-block-start: 12px; }
 .data-source-block { min-inline-size: 0; padding: 12px 16px 16px; border: 1px solid var(--border); border-radius: var(--card-radius); background: var(--panel); }
 .data-source-block h3 { margin: 0 0 8px; font-size: var(--text-body-strong); }
 .data-source-block .market-caption { margin-bottom: 8px; }
-.data-source-warning { margin: 0 0 8px; color: var(--muted); font-size: var(--text-body-sm); line-height: var(--leading-body); overflow-wrap: anywhere; }
-.data-source-warning:empty { display: none; }
-.data-source-warning[data-warning='true'] { color: var(--up); font-weight: var(--weight-semibold); }
-.data-source-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.data-source-list li { display: grid; gap: 4px; padding: 8px 8px; border: 1px solid var(--lighter-border); border-radius: var(--control-radius); background: var(--inset); overflow-wrap: anywhere; }
-.data-source-list strong { font-size: var(--text-body); }
-.data-source-list small { color: var(--muted); font-size: var(--text-caption); line-height: var(--leading-micro); }
-.data-source-list li[data-warning='true'] { border-color: var(--up); background: var(--panel); }
-.data-source-list li[data-warning='true'] small { color: var(--up); }
-.data-source-list li[data-incomplete='true'] { border-color: var(--up); }
-.data-source-list[data-empty='true'] strong { color: var(--muted); font-weight: 400; }
-@media (max-width: 680px) {
-  .data-source-grid { grid-template-columns: minmax(0, 1fr); }
-}
 
 .settings-page .workspace-heading {
   border-block-end: 1px solid var(--border);
@@ -244,15 +229,6 @@
   border-radius: 0;
   box-shadow: none;
   padding-inline: 0;
-}
-.settings-page .data-source-list li {
-  border: 0;
-  border-block-start: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-}
-.settings-page .data-source-list li:is([data-warning='true'], [data-incomplete='true']) {
-  border-block-start-color: var(--up-text, var(--up));
 }
 .skill-library .library-skills {
   display: block;

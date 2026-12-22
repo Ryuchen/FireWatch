@@ -48,6 +48,7 @@ enum JSONValue: Codable, Equatable, Sendable {
     var intValue: Int? { doubleValue.map(Int.init) }
     var boolValue: Bool? {
         if case .bool(let value) = self { return value }
+        if case .number(let value) = self { return value != 0 }
         return nil
     }
     var arrayValue: [JSONValue]? {

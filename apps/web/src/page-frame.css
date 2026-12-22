@@ -715,6 +715,5 @@ body select:not([multiple], [size]) {
 #tracking-view .tracking-task { background: var(--inset); }
 #tracking-view .tracking-empty { padding: 24px; text-align: center; }
 .tracking-page-heading p { margin: 4px 0 0; color: var(--muted); font-size: var(--text-body-sm); }
-.data-sources-page .data-source-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); margin-block-start: 0; gap: var(--space-4); }
 .data-sources-page .data-source-block { background: var(--surface-card); box-shadow: var(--shadow-card); }
 .data-sources-page #data-sources-feedback:empty { display: none; }

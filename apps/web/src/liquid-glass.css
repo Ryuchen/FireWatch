@@ -30,7 +30,7 @@ dialog::backdrop { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px
 .mind-floating-tools, .mind-camera-tools { border-radius: var(--card-radius); }
 
 :is(.market-index, .brief-wallet-list > *, .paper-wallet, .library-skill, .agent-block,
-.data-source-block, .tracking-task, .skill-option, .archive-stock-actions li,
+.tracking-task, .skill-option, .archive-stock-actions li,
 .brief-observation, .security-profile > div, .detail-metrics div,
 .performance-metric-grid > div, .source-profiles li, .portfolio-concept-row,
 .report-outline, .report-source, .research-record-bar, .agent-export > div) {

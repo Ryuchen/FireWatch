@@ -1,188 +1,20 @@
 import {researchHeaders} from './identity.js';
 import {markets} from './state.js';
-import {runTime} from './research-state.js';
-import { $, el } from './dom.js';
+import { $, el, icon } from './dom.js';
+import {renderIcons} from './icons.js';
+import {
+  arbDiffText, arbPairText, arbStateMeta, arbitrationModel, basisSpanShort, calendarCardsModel, compactTime,
+  coverageIncompleteFlag, coverageModel, coverageWindow, healthTableRows, capabilityIconMap, capabilityLabelMap,
+  providerBadgeMeta, rateLimitText, providerLabel,
+} from './data-sources-view-model.js';
 
-// 只读面板：GET /api/market/warehouse、/api/market/feeds、/api/market/calendar/{market}。
-// 后端把缺口序列化成 [from, to] 数组（Python tuple），也兼容 {from, to} 对象，两种形状都要能读。
-const calendarMarkets = ['CN', 'HK', 'US'];
+export {
+  arbitrationLine, arbitrationRows, calendarLine, channelCaption, coverageBySymbol, coverageIncomplete, coverageLine,
+  coverageWindow, feedCaption, healthLine, holeLine, holeRange, providerDelays, providerLabel, providerRows,
+  stateLabel, tradedDays,
+} from './data-sources-view-model.js';
+
 const requestTimeout = 12000;
-
-const providerNames = Object.freeze({
-  tencent: '腾讯财经', sina: '新浪', eastmoney: '东方财富', yahoo: 'Yahoo Finance',
-  edgar: 'SEC EDGAR', cninfo: '巨潮资讯', warehouse: '本机仓库',
-  hkex: '披露易 HKEXnews', csindex: '中证指数', nasdaq: 'Nasdaq',
-});
-
-const feedStates = Object.freeze({
-  agree: '一致', diverge: '不一致', single_channel: '只有单通道', unavailable: '备源不可用',
-});
-
-export function providerLabel(provider) {
-  return providerNames[provider] ?? provider ?? '未知通道';
-}
-
-export function stateLabel(state) {
-  return feedStates[state] ?? '待核验';
-}
-
-export function healthLine(item) {
-  const errors = Number(item?.errors) || 0;
-  if (item?.ok) return errors ? `正常 · 累计 ${errors} 次失败` : '正常';
-  const parts = [`${errors} 次失败`];
-  if (item?.last_error) parts.push('最近错误：' + item.last_error);
-  parts.push(item?.last_ok ? `最近成功 ${runTime(item.last_ok)}` : '无成功记录');
-  return parts.join(' · ');
-}
-
-// delay_seconds 是后端按 secondary || primary 声明的延迟（firewatch_feed.py），所以归属那条通道。
-export function providerDelays(detail, provider) {
-  const seen = [];
-  for (const item of Object.values(detail ?? {})) {
-    if (!item) continue;
-    const owner = item.secondary ?? item.primary;
-    if (owner !== provider || !Number.isFinite(item.delay_seconds)) continue;
-    seen.push(item.delay_seconds);
-  }
-  const values = [...new Set(seen)].sort((a, b) => a - b);
-  return values.length ? `声明延迟 ${values.map((value) => `${value} 秒`).join('、')}` : '';
-}
-
-// 后端声明过的通道都列出来；本轮没有健康记录的（edgar、cninfo）如实标注，不伪装成正常。
-export function providerRows(health, detail) {
-  const seen = new Map((health ?? []).filter((item) => item?.provider).map((item) => [item.provider, item]));
-  const names = Object.keys(providerNames);
-  for (const provider of seen.keys()) if (!names.includes(provider)) names.push(provider);
-  return names.map((provider) => {
-    const item = seen.get(provider);
-    return {provider,
-      text: item ? [healthLine(item), providerDelays(detail, provider)].filter(Boolean).join(' · ')
-        : '后端本轮没有该通道的健康记录',
-      warning: item ? !item.ok : false};
-  });
-}
-
-// 分歧阈值是后端 firewatch_feed.py 的 TOLERANCE = 0.005，也就是 0.5%。
-export function channelCaption(rows, feeds) {
-  if (!feeds) return '实时通道端点不可用 · 未读取本轮仲裁';
-  const diverged = Array.isArray(feeds.diverged) ? feeds.diverged.filter(Boolean).length : 0;
-  return `本轮比对 ${rows.length} 个标的 · 分歧阈值 0.50% · 不一致 ${diverged} 个`;
-}
-
-export function coverageBySymbol(rows) {
-  const grouped = new Map();
-  for (const row of rows ?? []) {
-    if (!row?.symbol) continue;
-    const entry = grouped.get(row.symbol) ?? {symbol: row.symbol, raw: null, qfq: null, provider: null, syncedAt: null};
-    if (row.basis === 'raw' || row.basis === 'qfq') entry[row.basis] = row;
-    if (row.provider) entry.provider = row.provider;
-    if (typeof row.synced_at === 'string' && (!entry.syncedAt || row.synced_at > entry.syncedAt)) entry.syncedAt = row.synced_at;
-    grouped.set(row.symbol, entry);
-  }
-  return [...grouped.values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
-}
-
-const basisSpan = (basis, label) => basis
-  ? `${label} ${basis.first} → ${basis.last} · ${basis.rows} 根`
-  : `${label}缺失`;
-
-export function coverageLine(entry) {
-  return `${basisSpan(entry.qfq, '前复权')} · ${basisSpan(entry.raw, '不复权')} · ${providerLabel(entry.provider)} · `
-    + `最近同步 ${runTime(entry.syncedAt) || '无记录'}`;
-}
-
-export function coverageIncomplete(entry) {
-  return !entry.qfq || !entry.raw;
-}
-
-// 核验区间取仓库里已声明的历史范围；没有覆盖记录时退回最近 90 天。当日 bar 要收盘后才入库，
-// 所以区间终点用仓库的 last，不用今天，免得把今天报成缺口。
-export function coverageWindow(coverage, today = new Date()) {
-  const firsts = [], lasts = [];
-  for (const row of coverage ?? []) {
-    if (typeof row?.first === 'string' && row.first) firsts.push(row.first.slice(0, 10));
-    if (typeof row?.last === 'string' && row.last) lasts.push(row.last.slice(0, 10));
-  }
-  if (!firsts.length || !lasts.length) {
-    const end = today.toISOString().slice(0, 10);
-    return {start: new Date(today.valueOf() - 90 * 86400000).toISOString().slice(0, 10), end};
-  }
-  return {start: firsts.sort()[0], end: lasts.sort().at(-1)};
-}
-
-export function holeRange(hole) {
-  const from = Array.isArray(hole) ? hole[0] : hole?.from;
-  const to = Array.isArray(hole) ? hole[1] : hole?.to;
-  return typeof from === 'string' && typeof to === 'string' ? {from: from.slice(0, 10), to: to.slice(0, 10)} : null;
-}
-
-export function tradedDays(from, to) {
-  let days = 0;
-  for (const cursor = new Date(`${from}T00:00:00Z`), finish = new Date(`${to}T00:00:00Z`); cursor <= finish;) {
-    const weekday = cursor.getUTCDay();
-    if (weekday >= 1 && weekday <= 5) days += 1;
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return days;
-}
-
-export function holeLine(hole) {
-  const range = holeRange(hole);
-  if (!range) return '';
-  const days = tradedDays(range.from, range.to);
-  return `${range.from} → ${range.to}${days ? ` · ${days} 个工作日无 bar` : ''}`;
-}
-
-export function calendarLine(payload) {
-  const market = payload?.market;
-  const openDays = payload?.open_days?.length ?? 0;
-  const holes = (payload?.holes ?? []).map(holeLine).filter(Boolean);
-  return {
-    market,
-    name: markets[market]?.[0] ?? market ?? '未知市场',
-    head: `${markets[market]?.[0] ?? market ?? '未知市场'} · 基准 ${payload?.reference ?? '未命名'} · `
-      + `区间 ${payload?.start ?? ''} → ${payload?.end ?? ''} · 交易日 ${openDays}`,
-    holes,
-    wholeRange: !openDays && holes.length > 0,
-  };
-}
-
-export function arbitrationRows(agreements, detail) {
-  const rows = new Map();
-  for (const item of agreements ?? []) {
-    if (!item?.symbol) continue;
-    rows.set(item.symbol, {symbol: item.symbol, primary: item.primary, secondary: item.secondary,
-      diff_pct: item.diff_pct ?? null, state: item.state ?? 'unknown', at: item.checked_at ?? null, fresh: false});
-  }
-  for (const [symbol, item] of Object.entries(detail ?? {})) {
-    if (!symbol || !item) continue;
-    rows.set(symbol, {symbol, primary: item.primary, secondary: item.secondary, diff_pct: item.diff_pct ?? null,
-      state: item.state ?? 'unknown', at: null, fresh: true});
-  }
-  return [...rows.values()].sort((a, b) => a.symbol.localeCompare(b.symbol));
-}
-
-const percent = new Intl.NumberFormat('zh-CN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-
-export function arbitrationLine(row) {
-  const pair = row.secondary ? `${providerLabel(row.primary)} ↔ ${providerLabel(row.secondary)}` : providerLabel(row.primary);
-  const label = row.state === 'unavailable' ? '备源不可用'
-    : row.state === 'single_channel' || !row.secondary ? '只有单通道' : stateLabel(row.state);
-  const parts = [pair];
-  if (row.secondary && row.state !== 'unavailable') parts.push(`差异 ${percent.format(row.diff_pct ?? 0)}%`);
-  parts.push(label);
-  if (row.at) parts.push(`核验 ${runTime(row.at)}`);
-  if (row.fresh) parts.push('本轮实时');
-  return parts.join(' · ');
-}
-
-export function feedCaption(payload) {
-  const watched = payload?.watched;
-  const count = Array.isArray(watched) ? watched.length : Number(watched) || 0;
-  const live = Object.values(payload?.live ?? {}).filter((stamp) => typeof stamp === 'string').length;
-  return `仲裁轮次 ${Number(payload?.rounds) || 0} · 观察 ${count} 个标的 · 已比对 ${Number(payload?.checked) || 0} 个 · `
-    + `有实时通道 ${live} 个（大陆 A 股没有 r_ 流式码，null 不是故障）`;
-}
 
 async function request(path, signal) {
   let response;
@@ -199,76 +31,186 @@ async function request(path, signal) {
 
 export function createDataSources({}) {
   const feedback = $('data-sources-feedback'), refreshButton = $('data-sources-refresh');
-  const providers = $('data-source-providers'), coverage = $('data-source-coverage'),
-    channels = $('data-source-channels'), gaps = $('data-source-gaps'), diverged = $('data-source-diverged');
-  const coverageCaption = $('data-source-coverage-caption'), feedCaptionNode = $('data-source-feed-caption'),
-    channelNote = $('data-source-channel-caption');
+  const refreshLabel = refreshButton?.querySelector('.ds-refresh-label');
+  const directory = $('data-source-directory');
+  const providersList = $('data-source-providers'), coverageList = $('data-source-coverage'),
+    channelsList = $('data-source-channels'), gapsList = $('data-source-gaps');
+  const coverageCaptionNode = $('data-source-coverage-caption'), channelCaptionNode = $('data-source-channel-caption');
   let loading = false;
+  let activeTab = 'providers';
 
-  function announce(message, error = false) {
-    feedback.textContent = message;
-    feedback.dataset.error = String(error);
-  }
-
-  function row(title, detail, warning = false) {
-    const item = el('li');
-    item.append(el('strong', '', title));
-    if (detail) item.append(el('small', '', detail));
-    // A failure row has to say what to do next, not only that something failed;
-    // the section's 刷新 button is the only re-check affordance.
-    if (warning) {
-      item.dataset.warning = 'true';
-      item.append(el('small', '', '点上方「刷新」重新核验。'));
+  function selectTab(tab) {
+    activeTab = tab;
+    for (const buttonNode of document.querySelectorAll('[data-ds-tab]')) {
+      const selected = buttonNode.dataset.dsTab === tab;
+      buttonNode.setAttribute('aria-selected', String(selected));
+      buttonNode.tabIndex = selected ? 0 : -1;
+      $(buttonNode.getAttribute('aria-controls')).hidden = !selected;
     }
-    return item;
   }
 
-  function fill(list, items, emptyText) {
-    list.replaceChildren(...(items.length ? items : [row(emptyText, '', false)]));
-    list.dataset.empty = String(!items.length);
+  for (const buttonNode of document.querySelectorAll('[data-ds-tab]')) {
+    buttonNode.addEventListener('click', () => selectTab(buttonNode.dataset.dsTab));
   }
 
-  function render(warehouse, feeds, calendars) {
-    const detail = feeds?.detail ?? {};
-    fill(providers, warehouse ? providerRows(warehouse.health, detail)
-      .map((item) => row(providerLabel(item.provider), item.text, item.warning)) : [],
-      '仓库端点不可用 · 未读取通道健康记录。');
+  function badge(text, tone) {
+    const node = el('span', 'ds-badge', text);
+    node.dataset.tone = tone;
+    return node;
+  }
 
-    const entries = coverageBySymbol(warehouse?.coverage ?? []);
-    const window = coverageWindow(warehouse?.coverage ?? []);
-    coverageCaption.textContent = warehouse
-      ? `已收录 ${warehouse.symbols ?? entries.length} 个证券 · 声明区间 ${window.start} → ${window.end}`
-      : '仓库端点不可用 · 未读取覆盖记录';
-    fill(coverage, entries.map((entry) => {
-      const item = row(entry.symbol, coverageLine(entry), coverageIncomplete(entry));
-      if (coverageIncomplete(entry)) item.dataset.incomplete = 'true';
-      return item;
-    }), '仓库里没有该证券的 K 线记录。');
+  function cell(tag, className, text) {
+    return el(tag, className, text);
+  }
 
-    const rows = arbitrationRows(warehouse?.agreements ?? [], detail);
-    feedCaptionNode.textContent = feeds ? feedCaption(feeds) : '实时通道端点不可用 · 未读取本轮仲裁';
-    channelNote.textContent = channelCaption(rows, feeds);
-    const warnings = rows.filter((item) => item.state === 'diverge');
-    const spread = Array.isArray(feeds?.diverged) ? feeds.diverged : [];
-    diverged.textContent = spread.length ? `不一致标的：${spread.join(' · ')}` : '';
-    diverged.dataset.warning = String(spread.length > 0 || warnings.length > 0);
-    fill(channels, rows.map((item) => row(item.symbol, arbitrationLine(item), item.state === 'diverge')),
-      '还没有通道比对记录。');
+  function tableRow(cells) {
+    const row = el('div', 'ds-row');
+    row.setAttribute('role', 'row');
+    for (const item of cells) row.append(item);
+    return row;
+  }
 
-    fill(gaps, calendarMarkets.map((market) => {
-      const payload = calendars.get(market);
-      if (!payload) return row(markets[market]?.[0] ?? market, '日历端点不可用', true);
-      const line = calendarLine(payload);
-      return row(line.head, line.wholeRange
-        ? `整段区间没有本地 bar：该市场历史未回填（基准 ${payload.reference ?? '未命名'}），不是市场未交易`
-        : line.holes.length ? `缺口：${line.holes.join('；')}` : '无连续缺口', line.holes.length > 0 || line.wholeRange);
-    }), '没有日历记录。');
+  function cellWrap(className, node) {
+    const wrap = el('div', className);
+    wrap.setAttribute('role', 'cell');
+    wrap.append(node);
+    return wrap;
+  }
+
+  function textCell(text, className = '') {
+    const node = el('span', className, text);
+    return cellWrap('ds-cell-text', node);
+  }
+
+  function fillRows(container, rows, emptyText) {
+    if (!rows.length) {
+      container.replaceChildren(el('div', 'ds-empty', emptyText));
+      return;
+    }
+    container.replaceChildren(...rows);
+  }
+
+  function capabilityIconName(name) {
+    return capabilityIconMap[name] ?? 'activity';
+  }
+
+  function renderProviders(providers) {
+    const cards = (providers ?? []).map(provider => {
+      const card = el('article', 'ds-provider-card');
+      const head = el('header', 'ds-provider-head');
+      const badgeInfo = providerBadgeMeta(provider);
+      head.append(el('h3', '', provider.name ?? provider.id ?? '未命名'), badge(badgeInfo.label, badgeInfo.tone));
+
+      const meta = el('p', 'ds-provider-meta', [provider.license || '许可未标注', rateLimitText(provider.rate_limit)].filter(Boolean).join(' · '));
+
+      const capBlock = el('div', 'ds-provider-caps');
+      capBlock.append(el('span', 'ds-caps-label', '支持能力'));
+      const caps = Array.isArray(provider.capabilities) ? provider.capabilities : [];
+      for (const cap of caps.slice(0, 5)) {
+        const row = el('div', 'ds-cap-row');
+        const iconWrap = el('span', 'ds-cap-icon');
+        iconWrap.append(icon(capabilityIconName(cap.name)));
+        row.append(iconWrap, el('span', 'ds-cap-name', capabilityLabelMap[cap.name] ?? cap.name),
+          el('span', 'ds-cap-markets', cap.markets?.length ? cap.markets.join(' ') : '通用'));
+        capBlock.append(row);
+      }
+      if (caps.length > 5) capBlock.append(el('small', 'ds-cap-more', `+${caps.length - 5} 项能力`));
+
+      const foot = el('footer', 'ds-provider-foot');
+      const keyIcon = el('span', 'ds-key-icon');
+      keyIcon.setAttribute('aria-hidden', 'true');
+      keyIcon.append(icon('key-round'));
+      const needsKey = provider.requires_key ?? false;
+      const keyText = el('span', needsKey ? 'ds-key-text ds-key-needed' : 'ds-key-text', needsKey ? '需配置 API 密钥后使用' : '免密钥直接接入');
+      foot.append(keyIcon, keyText);
+
+      card.append(head, meta, el('div', 'ds-divider'), capBlock, foot);
+      return card;
+    });
+    directory.replaceChildren(...cards);
+    if (!cards.length) directory.append(el('div', 'ds-empty', '暂无服务商目录记录。'));
+  }
+
+  function renderHealth(rows) {
+    const nodes = rows.map(row => {
+      const badgeNode = row.missing ? badge('待核验', 'muted') : row.ok ? badge('正常', 'down') : badge('异常', 'up');
+      const errNode = el('span', row.errors > 0 ? 'ds-num-err' : 'ds-num-muted', String(row.errors));
+      const detailWrap = el('div', 'ds-detail-stack');
+      if (row.delays) detailWrap.append(el('small', 'ds-delay-text', row.delays));
+      if (row.lastError && !row.ok) detailWrap.append(el('small', 'ds-error-text', `最近错误：${row.lastError}`));
+      else if (row.missing) detailWrap.append(el('small', 'ds-quiet-text', '后端本轮没有该通道的健康记录'));
+      return tableRow([
+        textCell(providerLabel(row.provider), 'ds-cell-strong'),
+        cellWrap('ds-cell-badge', badgeNode),
+        cellWrap('ds-cell-badge', errNode),
+        textCell(row.lastOkText, 'ds-cell-mono'),
+        detailWrap,
+      ]);
+    });
+    fillRows(providersList, nodes, '暂无健康记录 · 点上方「刷新」重新核验。');
+  }
+
+  function renderArbitration(model) {
+    channelCaptionNode.textContent = model.caption;
+    const nodes = model.rows.map(row => {
+      const st = arbStateMeta(row);
+      return tableRow([
+        textCell(row.symbol, 'ds-cell-strong ds-cell-mono'),
+        textCell(arbPairText(row)),
+        cellWrap('ds-cell-badge', badge(st.label, st.tone)),
+        textCell(arbDiffText(row), 'ds-cell-mono ds-cell-muted'),
+      ]);
+    });
+    fillRows(channelsList, nodes, '还没有比对记录 · 行情服务开始轮询后会展示主备源差异。');
+  }
+
+  function renderCoverage(model) {
+    coverageCaptionNode.textContent = model.caption;
+    const nodes = model.entries.map(entry => {
+      const incomplete = coverageIncompleteFlag(entry);
+      const meta = el('div', 'ds-detail-stack');
+      meta.append(el('small', 'ds-cell-muted', providerLabel(entry.provider)), el('small', 'ds-quiet-text', `同步 ${compactTime(entry.syncedAt)}`));
+      return tableRow([
+        textCell(entry.symbol, 'ds-cell-strong ds-cell-mono'),
+        cellWrap('ds-cell-badge', badge(incomplete ? '不完整' : '完整', incomplete ? 'warning' : 'down')),
+        textCell(basisSpanShort(entry.qfq), 'ds-cell-mono'),
+        textCell(basisSpanShort(entry.raw), 'ds-cell-mono'),
+        meta,
+      ]);
+    });
+    fillRows(coverageList, nodes, '仓库里没有 K 线记录。');
+  }
+
+  function renderCalendars(calendars) {
+    const cards = calendarCardsModel(calendars).map(item => {
+      const card = el('div', 'ds-cal-card');
+      const head = el('div', 'ds-cal-head');
+      const badgeMeta = item.unavailable ? ['不可用', 'muted'] : item.hasGap ? [item.wholeRange ? '历史未回填' : '存在缺口', 'warning'] : ['无连续缺口', 'down'];
+      head.append(el('h3', '', item.name), badge(badgeMeta[0], badgeMeta[1]));
+      card.append(head, el('p', 'ds-cal-meta', item.head));
+      if (item.detail) card.append(el('p', 'ds-cal-detail', item.detail));
+      return card;
+    });
+    gapsList.replaceChildren(...cards);
+  }
+
+  function renderKpis(providers, healthRows, arb, covCount) {
+    $('ds-kpi-providers').textContent = String(providers?.length ?? 0);
+    const okCount = healthRows.filter(row => !row.missing && row.ok).length;
+    $('ds-kpi-health').textContent = `${okCount}/${healthRows.length}`;
+    $('ds-kpi-card-health').dataset.tone = okCount > 0 ? 'down' : 'warning';
+    $('ds-kpi-arb').textContent = `${arb.agreeCount} 一致`;
+    $('ds-kpi-arb-note').textContent = arb.divergedCount > 0 ? `不一致 ${arb.divergedCount} 个` : '暂无分歧标的';
+    $('ds-kpi-card-arb').dataset.tone = arb.divergedCount > 0 ? 'up' : 'accent';
+    $('ds-kpi-symbols').textContent = String(covCount ?? 0);
+    renderIcons();
   }
 
   async function refresh({manual = false} = {}) {
     if (loading) return;
     loading = true;
-    if (manual) refreshButton.disabled = true;
+    refreshButton.disabled = true;
+    if (refreshLabel) refreshLabel.textContent = '刷新中…';
     const problems = new Map();
     const failed = (label) => (error) => {
       const text = error instanceof Error ? error.message : String(error);
@@ -277,19 +219,47 @@ export function createDataSources({}) {
     };
     const warehouse = await request('/warehouse').catch(failed('仓库状态'));
     const feeds = await request('/feeds').catch(failed('实时通道'));
+    const providersPayload = await request('/providers').catch(failed('服务商目录'));
+    const providers = Array.isArray(providersPayload?.providers) ? providersPayload.providers : [];
+
     const window = coverageWindow(warehouse?.coverage ?? []);
     const calendars = new Map();
     const params = new URLSearchParams({start: window.start, end: window.end});
-    await Promise.all(calendarMarkets.map(async (market) => {
+    await Promise.all(['CN', 'HK', 'US'].map(async market => {
       calendars.set(market, await request(`/calendar/${market}?${params}`).catch(failed(`${markets[market]?.[0] ?? market} 日历`)));
     }));
-    render(warehouse, feeds, calendars);
-    announce(problems.size ? [...problems].map(([text, labels]) => `${labels.join('、')}不可用：${text}`).join('；') : '',
-      problems.size > 0);
-    loading = false;
-    refreshButton.disabled = false;
+
+    try {
+      const healthRows = healthTableRows(warehouse, feeds);
+      const arb = arbitrationModel(warehouse, feeds);
+      const cov = coverageModel(warehouse);
+
+      renderProviders(providers);
+      renderHealth(healthRows);
+      renderArbitration(arb);
+      renderCoverage(cov);
+      renderCalendars(calendars);
+      renderKpis(providers, healthRows, arb, cov.count);
+      renderIcons();
+
+      announce(problems.size ? [...problems].map(([text, labels]) => `${labels.join('、')}不可用：${text} 请点「刷新」重试。`).join('；') : '',
+        problems.size > 0);
+    } catch (error) {
+      console.error('data-sources render failed', error);
+      announce(`数据源视图渲染失败：${error?.message || error} · 请点「刷新」重试。`, true);
+    } finally {
+      loading = false;
+      refreshButton.disabled = false;
+      if (refreshLabel) refreshLabel.textContent = '刷新';
+    }
+  }
+
+  function announce(message, error = false) {
+    feedback.textContent = message;
+    feedback.dataset.error = String(error);
   }
 
   if (refreshButton) refreshButton.addEventListener('click', () => refresh({manual: true}));
+  void activeTab;
   return {refresh};
 }
