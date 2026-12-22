@@ -296,13 +296,19 @@ struct RootView: View {
         .background(FWColors.canvas)
     }
 
+    private var showsMarketSwitcher: Bool {
+        model.detailSymbol == nil && (model.selected == .overview || model.selected == .stocks)
+    }
+
     private var topBar: some View {
         HStack(spacing: FWSpacing.md) {
-            FWSegmentedControl(
-                options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
-            )
-            .frame(maxWidth: FWLayout.marketPickerWidth)
+            if showsMarketSwitcher {
+                FWSegmentedControl(
+                    options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                    selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
+                )
+                .frame(maxWidth: FWLayout.marketPickerWidth)
+            }
             Spacer()
             Button { commandPalette = true } label: {
                 HStack(spacing: FWSpacing.xs) {
