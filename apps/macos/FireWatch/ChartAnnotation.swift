@@ -201,18 +201,16 @@ struct ChartAnnotationListView: View {
 
     var addForm: some View {
         VStack(alignment: .leading, spacing: FWSpacing.sm) {
-            Picker("类型", selection: $kind) {
-                ForEach(AnnotationKind.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
-            .frame(width: 180)
-            HStack(spacing: FWSpacing.md) {
-                LabeledContent("起点时间") { TextField("YYYY-MM-DD", text: $startTime).textFieldStyle(GlassTextFieldStyle()) }
-                LabeledContent("起点价格") { TextField("0.0000", text: $startPrice).textFieldStyle(GlassTextFieldStyle()) }
-            }
-            HStack(spacing: FWSpacing.md) {
-                LabeledContent("终点时间") { TextField("YYYY-MM-DD", text: $endTime).textFieldStyle(GlassTextFieldStyle()) }
-                LabeledContent("终点价格") { TextField("0.0000", text: $endPrice).textFieldStyle(GlassTextFieldStyle()) }
+            FWSegmentedControl(
+                options: AnnotationKind.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                selection: $kind
+            )
+            .frame(maxWidth: 360, alignment: .leading)
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.md), GridItem(.flexible())], spacing: FWSpacing.md) {
+                FWField("起点时间") { TextField("YYYY-MM-DD", text: $startTime).textFieldStyle(GlassTextFieldStyle()) }
+                FWField("起点价格") { TextField("0.0000", text: $startPrice).textFieldStyle(GlassTextFieldStyle()) }
+                FWField("终点时间") { TextField("YYYY-MM-DD", text: $endTime).textFieldStyle(GlassTextFieldStyle()) }
+                FWField("终点价格") { TextField("0.0000", text: $endPrice).textFieldStyle(GlassTextFieldStyle()) }
             }
             HStack {
                 Button("添加标注") { add() }.buttonStyle(FWPrimaryButtonStyle())

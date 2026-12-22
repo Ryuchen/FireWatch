@@ -77,10 +77,21 @@ enum LucideMapping {
         "heart-pulse": "lucide-heart-pulse",
         "shield-check": "lucide-shield-check",
         "key-round": "lucide-key-round",
+        "calendar": "lucide-calendar-days",
+        "clock.badge.checkmark": "lucide-clock",
+        "clock.badge.xmark": "lucide-clock",
+        "doc.text.magnifyingglass": "lucide-file-text",
+        "bubble.left.and.text.bubble.right": "lucide-message-circle",
+        "books.vertical": "lucide-book-open",
+        "newspaper": "lucide-file-text",
+        "pencil.and.outline": "lucide-file-text",
+        "cursorarrow.click": "lucide-layers",
+        "book.closed": "lucide-book-open",
+        "banknote": "lucide-wallet",
     ]
 
     static func lucide(_ sfName: String) -> String {
-        sfToLucide[sfName] ?? "lucide-circle-x"
+        sfToLucide[sfName] ?? "lucide-inbox"
     }
 }
 

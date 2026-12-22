@@ -86,8 +86,9 @@ struct RecordTable: View {
                 ForEach(columns) { column in
                     Text(column.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         .frame(width: column.width, alignment: .leading)
-                        .frame(maxWidth: column.width == nil ? .infinity : nil, alignment: .leading)
+                        .frame(maxWidth: column.width == nil ? 220 : nil, alignment: .leading)
                 }
+                Spacer(minLength: 0)
             }
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
             Divider()
@@ -101,8 +102,9 @@ struct RecordTable: View {
                                 Text(RecordText.value(row[column.key], key: column.key, currency: row["currency"]?.stringValue ?? currency))
                                     .font(.callout).monospacedDigit().lineLimit(2)
                                     .frame(width: column.width, alignment: .leading)
-                                    .frame(maxWidth: column.width == nil ? .infinity : nil, alignment: .leading)
+                                    .frame(maxWidth: column.width == nil ? 220 : nil, alignment: .leading)
                             }
+                            Spacer(minLength: 0)
                         }
                         .contentShape(Rectangle())
                     }
@@ -142,12 +144,79 @@ struct RecordInspector: View {
 struct StatusMessage: View {
     let text: String
     var body: some View {
-        Label(text, systemImage: "checkmark.circle.fill")
-            .font(.callout).foregroundStyle(.green).fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: FWSpacing.sm) {
+            FWIcon("lucide-circle-check", size: 14)
+            Text(text).font(FWTypography.body).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(FWColors.connected)
+        .padding(.horizontal, FWSpacing.md)
+        .padding(.vertical, FWSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(FWColors.connected.opacity(0.08), in: RoundedRectangle(cornerRadius: FWRadius.control))
+        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.connected.opacity(0.2), lineWidth: 1))
+    }
+}
+
+struct FWFormRow<Content: View>: View {
+    let label: String
+    var labelWidth: CGFloat = 112
+    var alignment: VerticalAlignment = .center
+    let content: Content
+
+    init(label: String, labelWidth: CGFloat = 112, alignment: VerticalAlignment = .center, @ViewBuilder content: () -> Content) {
+        self.label = label
+        self.labelWidth = labelWidth
+        self.alignment = alignment
+        self.content = content()
+    }
+
+    var body: some View {
+        HStack(alignment: alignment, spacing: FWSpacing.lg) {
+            Text(label)
+                .font(FWTypography.body)
+                .foregroundStyle(FWColors.muted)
+                .padding(.top, alignment == .top ? FWSpacing.sm : 0)
+                .frame(width: labelWidth, alignment: .leading)
+            content
+                .frame(maxWidth: 560, alignment: .leading)
+        }
+    }
+}
+
+struct FWField<Content: View>: View {
+    let label: String
+    let content: Content
+
+    init(_ label: String, @ViewBuilder content: () -> Content) {
+        self.label = label
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.xs) {
+            Text(label)
+                .font(FWTypography.caption)
+                .foregroundStyle(FWColors.muted)
+                .lineLimit(1)
+            content
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 extension View {
+    func fwEditorBox(minHeight: CGFloat = 88) -> some View {
+        self
+            .font(FWTypography.body)
+            .scrollContentBackground(.hidden)
+            .padding(FWSpacing.sm)
+            .frame(minHeight: minHeight, alignment: .topLeading)
+            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+    }
+
     func busy(_ value: Bool) -> some View {
         disabled(value).overlay { if value { ProgressView().controlSize(.small) } }
     }
@@ -177,5 +246,44 @@ struct Badge: View {
             .padding(.vertical, 3)
             .background((tone ?? FWColors.accent).opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill))
             .foregroundStyle(tone ?? FWColors.accent)
+    }
+}
+
+struct FWFlowLayout: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let result = FlowResult(in: proposal.replacingUnspecifiedDimensions().width, subviews: subviews, spacing: spacing)
+        return result.size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let result = FlowResult(in: bounds.width, subviews: subviews, spacing: spacing)
+        for (index, item) in result.positions.enumerated() {
+            subviews[index].place(at: CGPoint(x: bounds.minX + item.x, y: bounds.minY + item.y), proposal: .unspecified)
+        }
+    }
+
+    private struct FlowResult {
+        var positions: [CGPoint] = []
+        var size: CGSize = .zero
+
+        init(in width: CGFloat, subviews: Subviews, spacing: CGFloat) {
+            var x: CGFloat = 0
+            var y: CGFloat = 0
+            var rowHeight: CGFloat = 0
+            for subview in subviews {
+                let size = subview.sizeThatFits(.unspecified)
+                if x + size.width > width, x > 0 {
+                    x = 0
+                    y += rowHeight + spacing
+                    rowHeight = 0
+                }
+                positions.append(CGPoint(x: x, y: y))
+                x += size.width + spacing
+                rowHeight = max(rowHeight, size.height)
+            }
+            size = CGSize(width: width, height: y + rowHeight)
+        }
     }
 }

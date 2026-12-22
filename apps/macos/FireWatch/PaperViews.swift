@@ -18,17 +18,27 @@ struct PaperView: View {
     var account: JSONValue? { chain?["account"] }
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            HStack {
-                SectionHeader(title: "模拟盘", subtitle: "仅记录模拟资金与模拟成交")
+            HStack(alignment: .center) {
+                PageHeader(title: "模拟盘", subtitle: "仅记录本地模拟资金与模拟成交，不会向证券公司发送订单")
                 Spacer()
-                Button("资金操作") { sheet = .cash }.buttonStyle(FWSecondaryButtonStyle())
-                Button("录入模拟成交") { sheet = .fill }.buttonStyle(FWPrimaryButtonStyle())
-                Button("刷新") { Task { await load() } }
+                HStack(spacing: FWSpacing.sm) {
+                    Button("资金操作") { sheet = .cash }.buttonStyle(FWSecondaryButtonStyle())
+                    Button("录入模拟成交") { sheet = .fill }.buttonStyle(FWPrimaryButtonStyle())
+                    Button { Task { await load() } } label: {
+                        HStack(spacing: FWSpacing.xs) {
+                            FWIcon("lucide-refresh-cw", size: 13)
+                            Text("刷新")
+                        }
+                    }
+                    .buttonStyle(FWSecondaryButtonStyle())
+                    .disabled(loading)
+                }
             }
-            Label("所有交易均为本地模拟，不会向证券公司发送订单。", systemImage: "info.circle")
-                .font(.callout).foregroundStyle(.secondary)
-            Picker("模拟盘视图", selection: $tab) { ForEach(PaperTab.allCases) { Text($0.title).tag($0) } }
-                .pickerStyle(.segmented).labelsHidden()
+            FWSegmentedControl(
+                options: PaperTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                selection: $tab
+            )
+            .frame(maxWidth: 480, alignment: .leading)
             if let error { ErrorBanner(text: error) { Task { await load() } } }
             if let status { StatusMessage(text: status) }
             if loading && chain == nil { PaperSkeletonView() }
@@ -159,9 +169,15 @@ struct CashWorkspace: View {
                 }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        HStack { SectionHeader(title: "钱包流水"); Spacer(); Picker("币种", selection: $currency) {
-                            ForEach(["CNY", "USD", "HKD", "JPY", "KRW", "SGD"], id: \.self) { Text($0).tag($0) }
-                        }.frame(width: 120) }
+                        HStack {
+                            SectionHeader(title: "钱包流水")
+                            Spacer()
+                            FWDropdown(
+                                selection: $currency,
+                                options: ["CNY", "USD", "HKD", "JPY", "KRW", "SGD"].map { FWDropdownOption(value: $0, label: $0) },
+                                minWidth: 100
+                            )
+                        }
                         RecordTable(columns: [RecordColumn(key: "created_at", title: "时间", width: 180), RecordColumn(key: "route", title: "方向"),
                             RecordColumn(key: "currency", title: "币种", width: 72), RecordColumn(key: "delta", title: "变动"),
                             RecordColumn(key: "balance", title: "余额")], rows: chain?["wallet"]?["items"]?.arrayValue ?? [], currency: currency)
@@ -196,20 +212,41 @@ struct CashOperationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            Text("模拟资金操作").font(.title2.bold())
-            Picker("操作", selection: $operation) { Text("账户划转").tag("transfer"); Text("钱包充值/提取").tag("wallet"); Text("初始化资金").tag("fund") }.pickerStyle(.segmented)
-            LabeledContent("币种") { Picker("币种", selection: $currency) { ForEach(["CNY", "USD", "HKD", "JPY", "KRW", "SGD"], id: \.self) { Text($0).tag($0) } }.labelsHidden() }
-            if operation != "fund" {
-                LabeledContent("方向") { Picker("方向", selection: $direction) {
-                    if operation == "wallet" { Text("充值").tag("topup"); Text("提取").tag("withdraw") }
-                    else { Text("转入账户").tag("deposit"); Text("转出账户").tag("withdraw") }
-                }.labelsHidden() }
+            PageHeader(title: "模拟资金操作", subtitle: "本地虚拟资金划转与初始化，仅作用于模拟盘")
+            FWSegmentedControl(
+                options: [FWSegmentedOption(value: "transfer", label: "账户划转"), FWSegmentedOption(value: "wallet", label: "钱包充值/提取"), FWSegmentedOption(value: "fund", label: "初始化资金")],
+                selection: $operation
+            )
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                FWFormRow(label: "币种", labelWidth: 116) {
+                    FWDropdown(selection: $currency, options: ["CNY", "USD", "HKD", "JPY", "KRW", "SGD"].map { FWDropdownOption(value: $0, label: $0) }, minWidth: 160)
+                }
+                if operation != "fund" {
+                    FWFormRow(label: "方向", labelWidth: 116) {
+                        FWDropdown(selection: $direction, options: directionOptions, minWidth: 160)
+                    }
+                }
+                if operation == "transfer" {
+                    FWFormRow(label: "来源", labelWidth: 116) {
+                        FWSegmentedControl(
+                            options: [FWSegmentedOption(value: "external", label: "外部虚拟资金"), FWSegmentedOption(value: "wallet", label: "个人钱包")],
+                            selection: $route
+                        )
+                    }
+                }
+                FWFormRow(label: operation == "fund" ? "期初资金（元）" : "金额（元）", labelWidth: 116) {
+                    TextField("0.00", text: $amount).textFieldStyle(GlassTextFieldStyle())
+                }
             }
-            if operation == "transfer" { Picker("来源", selection: $route) { Text("外部虚拟资金").tag("external"); Text("个人钱包").tag("wallet") }.pickerStyle(.segmented) }
-            LabeledContent(operation == "fund" ? "期初资金（元）" : "金额（元）") { TextField("0.00", text: $amount).textFieldStyle(GlassTextFieldStyle()) }
             if let error { ErrorBanner(text: error) }
-            HStack { Spacer(); Button("取消") { dismiss() }; Button("确认") { Task { await submit() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || !valid) }
-        }.padding(FWSpacing.xxl).frame(width: 500).onChange(of: operation) { _, value in direction = value == "wallet" ? "topup" : "deposit"; error = nil }
+            HStack { Spacer(); Button("取消") { dismiss() }.buttonStyle(FWSecondaryButtonStyle()); Button("确认") { Task { await submit() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || !valid) }
+        }.padding(FWSpacing.xxl).frame(width: 540).onChange(of: operation) { _, value in direction = value == "wallet" ? "topup" : "deposit"; error = nil }
+    }
+    var directionOptions: [FWDropdownOption<String>] {
+        if operation == "wallet" {
+            return [FWDropdownOption(value: "topup", label: "充值"), FWDropdownOption(value: "withdraw", label: "提取")]
+        }
+        return [FWDropdownOption(value: "deposit", label: "转入账户"), FWDropdownOption(value: "withdraw", label: "转出账户")]
     }
     var valid: Bool { guard let cents = Money.cents(from: amount) else { return false }; return operation == "fund" || cents > 0 }
     func submit() async {
@@ -240,25 +277,29 @@ struct FillEntrySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            Text("录入模拟成交").font(.title2.bold())
-            Text("用于复盘与验证，不会下单。数量须为整数，价格最多四位小数。").foregroundStyle(.secondary)
-            LabeledContent("证券代码") { TextField("例如 sh600519", text: $symbol).textFieldStyle(GlassTextFieldStyle()).onChange(of: symbol) { _, value in
-                if let quote = model.quotes[value], let current = quote.price { price = String(current) }
-            } }
-            LabeledContent("方向") { Picker("方向", selection: $side) { Text("买入").tag("buy"); Text("卖出").tag("sell") }.pickerStyle(.segmented) }
-            LabeledContent("成交数量（股）") { TextField("100", text: $quantity).textFieldStyle(GlassTextFieldStyle()) }
-            LabeledContent("成交单价") { TextField("0.0000", text: $price).textFieldStyle(GlassTextFieldStyle()) }
-            if model.account.id == "default" { LabeledContent("费用") { TextField("0.00", text: $fee).textFieldStyle(GlassTextFieldStyle()) } }
-            LabeledContent("交易笔记") { TextEditor(text: $note).frame(height: 88).border(.quaternary) }
+            PageHeader(title: "录入模拟成交", subtitle: "用于复盘与验证，不会下单。数量须为整数，价格最多四位小数。")
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                FWFormRow(label: "证券代码", labelWidth: 116) { TextField("例如 sh600519", text: $symbol).textFieldStyle(GlassTextFieldStyle()).onChange(of: symbol) { _, value in
+                    if let quote = model.quotes[value], let current = quote.price { price = String(current) }
+                } }
+                FWFormRow(label: "方向", labelWidth: 116) {
+                    FWSegmentedControl(options: [FWSegmentedOption(value: "buy", label: "买入"), FWSegmentedOption(value: "sell", label: "卖出")], selection: $side)
+                        .frame(maxWidth: 220, alignment: .leading)
+                }
+                FWFormRow(label: "成交数量（股）", labelWidth: 116) { TextField("100", text: $quantity).textFieldStyle(GlassTextFieldStyle()) }
+                FWFormRow(label: "成交单价", labelWidth: 116) { TextField("0.0000", text: $price).textFieldStyle(GlassTextFieldStyle()) }
+                if model.account.id == "default" { FWFormRow(label: "费用", labelWidth: 116) { TextField("0.00", text: $fee).textFieldStyle(GlassTextFieldStyle()) } }
+                FWFormRow(label: "交易笔记", labelWidth: 116, alignment: .top) { TextEditor(text: $note).fwEditorBox(minHeight: 88) }
+            }
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 Text("确认前核对").font(.headline)
                 Text("账户：\(model.account.name) · 市场：\(model.market.title) · 币种：\(model.quotes[symbol]?.currency ?? model.market.currency)")
                 Text("方向：\(side == "buy" ? "买入" : "卖出") · 数量：\(quantity) 股")
                 Text("预估成交额：\(estimatedAmount) · 预估费用：\(Money.format(Money.cents(from: fee) ?? 0, currency: model.quotes[symbol]?.currency ?? model.market.currency))")
                 if model.userID != nil { Text("登录账户的实际费用由后端按已保存费率计算。").font(.caption).foregroundStyle(.secondary) }
-            }.font(.callout).glassInset()
+            }.font(.callout).frame(maxWidth: .infinity, alignment: .leading).glassInset()
             if let error { ErrorBanner(text: error) }
-            HStack { Spacer(); Button("取消") { dismiss() }; Button("记录模拟成交") { Task { await submit() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || !valid) }
+            HStack { Spacer(); Button("取消") { dismiss() }.buttonStyle(FWSecondaryButtonStyle()); Button("记录模拟成交") { Task { await submit() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || !valid) }
         }.padding(FWSpacing.xxl).frame(width: 520).onAppear { symbol = model.account.stocks.first?.symbol ?? ""; if let current = model.quotes[symbol]?.price { price = String(current) } }
     }
     var valid: Bool { !symbol.isEmpty && Int(quantity) != nil && Double(price) != nil && Money.cents(from: fee) != nil }
@@ -311,12 +352,32 @@ struct PaperStrategyWorkspace: View {
                         HStack { SectionHeader(title: "策略与计划"); Spacer(); Button("从回测接入") { Task { await prepareDeploy() } }.buttonStyle(FWPrimaryButtonStyle()) }
                         if strategies.isEmpty && !loading { EmptyState(title: "尚未接入策略", detail: "选择一条已保存的回测记录，生成下一交易日模拟计划。") }
                         if !strategies.isEmpty {
-                            Picker("已接入策略", selection: $strategyID) { ForEach(Array(strategies.enumerated()), id: \.offset) { _, row in
-                                Text("\(row["definition"]?["name"]?.stringValue ?? row["label"]?.stringValue ?? "回测策略") · \(row["variant"]?.stringValue ?? "top")").tag(row["id"]?.stringValue ?? "")
-                            } }.onChange(of: strategyID) { _, _ in planID = ""; preview = nil; Task { await loadPlans() } }
-                            Picker("模拟计划", selection: $planID) { ForEach(Array(plans.enumerated()), id: \.offset) { _, row in
-                                Text("\(row["signal_day"]?.stringValue ?? "—") → \(row["execution_day"]?.stringValue ?? "—")").tag(row["id"]?.stringValue ?? "")
-                            } }.onChange(of: planID) { _, _ in preview = nil }
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                                FWFormRow(label: "已接入策略") {
+                                    FWDropdown(
+                                        selection: $strategyID,
+                                        options: strategies.map { row in
+                                            FWDropdownOption(
+                                                value: row["id"]?.stringValue ?? "",
+                                                label: "\(row["definition"]?["name"]?.stringValue ?? row["label"]?.stringValue ?? "回测策略") · \(row["variant"]?.stringValue ?? "top")"
+                                            )
+                                        },
+                                        minWidth: 360
+                                    )
+                                    .onChange(of: strategyID) { _, _ in planID = ""; preview = nil; Task { await loadPlans() } }
+                                }
+                                FWFormRow(label: "模拟计划") {
+                                    FWDropdown(
+                                        selection: $planID,
+                                        options: plans.map { row in
+                                            FWDropdownOption(value: row["id"]?.stringValue ?? "", label: "\(row["signal_day"]?.stringValue ?? "—") → \(row["execution_day"]?.stringValue ?? "—")")
+                                        },
+                                        placeholder: "暂无模拟计划",
+                                        minWidth: 360
+                                    )
+                                    .onChange(of: planID) { _, _ in preview = nil }
+                                }
+                            }
                         }
                     }
                 }
@@ -327,10 +388,11 @@ struct PaperStrategyWorkspace: View {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "开盘计划", subtitle: plan?["can_execute"]?.boolValue == true ? "可确认执行" : "等待执行窗口")
-                            HStack {
-                                Button("生成下一交易日计划") { Task { await action("prepare") } }.disabled(busy)
-                                Picker("撮合", selection: $matching) { Text("开盘价").tag("open"); Text("对手一档 IOC").tag("book_ioc") }.frame(width: 180)
-                                Button("开盘预检") { Task { await action("preview") } }.disabled(busy || plan == nil)
+                            HStack(spacing: FWSpacing.sm) {
+                                Button("生成下一交易日计划") { Task { await action("prepare") } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy)
+                                Text("撮合").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                FWDropdown(selection: $matching, options: [FWDropdownOption(value: "open", label: "开盘价"), FWDropdownOption(value: "book_ioc", label: "对手一档 IOC")], minWidth: 140)
+                                Button("开盘预检") { Task { await action("preview") } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy || plan == nil)
                                 Button("确认模拟执行") { Task { await action("execute") } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || plan?["can_execute"]?.boolValue != true)
                             }
                             if busy { ProgressView().controlSize(.small) }
@@ -374,14 +436,27 @@ struct PaperStrategyWorkspace: View {
 
     var deploySheet: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            Text("从回测接入模拟盘").font(.title2.bold())
-            Picker("回测记录", selection: $deployRun) { ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
-                Text("\(run["label"]?.stringValue ?? "A 股样本") · \(run["start"]?.stringValue ?? "") 至 \(run["end"]?.stringValue ?? "")").tag(run["id"]?.stringValue ?? "")
-            } }
-            Picker("执行版本", selection: $deployVariant) { Text("所有确认信号").tag("all"); Text("同日第一名 / 集中度限制").tag("top") }.pickerStyle(.segmented)
+            PageHeader(title: "从回测接入模拟盘", subtitle: "选择一条已保存的回测记录生成模拟策略")
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                FWFormRow(label: "回测记录", labelWidth: 96) {
+                    FWDropdown(
+                        selection: $deployRun,
+                        options: runs.map { run in
+                            FWDropdownOption(value: run["id"]?.stringValue ?? "", label: "\(run["label"]?.stringValue ?? "A 股样本") · \(run["start"]?.stringValue ?? "") 至 \(run["end"]?.stringValue ?? "")")
+                        },
+                        minWidth: 360
+                    )
+                }
+                FWFormRow(label: "执行版本", labelWidth: 96) {
+                    FWSegmentedControl(
+                        options: [FWSegmentedOption(value: "all", label: "所有确认信号"), FWSegmentedOption(value: "top", label: "同日第一名 / 集中度限制")],
+                        selection: $deployVariant
+                    )
+                }
+            }
             if let error { ErrorBanner(text: error) }
-            HStack { Spacer(); Button("取消") { deployOpen = false }; Button("接入") { Task { await deploy() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(deployRun.isEmpty || busy) }
-        }.padding(FWSpacing.xxl).frame(width: 560)
+            HStack { Spacer(); Button("取消") { deployOpen = false }.buttonStyle(FWSecondaryButtonStyle()); Button("接入") { Task { await deploy() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(deployRun.isEmpty || busy) }
+        }.padding(FWSpacing.xxl).frame(width: 580)
     }
 
     func load() async {
@@ -498,9 +573,9 @@ struct ControlPanel: View {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "账户级风控", subtitle: controls?["paused_by"]?.stringValue == nil ? "策略可运行" : "当前已暂停")
                 Text(scopeCaption).font(.caption).foregroundStyle(.secondary)
-                HStack { TextField("操作原因（会记录到风控事件）", text: $reason).textFieldStyle(GlassTextFieldStyle())
-                    Button(controls?["paused_by"]?.stringValue == nil ? "暂停策略" : "恢复策略") { Task { await action(controls?["paused_by"]?.stringValue == nil ? "pause" : "resume") } }.disabled(busy)
-                    Button("撤销待执行计划") { Task { await action("cancel_pending") } }.disabled(busy) }
+                HStack(spacing: FWSpacing.sm) { TextField("操作原因（会记录到风控事件）", text: $reason).textFieldStyle(GlassTextFieldStyle())
+                    Button(controls?["paused_by"]?.stringValue == nil ? "暂停策略" : "恢复策略") { Task { await action(controls?["paused_by"]?.stringValue == nil ? "pause" : "resume") } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy)
+                    Button("撤销待执行计划") { Task { await action("cancel_pending") } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy) }
                 if let events = controls?["events"]?.arrayValue, !events.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
                         Text("风控事件历史").font(.headline)
