@@ -123,7 +123,7 @@ enum Money {
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
-    case overview, stocks, briefs, research, mind, skills, paper, portfolio, allocation, tracking, dataSources, settings
+    case overview, stocks, briefs, research, mind, skills, paper, portfolio, allocation, evolution, tracking, dataSources, settings
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -136,6 +136,7 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
         case .paper: "模拟盘"
         case .portfolio: "策略回测"
         case .allocation: "组合优化"
+        case .evolution: "进化实验室"
         case .tracking: "跟踪任务"
         case .dataSources: "数据源"
         case .settings: "设置"
@@ -152,6 +153,7 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
         case .paper: "wallet.pass"
         case .portfolio: "activity"
         case .allocation: "chart.pie"
+        case .evolution: "git-branch"
         case .tracking: "clock.arrow.2.circlepath"
         case .dataSources: "database"
         case .settings: "gearshape.2"

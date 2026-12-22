@@ -20,6 +20,7 @@ import {createPaper, removeAccountData} from './paper.js';
 import {reportSource} from './report-format.js';
 import {createModelSettings} from './model-settings.js';
 import {createDataSources, providerLabel} from './data-sources.js';
+import {createEvolution} from './evolution.js';
 import {createAgentWorkbench} from './agent-workbench.js';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
 import {removeChartAnnotations} from './chart-annotations.js';
@@ -209,6 +210,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
   }
   if (prior === 'detail' && view !== 'detail') stockDetail.leave();
   if (prior === 'paper' && view !== 'paper') paper.clearLinkedFill();
+  if (prior === 'evolution' && view !== 'evolution') evolution.leave();
   activeView = view;
   $('workspace-shell').dataset.workspaceView = view;
   $('overview-view').hidden = view !== 'overview';
@@ -224,6 +226,7 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
   $('skill-library-view').hidden = view !== 'skills';
   $('tracking-view').hidden = view !== 'tracking';
   $('data-sources-view').hidden = view !== 'data-sources';
+  $('evolution-view').hidden = view !== 'evolution';
   $('workspace-market').hidden = !['overview','stocks'].includes(view);
   if (view !== 'stocks') { marketCatalog.enter(null); candidates.show(null); }
   $('settings-open').setAttribute('aria-pressed', String(view === 'settings'));
@@ -285,6 +288,9 @@ function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, briefId,
   } else if (view === 'data-sources') {
     dataSources.refresh();
     if (focus) $('data-sources-title').focus();
+  } else if (view === 'evolution') {
+    evolution.refresh();
+    if (focus) $('evolution-title').focus();
   } else if (view === 'skills') {
     agentWorkbench.refreshSkills();
     if (focus) $('skill-library-title').focus();
@@ -1933,6 +1939,13 @@ const paperStrategies = createPaperStrategy({account, openStock: openStockDetail
   onFill: () => paper.refresh(),
 });
 const dataSources = createDataSources({});
+const evolution = createEvolution({
+  getAccount: () => workspace.active,
+  accountStocks: () => account()?.stocks ?? [],
+  isVisible: () => activeView === 'evolution',
+  openBacktest(runId) { chooseView('portfolio', {focus: true}); portfolioBacktest.openSaved(runId); },
+  openPaper() { setMarket('CN'); chooseView('paper', {focus: true}); },
+});
 
 const stationBrief = createStationBrief({workspace, account, quotes, notify, liveConnected: () => connected, signalsChanged: subscribe, preferredName,
   openStock: openStockDetail, openMind: openMindStock, openFill: (fillId) => chooseView('paper', {fillId}),

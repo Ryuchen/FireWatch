@@ -31,7 +31,7 @@ private struct SidebarGroup {
 private let sidebarGroups = [
     SidebarGroup(title: "行情", items: [.overview, .stocks]),
     SidebarGroup(title: "研究", items: [.briefs, .mind, .skills]),
-    SidebarGroup(title: "模拟与回测", items: [.paper, .portfolio, .allocation, .tracking, .dataSources]),
+    SidebarGroup(title: "模拟与回测", items: [.paper, .portfolio, .allocation, .evolution, .tracking, .dataSources]),
 ]
 
 struct RootView: View {
@@ -142,6 +142,7 @@ struct RootView: View {
             case .paper: PaperView(model: model)
             case .portfolio: BacktestView(model: model)
             case .allocation: PortfolioOptimizationView(model: model)
+            case .evolution: EvolutionView(model: model)
             case .tracking: TrackingView(model: model)
             case .dataSources: DataSourcesView(model: model)
             case .settings: SettingsView(model: model, initialSection: model.settingsInitialTab).id(model.settingsInitialTab)

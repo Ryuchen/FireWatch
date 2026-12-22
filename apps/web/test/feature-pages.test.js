@@ -51,3 +51,15 @@ test('index.html has no duplicate element IDs', () => {
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
   assert.equal(new Set(ids).size, ids.length, 'duplicate element IDs found in index.html');
 });
+
+test('evolution lab view is exposed once in sidebar and wired in main.js', () => {
+  const navMatch = html.match(/data-view="evolution"[^>]*title="进化实验室"/);
+  assert.ok(navMatch, 'evolution nav entry missing');
+  assert.equal((html.match(/id="evolution-view"/g) || []).length, 1);
+  for (const id of ['evolution-title', 'evolution-new', 'evolution-refresh', 'evolution-form', 'evolution-detail', 'evolution-roles']) {
+    assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, `${id} must appear once`);
+  }
+  const mainJs = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.ok(mainJs.includes("$('evolution-view').hidden = view !== 'evolution'"));
+  assert.ok(mainJs.includes('evolution.refresh()'));
+});

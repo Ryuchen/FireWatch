@@ -20,6 +20,7 @@ import './icon-system.css';
 import './sidebar.css';
 import './research-assistant.css';
 import './data-sources-page.css';
+import './evolution.css';
 import {renderIcons} from './icons.js';
 import {initTheme} from './theme.js';
 import {identity, identityRequest, restoreSession} from './identity.js';
