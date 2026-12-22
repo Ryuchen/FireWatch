@@ -5,7 +5,7 @@ CoinGecko's public API needs no key for the ``/coins/{id}/ohlc`` endpoint.  It r
 in-memory cache of CoinGecko coin IDs because the ``/coins/list`` call is large (~1 MB).
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from math import isfinite
 from time import monotonic
 

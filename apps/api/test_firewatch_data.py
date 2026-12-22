@@ -386,7 +386,10 @@ class SeriesFallbackTests(unittest.IsolatedAsyncioTestCase):
                 rows, basis, source, _ = await market.series("sh600519", "day", "qfq",
                                                               datetime(2026, 11, 27, 16, tzinfo=CN))
         self.assertEqual((rows, basis, source), ([], "qfq", None))
-        self.assertEqual(set(BAR_CHANNELS), {"eastmoney", "sina", "yahoo", "baostock", "akshare", "apilot", "yfinance", "coingecko", "fred"})
+        self.assertEqual(set(BAR_CHANNELS), {
+            "eastmoney", "sina", "yahoo", "baostock", "akshare",
+            "apilot", "yfinance", "coingecko", "fred"
+        })
 
     async def test_preferred_provider_skips_primary_and_uses_named_channel(self):
         seen = []

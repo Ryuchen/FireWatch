@@ -420,5 +420,6 @@
   "eodNoEquity": "Nonpositive equity",
   "eodNoBaseline": "No positive cash baseline",
   "eodSession": "China session",
-  "eodTotalPositions": "Total positions"
+  "eodTotalPositions": "Total positions",
+  "dataSourceAuto": "Auto"
 }

@@ -27,7 +27,8 @@ class MarketWorkspaceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(rows[0]["close"], 10)
             self.assertEqual(basis, "raw")
             self.assertTrue(source.endswith(",qfq"))
-            rows, basis, source, _ = await market.series("TSLA", "day", "raw", cutoff)
+            with patch("firewatch_market.chain_for", return_value=[]):
+                rows, basis, source, _ = await market.series("TSLA", "day", "raw", cutoff)
             self.assertEqual((rows, basis, source), ([], "raw", None))
 
     def test_mainland_intraday_counts_regular_session_shares(self):

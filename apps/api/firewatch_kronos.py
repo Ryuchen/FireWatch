@@ -57,8 +57,8 @@ def _import_kronos():
 def kronos_ready():
     """Return True only when both the Kronos repo and its heavy deps are importable."""
     try:
-        import pandas as _  # noqa: F401
-        import torch as _  # noqa: F401
+        import pandas  # noqa: F401
+        import torch  # noqa: F401
         _import_kronos()
         return True
     except Exception:  # noqa: BLE001

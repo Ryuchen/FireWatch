@@ -2,7 +2,7 @@
 
 import asyncio
 import unittest
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import firewatch_akshare as akshare_adapter

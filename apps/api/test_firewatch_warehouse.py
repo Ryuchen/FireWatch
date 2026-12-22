@@ -400,8 +400,9 @@ class SeriesDegradationTests(unittest.IsolatedAsyncioTestCase):
         async with httpx.AsyncClient(transport=httpx.MockTransport(lambda request: httpx.Response(500))) as client:
             research = MarketResearch(client)
             research.warehouse = store
-            rows, basis, source, _ = await research.series("sh600519", "day", "qfq",
-                                                           datetime(2026, 11, 27, 16, tzinfo=CN))
+            with patch("firewatch_market.chain_for", return_value=[]):
+                rows, basis, source, _ = await research.series("sh600519", "day", "qfq",
+                                                               datetime(2026, 11, 27, 16, tzinfo=CN))
         self.assertEqual([row["time"] for row in rows], ["2026-11-20", "2026-11-21"])
         self.assertEqual(source, "warehouse")
         store.close()

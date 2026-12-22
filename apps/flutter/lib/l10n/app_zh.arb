@@ -420,5 +420,6 @@
   "eodNoEquity": "净资产非正",
   "eodNoBaseline": "缺少正数现金基准",
   "eodSession": "中国市场交易日",
-  "eodTotalPositions": "全部持仓"
+  "eodTotalPositions": "全部持仓",
+  "dataSourceAuto": "自动"
 }

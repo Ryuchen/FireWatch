@@ -2,7 +2,6 @@
 
 from datetime import datetime, timezone
 import unittest
-from unittest.mock import patch
 
 import httpx
 

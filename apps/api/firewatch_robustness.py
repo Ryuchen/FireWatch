@@ -1,6 +1,6 @@
 """Strategy robustness lab: two-factor grids, minimum-trade thresholds, and truncated-replay lookahead checks."""
 
-from gzip import compress, decompress
+from gzip import decompress
 import json
 from math import isfinite
 
@@ -131,19 +131,6 @@ def grid_scenarios(config):
     return scenarios
 
 
-def _replay_with_change(history, raw, signals, change, variant, engine):
-    rules, plan = scenario_rules(_base_spec(history, saved), change)
-    scenario = history
-    if plan != _base_spec(history, saved).get("plan"):
-        scenario = dict(history)
-    ranked = signals if scenario is history else None
-    # Import locally to avoid a module-level cycle with firewatch_portfolio.
-    from firewatch_portfolio import build_signals, replay
-    if ranked is None:
-        ranked = build_signals(scenario, raw, plan=plan)
-    return replay(scenario, ranked, raw, top_only=variant == "top", engine=engine, rules=rules, plan=plan)
-
-
 def _split_sessions(sessions, training, testing):
     if training + testing > len(sessions):
         raise ValueError(f"训练窗 {training} + 验证窗 {testing} 超过总交易日 {len(sessions)}")
@@ -194,7 +181,7 @@ def run_grid(history, saved, config, *, replay_module=None, attribute_fn=None, t
             ranked = build_signals(scenario_history, raw, plan=plan)
         arm = replay(scenario_history, ranked, raw, top_only=config["variant"] == "top", engine=engine,
                      rules=rules, plan=plan)
-        attr = attribute_fn(arm, raw, history["capital"])
+        attribute_fn(arm, raw, history["capital"])
         closed = len([fill for fill in arm["fills"] if fill["side"] == "sell"])
         results.append({"index": index, "change": change,
                         "stats": arm["stats"], "closed": closed, "score": scenario_score(arm, config["objective"])})
@@ -268,7 +255,6 @@ async def create_robustness_study(request: Request, account: str, run_id: str):
     if "walk_forward" not in history:
         raise HTTPException(422, "原回测未包含滚动验证区间")
     try:
-        from firewatch_portfolio import strategy_engine
         spec = _base_spec(history, saved)
         config = robustness_config(body, spec, has_validation=True)
         report = run_grid(history, saved, config)

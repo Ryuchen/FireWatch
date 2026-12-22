@@ -1,7 +1,6 @@
 """Tests for the optional Kronos foundation-model forecast adapter."""
 
 import unittest
-from datetime import datetime, timezone
 from unittest.mock import patch
 
 import firewatch_kronos as kronos_adapter
