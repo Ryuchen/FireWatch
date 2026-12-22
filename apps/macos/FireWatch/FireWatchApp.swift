@@ -328,16 +328,6 @@ struct RootView: View {
 
     private var detail: some View {
         VStack(spacing: FWSpacing.lg) {
-            if showsMarketSwitcher {
-                HStack {
-                    FWSegmentedControl(
-                        options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                        selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
-                    )
-                    .frame(maxWidth: FWLayout.marketPickerWidth)
-                    Spacer()
-                }
-            }
             if let error = model.errorMessage {
                 ErrorBanner(text: error) { Task { await model.refreshSession() } }
             }
@@ -347,13 +337,9 @@ struct RootView: View {
                 contentView
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(FWSpacing.xl)
         .background(FWColors.canvas)
-    }
-
-    private var showsMarketSwitcher: Bool {
-        model.detailSymbol == nil && (model.selected == .overview || model.selected == .stocks)
     }
 
     @ViewBuilder

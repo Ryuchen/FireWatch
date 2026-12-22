@@ -17,10 +17,11 @@ struct PaperView: View {
 
     var account: JSONValue? { chain?["account"] }
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            HStack(alignment: .center) {
-                PageHeader(title: "模拟盘", subtitle: "仅记录本地模拟资金与模拟成交，不会向证券公司发送订单")
-                Spacer()
+        FWPage(
+            title: "模拟盘",
+            subtitle: "仅记录本地模拟资金与模拟成交，不会向证券公司发送订单",
+            scrolls: false,
+            trailing: {
                 HStack(spacing: FWSpacing.sm) {
                     Button("资金操作") { sheet = .cash }.buttonStyle(FWSecondaryButtonStyle())
                     Button("录入模拟成交") { sheet = .fill }.buttonStyle(FWPrimaryButtonStyle())
@@ -33,23 +34,27 @@ struct PaperView: View {
                     .buttonStyle(FWSecondaryButtonStyle())
                     .disabled(loading)
                 }
-            }
-            FWSegmentedControl(
-                options: PaperTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                selection: $tab
-            )
-            .frame(maxWidth: 480, alignment: .leading)
-            if let error { ErrorBanner(text: error) { Task { await load() } } }
-            if let status { StatusMessage(text: status) }
-            if loading && chain == nil { PaperSkeletonView() }
-            else {
-                switch tab {
-                case .ledger: LedgerView(model: model, paper: account)
-                case .strategy: PaperStrategyWorkspace(model: model, changed: { await load() })
-                case .cash: CashWorkspace(model: model, chain: chain, refresh: { await load() })
+            },
+            bar: {
+                FWSegmentedControl(
+                    options: PaperTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                    selection: $tab
+                )
+                .frame(maxWidth: 480, alignment: .leading)
+            },
+            content: {
+                if let error { ErrorBanner(text: error) { Task { await load() } } }
+                if let status { StatusMessage(text: status) }
+                if loading && chain == nil { PaperSkeletonView() }
+                else {
+                    switch tab {
+                    case .ledger: LedgerView(model: model, paper: account)
+                    case .strategy: PaperStrategyWorkspace(model: model, changed: { await load() })
+                    case .cash: CashWorkspace(model: model, chain: chain, refresh: { await load() })
+                    }
                 }
             }
-        }
+        )
         .task(id: model.activeAccountID) { await load() }
         .sheet(item: $sheet) { item in
             switch item {

@@ -340,20 +340,20 @@ struct TrackingView: View {
     @State private var history: TrackingTask?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack(alignment: .center) {
-                    PageHeader(title: "跟踪任务", subtitle: "按选股结果持续跟踪日线变化")
-                    Spacer()
-                    Button { Task { await load() } } label: {
-                        HStack(spacing: FWSpacing.xs) {
-                            FWIcon("lucide-refresh-cw", size: 13)
-                            Text(loading ? "刷新中…" : "刷新")
-                        }
+        FWPage(
+            title: "跟踪任务",
+            subtitle: "按选股结果持续跟踪日线变化",
+            trailing: {
+                Button { Task { await load() } } label: {
+                    HStack(spacing: FWSpacing.xs) {
+                        FWIcon("lucide-refresh-cw", size: 13)
+                        Text(loading ? "刷新中…" : "刷新")
                     }
-                    .buttonStyle(FWSecondaryButtonStyle())
-                    .disabled(loading || busy)
                 }
+                .buttonStyle(FWSecondaryButtonStyle())
+                .disabled(loading || busy)
+            },
+            content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 if loading && tasks.isEmpty {
@@ -372,8 +372,7 @@ struct TrackingView: View {
                     }
                 }
             }
-            .padding(.bottom, FWSpacing.xxl)
-        }
+        )
         .task(id: model.activeAccountID) { await load() }
         .sheet(item: $editing) { task in
             TrackingEditSheet(model: model, task: task, isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }))

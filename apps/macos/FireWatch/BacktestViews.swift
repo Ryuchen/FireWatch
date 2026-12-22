@@ -343,16 +343,16 @@ struct BacktestView: View {
     let rankingOptions = [(false, "按可评标的"), (true, "等待全部成分齐备")]
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.xxl) {
-                HStack(alignment: .firstTextBaseline) {
-                    PageHeader(title: "策略回测", subtitle: "A 股 · 冻结行情快照 · 两种入场规则")
-                    Spacer()
-                    HStack(spacing: FWSpacing.sm) {
-                        Button("导入行情 JSON", action: importDataset).buttonStyle(FWSecondaryButtonStyle())
-                        if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" }.buttonStyle(FWSecondaryButtonStyle()) }
-                    }
+        FWPage(
+            title: "策略回测",
+            subtitle: "A 股 · 冻结行情快照 · 两种入场规则",
+            trailing: {
+                HStack(spacing: FWSpacing.sm) {
+                    Button("导入行情 JSON", action: importDataset).buttonStyle(FWSecondaryButtonStyle())
+                    if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" }.buttonStyle(FWSecondaryButtonStyle()) }
                 }
+            },
+            content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 GlassPanel {
@@ -467,7 +467,8 @@ struct BacktestView: View {
                 }
                 if let run { BacktestResultView(model: model, run: run, versions: versions, refresh: { await open(run["id"]?.stringValue ?? "") }) }
             }
-        }.task(id: model.activeAccountID) { await load() }.sheet(isPresented: $editor) { versionSheet }
+        )
+        .task(id: model.activeAccountID) { await load() }.sheet(isPresented: $editor) { versionSheet }
     }
 
     var versionSheet: some View {

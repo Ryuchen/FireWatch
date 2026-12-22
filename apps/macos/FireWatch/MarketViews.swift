@@ -11,19 +11,26 @@ struct MarketOverviewView: View {
     @State private var loading = true
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.xxl) {
-                HStack(alignment: .firstTextBaseline) {
-                    PageHeader(title: "市场观测台", subtitle: "\(model.account.name) · \(model.account.stocks.count) 只本市场自选")
-                    Spacer()
-                    HStack(spacing: FWSpacing.md) {
-                        TextField("股票代码或名称", text: $symbol)
-                            .textFieldStyle(GlassTextFieldStyle())
-                            .frame(width: 280)
-                            .onSubmit(openStock)
-                        Button("查看", action: openStock).buttonStyle(FWPrimaryButtonStyle())
-                    }
+        FWPage(
+            title: "市场观测台",
+            subtitle: "\(model.account.name) · \(model.account.stocks.count) 只本市场自选",
+            trailing: {
+                HStack(spacing: FWSpacing.sm) {
+                    TextField("股票代码或名称", text: $symbol)
+                        .textFieldStyle(GlassTextFieldStyle())
+                        .frame(width: 200)
+                        .onSubmit(openStock)
+                    Button("查看", action: openStock).buttonStyle(FWPrimaryButtonStyle())
                 }
+            },
+            bar: {
+                FWSegmentedControl(
+                    options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                    selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
+                )
+                .frame(maxWidth: FWLayout.marketPickerWidth, alignment: .leading)
+            },
+            content: {
                 if let loadError { ErrorBanner(text: loadError) { Task { await load() } } }
                 if loading {
                     MarketOverviewSkeleton()
@@ -38,10 +45,10 @@ struct MarketOverviewView: View {
                         }
                     }
                 }
-                HStack(alignment: .top, spacing: FWSpacing.xl) {
+                HStack(alignment: .top, spacing: FWSpacing.lg) {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
-                            SectionHeader(title: "我的自选")
+                            SectionHeader(title: "我的自选", subtitle: "\(model.account.stocks.count) 只")
                             if model.account.stocks.isEmpty {
                                 EmptyState(title: "还没有自选证券", detail: "到股票池搜索并加入自选。")
                             } else {
@@ -50,9 +57,9 @@ struct MarketOverviewView: View {
                                         model.detailSymbol = stock.symbol
                                     } label: {
                                         HStack {
-                                            VStack(alignment: .leading) {
-                                                Text(stock.name).font(.headline)
-                                                SymbolText(symbol: stock.symbol).font(.caption).foregroundStyle(.secondary)
+                                            VStack(alignment: .leading, spacing: FWSpacing.xxs) {
+                                                Text(stock.name).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
+                                                SymbolText(symbol: stock.symbol).font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                             }
                                             Spacer()
                                             QuoteValue(symbol: stock.symbol, model: model)
@@ -61,20 +68,20 @@ struct MarketOverviewView: View {
                                     }
                                     .buttonStyle(.plain)
                                     .padding(.vertical, FWSpacing.sm)
-                                    Divider()
+                                    Divider().overlay(FWColors.navLine)
                                 }
                             }
                         }
                     }
-                    .frame(maxWidth: .infinity)
-                    VStack(spacing: FWSpacing.xl) {
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(spacing: FWSpacing.lg) {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "我的持仓", subtitle: "模拟")
                                 if let paper {
                                     WalletSummary(paper: paper)
                                 } else {
-                                    Text("尚未设置该币种的模拟资金").foregroundStyle(.secondary)
+                                    Text("尚未设置该币种的模拟资金").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                 }
                             }
                         }
@@ -82,13 +89,21 @@ struct MarketOverviewView: View {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "最近研究")
                                 if recent.isEmpty {
-                                    Text("当前市场暂无关联研究。").foregroundStyle(.secondary)
+                                    Text("当前市场暂无关联研究。").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                 } else {
                                     ForEach(Array(recent.prefix(3).enumerated()), id: \.offset) { _, report in
-                                        VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                            Text(report["kind"]?.stringValue ?? "市场报告").font(.headline)
-                                            Text(report["as_of"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
+                                        Button { model.selected = .briefs } label: {
+                                            HStack {
+                                                VStack(alignment: .leading, spacing: FWSpacing.xxs) {
+                                                    Text(report["kind"]?.stringValue == "pre" ? "盘前计划" : (report["kind"]?.stringValue == "post" ? "盘后复盘" : "观测报告"))
+                                                        .font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
+                                                    Text(report["session_day"]?.stringValue ?? report["as_of"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                                }
+                                                Spacer()
+                                            }
+                                            .contentShape(Rectangle())
                                         }
+                                        .buttonStyle(.plain)
                                     }
                                 }
                             }
@@ -103,21 +118,29 @@ struct MarketOverviewView: View {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "板块观察")
                                 if sectors.isEmpty {
-                                    Text("预置研究样本正在读取…").foregroundStyle(.secondary)
+                                    Text("预置研究样本正在读取…").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                 } else {
-                                    ForEach(sectors, id: \.self) { sector in
-                                        Label(sector, systemImage: "square.grid.2x2")
+                                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.sm), GridItem(.flexible())], spacing: FWSpacing.sm) {
+                                        ForEach(sectors.prefix(8), id: \.self) { sector in
+                                            Text(sector)
+                                                .font(FWTypography.caption)
+                                                .foregroundStyle(FWColors.muted)
+                                                .lineLimit(1)
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                                .padding(.horizontal, FWSpacing.sm)
+                                                .padding(.vertical, FWSpacing.sm)
+                                                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.pill))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                    .frame(width: FWLayout.rightColumnWidth)
+                    .frame(width: FWLayout.rightColumnWidth, alignment: .topLeading)
                 }
                 }
             }
-            .padding(.bottom, FWSpacing.xl)
-        }
+        )
         .task(id: model.activeAccountID) { await load() }
     }
 
@@ -457,38 +480,40 @@ struct StockPoolView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            headerBar
-            filterPanel
-            if let error { ErrorBanner(text: error) { Task { await load() } } }
-            resultsTable
-            paginationBar
-        }
-        .task(id: model.market) { await load(reset: true) }
-    }
-
-    var headerBar: some View {
-        HStack(alignment: .firstTextBaseline) {
-            PageHeader(title: "股票池", subtitle: "目录 \(min(offset + 1, total))–\(min(offset + stocks.count, total)) / \(total) · 匹配 \(filteredRows.count) 只")
-            Spacer()
-            HStack(spacing: FWSpacing.md) {
+        FWPage(
+            title: "股票池",
+            subtitle: "目录 \(min(offset + 1, total))–\(min(offset + stocks.count, total)) / \(total) · 匹配 \(filteredRows.count) 只",
+            scrolls: false,
+            trailing: {
                 HStack(spacing: FWSpacing.sm) {
                     TextField("代码或名称", text: $query)
                         .textFieldStyle(GlassTextFieldStyle())
-                        .frame(width: 160)
+                        .frame(width: 150)
                         .onSubmit { Task { await load(reset: true) } }
                     TextField("概念", text: $concept)
                         .textFieldStyle(GlassTextFieldStyle())
-                        .frame(width: 120)
+                        .frame(width: 110)
                         .onSubmit { Task { await load(reset: true) } }
-                }
-                HStack(spacing: FWSpacing.sm) {
                     Button("筛选") { Task { await load(reset: true) } }
                         .buttonStyle(FWPrimaryButtonStyle())
                     Button("重置") { resetFilters() }.buttonStyle(FWSecondaryButtonStyle())
                 }
+            },
+            bar: {
+                FWSegmentedControl(
+                    options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                    selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
+                )
+                .frame(maxWidth: 440, alignment: .leading)
+            },
+            content: {
+                if let error { ErrorBanner(text: error) { Task { await load() } } }
+                filterPanel
+                resultsTable
+                paginationBar
             }
-        }
+        )
+        .task(id: model.market) { await load(reset: true) }
     }
 
     var filterPanel: some View {
@@ -858,9 +883,12 @@ struct StockDetailView: View {
     @State private var error: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack {
+        FWPage(
+            title: model.quotes[symbol]?.name ?? symbol,
+            subtitle: "\(symbol) · 个股详情",
+            trailing: {
+                HStack(spacing: FWSpacing.lg) {
+                    QuoteValue(symbol: symbol, model: model)
                     Button {
                         if let onClose { onClose() } else { dismiss() }
                     } label: {
@@ -870,15 +898,17 @@ struct StockDetailView: View {
                         }
                     }
                     .buttonStyle(FWSecondaryButtonStyle())
-                    Spacer()
-                    FWSegmentedControl(
-                        options: StockDetailTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                        selection: $tab
-                    )
-                    .frame(maxWidth: 520)
                 }
+            },
+            bar: {
+                FWSegmentedControl(
+                    options: StockDetailTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                    selection: $tab
+                )
+                .frame(maxWidth: 560, alignment: .leading)
+            },
+            content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
-                headerCard
                 switch tab {
                 case .chart: chartTab
                 case .book: bookTab
@@ -887,22 +917,8 @@ struct StockDetailView: View {
                 case .annotations: annotationsTab
                 }
             }
-            .padding(.bottom, FWSpacing.xxl)
-        }
+        )
         .task(id: "\(tab)-\(period)-\(adjustment)-\(symbol)") { model.focus(on: symbol); await load() }
-    }
-
-    var headerCard: some View {
-        GlassPanel {
-            HStack {
-                VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                    Text(model.quotes[symbol]?.name ?? symbol).font(FWTypography.pageTitle).foregroundStyle(FWColors.ink)
-                    SymbolText(symbol: symbol).font(FWTypography.body).foregroundStyle(FWColors.muted)
-                }
-                Spacer()
-                QuoteValue(symbol: symbol, model: model)
-            }
-        }
     }
 
     var chartTab: some View {

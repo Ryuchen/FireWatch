@@ -33,42 +33,39 @@ struct DataSourcesView: View {
     @State private var tab: DSPageTab = .providers
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack(alignment: .center) {
-                    PageHeader(title: "数据源", subtitle: "行情通道能力、健康状态、实时仲裁与本地仓库覆盖")
-                    Spacer()
-                    HStack(spacing: FWSpacing.md) {
-                        if loading { ProgressView().scaleEffect(0.7) }
-                        Button { Task { await load() } } label: {
-                            HStack(spacing: FWSpacing.xs) {
-                                FWIcon("lucide-refresh-cw", size: 13)
-                                Text(loading ? "刷新中…" : "刷新")
-                            }
+        FWPage(
+            title: "数据源",
+            subtitle: "行情通道能力、健康状态、实时仲裁与本地仓库覆盖",
+            trailing: {
+                HStack(spacing: FWSpacing.md) {
+                    if loading { ProgressView().scaleEffect(0.7) }
+                    Button { Task { await load() } } label: {
+                        HStack(spacing: FWSpacing.xs) {
+                            FWIcon("lucide-refresh-cw", size: 13)
+                            Text(loading ? "刷新中…" : "刷新")
                         }
-                        .buttonStyle(FWSecondaryButtonStyle())
-                        .disabled(loading)
                     }
+                    .buttonStyle(FWSecondaryButtonStyle())
+                    .disabled(loading)
                 }
-
-                if let error { ErrorBanner(text: error) { Task { await load() } } }
-                summaryStrip
-
+            },
+            bar: {
                 FWSegmentedControl(
                     options: DSPageTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
                     selection: $tab
                 )
                 .frame(maxWidth: 680, alignment: .leading)
-
+            },
+            content: {
+                if let error { ErrorBanner(text: error) { Task { await load() } } }
+                summaryStrip
                 if loading && warehouse == nil && feeds == nil {
                     GlassPanel { LoadingBlock(rows: 6) }
                 } else {
                     tabContent
                 }
             }
-            .padding(.bottom, FWSpacing.xxl)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        )
         .task { await load() }
     }
 

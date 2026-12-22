@@ -19,39 +19,43 @@ struct MindMapView: View {
     @State private var didInitialFit = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: FWSpacing.xl) {
-            VStack(alignment: .leading, spacing: FWSpacing.xl) {
-                HStack(alignment: .firstTextBaseline) {
-                    PageHeader(title: "选股脑图", subtitle: "自选 · 研究 · 假设 · 风险 · 验证")
-                    Spacer()
-                    if let engine {
-                        HStack(spacing: FWSpacing.sm) {
-                            Text("\(Int(engine.camera.scale * 100))%").font(FWTypography.caption).monospacedDigit().foregroundStyle(FWColors.muted).frame(width: 44, alignment: .trailing)
-                            Button("缩小") { engine.camera.zoom(1 / 1.2, in: canvasSize) }.buttonStyle(FWSecondaryButtonStyle())
-                            Button("重置") { fit(engine) }.buttonStyle(FWSecondaryButtonStyle())
-                            Button("放大") { engine.camera.zoom(1.2, in: canvasSize) }.buttonStyle(FWSecondaryButtonStyle())
-                            Button("适应画布") { fit(engine) }.buttonStyle(FWSecondaryButtonStyle())
-                            Button("添加笔记") { addNote() }.buttonStyle(FWPrimaryButtonStyle())
-                        }
+        FWPage(
+            title: "选股脑图",
+            subtitle: "自选 · 研究 · 假设 · 风险 · 验证",
+            scrolls: false,
+            trailing: {
+                if let engine {
+                    HStack(spacing: FWSpacing.sm) {
+                        Text("\(Int(engine.camera.scale * 100))%").font(FWTypography.caption).monospacedDigit().foregroundStyle(FWColors.muted).frame(width: 44, alignment: .trailing)
+                        Button("缩小") { engine.camera.zoom(1 / 1.2, in: canvasSize) }.buttonStyle(FWSecondaryButtonStyle())
+                        Button("重置") { fit(engine) }.buttonStyle(FWSecondaryButtonStyle())
+                        Button("放大") { engine.camera.zoom(1.2, in: canvasSize) }.buttonStyle(FWSecondaryButtonStyle())
+                        Button("适应画布") { fit(engine) }.buttonStyle(FWSecondaryButtonStyle())
+                        Button("添加笔记") { addNote() }.buttonStyle(FWPrimaryButtonStyle())
                     }
                 }
+            },
+            bar: {
                 if let error { ErrorBanner(text: error) { rebuild() } }
                 if let status { StatusMessage(text: status) }
-                if let engine {
-                    MindGraphCanvas(engine: engine, model: model, onNote: addNote(parent:), onSizeChange: handleCanvasSize)
-                        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
-                        .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    GlassPanel { LoadingBlock(rows: 6) }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+            },
+            content: {
+                HStack(alignment: .top, spacing: FWSpacing.lg) {
+                    if let engine {
+                        MindGraphCanvas(engine: engine, model: model, onNote: addNote(parent:), onSizeChange: handleCanvasSize)
+                            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+                            .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        MindReaderPanel(engine: engine, model: model, onEdit: edit(note:), onFollowup: followup(node:))
+                            .frame(width: FWLayout.rightColumnWidth).frame(maxHeight: .infinity, alignment: .top)
+                    } else {
+                        GlassPanel { LoadingBlock(rows: 6) }
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            if let engine {
-                MindReaderPanel(engine: engine, model: model, onEdit: edit(note:), onFollowup: followup(node:))
-                    .frame(width: FWLayout.rightColumnWidth)
-            }
-        }
+        )
         .onAppear { rebuild() }
         .onChange(of: model.activeAccountID) { _, _ in rebuild() }
         .onChange(of: model.messages.count) { _, _ in rebuild() }
@@ -375,55 +379,58 @@ struct MindReaderPanel: View {
 
     var body: some View {
         GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            VStack(alignment: .leading, spacing: FWSpacing.md) {
                 SectionHeader(title: "节点详情")
-                if let node = engine.selected.flatMap({ engine.nodes[$0] }) {
+                ScrollView {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        HStack {
-                            Image(systemName: node.kind.icon).foregroundStyle(node.kind.color)
-                            Text(node.kind.label).font(FWTypography.captionMedium).foregroundStyle(.secondary)
-                            Spacer()
-                        }
-                        Text(node.displayTitle).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink).textSelection(.enabled)
-                        if let summary = node.summary, !summary.isEmpty {
-                            Text(summary).font(FWTypography.body).foregroundStyle(.secondary).textSelection(.enabled)
-                        }
-                        if node.symbols.count == 1 {
-                            let symbol = node.symbols[0]
+                        if let node = engine.selected.flatMap({ engine.nodes[$0] }) {
                             HStack {
-                                Text(symbol).font(FWTypography.caption).foregroundStyle(.secondary)
-                                QuoteValue(symbol: symbol, model: model)
+                                Image(systemName: node.kind.icon).foregroundStyle(node.kind.color)
+                                Text(node.kind.label).font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                                Spacer()
                             }
-                        } else if !node.symbols.isEmpty {
-                            Text("\(node.symbols.count) 只标的").font(FWTypography.caption).foregroundStyle(.secondary)
-                        }
-                        HStack(spacing: FWSpacing.sm) {
-                            Button("从此追问") { onFollowup(node) }.buttonStyle(FWPrimaryButtonStyle())
-                            if let note = findNote(for: node) { Button("编辑笔记") { onEdit(note) }.buttonStyle(FWSecondaryButtonStyle()) }
-                        }
-                        let related = engine.edges(connectedTo: node.id)
-                        if !related.isEmpty {
-                            Text("关联节点").font(FWTypography.cardTitle)
-                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                ForEach(related) { edge in
-                                    let peerID = edge.from == node.id ? edge.to : edge.from
-                                    if let peer = engine.nodes[peerID] {
-                                        HStack {
-                                            Image(systemName: peer.kind.icon).foregroundStyle(peer.kind.color)
-                                            Text(peer.displayTitle).lineLimit(1)
-                                            Spacer()
-                                            Text(edge.label).font(.caption).foregroundStyle(.secondary)
+                            Text(node.displayTitle).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink).textSelection(.enabled)
+                            if let summary = node.summary, !summary.isEmpty {
+                                Text(summary).font(FWTypography.body).foregroundStyle(FWColors.muted).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            }
+                            if node.symbols.count == 1 {
+                                let symbol = node.symbols[0]
+                                HStack {
+                                    Text(symbol).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                    QuoteValue(symbol: symbol, model: model)
+                                }
+                            } else if !node.symbols.isEmpty {
+                                Text("\(node.symbols.count) 只标的").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            }
+                            HStack(spacing: FWSpacing.sm) {
+                                Button("从此追问") { onFollowup(node) }.buttonStyle(FWPrimaryButtonStyle())
+                                if let note = findNote(for: node) { Button("编辑笔记") { onEdit(note) }.buttonStyle(FWSecondaryButtonStyle()) }
+                            }
+                            let related = engine.edges(connectedTo: node.id)
+                            if !related.isEmpty {
+                                Text("关联节点").font(FWTypography.cardTitle).foregroundStyle(FWColors.ink)
+                                VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                                    ForEach(related) { edge in
+                                        let peerID = edge.from == node.id ? edge.to : edge.from
+                                        if let peer = engine.nodes[peerID] {
+                                            HStack(spacing: FWSpacing.sm) {
+                                                Text(peer.displayTitle).font(FWTypography.caption).foregroundStyle(FWColors.ink).lineLimit(1)
+                                                Spacer()
+                                                Text(edge.label).font(FWTypography.caption).foregroundStyle(FWColors.quiet)
+                                            }
                                         }
                                     }
                                 }
                             }
+                        } else {
+                            EmptyState(title: "选择节点", detail: "点击脑图上的卡片查看详情、追问或编辑笔记。", systemImage: "cursorarrow.click")
                         }
                     }
-                } else {
-                    EmptyState(title: "选择节点", detail: "点击脑图上的卡片查看详情、追问或编辑笔记。", systemImage: "cursorarrow.click")
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
     }
 

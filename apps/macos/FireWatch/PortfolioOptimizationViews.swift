@@ -40,10 +40,10 @@ struct PortfolioOptimizationView: View {
     private var client: APIClient { model.api }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                PageHeader(title: "组合优化", subtitle: "资产配置模型、风险指标、调仓清单与压力测试")
-
+        FWPage(
+            title: "组合优化",
+            subtitle: "资产配置模型、风险指标、调仓清单与压力测试",
+            content: {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "优化模型与参数")
@@ -56,39 +56,28 @@ struct PortfolioOptimizationView: View {
                             }
                         }
 
-                        HStack(alignment: .top, spacing: FWSpacing.lg) {
-                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                Text("标的代码（2–40 个）").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                                TextField("sh510300 sh510500", text: $symbols)
-                                    .textFieldStyle(GlassTextFieldStyle())
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
+                            FWField("标的代码（2–40 个）") {
+                                TextField("sh510300 sh510500", text: $symbols).textFieldStyle(GlassTextFieldStyle())
                             }
-                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                Text("优化方法").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                            FWField("优化方法") {
                                 FWDropdown(
                                     selection: $method,
                                     options: poMethods.map { FWDropdownOption(value: $0.key, label: $0.label) },
-                                    minWidth: 144
+                                    minWidth: 160
                                 )
                             }
-                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                Text("回看交易日数").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                                TextField("", value: $lookbackDays, format: .number)
-                                    .textFieldStyle(GlassTextFieldStyle())
+                            FWField("回看交易日数") {
+                                TextField("", value: $lookbackDays, format: .number).textFieldStyle(GlassTextFieldStyle())
                             }
-                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                Text("无风险利率（%）").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                                TextField("", value: $riskFreeRate, format: .number)
-                                    .textFieldStyle(GlassTextFieldStyle())
+                            FWField("无风险利率（%）") {
+                                TextField("", value: $riskFreeRate, format: .number).textFieldStyle(GlassTextFieldStyle())
                             }
-                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                Text("组合总市值").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                                TextField("", value: $portfolioValue, format: .number)
-                                    .textFieldStyle(GlassTextFieldStyle())
+                            FWField("组合总市值") {
+                                TextField("", value: $portfolioValue, format: .number).textFieldStyle(GlassTextFieldStyle())
                             }
-                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                Text("佣金（万分之）").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                                TextField("", value: $commissionBps, format: .number)
-                                    .textFieldStyle(GlassTextFieldStyle())
+                            FWField("佣金（万分之）") {
+                                TextField("", value: $commissionBps, format: .number).textFieldStyle(GlassTextFieldStyle())
                             }
                         }
 
@@ -115,6 +104,7 @@ struct PortfolioOptimizationView: View {
                                         .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
                                 }
                             }
+                            .padding(.top, FWSpacing.sm)
                         }
                         .font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
 
@@ -126,6 +116,7 @@ struct PortfolioOptimizationView: View {
                                 .padding(4)
                                 .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
                                 .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+                                .padding(.top, FWSpacing.sm)
                         }
                         .font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
 
@@ -135,7 +126,7 @@ struct PortfolioOptimizationView: View {
                                 .disabled(loading)
                             if loading { ProgressView().scaleEffect(0.7) }
                             Spacer()
-                            Text(status).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            if !status.isEmpty { Text(status).font(FWTypography.caption).foregroundStyle(FWColors.muted) }
                         }
                     }
                 }
@@ -144,8 +135,7 @@ struct PortfolioOptimizationView: View {
                     resultsContent(result)
                 }
             }
-            .padding(.bottom, FWSpacing.xxl)
-        }
+        )
     }
 
     @ViewBuilder

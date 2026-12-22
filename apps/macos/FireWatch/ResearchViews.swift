@@ -20,20 +20,20 @@ struct BriefsView: View {
     @State private var status: String?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack(alignment: .center) {
-                    PageHeader(title: "计划与复盘", subtitle: "交易日快照 · 数据与模型分开标注")
-                    Spacer()
-                    Button { Task { await load() } } label: {
-                        HStack(spacing: FWSpacing.xs) {
-                            FWIcon("lucide-refresh-cw", size: 13)
-                            Text(loading ? "刷新中…" : "刷新")
-                        }
+        FWPage(
+            title: "计划与复盘",
+            subtitle: "交易日快照 · 数据与模型分开标注",
+            trailing: {
+                Button { Task { await load() } } label: {
+                    HStack(spacing: FWSpacing.xs) {
+                        FWIcon("lucide-refresh-cw", size: 13)
+                        Text(loading ? "刷新中…" : "刷新")
                     }
-                    .buttonStyle(FWSecondaryButtonStyle())
-                    .disabled(loading)
                 }
+                .buttonStyle(FWSecondaryButtonStyle())
+                .disabled(loading)
+            },
+            content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 if loading && history.isEmpty { BriefsSkeletonView() }
@@ -72,11 +72,11 @@ struct BriefsView: View {
                                 FWField("盘后时间") { TextField("15:30", text: $post).textFieldStyle(GlassTextFieldStyle()) }.frame(width: 140)
                                 Button("保存定时") { Task { await saveSchedule() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy || (scheduled && !daily))
                             }
-                            if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").font(.caption).foregroundStyle(.orange) }
+                            if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").font(FWTypography.caption).foregroundStyle(FWColors.warning) }
                         }
                     }
                 }
-                HStack(alignment: .top, spacing: FWSpacing.xl) {
+                HStack(alignment: .top, spacing: FWSpacing.lg) {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "报告历史")
@@ -87,19 +87,19 @@ struct BriefsView: View {
                                     Button { Task { await open(item) } } label: {
                                         HStack {
                                             VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                                Text(RecordText.value(item["kind"], key: "kind")).font(.headline)
+                                                Text(RecordText.value(item["kind"], key: "kind")).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
                                                 Text("\(item["session_day"]?.stringValue ?? "交易日待确认") · \(item["origin"]?.stringValue == "scheduled" ? "定时" : "手动")")
-                                                    .font(.caption).foregroundStyle(.secondary)
+                                                    .font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                             }
                                             Spacer()
-                                            Text(item["created_at"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
+                                            Text(item["created_at"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(FWColors.quiet)
                                         }.contentShape(Rectangle())
                                     }.buttonStyle(.plain).padding(.vertical, FWSpacing.sm)
-                                    Divider()
+                                    Divider().overlay(FWColors.navLine)
                                 }
                             }
                         }
-                    }.frame(width: FWLayout.rightColumnWidth)
+                    }.frame(width: 300, alignment: .leading)
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             if let report {
@@ -114,7 +114,7 @@ struct BriefsView: View {
                                 let conditions = report["conditions"]?.arrayValue ?? []
                                 if !conditions.isEmpty {
                                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                        Text("次日观察条件").font(.headline)
+                                        Text("次日观察条件").font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
                                         ConditionsTableView(conditions: conditions)
                                     }
                                 }
@@ -123,10 +123,10 @@ struct BriefsView: View {
                                 EmptyState(title: "选择一份报告", detail: "这里会展示资金、行情、观察条件和完整来源字段。", systemImage: "doc.text.magnifyingglass")
                             }
                         }
-                    }.frame(maxWidth: .infinity)
+                    }.frame(maxWidth: .infinity, minHeight: 360, alignment: .topLeading)
                 }
             }
-        }
+        )
         .task(id: "\(model.activeAccountID)-\(model.market.rawValue)") { await load() }
     }
 
@@ -549,83 +549,111 @@ struct SkillsView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: FWSpacing.xl) {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack(alignment: .center) {
-                    PageHeader(title: "技能库", subtitle: "显式启用后才可用于研究")
-                    Spacer()
-                    Button { importer = true } label: {
-                        HStack(spacing: FWSpacing.xs) { FWIcon("lucide-plus", size: 13); Text("导入技能") }
+        FWPage(
+            title: "技能库",
+            subtitle: "显式启用后才可用于研究",
+            scrolls: false,
+            trailing: {
+                Button { importer = true } label: {
+                    HStack(spacing: FWSpacing.xs) { FWIcon("lucide-plus", size: 13); Text("导入技能") }
+                }
+                .buttonStyle(FWPrimaryButtonStyle())
+            },
+            bar: {
+                HStack(spacing: FWSpacing.md) {
+                    HStack(spacing: FWSpacing.sm) {
+                        FWIcon("lucide-search", size: 14).foregroundStyle(FWColors.muted)
+                        TextField("搜索技能名称或 ID", text: $query)
+                            .textFieldStyle(.plain)
+                            .font(FWTypography.body)
                     }
-                    .buttonStyle(FWPrimaryButtonStyle())
+                    .padding(.horizontal, FWSpacing.md)
+                    .frame(width: 320).frame(minHeight: FWLayout.controlHeight)
+                    .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                    .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+                    FWSegmentedControl(
+                        options: SkillFilter.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                        selection: $filter
+                    )
+                    .frame(maxWidth: 400)
+                    Spacer(minLength: 0)
                 }
-                HStack(spacing: FWSpacing.sm) {
-                    FWIcon("lucide-search", size: 14).foregroundStyle(FWColors.muted)
-                    TextField("搜索技能名称或 ID", text: $query)
-                        .textFieldStyle(.plain)
-                        .font(FWTypography.body)
-                }
-                .padding(.horizontal, FWSpacing.md)
-                .frame(minHeight: FWLayout.controlHeight)
-                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
-                FWSegmentedControl(
-                    options: SkillFilter.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                    selection: $filter
-                )
-                .frame(maxWidth: 440, alignment: .leading)
+            },
+            content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        if loading { GlassPanel { LoadingBlock(rows: 6) } }
-                        ForEach(filteredSkills) { skill in
-                            Button { Task { await open(skill) } } label: {
-                                HStack(spacing: FWSpacing.md) {
-                                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                        Text(skill.title).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                                        HStack(spacing: FWSpacing.xs) {
-                                            Text(skill.id).font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                                            Badge(text: builtInIDs.contains(skill.id) ? "内置" : "自定义", tone: builtInIDs.contains(skill.id) ? FWColors.accent : FWColors.warning)
+                HStack(alignment: .top, spacing: FWSpacing.lg) {
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: FWSpacing.xs) {
+                            if loading { LoadingBlock(rows: 6) }
+                            ForEach(filteredSkills) { skill in
+                                Button { Task { await open(skill) } } label: {
+                                    HStack(spacing: FWSpacing.md) {
+                                        VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                                            Text(skill.title).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
+                                            HStack(spacing: FWSpacing.xs) {
+                                                Text(skill.id).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                                Badge(text: builtInIDs.contains(skill.id) ? "内置" : "自定义", tone: builtInIDs.contains(skill.id) ? FWColors.accent : FWColors.warning)
+                                            }
                                         }
+                                        Spacer(minLength: FWSpacing.sm)
+                                        Badge(text: skill.enabled ? "已启用" : "未启用", tone: skill.enabled ? FWColors.connected : FWColors.quiet)
                                     }
-                                    Spacer(minLength: FWSpacing.sm)
-                                    Badge(text: skill.enabled ? "已启用" : "未启用", tone: skill.enabled ? FWColors.connected : FWColors.quiet)
+                                    .padding(FWSpacing.md)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(selected?.id == skill.id ? FWColors.accentDim : Color.white, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                                    .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
                                 }
-                                .padding(FWSpacing.md)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(selected?.id == skill.id ? FWColors.accentDim : FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(selected?.id == skill.id ? FWColors.accent.opacity(0.35) : FWColors.border, lineWidth: 1))
-                                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
+                            if !loading && filteredSkills.isEmpty {
+                                EmptyState(title: skills.isEmpty ? "还没有技能" : "无匹配技能", detail: skills.isEmpty ? "从 GitHub 的 SKILL.md 导入研究流程。" : "尝试更换搜索词或筛选条件。")
+                            }
                         }
-                        if !loading && filteredSkills.isEmpty {
-                            GlassPanel { EmptyState(title: skills.isEmpty ? "还没有技能" : "无匹配技能", detail: skills.isEmpty ? "从 GitHub 的 SKILL.md 导入研究流程。" : "尝试更换搜索词或筛选条件。") }
-                        }
+                        .padding(FWSpacing.sm)
                     }
-                }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            GlassPanel {
-                VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                    if let selected {
-                        SectionHeader(title: selected.title, subtitle: selected.id)
-                        ScrollView { Text(selected.instructions).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                        Toggle("启用该技能", isOn: Binding(get: { selected.enabled }, set: { value in Task { await toggle(selected, enabled: value) } })).disabled(busy)
-                        Button("在研究中提问") {
-                            model.assistantOpen = true
-                            model.messages.append(ChatMessage(role: .user, text: "/\(selected.id) 请按该技能复核当前自选股"))
-                            Task { await model.askResearch() }
+                    .frame(width: 360).frame(maxHeight: .infinity)
+                    .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
+                    .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                            if let selected {
+                                SectionHeader(title: selected.title, subtitle: selected.id)
+                                ScrollView {
+                                    Text(selected.instructions)
+                                        .font(FWTypography.body)
+                                        .foregroundStyle(FWColors.ink)
+                                        .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                Divider().overlay(FWColors.navLine)
+                                HStack(spacing: FWSpacing.sm) {
+                                    Toggle("启用该技能", isOn: Binding(get: { selected.enabled }, set: { value in Task { await toggle(selected, enabled: value) } })).disabled(busy)
+                                    Spacer(minLength: FWSpacing.sm)
+                                    Button("删除技能", role: .destructive) { Task { await remove(selected) } }
+                                        .buttonStyle(FWSecondaryButtonStyle())
+                                        .disabled(busy)
+                                    Button("在研究中提问") {
+                                        model.assistantOpen = true
+                                        model.messages.append(ChatMessage(role: .user, text: "/\(selected.id) 请按该技能复核当前自选股"))
+                                        Task { await model.askResearch() }
+                                    }
+                                    .buttonStyle(FWPrimaryButtonStyle())
+                                }
+                            } else {
+                                EmptyState(title: "选择技能", detail: "查看说明并明确启用。导入内容只作为研究指令，不会自动执行本机操作。")
+                                Spacer(minLength: 0)
+                            }
                         }
-                        .buttonStyle(FWPrimaryButtonStyle())
-                        Button("删除技能", role: .destructive) { Task { await remove(selected) } }
-                            .buttonStyle(FWSecondaryButtonStyle())
-                            .disabled(busy)
-                    } else { EmptyState(title: "选择技能", detail: "查看说明并明确启用。导入内容只作为研究指令，不会自动执行本机操作。") }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }.frame(minWidth: 340, maxWidth: 340, maxHeight: .infinity, alignment: .topLeading)
-        }.task { await load() }.sheet(isPresented: $importer) { importSheet }
+            }
+        )
+        .task { await load() }.sheet(isPresented: $importer) { importSheet }
     }
 
     var importSheet: some View {
