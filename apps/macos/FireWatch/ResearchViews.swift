@@ -204,8 +204,6 @@ struct ResearchAssistantDrawer: View {
     @State private var reportsOpen = false
     @State private var paramsOpen = false
     @State private var toolsOpen = false
-    @State private var modelOpen = false
-    @State private var fieldOpen: String?
     @State private var tab = "chat"
     @State private var wide = false
     @FocusState private var draftFocused: Bool
@@ -545,48 +543,20 @@ struct ResearchAssistantDrawer: View {
 
                 Spacer(minLength: 4)
 
-                Button { modelOpen.toggle() } label: {
-                    HStack(spacing: 4) {
-                        Text(selectedModelLabel)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(FWColors.muted)
-                            .lineLimit(1)
-                        FWIcon("lucide-chevron-down", size: 12)
-                            .foregroundStyle(FWColors.quiet)
-                    }
-                    .padding(.horizontal, 4)
-                    .frame(height: 28)
-                    .contentShape(RoundedRectangle(cornerRadius: 6))
-                }
-                .buttonStyle(.plain)
+                FWDropdown(
+                    selection: Binding(get: { selectedModelID }, set: { next in
+                        if next != selectedModelID { switchModel(next) }
+                    }),
+                    options: modelOptions,
+                    placeholder: selectedModelLabel,
+                    minWidth: 140,
+                    arrowEdge: .top,
+                    fillWidth: true,
+                    boxHeight: 32
+                )
                 .help("切换研究模型")
-                .disabled(modelSwitching)
-                .frame(maxWidth: 210, alignment: .trailing)
-                .popover(isPresented: $modelOpen, arrowEdge: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        if modelOptions.isEmpty {
-                            Text("未配置可用模型").font(.system(size: 12)).foregroundStyle(FWColors.muted).padding(10)
-                        } else {
-                            ForEach(modelOptions) { opt in
-                                Button {
-                                    modelOpen = false
-                                    switchModel(opt.value)
-                                } label: {
-                                    HStack(spacing: 8) {
-                                        Text(opt.label).font(.system(size: 12)).foregroundStyle(opt.value == selectedModelID ? FWColors.accentText : FWColors.ink).lineLimit(1)
-                                        Spacer(minLength: 8)
-                                        if opt.value == selectedModelID { FWIcon("lucide-check", size: 12).foregroundStyle(FWColors.accent) }
-                                    }
-                                    .padding(.horizontal, 10).frame(minWidth: 230, minHeight: 30, alignment: .leading)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .padding(6)
-                    .background(FWColors.panel)
-                }
+                .disabled(modelSwitching || modelOptions.isEmpty)
+                .frame(width: 168, alignment: .trailing)
 
                 if model.researchBusy {
                     Button { model.stopResearch() } label: {
@@ -653,45 +623,15 @@ struct ResearchAssistantDrawer: View {
     }
 
     private func paramFieldRow(_ title: String, currentLabel: String, options: [FWDropdownOption<String>], selected: String, onSelect: @escaping (String) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 11)).foregroundStyle(FWColors.muted)
-            Button {
-                fieldOpen = fieldOpen == title ? nil : title
-            } label: {
-                HStack(spacing: 6) {
-                    Text(currentLabel).font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.ink).lineLimit(1)
-                    Spacer(minLength: 4)
-                    FWIcon("lucide-chevron-down", size: 12).foregroundStyle(FWColors.muted)
-                }
-                .padding(.horizontal, 8)
-                .frame(height: 32)
-                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(fieldOpen == title ? FWColors.accent : FWColors.border, lineWidth: 1))
-                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-            }
-            .buttonStyle(.plain)
-            if fieldOpen == title {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(options) { opt in
-                        Button {
-                            onSelect(opt.value)
-                            fieldOpen = nil
-                        } label: {
-                            HStack {
-                                Text(opt.label).font(.system(size: 12)).foregroundStyle(opt.value == selected ? FWColors.accentText : FWColors.ink).lineLimit(1)
-                                Spacer(minLength: 8)
-                                if opt.value == selected { FWIcon("lucide-check", size: 12).foregroundStyle(FWColors.accent) }
-                            }
-                            .padding(.horizontal, 8).frame(minHeight: 28).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(4)
-                .frame(maxHeight: 180)
-                .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.muted)
+            FWDropdown(
+                selection: Binding(get: { selected }, set: { onSelect($0) }),
+                options: options,
+                placeholder: currentLabel,
+                minWidth: 0,
+                fillWidth: true
+            )
         }
     }
 
