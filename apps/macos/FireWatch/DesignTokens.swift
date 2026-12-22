@@ -130,6 +130,8 @@ enum FWColors {
     static let navRaised = fwDynamicColor("#ffffff", "#262626")
     static let navSelected = fwDynamicColor("#eff6ff", "#1f2b38")
     static let navLine = fwDynamicColor("#e5e5e5", "#ffffff", darkAlpha: 0.10)
+    static let navHover = fwDynamicColor("#f0f0f0", "#262626")
+    static let navMuted = fwDynamicColor("#525252", "#a1a1a1")
 
     static let up = fwDynamicColor("#d93a55", "#ff7d8c")
     static let down = fwDynamicColor("#119c72", "#7ee8c0")

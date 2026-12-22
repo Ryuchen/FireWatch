@@ -4,7 +4,14 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     @ObservedObject var model: AppModel
-    @State private var section = "model"
+    let initialSection: String
+    @State private var section: String
+
+    init(model: AppModel, initialSection: String = "model") {
+        self.model = model
+        self.initialSection = initialSection
+        _section = State(initialValue: initialSection)
+    }
 
     var body: some View {
         FWPage(

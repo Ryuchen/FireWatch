@@ -17,6 +17,7 @@ import './startup.css';
 import './portfolio-optimization.css';
 import './page-frame.css';
 import './icon-system.css';
+import './sidebar.css';
 import {renderIcons} from './icons.js';
 import {initTheme} from './theme.js';
 import {identity, identityRequest, restoreSession} from './identity.js';

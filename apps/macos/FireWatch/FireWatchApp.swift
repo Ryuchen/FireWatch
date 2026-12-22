@@ -39,8 +39,6 @@ struct RootView: View {
     @AppStorage("native-sidebar-compact") private var sidebarCompact = false
     @AppStorage("fw-theme") private var themeMode = "system"
 
-    private let expandedWidth: CGFloat = 212
-    private let compactWidth: CGFloat = 64
 
     var body: some View {
         Group {
@@ -61,9 +59,6 @@ struct RootView: View {
     private var mainSplit: some View {
         HStack(spacing: 0) {
             sidebar
-            Rectangle()
-                .fill(FWColors.navLine)
-                .frame(width: 1)
             detail
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -113,244 +108,7 @@ struct RootView: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            brandHeader
-            scrollableNav
-            bottomSection
-        }
-        .frame(width: sidebarCompact ? compactWidth : expandedWidth)
-        .background(FWColors.navSurface)
-        .animation(.easeInOut(duration: 0.2), value: sidebarCompact)
-    }
-
-    private var brandHeader: some View {
-        Group {
-            if sidebarCompact {
-                VStack(spacing: FWSpacing.sm) {
-                    Image("BrandLogo").resizable().renderingMode(.original).aspectRatio(contentMode: .fit).frame(width: 32, height: 32)
-                    Button { sidebarCompact = false } label: {
-                        FWIcon("lucide-chevrons-right", size: 13)
-                            .foregroundStyle(FWColors.muted)
-                            .frame(width: 28, height: 24)
-                            .background(FWColors.navRaised, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-                    }
-                    .buttonStyle(.plain)
-                    .help("展开侧边栏")
-                }
-            } else {
-                HStack(spacing: FWSpacing.md) {
-                    Image("BrandLogo").resizable().renderingMode(.original).aspectRatio(contentMode: .fit).frame(width: 32, height: 32)
-                    VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                        Text("吹哨人").font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                        Text("FIREWATCHER").font(.system(size: 9, weight: .medium)).tracking(1.2).foregroundStyle(FWColors.quiet)
-                    }
-                    Spacer(minLength: 0)
-                    Button { sidebarCompact = true } label: {
-                        FWIcon("lucide-chevrons-left", size: 14)
-                            .foregroundStyle(FWColors.muted)
-                            .frame(width: 28, height: 28)
-                            .background(FWColors.navRaised, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-                    }
-                    .buttonStyle(.plain)
-                    .help("收起侧边栏")
-                }
-            }
-        }
-        .padding(.horizontal, sidebarCompact ? 0 : FWSpacing.md)
-        .padding(.vertical, sidebarCompact ? FWSpacing.md : 0)
-        .frame(height: sidebarCompact ? 86 : 64)
-        .frame(maxWidth: .infinity, alignment: sidebarCompact ? .center : .leading)
-    }
-
-    private var scrollableNav: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: sidebarCompact ? FWSpacing.lg : FWSpacing.xl) {
-                ForEach(Array(sidebarGroups.enumerated()), id: \.element.title) { index, group in
-                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                        if sidebarCompact {
-                            if index > 0 {
-                                Rectangle()
-                                    .fill(FWColors.navLine)
-                                    .frame(width: 28, height: 1)
-                                    .frame(maxWidth: .infinity, alignment: .center)
-                                    .padding(.bottom, FWSpacing.xs)
-                            }
-                        } else {
-                            Text(group.title)
-                                .font(FWTypography.captionMedium)
-                                .foregroundStyle(FWColors.quiet)
-                                .padding(.horizontal, FWSpacing.md)
-                                .padding(.bottom, FWSpacing.xs)
-                        }
-                        ForEach(group.items) { section in
-                            navButton(section)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, sidebarCompact ? FWSpacing.sm : FWSpacing.sm)
-            .padding(.top, FWSpacing.sm)
-            .padding(.bottom, FWSpacing.lg)
-        }
-    }
-
-    private var bottomSection: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.md) {
-            if sidebarCompact {
-                VStack(spacing: FWSpacing.sm) { navButton(.settings); themeToggleButton }
-            } else {
-                HStack(spacing: FWSpacing.sm) { navButton(.settings); themeToggleButton }
-            }
-            Rectangle()
-                .fill(FWColors.navLine)
-                .frame(height: 1)
-            if sidebarCompact {
-                VStack(spacing: FWSpacing.md) {
-                    userAvatarAction
-                    FWDropdown(
-                        selection: Binding(
-                            get: { model.activeAccountID },
-                            set: { model.changeAccount($0) }
-                        ),
-                        options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.name) },
-                        arrowEdge: .top,
-                        compact: true
-                    )
-                    .help("当前账户：\(model.account.name)")
-                    connectionBadge
-                }
-                .frame(maxWidth: .infinity)
-            } else {
-                VStack(alignment: .leading, spacing: FWSpacing.md) {
-                    HStack(spacing: FWSpacing.md) {
-                        ZStack {
-                            Circle().fill(FWColors.accentDim)
-                            FWIcon("lucide-user", size: 15).foregroundStyle(FWColors.accent)
-                        }
-                        .frame(width: 28, height: 28)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(model.userID != nil ? model.userName : "本机工作区")
-                                .font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    Button {
-                        Task {
-                            if model.userID != nil {
-                                await model.signOut()
-                            } else {
-                                model.requestLogin()
-                            }
-                        }
-                    } label: {
-                        Text(model.userID != nil ? "退出登录" : "登录账户")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(FWSecondaryButtonStyle())
-
-                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                        Text("当前账户").font(FWTypography.captionMedium).foregroundStyle(FWColors.quiet)
-                        FWDropdown(
-                            selection: Binding(
-                                get: { model.activeAccountID },
-                                set: { model.changeAccount($0) }
-                            ),
-                            options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.name) },
-                            minWidth: 160,
-                            arrowEdge: .top
-                        )
-                        .fixedSize(horizontal: false, vertical: false)
-                    }
-                    connectionBadge
-                }
-            }
-        }
-        .padding(sidebarCompact ? FWSpacing.sm : FWSpacing.md)
-    }
-
-    private var themeToggleButton: some View {
-        Button {
-            themeMode = FWTheme.next(themeMode)
-        } label: {
-            Image(systemName: FWTheme.symbol(themeMode))
-                .font(.system(size: 14, weight: .medium))
-                .foregroundStyle(FWColors.ink)
-                .frame(width: 32, height: 32)
-                .background(FWColors.navRaised, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
-                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-        }
-        .buttonStyle(.plain)
-        .help("主题：\(FWTheme.label(themeMode))，点击切换为\(FWTheme.label(FWTheme.next(themeMode)))")
-        .accessibilityLabel("切换主题")
-    }
-
-    private var userAvatarAction: some View {
-        Button {
-            Task {
-                if model.userID != nil {
-                    await model.signOut()
-                } else {
-                    model.requestLogin()
-                }
-            }
-        } label: {
-            ZStack {
-                Circle().fill(FWColors.accentDim)
-                FWIcon("lucide-user", size: 16).foregroundStyle(FWColors.accent)
-            }
-            .frame(width: 32, height: 32)
-            .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .help(model.userID != nil ? "\(model.userName) · 点击退出登录" : "登录账户")
-    }
-
-    private var connectionBadge: some View {
-        let color = model.connected ? FWColors.connected : FWColors.warning
-        let textColor = model.connected ? FWColors.connected : FWColors.warningText
-        return HStack(spacing: FWSpacing.sm) {
-            Circle().fill(color).frame(width: 7, height: 7)
-            if !sidebarCompact {
-                Text(model.connected ? "后端已连接" : "后端未连接")
-                    .font(FWTypography.caption).foregroundStyle(textColor)
-            }
-        }
-        .padding(.horizontal, sidebarCompact ? 4 : FWSpacing.sm)
-        .padding(.vertical, 6)
-        .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill))
-        .frame(maxWidth: sidebarCompact ? nil : .infinity, alignment: .center)
-        .help(model.connected ? "后端已连接" : "后端未连接")
-    }
-
-    private func navButton(_ section: WorkspaceSection) -> some View {
-        let selected = model.selected == section && model.detailSymbol == nil
-        return Button {
-            model.selected = section
-        } label: {
-            HStack(spacing: FWSpacing.md) {
-                FWIcon(section.lucideIcon, size: 17)
-                if !sidebarCompact {
-                    Text(section.title)
-                    Spacer(minLength: 0)
-                }
-            }
-            .font(FWTypography.body)
-            .foregroundStyle(selected ? FWColors.accentText : FWColors.ink)
-            .frame(maxWidth: .infinity, alignment: sidebarCompact ? .center : .leading)
-            .padding(.horizontal, sidebarCompact ? 0 : FWSpacing.md)
-            .padding(.vertical, 10)
-            .background(selected ? FWColors.navSelected : Color.clear,
-                        in: RoundedRectangle(cornerRadius: FWRadius.control))
-            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-        }
-        .buttonStyle(.plain)
-        .help(section.title)
-        .accessibilityLabel(section.title)
-        .accessibilityIdentifier("sidebar-\(section.rawValue)")
+        AppSidebar(model: model, sidebarCompact: $sidebarCompact)
     }
 
     private var detail: some View {
@@ -386,8 +144,376 @@ struct RootView: View {
             case .allocation: PortfolioOptimizationView(model: model)
             case .tracking: TrackingView(model: model)
             case .dataSources: DataSourcesView(model: model)
-            case .settings: SettingsView(model: model)
+            case .settings: SettingsView(model: model, initialSection: model.settingsInitialTab).id(model.settingsInitialTab)
             }
+        }
+    }
+}
+
+
+private struct AppSidebar: View {
+    @ObservedObject var model: AppModel
+    @Binding var sidebarCompact: Bool
+    @AppStorage("fw-theme") private var themeMode = "system"
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Rectangle().fill(FWColors.navLine).frame(width: 1)
+            VStack(alignment: .leading, spacing: 0) {
+                brandHeader
+                navScroll
+                footerSection
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .padding(.horizontal, sidebarCompact ? 10 : 12)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
+            Rectangle().fill(FWColors.navLine).frame(width: 1)
+        }
+        .frame(width: sidebarCompact ? 64 : 216)
+        .background(FWColors.navSurface)
+        .animation(.easeInOut(duration: 0.2), value: sidebarCompact)
+    }
+
+    private var brandHeader: some View {
+        Group {
+            if sidebarCompact {
+                VStack(spacing: 8) {
+                    brandLogo
+                    collapseButton
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 68)
+            } else {
+                HStack(spacing: 10) {
+                    brandLogo
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("吹哨人").font(.system(size: 16, weight: .bold)).tracking(0.32).foregroundStyle(FWColors.ink)
+                        Text("FIREWATCHER").font(.system(size: 9, weight: .semibold)).tracking(1.26).foregroundStyle(FWColors.navMuted)
+                    }
+                    .lineLimit(1)
+                    Spacer(minLength: 0)
+                    collapseButton
+                }
+                .padding(.horizontal, 10)
+                .frame(height: 34.5, alignment: .center)
+            }
+        }
+    }
+
+    private var brandLogo: some View {
+        Image("BrandLogo")
+            .resizable()
+            .renderingMode(.original)
+            .aspectRatio(contentMode: .fit)
+            .frame(width: 32, height: 32)
+    }
+
+    private var collapseButton: some View {
+        SidebarBoxButton(icon: "lucide-panel-left", boxSize: 28, boxed: false, helpText: sidebarCompact ? "展开侧栏" : "收起侧栏") {
+            sidebarCompact.toggle()
+        }
+    }
+
+    private var navScroll: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: sidebarCompact ? 16 : 20) {
+                ForEach(Array(sidebarGroups.enumerated()), id: \.element.title) { index, group in
+                    VStack(alignment: sidebarCompact ? .center : .leading, spacing: sidebarCompact ? 4 : 2) {
+                        if sidebarCompact {
+                            if index > 0 {
+                                Rectangle().fill(FWColors.navLine).frame(width: 28, height: 1).padding(.bottom, 12)
+                            }
+                        } else {
+                            Text(group.title)
+                                .font(.system(size: 11, weight: .semibold))
+                                .tracking(0.44)
+                                .foregroundStyle(FWColors.navMuted)
+                                .padding(.horizontal, 10)
+                                .padding(.bottom, 6)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        ForEach(group.items) { section in
+                            SidebarNavButton(
+                                section: section,
+                                selected: model.selected == section && model.detailSymbol == nil,
+                                compact: sidebarCompact
+                            ) {
+                                model.selected = section
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: sidebarCompact ? .center : .leading)
+                }
+            }
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+        }
+    }
+
+    private var footerSection: some View {
+        VStack(alignment: .leading, spacing: sidebarCompact ? 8 : 12) {
+            identityRow
+            accountBlock
+            SidebarThemeSegmented(themeMode: $themeMode, compact: sidebarCompact)
+            connectionBar
+        }
+        .padding(.top, 12)
+        .overlay(alignment: .top) { Rectangle().fill(FWColors.navLine).frame(height: 1) }
+        .frame(maxWidth: .infinity, alignment: .center)
+    }
+
+    private var identityRow: some View {
+        Group {
+            if sidebarCompact {
+                VStack(spacing: 4) {
+                    identityButton(compact: true)
+                    SidebarBoxButton(icon: "lucide-settings-2", boxSize: 36, boxed: true, selected: model.selected == .settings, helpText: "设置") {
+                        openSettings()
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            } else {
+                HStack(spacing: 8) {
+                    identityButton(compact: false)
+                    SidebarBoxButton(icon: "lucide-settings-2", boxSize: 36, boxed: true, selected: model.selected == .settings, helpText: "设置") {
+                        openSettings()
+                    }
+                }
+            }
+        }
+    }
+
+    private func identityButton(compact: Bool) -> some View {
+        Button { openAccountSettings() } label: {
+            HStack(spacing: compact ? 0 : 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: FWRadius.control).fill(FWColors.accentDim)
+                        .frame(width: compact ? 28 : 32, height: compact ? 28 : 32)
+                    FWIcon("lucide-circle-user-round", size: 16).foregroundStyle(FWColors.accentText)
+                }
+                if !compact {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(model.userID != nil ? model.userName : "本机工作区")
+                            .font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink).lineLimit(1)
+                        Text(model.userID != nil ? "本机工作区" : "本地访客模式").font(.system(size: 11)).foregroundStyle(FWColors.navMuted).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.horizontal, compact ? 0 : 4)
+            .frame(width: compact ? 40 : nil, height: compact ? 36 : 40)
+            .frame(maxWidth: compact ? nil : .infinity, alignment: .leading)
+            .background(Color.clear, in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+        }
+        .buttonStyle(.plain)
+        .help(model.userID != nil ? "\(model.userName) · 账户与登录" : "本机工作区 · 点击登录")
+    }
+
+    private var accountBlock: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if !sidebarCompact {
+                Text("账户管理").font(.system(size: 11, weight: .medium)).foregroundStyle(FWColors.navMuted)
+            }
+            Group {
+                if sidebarCompact {
+                    VStack(spacing: 4) {
+                        FWDropdown(
+                            selection: Binding(get: { model.activeAccountID }, set: { model.changeAccount($0) }),
+                            options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.name) },
+                            arrowEdge: .top,
+                            compact: true,
+                            compactIcon: "lucide-wallet"
+                        )
+                        .help("当前账户：\(model.account.name)")
+                        manageAccountButton
+                    }
+                    .frame(maxWidth: .infinity)
+                } else {
+                    HStack(spacing: 8) {
+                        FWDropdown(
+                            selection: Binding(get: { model.activeAccountID }, set: { model.changeAccount($0) }),
+                            options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.name) },
+                            arrowEdge: .top,
+                            fillWidth: true
+                        )
+                        manageAccountButton
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var manageAccountButton: some View {
+        SidebarBoxButton(icon: "lucide-ellipsis", boxSize: 36, boxed: true, helpText: "管理账户") {
+            openAccountSettings()
+        }
+    }
+
+    private var connectionBar: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(model.connected ? FWColors.connected : FWColors.warning)
+                .frame(width: 6, height: 6)
+            if !sidebarCompact {
+                Text(model.connected ? "后端已连接" : "后端未连接")
+                    .font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.muted).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, sidebarCompact ? 0 : 10)
+        .frame(width: sidebarCompact ? 40 : nil, height: 32)
+        .frame(maxWidth: sidebarCompact ? nil : .infinity)
+        .background(sidebarCompact ? Color.clear : FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+        .help(model.connected ? "后端已连接" : "后端未连接")
+    }
+
+    private func openSettings() {
+        model.settingsInitialTab = "model"
+        model.detailSymbol = nil
+        model.selected = .settings
+    }
+
+    private func openAccountSettings() {
+        model.settingsInitialTab = "account"
+        model.detailSymbol = nil
+        model.selected = .settings
+    }
+}
+
+private struct SidebarNavButton: View {
+    let section: WorkspaceSection
+    let selected: Bool
+    let compact: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: compact ? 0 : 10) {
+                FWIcon(section.lucideIcon, size: 16)
+                    .foregroundStyle(selected ? FWColors.accent : (hovering ? FWColors.ink : FWColors.navMuted))
+                if !compact {
+                    Text(section.title)
+                        .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                        .foregroundStyle(selected ? FWColors.accentText : (hovering ? FWColors.ink : FWColors.navMuted))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+            }
+            .padding(.horizontal, compact ? 0 : 10)
+            .frame(width: compact ? 40 : nil, height: 36)
+            .frame(maxWidth: compact ? nil : .infinity, alignment: .leading)
+            .background(selected ? FWColors.navSelected : (hovering ? FWColors.navHover : Color.clear),
+                        in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .frame(maxWidth: compact ? .infinity : nil, alignment: .center)
+        .help(section.title)
+        .accessibilityLabel(section.title)
+        .accessibilityIdentifier("sidebar-\(section.rawValue)")
+    }
+}
+
+private struct SidebarBoxButton: View {
+    let icon: String
+    var iconSize: CGFloat = 16
+    var boxSize: CGFloat = 28
+    var boxed = false
+    var selected = false
+    var helpText = ""
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            FWIcon(icon, size: iconSize)
+                .foregroundStyle(iconColor)
+                .frame(width: boxSize, height: boxSize)
+                .background(backgroundColor, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(borderColor, lineWidth: showBorder ? 1 : 0))
+                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(helpText)
+        .accessibilityLabel(helpText.isEmpty ? icon : helpText)
+    }
+
+    private var iconColor: Color {
+        if selected { return FWColors.accentText }
+        return hovering ? FWColors.ink : (boxed ? FWColors.muted : FWColors.navMuted)
+    }
+
+    private var backgroundColor: Color {
+        if selected { return FWColors.accentDim }
+        if boxed { return hovering ? FWColors.navHover : FWColors.panel }
+        return hovering ? FWColors.navHover : Color.clear
+    }
+
+    private var borderColor: Color {
+        if selected { return Color.clear }
+        return hovering && boxed ? FWColors.lighterBorder : FWColors.border
+    }
+
+    private var showBorder: Bool { boxed && !selected }
+}
+
+private struct SidebarThemeSegmented: View {
+    @Binding var themeMode: String
+    let compact: Bool
+    @State private var hoveringMode: String?
+
+    private let options: [(value: String, icon: String, label: String)] = [
+        ("light", "lucide-sun", "浅色"),
+        ("dark", "lucide-moon", "深色"),
+        ("system", "lucide-monitor", "系统"),
+    ]
+
+    var body: some View {
+        Group {
+            if compact {
+                VStack(spacing: 2) { buttons }
+            } else {
+                HStack(spacing: 2) { buttons }
+            }
+        }
+        .padding(2)
+        .frame(width: compact ? 40 : nil, height: compact ? nil : 36)
+        .frame(maxWidth: compact ? nil : .infinity)
+        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
+    }
+
+    private var buttons: some View {
+        ForEach(options, id: \.value) { option in
+            let selected = FWTheme.normalize(themeMode) == option.value
+            Button { themeMode = option.value } label: {
+                HStack(spacing: compact ? 0 : 4) {
+                    FWIcon(option.icon, size: 14)
+                    if !compact {
+                        Text(option.label).lineLimit(1)
+                    }
+                }
+                .font(.system(size: 12, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? FWColors.accentText : (hoveringMode == option.value ? FWColors.ink : FWColors.muted))
+                .frame(width: compact ? 34 : nil, height: compact ? 28 : 30)
+                .frame(maxWidth: compact ? nil : .infinity)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(selected ? FWColors.panel : (hoveringMode == option.value ? FWColors.navHover : Color.clear))
+                )
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? FWColors.border : Color.clear, lineWidth: 1))
+                .contentShape(RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering in hoveringMode = hovering ? option.value : nil }
+            .help(option.value == "system" ? "跟随系统" : option.label)
+            .accessibilityLabel(option.value == "system" ? "跟随系统" : option.label)
         }
     }
 }

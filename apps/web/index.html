@@ -158,16 +158,23 @@
         </div>
       </nav>
       <div class="sidebar-footer">
-        <div class="sidebar-account"><label for="account">当前账户</label><div class="account-control">
-          <div class="sidebar-picker"><i data-lucide="wallet"></i><select id="account"></select></div>
-          <button type="button" class="icon-button" id="accounts-open" title="管理账户" aria-label="管理账户"><i data-lucide="ellipsis"></i></button>
-        </div></div>
-        <div class="sidebar-utilities">
-          <button type="button" id="settings-open" title="设置" aria-pressed="false"><i data-lucide="settings-2"></i><span>设置</span></button>
-          <button type="button" id="theme-toggle" data-mode="system" title="主题：跟随系统，点击切换为浅色" aria-label="主题：跟随系统，点击切换为浅色"><i data-lucide="sun" class="theme-icon theme-icon-light"></i><i data-lucide="moon" class="theme-icon theme-icon-dark"></i><i data-lucide="monitor" class="theme-icon theme-icon-system"></i><span id="theme-toggle-label">跟随系统</span></button>
-          <button type="button" id="identity-user"><i data-lucide="circle-user-round"></i><span id="identity-user-label">用户</span></button>
+        <div class="sidebar-identity-row">
+          <button type="button" class="sidebar-identity" id="identity-user" title="本机工作区与登录">
+            <span class="sidebar-avatar" aria-hidden="true"><i data-lucide="circle-user-round"></i></span>
+            <span class="sidebar-identity-text"><strong id="identity-user-label">用户</strong><small>本机工作区</small></span>
+          </button>
+          <button type="button" class="sidebar-icon-btn" id="settings-open" title="设置" aria-label="设置" aria-pressed="false"><i data-lucide="settings-2"></i><span class="sr-only">设置</span></button>
         </div>
-        <span class="connection"><span class="state-dot" id="connection-dot"></span><span id="connection">正在连接</span></span>
+        <div class="sidebar-account"><label for="account">账户管理</label><div class="account-control">
+          <div class="sidebar-picker"><i data-lucide="wallet"></i><select id="account"></select></div>
+          <button type="button" class="sidebar-icon-btn" id="accounts-open" title="管理账户" aria-label="管理账户"><i data-lucide="ellipsis"></i></button>
+        </div></div>
+        <div class="theme-segmented" role="group" aria-label="界面主题">
+          <button type="button" data-theme-option="light" aria-pressed="false" title="浅色" aria-label="浅色"><i data-lucide="sun"></i><span>浅色</span></button>
+          <button type="button" data-theme-option="dark" aria-pressed="false" title="深色" aria-label="深色"><i data-lucide="moon"></i><span>深色</span></button>
+          <button type="button" data-theme-option="system" aria-pressed="true" title="跟随系统" aria-label="跟随系统"><i data-lucide="monitor"></i><span>系统</span></button>
+        </div>
+        <span class="connection" title="后端服务状态"><span class="state-dot" id="connection-dot"></span><span id="connection">正在连接</span></span>
       </div>
     </div>
   </header>
