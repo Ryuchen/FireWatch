@@ -253,52 +253,72 @@ private struct ProviderCard: View {
                     }
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(FWColors.accent)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(FWColors.accentDim, in: RoundedRectangle(cornerRadius: FWRadius.pill))
+                } else if provider.requiresKey {
+                    Badge(text: "需密钥", tone: FWColors.warning)
+                } else {
+                    Badge(text: "免费", tone: FWColors.down)
                 }
             }
 
-            HStack(spacing: FWSpacing.sm) {
-                Badge(text: provider.license.isEmpty ? "未标注许可" : provider.license, tone: FWColors.muted)
-                if provider.requiresKey {
-                    Badge(text: "需 API Key", tone: FWColors.warning)
-                } else {
-                    Badge(text: "免费免密", tone: FWColors.down)
-                }
+            HStack(spacing: FWSpacing.md) {
+                Text(provider.license.isEmpty ? "许可未标注" : provider.license)
+                    .font(FWTypography.caption).foregroundStyle(FWColors.muted)
                 if provider.rateLimit > 0 {
-                    Text("限速 \(String(format: "%g", provider.rateLimit))")
-                        .font(FWTypography.caption).foregroundStyle(FWColors.quiet)
+                    Text("限速 \(String(format: "%g", provider.rateLimit)) 次/秒")
+                        .font(FWTypography.caption.monospacedDigit()).foregroundStyle(FWColors.muted)
                 }
             }
 
             DSTableDivider()
 
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: FWSpacing.sm) {
-                ForEach(provider.capabilities) { capability in
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 4) {
-                            FWIcon("lucide-activity", size: 11).foregroundStyle(FWColors.quiet)
-                            Text(capabilityLabel(capability.name)).font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.ink)
-                        }
-                        Text(capability.markets.joined(separator: " · ").isEmpty ? "通用市场" : capability.markets.joined(separator: " · "))
-                            .font(.system(size: 11)).foregroundStyle(FWColors.quiet)
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                Text("支持能力").font(.system(size: 11, weight: .medium)).foregroundStyle(FWColors.quiet)
+                ForEach(provider.capabilities.prefix(5)) { capability in
+                    HStack(spacing: FWSpacing.sm) {
+                        FWIcon(capabilityIcon(capability.name), size: 12).foregroundStyle(FWColors.quiet)
+                        Text(capabilityLabel(capability.name))
+                            .font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.ink)
+                        Spacer(minLength: 0)
+                        Text(capability.markets.isEmpty ? "通用" : capability.markets.joined(separator: " "))
+                            .font(.system(size: 11).monospacedDigit())
+                            .foregroundStyle(FWColors.muted)
                     }
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.pill))
+                    .padding(.vertical, 2)
+                }
+                if provider.capabilities.count > 5 {
+                    Text("+\(provider.capabilities.count - 5) 项能力").font(FWTypography.caption).foregroundStyle(FWColors.quiet)
                 }
             }
 
             Spacer(minLength: 0)
+
+            DSTableDivider()
             HStack(spacing: FWSpacing.xs) {
-                FWIcon("lucide-key-round", size: 12).foregroundStyle(provider.requiresKey ? FWColors.warning : FWColors.quiet)
-                Text(provider.requiresKey ? "需在环境变量或后端配置对应密钥" : "无需密钥，开箱即用")
-                    .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                FWIcon("lucide-key-round", size: 11).foregroundStyle(provider.requiresKey ? FWColors.warning : FWColors.quiet)
+                Text(provider.requiresKey ? "需配置 API 密钥后使用" : "免密钥直接接入")
+                    .font(FWTypography.caption).foregroundStyle(provider.requiresKey ? FWColors.warning : FWColors.muted)
             }
         }
         .padding(FWLayout.cardPadding)
-        .frame(maxWidth: .infinity, minHeight: 250, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity, alignment: .topLeading)
         .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
         .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
+    }
+
+    private func capabilityIcon(_ name: String) -> String {
+        switch name {
+        case "quote": "lucide-trending-up"
+        case "bars": "lucide-activity"
+        case "intraday": "lucide-clock"
+        case "fundamentals": "lucide-file-text"
+        case "disclosures": "lucide-file-text"
+        case "pool": "lucide-layers"
+        case "constituents": "lucide-layers"
+        default: "lucide-activity"
+        }
     }
 
     private func capabilityLabel(_ name: String) -> String {
