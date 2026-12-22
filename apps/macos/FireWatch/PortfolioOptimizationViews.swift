@@ -24,7 +24,10 @@ private let poPresets = [
 
 struct PortfolioOptimizationView: View {
     @ObservedObject var model: AppModel
-    @State private var symbols = "沪深300ETF 中证500ETF 国债ETF 黄金ETF"
+    @State private var selectedStocks: [StockCapsuleItem] = [
+        StockCapsuleItem(symbol: "sh510300", name: "沪深300ETF"), StockCapsuleItem(symbol: "sh510500", name: "中证500ETF"),
+        StockCapsuleItem(symbol: "sh511010", name: "国债ETF"), StockCapsuleItem(symbol: "sh518880", name: "黄金ETF"),
+    ]
     @State private var method = "max_sharpe"
     @State private var lookbackDays = 252
     @State private var riskFreeRate = 2.0
@@ -51,9 +54,7 @@ struct PortfolioOptimizationView: View {
                         FWFlowLayout(spacing: FWSpacing.sm) {
                             ForEach(poPresets, id: \.name) { preset in
                                 Button(preset.name) {
-                                    var tokens = symbols.split(whereSeparator: { $0.isWhitespace || $0 == "," || $0 == "，" || $0 == "、" }).map(String.init)
-                                    if !tokens.contains(preset.name) { tokens.append(preset.name) }
-                                    symbols = tokens.joined(separator: " ")
+                                    selectedStocks = mergeCapsuleItems(existing: selectedStocks, incoming: [StockCapsuleItem(symbol: preset.symbols, name: preset.name)])
                                 }
                                     .buttonStyle(FWSecondaryButtonStyle())
                                     .controlSize(.small)
@@ -61,8 +62,8 @@ struct PortfolioOptimizationView: View {
                         }
 
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
-                            FWField("标的名称（2–40 个）") {
-                                TextField("如：贵州茅台 沪深300ETF 黄金ETF", text: $symbols).textFieldStyle(GlassTextFieldStyle())
+                            FWField("标的名称（2–40 个，可多选）") {
+                                StockCapsulePicker(items: $selectedStocks, client: model.api, account: model.activeAccountID, placeholder: "输入名称搜索加入资产胶囊")
                             }
                             FWField("优化方法") {
                                 FWDropdown(
@@ -240,7 +241,7 @@ struct PortfolioOptimizationView: View {
         result = nil
         Task {
             do {
-                let symList = symbols.split(whereSeparator: { $0.isWhitespace || $0 == "," || $0 == "，" || $0 == "、" }).map(String.init)
+                let symList = selectedStocks.map(\.symbol)
                 var body: [String: JSONValue] = [
                     "symbols": .array(symList.map { .string($0) }),
                     "method": .string(method),

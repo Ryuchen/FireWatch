@@ -49,6 +49,7 @@ enum RecordText {
         guard let value else { return "—" }
         if moneyKeys.contains(key), let cents = value.intValue { return Money.format(cents, currency: currency ?? "CNY") }
         if percentKeys.contains(key), let number = value.doubleValue { return String(format: "%.2f%%", number) }
+        if key == "symbol" || key == "ticker", let code = value.stringValue { return displayCodeUpper(code) }
         if key == "side" { return value.stringValue == "buy" ? "买入" : "卖出" }
         if key == "kind", let text = value.stringValue {
             return ["pre": "盘前计划", "post": "盘后复盘", "manual": "手动", "scheduled": "定时", "deposit": "转入", "withdraw": "转出"][text] ?? text

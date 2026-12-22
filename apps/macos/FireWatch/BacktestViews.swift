@@ -293,9 +293,9 @@ struct BacktestView: View {
     @State private var end = ""
     @State private var capital = "200000"
     @State private var label = ""
-    @State private var symbols = ""
+    @State private var selectedStocks: [StockCapsuleItem] = []
     @State private var groupName = ""
-    @State private var groupSymbols = ""
+    @State private var selectedGroupStocks: [StockCapsuleItem] = []
     @State private var walk = false
     @State private var training = "20"
     @State private var testing = "5"
@@ -379,13 +379,13 @@ struct BacktestView: View {
                         }
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             FWFormRow(label: "回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(GlassTextFieldStyle()) }
-                            FWFormRow(label: "证券名称") { TextField("股票名称或代码，空格分隔；留空用自选", text: $symbols).textFieldStyle(GlassTextFieldStyle()) }
+                            FWFormRow(label: "证券名称（可多选）") { StockCapsulePicker(items: $selectedStocks, client: model.api, account: model.activeAccountID, placeholder: "输入股票名称搜索加入；留空用自选") }
                         }
                         DisclosureGroup("概念板块与滚动验证") {
                             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                                 Text("指定板块后会替代上方的自由证券名称。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
-                                HStack { TextField("板块名称", text: $groupName).textFieldStyle(GlassTextFieldStyle())
-                                    TextField("成分名称，以空格分隔", text: $groupSymbols).textFieldStyle(GlassTextFieldStyle()) }
+                                TextField("板块名称", text: $groupName).textFieldStyle(GlassTextFieldStyle())
+                                StockCapsulePicker(items: $selectedGroupStocks, client: model.api, account: model.activeAccountID, placeholder: "成分股名称搜索加入胶囊")
                                 Toggle("启用滚动样本外验证", isOn: $walk)
                                 if walk {
                                     HStack(spacing: FWSpacing.lg) {
@@ -641,13 +641,13 @@ struct BacktestView: View {
     func createRun() async {
         guard Money.cents(from: capital) != nil else { error = "请输入有效资金。"; return }
         busy = true; error = nil; status = nil
-        let selectedSymbols = symbols.isEmpty ? model.account.stocks.map(\.symbol).filter { $0.hasPrefix("sh") || $0.hasPrefix("sz") || $0.hasPrefix("bj") } : Self.codes(symbols)
+        let selectedSymbols = selectedStocks.isEmpty ? model.account.stocks.map(\.symbol).filter { $0.hasPrefix("sh") || $0.hasPrefix("sz") || $0.hasPrefix("bj") } : selectedStocks.map(\.symbol)
         var body: [String: JSONValue] = ["start": .text(start), "end": .text(end), "capital": .text(capital), "label": .text(label),
             "symbols": .array(selectedSymbols.map(JSONValue.text)), "require_complete_ranking": .boolean(definition?.requireCompleteRanking ?? false)]
         if let definition { body["definition"] = definition.reference }
-        if !groupName.isEmpty && !groupSymbols.isEmpty { body["groups"] = .array([.object(["name": .text(groupName), "symbols": .array(Self.codes(groupSymbols).map(JSONValue.text))])]) }
+        if !groupName.isEmpty && !selectedGroupStocks.isEmpty { body["groups"] = .array([.object(["name": .text(groupName), "symbols": .array(selectedGroupStocks.map(\.symbol).map(JSONValue.text))])]) }
         if walk, let train = Int(training), let test = Int(testing) { body["walk_forward"] = .object(["training_sessions": .number(Double(train)), "test_sessions": .number(Double(test))]) }
-        if let dataset { body["dataset"] = dataset; if symbols.isEmpty { body.removeValue(forKey: "symbols") } }
+        if let dataset { body["dataset"] = dataset; if selectedStocks.isEmpty { body.removeValue(forKey: "symbols") } }
         do {
             run = try await model.api.request("/api/research/portfolio-backtests", method: "POST", body: .object(body), account: model.activeAccountID, timeout: 150)
             status = "回测已保存，可用冻结快照复跑核验。"; history = try await model.api.request("/api/research/portfolio-backtests", account: model.activeAccountID).arrayValue ?? []

@@ -1,9 +1,11 @@
 import { $, el, icon, button, option } from './dom.js';
 import {renderIcons} from './icons.js';
 import {clientId} from './tracking.js';
+import {createStockCapsulePicker, symbolResolve, symbolSearch} from './stock-capsules.js';
+import {universeCapsuleItems} from './stock-capsule-model.js';
 import {
   campaignProgress, campaignStatusMeta, failureModeLabel, formatNumber, formatPct, gateSummary,
-  generatorLabel, groupByGeneration, hypothesisStatusMeta, modeMeta, specChips, stageLabel, universeNamesLabel,
+  hypothesisStatusMeta, modeMeta, specChips, stageLabel,
 } from './evolution-view-model.js';
 
 const GATE_INPUTS = [
@@ -234,9 +236,15 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     const titleBox = el('div', '');
     titleBox.append(el('h2', '', campaign.goal));
     titleBox.append(el('p', 'evo-muted', `区间 ${campaign.start} → ${campaign.end} · ${campaign.symbols.length} 只 A 股 · 已完成 ${prog.done}/${prog.max} 代 · ${stageLabel(campaign.stage)}`));
-    const namesLine = el('p', 'evo-universe-names', '股票池：' + universeNamesLabel(campaign));
-    namesLine.title = (campaign.symbols ?? []).map(s => `${campaign.names?.[s] || s}（${s}）`).join('、');
-    titleBox.append(namesLine);
+    const universeItems = universeCapsuleItems(campaign);
+    const capsuleRow = el('div', 'stock-capsule-row');
+    capsuleRow.title = '股票池（大写代码）';
+    for (const item of universeItems) {
+      const chip = el('span', 'stock-capsule stock-capsule-static');
+      chip.append(el('span', 'stock-capsule-text', item.name), el('small', 'stock-capsule-code', item.code));
+      capsuleRow.append(chip);
+    }
+    titleBox.append(el('p', 'evo-muted', '股票池（胶囊）'), capsuleRow);
     const badges = el('div', 'evo-detail-badges');
     badges.append(badge(meta.label, meta.tone));
     badges.append(badge(campaign.config.auto_deploy ? '自动晋级模拟' : '人工确认晋级', campaign.config.auto_deploy ? 'accent' : 'muted'));
@@ -401,74 +409,13 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     form.elements.goal.focus();
   }
 
-  function currentUniverseSuggestion() {
-    const stocks = (accountStocks?.() ?? []).filter(s => /^(sh|sz|bj)\d{6}$/.test(s?.symbol || ''));
-    const labels = stocks.map(s => s.name || s.symbol);
-    return [...new Set(labels)].slice(0, 12).join(', ');
-  }
-
-  let previewTimer = null;
-  let previewSeq = 0;
-
-  function schedulePreview() {
-    if (previewTimer) clearTimeout(previewTimer);
-    previewTimer = setTimeout(() => { void updateSymbolPreview(); }, 260);
-  }
-
-  async function updateSymbolPreview() {
-    const input = $('evolution-symbols-input');
-    const preview = $('evolution-symbols-preview');
-    const suggestBox = $('evolution-suggest-list');
-    const text = input.value;
-    const seq = ++previewSeq;
-    if (!text.trim()) {
-      preview.textContent = '输入名称后自动识别并显示标的';
-      preview.dataset.error = 'false';
-      suggestBox.hidden = true;
-      suggestBox.replaceChildren();
-      return;
-    }
-    let resolved = null;
-    let resolveError = null;
-    try {
-      resolved = await symbolsRequest('/resolve', {method: 'POST', body: {text}});
-    } catch (error) {
-      resolveError = error;
-    }
-    if (seq !== previewSeq) return;
-    if (resolved) {
-      preview.dataset.error = 'false';
-      const names = resolved.items.slice(0, 8).map(item => `${item.name}（${item.symbol}）`).join('、');
-      preview.textContent = `已识别 ${resolved.symbols.length} 只：` + names + (resolved.items.length > 8 ? ` 等 ${resolved.items.length} 项` : '');
-    } else {
-      preview.dataset.error = 'true';
-      preview.textContent = resolveError?.message || '名称待核对';
-    }
-
-    const lastToken = text.split(/[,，、\s]+/).filter(Boolean).at(-1) || '';
-    if (resolved || !lastToken || lastToken.length > 24) {
-      suggestBox.hidden = true;
-      suggestBox.replaceChildren();
-      return;
-    }
-    try {
-      const found = await symbolsRequest('/search', {query: {q: lastToken}});
-      if (seq !== previewSeq) return;
-      const rows = (found.results ?? []).slice(0, 6);
-      if (!rows.length) { suggestBox.hidden = true; suggestBox.replaceChildren(); return; }
-      const buttons = rows.map(row => button(`${row.name}（${row.symbol}）`, 'evo-suggest-chip', null, () => {
-        const idx = input.value.lastIndexOf(lastToken);
-        if (idx >= 0) {
-          input.value = input.value.slice(0, idx) + row.name + input.value.slice(idx + lastToken.length);
-        }
-        schedulePreview();
-      }));
-      suggestBox.replaceChildren(el('span', 'evo-suggest-hint', '选择名称：'), ...buttons);
-      suggestBox.hidden = false;
-    } catch {
-      suggestBox.hidden = true;
-    }
-  }
+  const stockPicker = createStockCapsulePicker({
+    box: $('evolution-symbols-box'), input: $('evolution-symbols-input'),
+    hiddenInput: $('evolution-symbols-value'), suggestBox: $('evolution-suggest-list'),
+    search: q => symbolSearch(getAccount(), q),
+    resolve: text => symbolResolve(getAccount(), text),
+    defaultHint: '点选候选胶囊加入，或输入名称后按回车；点击 × 移除',
+  });
 
   async function submitForm(event) {
     event.preventDefault();
@@ -479,7 +426,7 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     try {
       const fd = new FormData(form);
       const symbols = String(fd.get('symbols') || '').split(/[\s,，、]+/).map(s => s.trim()).filter(Boolean);
-      if (!symbols.length) throw new Error('请填写至少一个股票名称（如 贵州茅台）或点击「使用当前自选」。');
+      if (!symbols.length) throw new Error('请通过搜索点选或回车添加至少一个股票胶囊。');
       const gate = {};
       for (const [key] of GATE_INPUTS) gate[key] = Number(fd.get(key));
       const config = {
@@ -498,6 +445,7 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
       detail = data;
       selectedId = data.campaign.id;
       createPanel.hidden = true;
+      stockPicker.clear();
       announce('进化计划已创建并开始运行。');
       await loadOverview({quiet: true});
       selectedId = data.campaign.id;
@@ -598,14 +546,13 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
   $('evolution-new').addEventListener('click', () => openCreatePanel().catch(error => announce(error.message, true)));
   $('evolution-cancel-create').addEventListener('click', () => { createPanel.hidden = true; });
   $('evolution-use-watch').addEventListener('click', () => {
-    const suggestion = currentUniverseSuggestion();
-    if (!suggestion) { announce('当前账户自选没有可用的 A 股名称，请手动输入。', true); return; }
-    form.elements.symbols.value = suggestion;
-    schedulePreview();
+    const items = (accountStocks?.() ?? []).filter(s => /^(sh|sz|bj)\d{6}$/.test(s?.symbol || ''))
+      .map(s => ({symbol: s.symbol, name: s.name || s.symbol}));
+    if (!items.length) { announce('当前账户自选没有可用的 A 股标的，请手动搜索名称。', true); return; }
+    stockPicker.addStocks(items);
   });
   $('evolution-refresh').addEventListener('click', () => loadOverview({quiet: false}));
   form.addEventListener('submit', submitForm);
-  form.elements.symbols.addEventListener('input', schedulePreview);
   fillGateDefaults({min_oos_trades: 3, min_oos_return_pct: 0, min_oos_sharpe: 0, max_oos_drawdown_pct: 15,
     min_robust_positive_ratio: 0.4, min_stress_return_pct: -2, shadow_min_return_pct: -3});
   $('evolution-max-gen').value = '3';
@@ -619,7 +566,6 @@ export function createEvolution({getAccount, accountStocks, isVisible, openBackt
     },
     leave() {
       if (timer) { clearInterval(timer); timer = null; }
-      if (previewTimer) { clearTimeout(previewTimer); previewTimer = null; }
     },
   };
 }

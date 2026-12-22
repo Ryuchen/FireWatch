@@ -1,5 +1,5 @@
 import {researchHeaders} from './identity.js';
-import {markets} from './state.js';
+import {displayTicker, markets} from './state.js';
 import { $, el, icon } from './dom.js';
 import {renderIcons} from './icons.js';
 import {
@@ -155,7 +155,7 @@ export function createDataSources({}) {
     const nodes = model.rows.map(row => {
       const st = arbStateMeta(row);
       return tableRow([
-        textCell(row.symbol, 'ds-cell-strong ds-cell-mono'),
+        textCell(displayTicker(row.symbol).toUpperCase(), 'ds-cell-strong ds-cell-mono'),
         textCell(arbPairText(row)),
         cellWrap('ds-cell-badge', badge(st.label, st.tone)),
         textCell(arbDiffText(row), 'ds-cell-mono ds-cell-muted'),
@@ -171,7 +171,7 @@ export function createDataSources({}) {
       const meta = el('div', 'ds-detail-stack');
       meta.append(el('small', 'ds-cell-muted', providerLabel(entry.provider)), el('small', 'ds-quiet-text', `同步 ${compactTime(entry.syncedAt)}`));
       return tableRow([
-        textCell(entry.symbol, 'ds-cell-strong ds-cell-mono'),
+        textCell(displayTicker(entry.symbol).toUpperCase(), 'ds-cell-strong ds-cell-mono'),
         cellWrap('ds-cell-badge', badge(incomplete ? '不完整' : '完整', incomplete ? 'warning' : 'down')),
         textCell(basisSpanShort(entry.qfq), 'ds-cell-mono'),
         textCell(basisSpanShort(entry.raw), 'ds-cell-mono'),
