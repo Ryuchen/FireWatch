@@ -3,7 +3,8 @@
 Every environment variable FireWatch reads — the FIREWATCH_* operational levers and the
 OPENAI_* credentials — is declared here, typed, with its default and a docstring. Readers
 are call-time: the environment may change between reads (tests patch it per case), so no
-value is cached at import. Path defaults follow the tracking-DB layout under the repo root.
+value is cached at import. Path defaults follow the unified data root: FIREWATCH_DATA_DIR
+when set, otherwise <root>/data, so packaged apps and dev mode share one layout.
 """
 
 import os
@@ -14,9 +15,15 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_OPENAI_MODEL = "gpt-4.1-mini"
 
 
+def data_dir() -> Path:
+    """FIREWATCH_DATA_DIR, or <root>/data when unset or blank. The single root for all default data files."""
+    raw = os.getenv("FIREWATCH_DATA_DIR")
+    return Path(raw.strip()) if raw and raw.strip() else ROOT / "data"
+
+
 def tracking_db() -> str:
-    """FIREWATCH_TRACKING_DB, or <root>/data/tracking.sqlite3. ':memory:' selects in-memory stores."""
-    return os.getenv("FIREWATCH_TRACKING_DB") or str(ROOT / "data" / "tracking.sqlite3")
+    """FIREWATCH_TRACKING_DB, or <data_dir>/tracking.sqlite3. ':memory:' selects in-memory stores."""
+    return os.getenv("FIREWATCH_TRACKING_DB") or str(data_dir() / "tracking.sqlite3")
 
 
 def market_db(tracking: str) -> str | None:
@@ -25,11 +32,11 @@ def market_db(tracking: str) -> str | None:
 
 
 def model_config(tracking: str) -> str | None:
-    """FIREWATCH_MODEL_CONFIG, or <root>/data/model-settings.json; None when tracking is ':memory:'."""
+    """FIREWATCH_MODEL_CONFIG, or <data_dir>/model-settings.json; None when tracking is ':memory:'."""
     raw = os.getenv("FIREWATCH_MODEL_CONFIG")
     if raw:
         return raw
-    return str(ROOT / "data" / "model-settings.json") if tracking != ":memory:" else None
+    return str(data_dir() / "model-settings.json") if tracking != ":memory:" else None
 
 
 def catalog_auto(tracking: str) -> bool:
