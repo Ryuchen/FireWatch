@@ -33,6 +33,7 @@ final class AppModel: ObservableObject {
     @Published var loading = true
     @Published var errorMessage: String?
     @Published var messages: [ChatMessage] = [] { didSet { scheduleResearchSave() } }
+    @Published var mindNotesRevision: Int = 0
     @Published var researchBusy = false
     @Published var researchEvidence: [JSONValue] = []
     @Published var providers: [Provider] = []
@@ -64,14 +65,18 @@ final class AppModel: ObservableObject {
     private var researchTask: URLSessionWebSocketTask?
     private var started = false
     private var focusedSymbol: String?
-    private var researchAccountID: String?
+    var researchAccountID: String?
     private var researchSaveTask: Task<Void, Never>?
+    var suppressNextResearchUpload = false
+    let workspaceSync: WorkspaceSyncCoordinator
 
     var account: BrokerAccount {
         accounts.first(where: { $0.id == activeAccountID }) ?? .local
     }
 
-    init(clientID: String = UUID().uuidString.lowercased()) {
+    private final class WeakModelBox { weak var model: AppModel? }
+
+    init(clientID: String = UUID().uuidString.lowercased(), workspaceSync: WorkspaceSyncCoordinator? = nil) {
         let environment = ProcessInfo.processInfo.environment
         let fallback = "http://127.0.0.1:\(environment["FIREWATCH_PORT"] ?? "8765")"
         let url = URL(string: environment["FIREWATCH_URL"] ?? fallback) ?? URL(string: "http://127.0.0.1:8765")!
@@ -85,6 +90,29 @@ final class AppModel: ObservableObject {
         researchDataStore = ResearchDataStore(apiProvider: { box.api })
         settingsStore = SettingsStore(apiProvider: { box.api })
         evolutionStore = EvolutionStore(apiProvider: { box.api })
+        let weakBox = WeakModelBox()
+        if let workspaceSync {
+            self.workspaceSync = workspaceSync
+        } else {
+            self.workspaceSync = WorkspaceSyncCoordinator(request: { path, method, body, account in
+                guard let model = weakBox.model else { throw APIError.offline }
+                return try await model.api.request(path, method: method, body: body, account: account)
+            })
+        }
+        weakBox.model = self
+        self.workspaceSync.onRemoteApplied = { [weak self] key, value in
+            self?.applyRemoteWorkspaceDoc(key: key, value: value)
+        }
+        AnnotationStore.shared.onLocalChange = { [weak self] account, symbol, period, adjustment, annotations in
+            guard let self else { return }
+            Task { await self.workspaceSync.scheduleAnnotationUpload(account: account, symbol: symbol, period: period, adjustment: adjustment, annotations: annotations) }
+        }
+        AnnotationStore.shared.attachRemoteLoader { [weak self] account, symbol, period, adjustment in
+            guard let self else { return [] }
+            let docKey = WorkspaceSyncCoordinator.annotationDocKey(account: account, symbol: symbol, period: period, adjustment: adjustment)
+            guard !self.workspaceSync.isPending(docKey, account: account) else { return nil }
+            return try? await self.workspaceSync.pullAnnotation(account: account, symbol: symbol, period: period, adjustment: adjustment)
+        }
     }
 
     func start() async {
@@ -149,13 +177,27 @@ final class AppModel: ObservableObject {
         authMode = .login
     }
 
+    static var isDebugBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    static func shouldProbeLoopbackDevBackend(environment: [String: String], debugBuild: Bool = isDebugBuild) -> Bool {
+        environment["FIREWATCH_URL"] == nil && debugBuild
+    }
+
     func bootstrapBackend() async {
-        if ProcessInfo.processInfo.environment["FIREWATCH_URL"] != nil { return }
-        if (try? await api.request("/health")) != nil { return }
+        let environment = ProcessInfo.processInfo.environment
+        if environment["FIREWATCH_URL"] != nil { return }
+        if Self.shouldProbeLoopbackDevBackend(environment: environment), (try? await api.request("/health")) != nil { return }
         let launcher = BackendLauncher()
         if let url = await launcher.start() {
             backendLauncher = launcher
             api = APIClient(baseURL: url, clientID: clientID)
+            Task { await self.workspaceSync.pullAndMigrate(account: self.activeAccountID) }
         }
     }
 
@@ -195,6 +237,7 @@ final class AppModel: ObservableObject {
         loading = false
         restoreResearch()
         subscribe()
+        Task { await self.workspaceSync.pullAndMigrate(account: self.activeAccountID) }
     }
 
     static func localStocks() -> [WatchStock] {
@@ -205,6 +248,9 @@ final class AppModel: ObservableObject {
     func saveLocalStocks() {
         guard userID == nil, let data = try? JSONEncoder().encode(account.stocks) else { return }
         UserDefaults.standard.set(data, forKey: "native-local-watchlist")
+        if let value = try? JSONDecoder().decode(JSONValue.self, from: data) {
+            Task { await workspaceSync.scheduleUpload(key: WorkspaceSyncCoordinator.watchlistDocKey, value: value, account: "default") }
+        }
     }
 
     func addWatch(symbol: String, name: String, sector: String) async {
@@ -246,6 +292,11 @@ final class AppModel: ObservableObject {
     }
 
     func scheduleResearchSave() {
+        if suppressNextResearchUpload {
+            suppressNextResearchUpload = false
+            writeResearchCache()
+            return
+        }
         guard researchAccountID == activeAccountID else { return }
         researchSaveTask?.cancel()
         researchSaveTask = Task { [weak self] in
@@ -254,10 +305,46 @@ final class AppModel: ObservableObject {
             var all = UserDefaults.standard.dictionary(forKey: "native-research-history") ?? [:]
             all[self.activeAccountID] = data
             UserDefaults.standard.set(all, forKey: "native-research-history")
+            if let value = try? JSONDecoder().decode(JSONValue.self, from: data) {
+                await self.workspaceSync.scheduleUpload(key: WorkspaceSyncCoordinator.researchDocKey, value: value, account: self.activeAccountID)
+            }
         }
     }
 
-    private static func account(from value: JSONValue) -> BrokerAccount? {
+    private func writeResearchCache() {
+        guard let data = try? JSONEncoder().encode(messages) else { return }
+        var all = UserDefaults.standard.dictionary(forKey: "native-research-history") ?? [:]
+        all[activeAccountID] = data
+        UserDefaults.standard.set(all, forKey: "native-research-history")
+    }
+
+    func scheduleMindNotesUpload(_ notes: [MindNote]) {
+        guard let data = try? JSONEncoder().encode(notes),
+              let value = try? JSONDecoder().decode(JSONValue.self, from: data) else { return }
+        Task { await workspaceSync.scheduleUpload(key: WorkspaceSyncCoordinator.mindNotesDocKey, value: value, account: activeAccountID) }
+    }
+
+    func applyRemoteWorkspaceDoc(key: String, value: JSONValue) {
+        switch key {
+        case WorkspaceSyncCoordinator.researchDocKey:
+            guard let data = try? JSONEncoder().encode(value),
+                  let remote = try? JSONDecoder().decode([ChatMessage].self, from: data) else { return }
+            suppressNextResearchUpload = true
+            messages = remote
+            researchAccountID = activeAccountID
+        case WorkspaceSyncCoordinator.mindNotesDocKey:
+            mindNotesRevision &+= 1
+        case WorkspaceSyncCoordinator.watchlistDocKey:
+            guard let data = try? JSONEncoder().encode(value),
+                  let stocks = try? JSONDecoder().decode([WatchStock].self, from: data),
+                  let index = accounts.firstIndex(where: { $0.id == "default" }) else { return }
+            accounts[index].stocks = stocks
+        default:
+            break
+        }
+    }
+
+    static func account(from value: JSONValue) -> BrokerAccount? {
         guard let id = value["id"]?.stringValue else { return nil }
         let stocks = value["stocks"]?.arrayValue?.compactMap { stock -> WatchStock? in
             guard let symbol = stock["symbol"]?.stringValue else { return nil }
@@ -265,13 +352,15 @@ final class AppModel: ObservableObject {
                               sector: stock["sector"]?.stringValue ?? "")
         } ?? []
         return BrokerAccount(id: id, name: value["name"]?.stringValue ?? id,
-                             broker: value["broker"]?.stringValue ?? "", stocks: stocks)
+                             broker: value["broker"]?.stringValue ?? "", stocks: stocks,
+                             buyBps: value["buy_bps"]?.doubleValue, sellBps: value["sell_bps"]?.doubleValue,
+                             minimumCents: value["minimum"]?.intValue ?? value["minimum"]?.doubleValue.map(Int.init))
     }
 
     func logout() async {
         userID = nil
         userName = ""
-        await api.updateClientID(UUID().uuidString)
+        await api.updateClientID(UUID().uuidString.lowercased())
         accounts = [.local]
         activeAccountID = "default"
         messages = []
@@ -279,6 +368,7 @@ final class AppModel: ObservableObject {
         researchAccountID = nil
         restoreResearch()
         startTicks()
+        Task { await self.workspaceSync.pullAndMigrate(account: "default") }
     }
 
     func authenticateIdentity(action: String, username: String, password: String, broker: String) async throws {
@@ -355,6 +445,7 @@ final class AppModel: ObservableObject {
         quotes.removeAll()
         restoreResearch()
         subscribe()
+        Task { await self.workspaceSync.pullAndMigrate(account: id) }
     }
 
     func bars(for symbol: String, period: String = "day", adjustment: String = "qfq") async throws -> [Bar] {

@@ -36,6 +36,25 @@ final class AnnotationStore: @unchecked Sendable {
     static let shared = AnnotationStore()
     private let defaults = UserDefaults.standard
     private let prefix = "firewatch.chart-annotations.v1:"
+    var onLocalChange: ((String, String, String, String, [ChartAnnotation]) -> Void)?
+    private var remoteLoader: ((String, String, String, String) async throws -> [ChartAnnotation]?)?
+
+    func attachRemoteLoader(_ loader: @escaping (String, String, String, String) async throws -> [ChartAnnotation]?) {
+        remoteLoader = loader
+    }
+
+    func pullAnnotations(account: String, symbol: String, period: String, adjustment: String) async -> [ChartAnnotation] {
+        guard let remoteLoader else { return annotations(account: account, symbol: symbol, period: period, adjustment: adjustment) }
+        do {
+            if let remote = try await remoteLoader(account, symbol, period, adjustment) {
+                save(remote, account: account, symbol: symbol, period: period, adjustment: adjustment, syncRemote: false)
+                return remote
+            }
+            return annotations(account: account, symbol: symbol, period: period, adjustment: adjustment)
+        } catch {
+            return annotations(account: account, symbol: symbol, period: period, adjustment: adjustment)
+        }
+    }
 
     func key(account: String, symbol: String, period: String, adjustment: String) -> String {
         let data = try? JSONSerialization.data(withJSONObject: [account, symbol, period, adjustment])
@@ -48,12 +67,15 @@ final class AnnotationStore: @unchecked Sendable {
         return (try? JSONDecoder().decode([ChartAnnotation].self, from: data)) ?? []
     }
 
-    func save(_ annotations: [ChartAnnotation], account: String, symbol: String, period: String, adjustment: String) {
+    func save(_ annotations: [ChartAnnotation], account: String, symbol: String, period: String, adjustment: String, syncRemote: Bool = true) {
         let key = key(account: account, symbol: symbol, period: period, adjustment: adjustment)
         if annotations.isEmpty {
             defaults.removeObject(forKey: key)
         } else if let data = try? JSONEncoder().encode(annotations) {
             defaults.set(data, forKey: key)
+        }
+        if syncRemote {
+            onLocalChange?(account, symbol, period, adjustment, annotations)
         }
     }
 
@@ -221,6 +243,14 @@ struct ChartAnnotationListView: View {
 
     func load() {
         annotations = AnnotationStore.shared.annotations(account: account, symbol: symbol, period: period, adjustment: adjustment)
+        Task { await refreshRemoteAnnotations() }
+    }
+
+    private func refreshRemoteAnnotations() async {
+        let remote = await AnnotationStore.shared.pullAnnotations(account: account, symbol: symbol, period: period, adjustment: adjustment)
+        if !remote.isEmpty, remote != annotations {
+            annotations = remote
+        }
     }
 
     func add() {

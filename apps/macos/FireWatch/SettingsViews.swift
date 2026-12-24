@@ -378,8 +378,22 @@ struct AccountSettingsView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var status: String?
+    @State private var showCreateForm = false
+    @State private var newBroker = ""
+    @State private var newName = ""
+    @State private var newBuy = "2.5"
+    @State private var newSell = "2.5"
+    @State private var newMinimum = "5.00"
 
     private var brokerInfo: BrokerInfoDTO? { settingsStore.brokerInfo }
+
+    private var newFeeInput: AccountFeeInput? {
+        AccountFeeInput.parse(buy: newBuy, sell: newSell, minimumYuan: newMinimum)
+    }
+
+    private var currentFeeInput: AccountFeeInput? {
+        AccountFeeInput.parse(buy: buy, sell: sell, minimumYuan: minimum)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
@@ -389,7 +403,7 @@ struct AccountSettingsView: View {
             if model.userID == nil {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                        SectionHeader(title: "登录或创建本机账户", subtitle: "用于跨会话保留你的账户与研究设置")
+                        SectionHeader(title: "登录或创建本机账户", subtitle: "登录后可在同一用户名下管理多家证券公司的账户与独立费率")
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             FWFormRow(label: "用户名") {
                                 TextField("1–48 个字符", text: $username).textFieldStyle(GlassTextFieldStyle())
@@ -402,7 +416,7 @@ struct AccountSettingsView: View {
                             }
                         }
                         Divider().overlay(FWColors.navLine)
-                        HStack(spacing: FWSpacing.sm) {
+                        HStack {
                             Spacer()
                             if busy { ProgressView().controlSize(.small) }
                             Button("注册新账户") { Task { await authenticate("register") } }
@@ -410,7 +424,7 @@ struct AccountSettingsView: View {
                                 .disabled(busy || password.count < 8 || broker.isEmpty)
                             Button("登录") { Task { await authenticate("login") } }
                                 .buttonStyle(FWPrimaryButtonStyle())
-                                .disabled(busy || password.count < 8)
+                                .disabled(busy || password.count < 8 || username.isEmpty)
                         }
                     }
                 }
@@ -422,7 +436,7 @@ struct AccountSettingsView: View {
                             .frame(width: 40, height: 40)
                             .background(FWColors.accentDim, in: Circle())
                         VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                            Text("已登录账户").font(FWTypography.cardTitle).foregroundStyle(FWColors.ink)
+                            Text("已登录用户账户").font(FWTypography.cardTitle).foregroundStyle(FWColors.ink)
                             Text(model.userName).font(FWTypography.caption).foregroundStyle(FWColors.muted)
                         }
                         Spacer()
@@ -431,94 +445,208 @@ struct AccountSettingsView: View {
                             .disabled(busy)
                     }
                 }
-            }
 
-            GlassPanel {
-                VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                    SectionHeader(title: "当前证券账户", subtitle: model.account.id)
-                    if model.userID != nil {
-                        VStack(alignment: .leading, spacing: FWSpacing.md) {
-                            FWFormRow(label: "账户名称") {
-                                TextField("账户名称", text: $name).textFieldStyle(GlassTextFieldStyle())
-                            }
-                            FWFormRow(label: "证券公司") {
-                                TextField("证券公司", text: $broker).textFieldStyle(GlassTextFieldStyle())
-                            }
-                        }
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: FWSpacing.md) {
                         HStack {
+                            SectionHeader(title: "我的证券公司账户", subtitle: "\(model.accounts.count) 个账户 · 每个账户独立费率")
                             Spacer()
-                            Button("保存账户资料") { Task { await saveAccount() } }
-                                .buttonStyle(FWPrimaryButtonStyle())
-                                .disabled(busy || name.isEmpty || broker.isEmpty)
+                            Button(showCreateForm ? "收起新增" : "新增券商账户") { showCreateForm.toggle() }
+                                .buttonStyle(FWSecondaryButtonStyle())
+                                .disabled(busy)
                         }
-                        Divider().overlay(FWColors.navLine)
+                        if model.accounts.isEmpty {
+                            Text("当前用户下暂无证券公司账户，点击下方「新增券商账户」添加。")
+                                .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                        } else {
+                            VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                                ForEach(model.accounts) { item in
+                                    Button { selectBrokerageAccount(item.id) } label: {
+                                        HStack(spacing: FWSpacing.sm) {
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(item.shortLabel).font(FWTypography.body).foregroundStyle(FWColors.ink)
+                                                Text(item.feeSummaryText).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                            }
+                                            Spacer()
+                                            if item.id == model.activeAccountID {
+                                                FWIcon("lucide-check", size: 14).foregroundStyle(FWColors.accent)
+                                            }
+                                        }
+                                        .padding(.horizontal, FWSpacing.md)
+                                        .frame(minHeight: 44, alignment: .leading)
+                                        .background(item.id == model.activeAccountID ? FWColors.accentDim : FWColors.inset,
+                                                    in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
+                                        .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+
+                        if showCreateForm {
+                            Divider().overlay(FWColors.navLine)
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                                FWFormRow(label: "证券公司") {
+                                    TextField("例如：华泰证券", text: $newBroker).textFieldStyle(GlassTextFieldStyle())
+                                }
+                                FWFormRow(label: "账户名称") {
+                                    TextField("例如：普通账户A（同一用户下名称唯一）", text: $newName).textFieldStyle(GlassTextFieldStyle())
+                                }
+                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.md) {
+                                    FWField("买入费率（基点）") { TextField("2.5", text: $newBuy).textFieldStyle(GlassTextFieldStyle()) }
+                                    FWField("卖出费率（基点）") { TextField("2.5", text: $newSell).textFieldStyle(GlassTextFieldStyle()) }
+                                    FWField("最低费用（元）") { TextField("5.00", text: $newMinimum).textFieldStyle(GlassTextFieldStyle()) }
+                                }
+                                HStack {
+                                    Spacer()
+                                    if busy { ProgressView().controlSize(.small) }
+                                    Button("创建并设为当前账户") { Task { await createBrokerageAccount() } }
+                                        .buttonStyle(FWPrimaryButtonStyle())
+                                        .disabled(busy || newName.trimmingCharacters(in: .whitespaces).isEmpty || newBroker.trimmingCharacters(in: .whitespaces).isEmpty || newFeeInput == nil)
+                                }
+                            }
+                        }
                     }
+                }
 
-                    SectionHeader(title: "模拟交易费率", subtitle: "仅作用于本地模拟撮合，不涉及真实交易")
-                    if model.userID != nil {
-                        VStack(alignment: .leading, spacing: FWSpacing.md) {
-                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.md) {
-                                FWField("买入费率（基点）") { TextField("2.5", text: $buy).textFieldStyle(GlassTextFieldStyle()) }
-                                FWField("卖出费率（基点）") { TextField("2.5", text: $sell).textFieldStyle(GlassTextFieldStyle()) }
-                                FWField("最低费用（元）") { TextField("5.00", text: $minimum).textFieldStyle(GlassTextFieldStyle()) }
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                        SectionHeader(title: "当前证券账户资料", subtitle: model.account.shortLabel)
+                        if model.userID != nil {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                                FWFormRow(label: "账户名称") {
+                                    TextField("账户名称", text: $name).textFieldStyle(GlassTextFieldStyle())
+                                }
+                                FWFormRow(label: "证券公司") {
+                                    TextField("证券公司", text: $broker).textFieldStyle(GlassTextFieldStyle())
+                                }
                             }
-                            Text("1 基点 = 0.01%。费率修改仅影响之后提交的模拟成交。")
-                                .font(FWTypography.caption)
-                                .foregroundStyle(FWColors.quiet)
+                            HStack {
+                                Spacer()
+                                Button("保存账户资料") { Task { await saveAccount() } }
+                                    .buttonStyle(FWPrimaryButtonStyle())
+                                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty || broker.trimmingCharacters(in: .whitespaces).isEmpty)
+                            }
                         }
-                        HStack {
-                            Spacer()
-                            Button("保存模拟费率") { Task { await saveFees() } }
-                                .buttonStyle(FWPrimaryButtonStyle())
-                                .disabled(busy || !validFees)
+
+                        Divider().overlay(FWColors.navLine)
+                        SectionHeader(title: "当前券商账户模拟费率", subtitle: "仅作用于 \(model.account.broker) · \(model.account.name)，不影响其他券商账户")
+                        if model.userID != nil {
+                            VStack(alignment: .leading, spacing: FWSpacing.md) {
+                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.md) {
+                                    FWField("买入费率（基点）") { TextField("2.5", text: $buy).textFieldStyle(GlassTextFieldStyle()) }
+                                    FWField("卖出费率（基点）") { TextField("2.5", text: $sell).textFieldStyle(GlassTextFieldStyle()) }
+                                    FWField("最低费用（元）") { TextField("5.00", text: $minimum).textFieldStyle(GlassTextFieldStyle()) }
+                                }
+                                Text("1 基点 = 0.01%（万分之一）。费率保存后仅对之后提交的模拟成交生效。")
+                                    .font(FWTypography.caption)
+                                    .foregroundStyle(FWColors.quiet)
+                            }
+                            HStack {
+                                Spacer()
+                                if busy { ProgressView().controlSize(.small) }
+                                Button("保存该账户费率") { Task { await saveFees() } }
+                                    .buttonStyle(FWPrimaryButtonStyle())
+                                    .disabled(busy || currentFeeInput == nil)
+                            }
                         }
-                    } else {
-                        Text("本机研究账户的费用在录入模拟成交时填写。登录后可按证券账户保存统一费率。")
-                            .font(FWTypography.caption)
-                            .foregroundStyle(FWColors.muted)
                     }
                 }
             }
         }
-        .task(id: model.activeAccountID) { await load() }
+        .task(id: model.activeAccountID) { load() }
+        .onChange(of: model.accounts) { _, _ in load() }
     }
 
-    var validFees: Bool { Double(buy) != nil && Double(sell) != nil && Money.cents(from: minimum) != nil }
-    func load() async {
-        name = model.account.name; broker = model.account.broker; error = nil
+    func load() {
         guard model.userID != nil else { return }
-        await settingsStore.loadBroker(accountID: model.activeAccountID)
-        if let info = brokerInfo {
-            buy = info.buyBps?.double.map { String(format: "%.2f", $0) } ?? "2.5"
-            sell = info.sellBps?.double.map { String(format: "%.2f", $0) } ?? "2.5"
-            if let cents = info.minimum?.int { minimum = String(format: "%.2f", Double(cents) / 100) }
+        name = model.account.name
+        broker = model.account.broker
+        if let b = model.account.buyBps { buy = Self.formatNumber(b) }
+        if let s = model.account.sellBps { sell = Self.formatNumber(s) }
+        if let m = model.account.minimumCents { minimum = String(format: "%.2f", Double(m) / 100) }
+    }
+
+    static func formatNumber(_ value: Double) -> String {
+        value.truncatingRemainder(dividingBy: 1) == 0 ? String(format: "%.0f", value) : String(format: "%g", value)
+    }
+
+    func selectBrokerageAccount(_ id: String) {
+        guard id != model.activeAccountID else { return }
+        model.changeAccount(id)
+        load()
+    }
+
+    func createBrokerageAccount() async {
+        guard let fees = newFeeInput else { return }
+        busy = true; error = nil; status = nil
+        defer { busy = false }
+        do {
+            let created = try await settingsStore.createAccount(
+                name: newName.trimmingCharacters(in: .whitespacesAndNewlines),
+                broker: newBroker.trimmingCharacters(in: .whitespacesAndNewlines),
+                buyBps: fees.buyBps, sellBps: fees.sellBps, minimumCents: fees.minimumCents
+            )
+            await model.refreshSession()
+            model.changeAccount(created.id)
+            newBroker = ""; newName = ""
+            showCreateForm = false
+            status = "已新增证券公司账户「\(created.broker) · \(created.name)」，并设为当前账户。"
+            load()
+        } catch {
+            self.error = (error as? APIError)?.message ?? error.localizedDescription
+            await model.refreshSession()
         }
     }
+
+    var validFees: Bool { currentFeeInput != nil }
+
     func saveFees() async {
-        guard let buy = Double(buy), let sell = Double(sell), let minimum = Money.cents(from: minimum) else { return }
-        busy = true; error = nil
-        await settingsStore.saveFees(accountID: model.activeAccountID, buyBps: buy, sellBps: sell, minimumCents: minimum)
-        status = "模拟费率已保存，后续登录账户成交将按此计算。"
-        busy = false
+        guard let fees = currentFeeInput else { return }
+        busy = true; error = nil; status = nil
+        defer { busy = false }
+        do {
+            let updated = try await settingsStore.saveFees(
+                accountID: model.activeAccountID, buyBps: fees.buyBps, sellBps: fees.sellBps, minimumCents: fees.minimumCents
+            )
+            await model.refreshSession()
+            buy = Self.formatNumber(updated.buyBps?.double ?? fees.buyBps)
+            sell = Self.formatNumber(updated.sellBps?.double ?? fees.sellBps)
+            if let m = updated.minimum?.int { minimum = String(format: "%.2f", Double(m) / 100) }
+            status = "已保存「\(model.account.broker) · \(model.account.name)」的买入、卖出与最低费率。"
+        } catch {
+            self.error = (error as? APIError)?.message ?? error.localizedDescription
+        }
     }
+
     func saveAccount() async {
-        busy = true; error = nil
-        await settingsStore.saveAccount(accountID: model.activeAccountID, name: name, broker: broker)
-        await model.refreshSession(); status = "账户资料已保存。"
-        busy = false
+        busy = true; error = nil; status = nil
+        defer { busy = false }
+        do {
+            let cleanName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            let cleanBroker = broker.trimmingCharacters(in: .whitespacesAndNewlines)
+            try await settingsStore.saveAccount(accountID: model.activeAccountID, name: cleanName, broker: cleanBroker)
+            await model.refreshSession()
+            status = "账户资料已保存。"
+        } catch {
+            self.error = (error as? APIError)?.message ?? error.localizedDescription
+        }
     }
+
     func authenticate(_ action: String) async {
         busy = true; error = nil; password = password.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             try await model.authenticateIdentity(action: action, username: username, password: password, broker: broker)
-            await model.refreshSession(); await load(); password = ""; status = action == "login" ? "登录成功。" : "本机账户已创建。"
-        } catch { self.error = error.fireWatchMessage }
+            await model.refreshSession(); status = action == "login" ? "登录成功。" : "本机账户已创建。"
+            password = ""
+        } catch { self.error = (error as? APIError)?.message ?? error.localizedDescription }
         busy = false
     }
+
     func logout() async {
         busy = true
         do { try await model.logoutIdentity(); status = "已退出登录。" }
-        catch { self.error = error.fireWatchMessage }
+        catch { self.error = (error as? APIError)?.message ?? error.localizedDescription }
         busy = false
     }
 }

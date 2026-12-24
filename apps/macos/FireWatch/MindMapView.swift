@@ -58,6 +58,7 @@ struct MindMapView: View {
         )
         .onAppear { rebuild() }
         .onChange(of: model.activeAccountID) { _, _ in rebuild() }
+        .onChange(of: model.mindNotesRevision) { _, _ in restoreNotes(); rebuild() }
         .onChange(of: model.messages.count) { _, _ in rebuild() }
         .onChange(of: engine?.positions.count ?? 0) { _, count in if count > 0, !didInitialFit { handleCanvasSize(canvasSize) } }
         .sheet(isPresented: $editor) { noteEditor }
@@ -182,6 +183,7 @@ struct MindMapView: View {
         var all = UserDefaults.standard.dictionary(forKey: "native-mind-notes") ?? [:]
         all[model.activeAccountID] = data
         UserDefaults.standard.set(all, forKey: "native-mind-notes")
+        model.scheduleMindNotesUpload(notes)
     }
 
     private func restoreNotes() {
