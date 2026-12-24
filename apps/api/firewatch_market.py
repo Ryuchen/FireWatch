@@ -21,7 +21,7 @@ from firewatch_factors import factor_snapshot
 from firewatch_hkex import hkex_announcements
 from firewatch_http import LOCAL_ORIGIN, LOCAL_HOST
 from firewatch_indices import HKEX_INDEXES, constituent_source, constituents
-from firewatch_pool import POOL_KINDS, eastmoney_pool
+from firewatch_pool import POOL_KINDS
 from firewatch_regional import REGIONAL_MARKETS, regional_quote, regional_source
 from firewatch_sources import (CN, DAILY_URL, HK_INDEXES, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone,
                                market_for, normalize, now, tencent_code)
@@ -29,9 +29,10 @@ from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/market")
 LINE_URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query"
+DAY_QUERY_URL = "https://web.ifzq.gtimg.cn/appstock/app/day/query"
 US_DAILY_URL = "https://web.ifzq.gtimg.cn/appstock/app/usfqkline/get"
 CNINFO = "https://www.cninfo.com.cn/new"
-PERIODS = ("line", "day", "week", "month", "m15", "m30", "m60")
+PERIODS = ("line", "line5", "day", "week", "month", "m15", "m30", "m60")
 FINANCIAL_CATEGORY = "category_ndbg_szsh;category_bndbg_szsh;category_yjdbg_szsh;category_sjdbg_szsh;"
 # A traded day is a day with a bar, so the calendar is read from the warehouse's benchmark index.
 CALENDAR_INDEX = {"CN": "sh000001", "HK": "HSI.HK", "US": "IXIC"}
@@ -179,16 +180,67 @@ def intraday_values(node, code, symbol, cutoff):
         if mainland and not ("0930" <= clock <= "1130" or "1300" <= clock <= "1500"):
             continue
         price, total = number(parts[1]), number(parts[2])
+        cum_amount = number(parts[3]) if len(parts) > 3 else None
         if price is None or price <= 0 or total is None or total < 0:
             continue
         at = datetime.strptime(stamp + parts[0], "%Y%m%d%H%M").replace(tzinfo=zone)
         if at <= cutoff:
-            rows[at] = (price, total)
+            rows[at] = (price, total, cum_amount)
     out, prior = [], 0
-    for at, (price, cumulative) in sorted(rows.items()):
-        amount = (cumulative - prior) * (100 if mainland else 1) if cumulative >= prior else None
-        out.append({"time": at.isoformat(timespec="minutes"), "close": price, "volume": amount})
+    unit_shares = 100 if mainland else 1
+    for at, (price, cumulative, cum_amount) in sorted(rows.items()):
+        amount = (cumulative - prior) * unit_shares if cumulative >= prior else None
+        avg_price = (cum_amount / (cumulative * unit_shares)
+                     if cum_amount and cumulative > 0 else None)
+        out.append({"time": at.isoformat(timespec="minutes"), "close": price, "volume": amount,
+                    "avg_price": avg_price})
         prior = cumulative
+    return out, previous if previous and previous > 0 else None
+
+
+def parse_five_day_line(data_map, code, symbol, cutoff):
+    """Parse Tencent day/query five-day minute series into chronological rows with avg_price."""
+    node = (data_map or {}).get(code) or {}
+    raw_days = node.get("data") or []
+    if isinstance(raw_days, dict):
+        day_list = [{"date": k, "data": v} for k, v in sorted(raw_days.items())]
+    else:
+        day_list = [d for d in raw_days if isinstance(d, dict)]
+    zone = exchange_timezone(symbol)
+    mainland = cnkey(symbol)
+    unit_shares = 100 if mainland else 1
+    by_ts = {}
+    for day_item in day_list:
+        stamp = str(day_item.get("date") or "")
+        if not re.fullmatch(r"\d{8}", stamp):
+            continue
+        entries = day_item.get("data") or []
+        for entry in entries:
+            parts = entry.split() if isinstance(entry, str) else []
+            if len(parts) < 3 or not re.fullmatch(r"(?:[01][0-9]|2[0-3])[0-5][0-9]", parts[0]):
+                continue
+            clock = parts[0]
+            if mainland and not ("0930" <= clock <= "1130" or "1300" <= clock <= "1500"):
+                continue
+            price, total = number(parts[1]), number(parts[2])
+            cum_amount = number(parts[3]) if len(parts) > 3 else None
+            if price is None or price <= 0 or total is None or total < 0:
+                continue
+            at = datetime.strptime(stamp + clock, "%Y%m%d%H%M").replace(tzinfo=zone)
+            if at <= cutoff:
+                by_ts[at] = (stamp, price, total, cum_amount)
+    out = []
+    prior_by_day: dict[str, float] = {}
+    for at in sorted(by_ts):
+        stamp, price, cumulative, cum_amount = by_ts[at]
+        prior = prior_by_day.get(stamp, 0)
+        volume = (cumulative - prior) * unit_shares if cumulative >= prior else None
+        avg_price = cum_amount / (cumulative * unit_shares) if cum_amount and cumulative > 0 else None
+        out.append({"time": at.isoformat(timespec="minutes"), "close": price, "volume": volume,
+                    "avg_price": avg_price, "trading_date": f"{stamp[:4]}-{stamp[4:6]}-{stamp[6:]}"})
+        prior_by_day[stamp] = cumulative
+    quote = (node.get("qt") or {}).get(code) or []
+    previous = number(quote[4]) if len(quote) > 4 else None
     return out, previous if previous and previous > 0 else None
 
 
@@ -264,6 +316,19 @@ class MarketResearch(Research):
         self.warehouse = None
         self.chart_updates = OrderedDict()
 
+    async def line5_series(self, symbol, cutoff, *, preferred=None):
+        code = tencent_code(symbol)
+        if not code:
+            return [], "raw", None, None
+        try:
+            payload = await self._get(self.client, ("line5", symbol), DAY_QUERY_URL, {"code": code})
+            rows, previous = parse_five_day_line((payload or {}).get("data") or {}, code, symbol, cutoff)
+        except (httpx.HTTPError, KeyError, IndexError, ValueError, TypeError, AttributeError):
+            rows, previous = [], None
+        if rows:
+            return rows, "raw", f"{DAY_QUERY_URL}?code={code}", previous
+        return await self.series(symbol, "line", "raw", cutoff, preferred=preferred)
+
     async def series(self, symbol, period, adjustment, cutoff, *, preferred=None):
         if market_for(symbol) in REGIONAL_MARKETS:
             if period not in ("day", "week", "month"):
@@ -273,6 +338,8 @@ class MarketResearch(Research):
                 row["time"] = row.pop("date")
             return rows if period == "day" else rollup(rows, period), actual, regional_source(symbol), None
         code = tencent_code(symbol)
+        if period == "line5":
+            return await self.line5_series(symbol, cutoff, preferred=preferred)
         if period == "line":
             if not preferred:
                 try:
@@ -460,8 +527,10 @@ class MarketResearch(Research):
         async with self.ann_slots:
             search = await self.client.post(CNINFO + "/information/topSearch/query", data={"keyWord": code, "maxNum": 5})
             search.raise_for_status()
-            issuer_id = next((item["orgId"] for item in search.json() if item.get("code") == code
-                              and re.fullmatch(r"\d+", item.get("orgId") or "")), None)
+            raw_items = search.json()
+            issuer_id = next((item["orgId"] for item in raw_items if isinstance(item, dict)
+                              and item.get("code") == code and isinstance(item.get("orgId"), str)
+                              and re.fullmatch(r"[A-Za-z0-9_-]{1,40}", item["orgId"])), None) if isinstance(raw_items, list) else None
             if not issuer_id:
                 return {"items": [], "financials": []}
             params = {
@@ -619,9 +688,14 @@ def _provider_spec(spec):
 
 
 @router.get("/providers", response_model=dict[str, Any])
-def providers():
-    """Installed market data providers and their declared capabilities."""
-    return {"providers": [_provider_spec(spec) for spec in PROVIDERS.values()]}
+def providers(request: Request):
+    """Installed market data providers plus adapter runtime circuit/rate-gate health."""
+    payload: dict[str, Any] = {"providers": [_provider_spec(spec) for spec in PROVIDERS.values()]}
+    facade = getattr(request.app.state, "market_facade", None)
+    runtime = getattr(facade, "runtime", None) if facade is not None else None
+    if runtime is not None and hasattr(runtime, "health_snapshot"):
+        payload["adapter_health"] = runtime.health_snapshot()
+    return payload
 
 
 @router.get("/fundamentals/{symbol}", dependencies=[Depends(local_chart_origin)], response_model=dict[str, Any])
@@ -638,11 +712,18 @@ async def pool_route(request: Request, kind: str):
     """涨停池 / 跌停池.  An empty board means the feed gave no rows, not that nothing moved."""
     if kind not in POOL_KINDS:
         raise HTTPException(422, "只支持涨停池 zt 与跌停池 dt")
+    from firewatch_adapters.access import get_facade
+    from firewatch_adapters.ports import AllSourcesFailedError
+    facade = get_facade(request)
     try:
-        result = await eastmoney_pool(request.app.state.market_research.client, kind, now())
-    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
+        env = await facade.limit_pool(request.app.state.market_research.client, kind, now())
+    except AllSourcesFailedError:
         raise HTTPException(502, "涨跌池数据源暂未返回可用数据") from None
-    return {"kind": kind, **result}
+    result = {"date": env.meta.get("date"), "count": env.meta.get("count") or len(env.data), "rows": env.data}
+    if env.meta.get("basis"):
+        result["basis"] = env.meta["basis"]
+    return {"kind": kind, **result, "source": env.source, "partial": env.partial, "stale": env.stale,
+            "degraded": env.degraded}
 
 
 @router.get("/calendar/{market}", response_model=dict[str, Any])
