@@ -40,14 +40,6 @@ def latest_event(db, plan_id, order_id):
         WHERE plan=? AND order_id=? ORDER BY seq DESC LIMIT 1""", (plan_id, order_id)).fetchone()
 
 
-def order_events_for_plans(db, plan_ids, day, symbol, side):
-    if not plan_ids:
-        return []
-    placeholders = ",".join("?" for _ in plan_ids)
-    return db.execute(f"""SELECT json_extract(data,'$.book.snapshot_at') AS snapshot_at,
-        json_extract(data,'$.quantity') AS quantity FROM paper_strategy_order_events
-        WHERE plan IN ({placeholders}) AND symbol=? AND side=?
-        AND state IN ('partial','filled','unfilled')""", (*plan_ids, symbol, side))
 
 
 def cancelled_order_ids(db, plan_ids):
@@ -58,12 +50,6 @@ def cancelled_order_ids(db, plan_ids):
                       "AND state='cancelled'", tuple(plan_ids))
 
 
-def max_seq_for_plans(db, plan_ids):
-    if not plan_ids:
-        return 0
-    placeholders = ",".join("?" for _ in plan_ids)
-    return db.execute(f"SELECT COALESCE(MAX(seq),0) FROM paper_strategy_order_events WHERE plan IN ({placeholders})",
-                      tuple(plan_ids)).fetchone()[0]
 
 
 def record_receipts(db, plan, outcomes, at):
@@ -156,32 +142,24 @@ def order_page(db, strategy, at, state, ticker, offset, sort, direction, through
     with db:
         db.execute("BEGIN")
         if through is None:
-            from firewatch_paper_plans import plan_ids_for_strategy
-            through = max_seq_for_plans(db, plan_ids_for_strategy(db, strategy))
+            through = db.execute("""SELECT COALESCE(MAX(e.seq),0) FROM paper_strategy_plans p
+                JOIN paper_strategy_order_events e ON e.plan=p.id WHERE p.strategy=?""", (strategy,)).fetchone()[0]
         # Pin both the event cursor and the expiry clock for stable page boundaries.
-        from firewatch_paper_plans import plan_execution_days, plan_ids_for_strategy
-        plan_ids = plan_ids_for_strategy(db, strategy)
-        exec_days = plan_execution_days(db, strategy)
-        filters = [f"e.plan IN ({','.join('?' for _ in plan_ids)})", "e.seq<=?",
-                   """NOT EXISTS (SELECT 1 FROM paper_strategy_order_events n
+        filters = ["p.strategy=?", "e.seq<=?", """NOT EXISTS (SELECT 1 FROM paper_strategy_order_events n
             WHERE n.plan=e.plan AND n.order_id=e.order_id AND n.seq>e.seq AND n.seq<=?)"""]
-        args = [*plan_ids, through, through]
+        args = [str(last_expired), strategy, through, through]
         if symbol:
             filters.append("e.symbol=?")
             args.append(symbol)
-        query = "SELECT e.* FROM paper_strategy_order_events e WHERE " + " AND ".join(filters)
-        rows = [dict(row) for row in db.execute(query, (*args,)).fetchall()]
-        for row in rows:
-            execution_day = exec_days.get(row["plan"], "")
-            row["execution_day"] = execution_day
-            row["display_state"] = "expired" if row["state"] == "pending" and execution_day <= str(last_expired) else row["state"]
+        query = """SELECT e.*,p.execution_day,p.signal_day,CASE WHEN e.state='pending' AND p.execution_day<=?
+            THEN 'expired' ELSE e.state END AS display_state FROM paper_strategy_order_events e
+            JOIN paper_strategy_plans p ON p.id=e.plan WHERE """ + " AND ".join(filters)
+        query = "SELECT * FROM (" + query + ")"
         if state:
-            rows = [row for row in rows if row["display_state"] == state]
-        sort_key = {"day": lambda r: r["execution_day"], "symbol": lambda r: r["symbol"][2:].lower(),
-                    "side": lambda r: r["side"], "state": lambda r: r["display_state"]}[sort]
-        rows.sort(key=lambda r: (r["execution_day"], -r["seq"]), reverse=True)
-        rows.sort(key=sort_key, reverse=direction == "desc")
-        rows = rows[offset:offset + PAGE + 1]
+            query += " WHERE display_state=?"
+            args.append(state)
+        query += f" ORDER BY {SORT[sort]} {direction}, execution_day DESC, seq DESC LIMIT ? OFFSET ?"
+        rows = db.execute(query, (*args, PAGE + 1, offset)).fetchall()
     items = []
     for row in rows[:PAGE]:
         data = json.loads(row["data"])

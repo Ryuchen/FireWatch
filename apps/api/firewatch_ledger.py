@@ -302,7 +302,7 @@ class LedgerStore:
 
     def merged_snapshot(self, user, currency):
         account_ids = user_account_ids(self.db, user)
-        placeholders = ",".join("?" for _ in account_ids)
+        placeholders = ",".join("?" for _ in account_ids) or "NULL"
         rows = [dict(row) for row in self.db.execute(f"""SELECT id,request,order_id,source,currency,symbol,side,
             quantity,CAST(price AS TEXT) AS price,amount,commission,stamp,transfer,min_topup,fee,realized,filled_at,note
             FROM ledger_fills WHERE account IN ({placeholders})

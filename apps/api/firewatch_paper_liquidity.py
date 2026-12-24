@@ -39,13 +39,13 @@ def match_book(db, client, account, day, order, quote, target, lot, booked):
     key = symbol, side, stamp
     if key not in booked:
         # Two strategies using one paper wallet cannot reuse the same observed side and timestamp.
-        from firewatch_paper_orders import order_events_for_plans
-        from firewatch_paper_plans import plan_ids_for_account_day
-        plan_ids = plan_ids_for_account_day(db, client, account, day)
-        events = list(order_events_for_plans(db, plan_ids, day, symbol, side))
-        matching = [e for e in events if e["snapshot_at"] == stamp]
-        used = sum(int(e["quantity"] or 0) for e in matching)
-        latest = max((e["snapshot_at"] for e in events), default=None)
+        used, latest = db.execute("""SELECT COALESCE(SUM(CASE WHEN json_extract(e.data,'$.book.snapshot_at')=?
+                THEN json_extract(e.data,'$.quantity') ELSE 0 END),0), MAX(json_extract(e.data,'$.book.snapshot_at'))
+            FROM paper_strategies s JOIN paper_strategy_plans p ON p.strategy=s.id
+            JOIN paper_strategy_order_events e ON e.plan=p.id
+            WHERE s.client=? AND s.account=? AND p.execution_day=? AND e.symbol=? AND e.side=?
+            AND e.state IN ('partial','filled','unfilled') AND json_extract(e.data,'$.book.snapshot_at') IS NOT NULL""",
+                                  (stamp, client, account, day, symbol, side)).fetchone()
         if latest and stamp < latest:
             raise ValueError("盘口快照早于该账户已确认的报价")
         booked[key] = used

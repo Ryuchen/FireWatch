@@ -7,6 +7,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 
+from firewatch_paper_liquidity import crosses_limit, opposite_level
 from firewatch_sources import INDEX_SYMBOLS, MARKETS, MARKET_TIMEZONES, market_currency, normalize
 from firewatch_http import body_for
 from firewatch_accounts import brokerage_fee_rule_for_user, delete_brokerage_account, user_account_count
@@ -53,7 +54,6 @@ TRANSFER_SORT = {
 }
 
 
-
 def money(value, places, label, *, allow_zero=False):
     if not isinstance(value, str) or not re.fullmatch(rf"[0-9]{{1,10}}(?:\.[0-9]{{1,{places}}})?", value):
         raise ValueError(f"请填写有效的{label}，最多 {places} 位小数")
@@ -98,13 +98,8 @@ def trade_fields(body, market, *, opening_quote=None, book_ioc=False):
         quote = opening_quote if opening_quote is not None else market.quote_at(symbol, source)
         quoted = quote.get("open" if opening_quote is not None else "price") if quote else None
         if book_ioc and quote:
-            levels = quote.get("ask" if side == "buy" else "bid")
-            level = levels[0] if isinstance(levels, list) and levels else None
-            if not isinstance(level, dict):
-                raise ValueError("对手一档缺少可核对的盘口价量")
-            quoted, size = Decimal(str(level["price"])), int(level["size"])
-            if qty > size or not (quoted <= Decimal(str(quote["open"])) if side == "buy"
-                                  else quoted >= Decimal(str(quote["open"]))):
+            quoted, size = opposite_level(quote, side)
+            if qty > size or not crosses_limit(quoted, Decimal(str(quote["open"])), side):
                 raise ValueError("模拟成交超出开盘限价或对手一档股数")
         if (not quote or quote.get("quote_currency", quote.get("currency", currency)) != currency
                 or quoted is None or Decimal(str(quoted)) != price
@@ -194,7 +189,6 @@ class PaperStore:
         return self._ledger_page(source, (client, account, currency, currency, symbol, symbol, side, side,
                                           first, first, last, last), "fills", "id", "paper_fills",
                                  client, account, before, sort)
-
 
 
     def closures(self, client, account, currency, symbol, before, *, sort=None):

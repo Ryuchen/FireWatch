@@ -18,6 +18,9 @@ from starlette.concurrency import run_in_threadpool
 import firewatch_paper_controls as account_controls
 import firewatch_paper_orders as journal
 from firewatch_paper import cents, fill_exists, held_cny_symbols, trade_fields
+import firewatch_paper_plans as plans
+from firewatch_paper_plans import (insert_plan, plan_by_day, plan_by_id, plans_by_strategy,
+                                   settle_plan, update_plan_payload)
 from firewatch_portfolio import (BENCHMARK, COMPLETE_RANKING, MAX_SYMBOLS, RULES, build_signals,
                                  checked_bars, entry_signal, exit_reason, fee, fill_warehouse_gaps, first_adjustment_change,
                                  is_concentration_winner, memberships_on, rule_version, signal_reason, strategy_engine,
@@ -36,11 +39,6 @@ EXECUTION_END = journal.EXECUTION_END
 RETRY_DELAY = timedelta(minutes=5)
 WORKER_LEASE = timedelta(minutes=2)
 log = logging.getLogger(__name__)
-
-
-import firewatch_paper_plans as plans
-from firewatch_paper_plans import (insert_plan, plan_by_day, plan_by_id, plans_by_strategy,
-                                   settle_plan, update_plan_payload)
 
 
 class PlanDataPending(ValueError):
@@ -157,8 +155,6 @@ class PaperStrategies:
     def list(self, client, account):
         return [self.public(row) for row in plans.strategies_for_account(self.db, client, account)]
 
-    def strategy_by_id(self, strategy_id):
-        return plans.strategy_by_id(self.db, strategy_id)
 
     def public(self, row):
         config = json.loads(row["config"])
@@ -191,9 +187,6 @@ class PaperStrategies:
             row = plans.strategy_by_run_variant(self.db, client, account, result["id"], variant)
         return self.public(row)
 
-    def delete_control_events(self, client, account):
-        from firewatch_paper_controls import delete_control_events
-        return delete_control_events(self.db, client, account)
 
     def owned(self, client, account, strategy):
         row = plans.owned_strategy(self.db, strategy, client, account)
@@ -238,13 +231,11 @@ class PaperStrategies:
         return plan_by_day(self.db, strategy, day)
 
     def job(self, strategy, day=None):
-        if day is None:
-            day = plans.latest_signal_day(self.db, strategy)
-        if day is None:
-            return self.db.execute("SELECT * FROM paper_strategy_plan_jobs WHERE strategy=? "
-                                    "ORDER BY signal_day DESC LIMIT 1", (strategy,)).fetchone()
-        return self.db.execute("SELECT * FROM paper_strategy_plan_jobs WHERE strategy=? AND signal_day=? "
-                               "ORDER BY signal_day DESC LIMIT 1", (strategy, day)).fetchone()
+        return self.db.execute("""SELECT j.* FROM paper_strategy_plan_jobs j
+            WHERE strategy=? AND (signal_day=? OR (? IS NULL AND NOT EXISTS (
+                SELECT 1 FROM paper_strategy_plans p WHERE p.strategy=j.strategy AND p.signal_day>j.signal_day
+            ))) ORDER BY signal_day DESC LIMIT 1""",
+                               (strategy, day, day)).fetchone()
 
     def job_data(self, row, at):
         if row is None:
