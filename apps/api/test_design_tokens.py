@@ -27,6 +27,9 @@ COLOR_MAP = {
     "brand-ink": "--brand-ink",
     "signal": "--brand-signal",
     "canvas": "--canvas",
+    "card": "--card",
+    "popover": "--popover",
+    "secondary": "--secondary",
     "panel": "--panel",
     "inset": "--inset",
     "hover": "--hover",
@@ -134,14 +137,30 @@ def _block_from(text, i):
     raise AssertionError("unbalanced CSS block")
 
 
+def _resolve_vars(table):
+    """Expand var(--name) aliases inside a scope so mirrors compare literal values."""
+    def resolve(value, depth=0):
+        m = re.fullmatch(r"var\((--[\w-]+)\)", str(value).strip())
+        if m and depth < 10 and m.group(1) in table:
+            return resolve(table[m.group(1)], depth + 1)
+        return value
+
+    return {key: resolve(val) for key, val in table.items()}
+
+
 def _theme_vars():
-    """Merge every light :root block and every dark @media block in theme.css."""
+    """Merge light :root blocks and dark blocks (data-theme='dark' or dark media query) in theme.css."""
     text = (ROOT / "apps/web/src/theme.css").read_text(encoding="utf-8")
     var_re = re.compile(r"(--[\w-]+):\s*([^;{}]+);")
     dark_spans = []
     dark = {}
     for m in re.finditer(r"@media \(prefers-color-scheme: dark\)", text):
         body, end = _block_from(text, m.start())
+        dark_spans.append((m.start(), end))
+        for vm in var_re.finditer(body):
+            dark[vm.group(1)] = vm.group(2).strip()
+    for m in re.finditer(r":root\[data-theme=['\"]dark['\"]\]", text):
+        body, end = _block_from(text, m.end())
         dark_spans.append((m.start(), end))
         for vm in var_re.finditer(body):
             dark[vm.group(1)] = vm.group(2).strip()
@@ -152,7 +171,7 @@ def _theme_vars():
         body, _ = _block_from(text, rm.start())
         for vm in var_re.finditer(body):
             light[vm.group(1)] = vm.group(2).strip()
-    return light, dark
+    return _resolve_vars(light), _resolve_vars(dark)
 
 
 def _norm_color(value):
@@ -205,19 +224,32 @@ class ColorMirrorTests(unittest.TestCase):
             )
 
 
+DARK_PROSE_PATTERNS = {
+    "canvas": r"canvas/background\s+(#[0-9a-f]{6})",
+    "panel": r"card/popover/panel\s+(#[0-9a-f]{6})",
+    "ink": r"foreground/ink\s+(#[0-9a-f]{6})",
+    "accent": r"primary/accent\s+(#[0-9a-f]{6})",
+    "accent-ink": r"accent-ink\s+(#[0-9a-f]{6})",
+    "accent-text": r"accent-text\s+(#[0-9a-f]{6})",
+    "up": r"up\s+(#[0-9a-f]{6})",
+    "green": r"down\s+(#[0-9a-f]{6})",
+    "scrim": r"scrim\s+(rgba\([^)]*\))",
+}
+
+
 class DarkProseTests(unittest.TestCase):
     def test_dark_prose_pairs_match_dark_blocks(self):
         _, body = _design()
         _, dark = _theme_vars()
-        pairs = re.findall(
-            r"(accent-ink|accent-text|canvas|panel|ink|accent|up|green|scrim)"
-            r"\s+(#[0-9a-f]{6}|rgba\([^)]*\))",
-            body,
-        )
-        self.assertEqual(len(pairs), len(DARK_PROSE_MAP), "dark-mode prose pin count changed")
-        for name, value in pairs:
+        m = re.search(r"- \*\*深色 Dark[^\n]*", body)
+        self.assertIsNotNone(m, "dark-mode prose bullet missing")
+        line = m.group(0).replace("`", "")
+        pairs = [(name, re.search(pat, line)) for name, pat in DARK_PROSE_PATTERNS.items()]
+        self.assertEqual(set(DARK_PROSE_MAP), set(DARK_PROSE_PATTERNS), "dark prose map keys changed")
+        for name, match in pairs:
+            self.assertIsNotNone(match, f"dark prose {name} pin missing")
             self.assertEqual(
-                _norm_color(value),
+                _norm_color(match.group(1)),
                 _norm_color(dark[DARK_PROSE_MAP[name]]),
                 f"dark prose {name} drifted from {DARK_PROSE_MAP[name]}",
             )
@@ -312,10 +344,10 @@ class FlutterPinTests(unittest.TestCase):
         radius = re.search(r"BorderRadius\.circular\((\d+)\)", dart)
         for m in (seed, primary, container, surface, navy, radius):
             self.assertIsNotNone(m, "main.dart theme pin changed shape")
-        prose_seed = re.search(r"seedColor (#[0-9a-f]{6})", body)
-        prose_primary = re.search(r"primary 浅色 (#[0-9a-f]{6}) / 深色 (#[0-9a-f]{6})", body)
-        prose_container = re.search(r"primaryContainer (#[0-9a-f]{6}) / (#[0-9a-f]{6})", body)
-        prose_surface = re.search(r"surface (#[0-9a-f]{3,6}) / (#[0-9a-f]{3,6})", body)
+        prose_seed = re.search(r"seedColor `?(#[0-9a-f]{6})`?", body)
+        prose_primary = re.search(r"primary 浅色 `?(#[0-9a-f]{6})`? / 深色 `?(#[0-9a-f]{6})`?", body)
+        prose_container = re.search(r"primaryContainer `?(#[0-9a-f]{6})`? / `?(#[0-9a-f]{6})`?", body)
+        prose_surface = re.search(r"surface `?(#[0-9a-f]{3,6})`? / `?(#[0-9a-f]{3,6})`?", body)
         for m in (prose_seed, prose_primary, prose_container, prose_surface):
             self.assertIsNotNone(m, "DESIGN.md Flutter prose pin changed shape")
 
