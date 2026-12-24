@@ -63,7 +63,7 @@ class ProviderRuntime:
         host_breaker = breaker_for(host_key)
         if host_breaker.is_open():
             raise CircuitOpenError(host_key)
-        p_gate = self._provider_gate(pid, rate_limit, burst)
+        p_gate = self._provider_gate(pid, None if adapter is None else rate_limit, None if adapter is None else burst)
         if p_gate is not None:
             if not p_gate.ready():
                 raise ValueError(f"{pid} cooling down")
@@ -99,16 +99,16 @@ class ProviderRuntime:
 
     async def get_text(self, client: httpx.AsyncClient, url: str, *, encoding: str = "utf-8",
                        params: dict | None = None, headers: dict | None = None, adapter=None,
-                       timeout: float = 10.0, attempts: int = 2) -> str:
-        response = await self.request(client, url, params=params, headers=headers, adapter=adapter,
-                                      timeout=timeout, attempts=attempts)
+                       provider_id: str | None = None, timeout: float = 10.0, attempts: int = 2) -> str:
+        response = await self.request(client, url, method="GET", params=params, headers=headers, adapter=adapter,
+                                      provider_id=provider_id, timeout=timeout, attempts=attempts)
         return response.content.decode(encoding, errors="replace")
 
     async def get_json(self, client: httpx.AsyncClient, url: str, *, params: dict | None = None,
-                       headers: dict | None = None, adapter=None, timeout: float = 10.0,
-                       attempts: int = 2) -> Any:
-        response = await self.request(client, url, params=params, headers=headers, adapter=adapter,
-                                      timeout=timeout, attempts=attempts)
+                       headers: dict | None = None, adapter=None, provider_id: str | None = None,
+                       timeout: float = 10.0, attempts: int = 2) -> Any:
+        response = await self.request(client, url, method="GET", params=params, headers=headers, adapter=adapter,
+                                      provider_id=provider_id, timeout=timeout, attempts=attempts)
         return response.json()
 
     def health_snapshot(self) -> dict[str, Any]:

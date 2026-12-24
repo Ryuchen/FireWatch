@@ -54,6 +54,7 @@ class DatasetEnvelope:
     def to_dict(self, data_key: str = "data") -> dict[str, Any]:
         payload = {
             data_key: self.data,
+            "asset_class": self.asset_class,
             "source": self.source,
             "sources": list(self.sources),
             "partial": self.partial,

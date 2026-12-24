@@ -36,6 +36,7 @@ DEFAULT_CHAINS: dict[tuple[str, str], tuple[str, ...]] = {
     ("board_rank", "boards"): ("tencent", "eastmoney", "local_compute"),
     ("limit_pool", "pools"): ("eastmoney", "local_compute"),
     ("asset_list", "etf"): ("eastmoney", "local_compute"),
+    ("asset_list", "futures"): ("eastmoney",),
     ("bars", "futures_cn"): ("sina_futures", "eastmoney"),
     ("bars", "futures_global"): ("yahoo", "sina_futures"),
     ("bars", "crypto"): ("binance", "coingecko", "yahoo"),
@@ -296,8 +297,70 @@ class MarketDataFacade:
         """List adapter chain (ETF) or catalog-driven quote list (futures/crypto/commodity)."""
         if asset_class == AssetClass.ETF:
             return await self._etf_asset_list(client, category, sort, direction, offset, limit)
+        if asset_class == AssetClass.FUTURES and category == "contracts":
+            return await self._futures_contracts(client, sort, direction, offset, limit)
+        if asset_class == AssetClass.FUTURES and category == "main":
+            category = "all"
         return await self.catalog_asset_list(client, asset_class, category=category, sort=sort,
                                             direction=direction, offset=offset, limit=limit)
+
+    async def _futures_contracts(self, client, sort: str, direction: str, offset: int, limit: int) -> DatasetEnvelope:
+        """Specific futures contracts list via list adapters; graceful fallback to main continuous."""
+        ctx = self._ctx(client)
+        degraded = []
+        for adapter in self._chain("asset_list", "futures"):
+            try:
+                async with asyncio.timeout(adapter.default_timeout or 8.0):
+                    result = await adapter.fetch_asset_list(
+                        ctx, AssetClass.FUTURES, category="contracts", market="CN", sort=sort,
+                        offset=offset, limit=limit,
+                    )
+                if not isinstance(result, dict) or not isinstance(result.get("rows"), list):
+                    raise ValueError("Malformed futures contracts payload")
+                if not result["rows"]:
+                    raise ValueError("Empty futures contracts list")
+                return DatasetEnvelope(
+                    data=result["rows"], source=adapter.id, sources=[adapter.id],
+                    partial=bool(degraded), asset_class=AssetClass.FUTURES, degraded=degraded,
+                    meta={"total": int(result.get("total") or len(result["rows"])), "category": "contracts",
+                          "offset": offset, "limit": limit},
+                )
+            except Exception as exc:
+                degraded.append({"adapter": adapter.id, "reason": type(exc).__name__, "scope": "futures_contracts"})
+        fallback = await self.catalog_asset_list(client, AssetClass.FUTURES, category="all",
+                                                sort=sort, direction=direction, offset=offset, limit=limit)
+        fallback.partial = True
+        fallback.degraded = degraded + fallback.degraded
+        fallback.meta["category"] = "main_fallback"
+        fallback.meta["note"] = "具体合约列表源暂不可用，已回退展示主力连续合约"
+        return fallback
+
+    async def multi_source_quotes(self, client, symbol: str, asset_class: str | None = None,
+                                  adapter_ids: tuple[str, ...] = ("binance", "yahoo", "coingecko")) -> list[dict[str, Any]]:
+        """Query each named adapter independently so a dead source only fails its own row."""
+        ref = parse_asset_ref(symbol, asset_class)
+        ctx = self._ctx(client)
+        ids = list(dict.fromkeys(adapter_ids))
+        adapters = [self.adapters[i] for i in ids if i in self.adapters and self.adapters[i].supports(ref.asset_class, "quotes")]
+
+        async def probe(adapter):
+            base = {"adapter": adapter.id, "name": adapter.name, "available": False, "price": None,
+                    "currency": None, "quote_currency": None, "change_pct": None, "as_of": None, "reason": None}
+            try:
+                async with asyncio.timeout(adapter.default_timeout or 6.0):
+                    result = await adapter.fetch_quotes(ctx, [ref])
+                q = (result or {}).get(ref.symbol)
+                price = (q or {}).get("price")
+                valid_price = isinstance(price, (int, float)) and not isinstance(price, bool) and math.isfinite(price) and price > 0
+                if isinstance(q, dict) and valid_price:
+                    return {**base, "available": True, "price": price, "currency": q.get("currency") or ref.currency,
+                            "quote_currency": q.get("quote_currency") or q.get("currency"), "change_pct": q.get("change_pct"),
+                            "as_of": q.get("as_of"), "source_label": q.get("source") or adapter.id}
+                return {**base, "reason": "无可用报价"}
+            except Exception as exc:
+                return {**base, "reason": type(exc).__name__}
+
+        return await asyncio.gather(*(probe(a) for a in adapters))
 
     async def _etf_asset_list(self, client, category: str, sort: str, direction: str,
                               offset: int, limit: int) -> DatasetEnvelope:
