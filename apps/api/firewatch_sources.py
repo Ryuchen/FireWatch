@@ -261,3 +261,13 @@ def present(q, at=None):
     horizon = 60 if q.get("realtime") else 12
     return dict(q, stale=age > horizon or age < -10 or (q.get("feed_delay_seconds") or 0) > 0,
                 market_state=phase or "unknown", age_seconds=round(age, 2))
+
+
+
+def volume_lot_shares(symbol):
+    """Multiplier from Tencent wire volume field to shares: STAR Market quotes in shares, other A-shares in 100-share lots."""
+    s = str(symbol or "").strip().lower().replace(".", "")
+    digits = s[2:] if s[:2] in ("sh", "sz", "bj") else s
+    if digits.startswith(("688", "689")):
+        return 1
+    return 100 if cnkey(symbol) else 1

@@ -25,6 +25,7 @@ from firewatch_config import provider_priority
 from firewatch_regional import REGIONAL_MARKETS
 from firewatch_retry import with_retry
 from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes, tencent_code
+from firewatch_sources import volume_lot_shares
 
 SINA_QUOTE = "https://hq.sinajs.cn/list="
 SINA_REFERER = "https://finance.sina.com.cn/"
@@ -685,7 +686,7 @@ def parse_tencent_m1_intraday(payload, symbol, cutoff):
         try:
             at = datetime.strptime(str(raw[0]), "%Y%m%d%H%M").replace(tzinfo=zone)
             close = float(raw[2])
-            volume = float(raw[5]) * (100 if cnkey(symbol) else 1)
+            volume = float(raw[5]) * volume_lot_shares(symbol)
         except (TypeError, ValueError):
             continue
         if close <= 0 or not isfinite(volume) or volume < 0 or at > cutoff:

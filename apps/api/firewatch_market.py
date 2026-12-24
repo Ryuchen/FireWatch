@@ -24,7 +24,7 @@ from firewatch_indices import HKEX_INDEXES, constituent_source, constituents
 from firewatch_pool import POOL_KINDS
 from firewatch_regional import REGIONAL_MARKETS, regional_quote, regional_source
 from firewatch_sources import (CN, DAILY_URL, HK_INDEXES, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone,
-                               market_for, normalize, now, tencent_code)
+                               market_for, normalize, now, tencent_code, volume_lot_shares)
 from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/market")
@@ -187,7 +187,7 @@ def intraday_values(node, code, symbol, cutoff):
         if at <= cutoff:
             rows[at] = (price, total, cum_amount)
     out, prior = [], 0
-    unit_shares = 100 if mainland else 1
+    unit_shares = volume_lot_shares(symbol)
     for at, (price, cumulative, cum_amount) in sorted(rows.items()):
         amount = (cumulative - prior) * unit_shares if cumulative >= prior else None
         avg_price = (cum_amount / (cumulative * unit_shares)
@@ -208,7 +208,7 @@ def parse_five_day_line(data_map, code, symbol, cutoff):
         day_list = [d for d in raw_days if isinstance(d, dict)]
     zone = exchange_timezone(symbol)
     mainland = cnkey(symbol)
-    unit_shares = 100 if mainland else 1
+    unit_shares = volume_lot_shares(symbol)
     by_ts = {}
     for day_item in day_list:
         stamp = str(day_item.get("date") or "")
