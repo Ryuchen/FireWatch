@@ -29,7 +29,10 @@ class FakeQuoteAdapter(MarketDataAdapter):
 
     async def fetch_quotes(self, ctx, refs):
         self.calls.append([r.symbol for r in refs])
-        return self.behavior(refs)
+        result = self.behavior(refs)
+        if asyncio.iscoroutine(result):
+            result = await result
+        return result
 
 
 class FakeBoardAdapter(MarketDataAdapter):

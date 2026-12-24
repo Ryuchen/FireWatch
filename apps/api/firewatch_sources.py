@@ -63,6 +63,10 @@ def normalize(value):
     s = value.strip().upper()
     if s.startswith("FRED:") and re.fullmatch(r"FRED:[A-Z0-9_-]{1,20}", s):
         return s
+    if re.fullmatch(r"FUT:HF_[A-Z]{1,6}", s) or re.fullmatch(r"FUT:[A-Z]{1,4}(\d{3,4}|0)", s):
+        return s
+    if re.fullmatch(r"CRYPTO:[A-Z0-9]{2,15}", s) or re.fullmatch(r"CMDTY:[A-Z]{2,16}", s):
+        return s
     if s in INDEX_SYMBOLS:
         return s
     if s.lower() in INDEX_SYMBOLS:

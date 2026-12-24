@@ -255,3 +255,29 @@ Tencent / Eastmoney / Sina / Yahoo / SinaFutures / Binance / CoinGecko / Baostoc
 2. **资产类别齐全**：股指、ETF、期货、加密货币、大宗商品五类在 macOS 原生界面各有真实非空表格、排序/筛选与下钻详情；自选按板块分组并以表格展示；所有股票代码大写展示。
 3. **数据可溯源**：期货涨跌较昨结算且标注；商品/加密明确报价单位与币种；每条行情带 `source`、`as_of`、（K 线）`adjustment/basis` 与合约 `instrument`。
 4. **工程门禁全绿**：全量后端 unittest（含新测试）、ruff、dependency_guard、表所有权测试、Web 测试/构建/CSS lint/DESIGN lint、原生 swift test 与 Release xcodebuild 全部退出码 0；自包含 App 打包冒烟与签名校验通过。
+
+## 9. 追加规划：对标腾讯财经的个股详情页与资讯/实时走势补齐（用户追加需求）
+
+### 根因实证（基于运行中的内嵌后端与代码审查）
+- 后端实测贵州茅台已能返回：新闻 12 条、资金流 120 期、股东户数 10 期、主要财务 15 期、分时点 242 个（全部 HTTP 200）；但原生 `MarketStore.loadStockDetail` 把 8 个请求包在同一个 `try` 里一次性 `await`，**任一子接口失败即整组不赋值**，导致新闻/财务/资金/股东全部空白；同时新闻、资金流、股东、财务全部堆在「公司资料」Tab 深处，需要滚动数屏才能看到。
+- 公告实测茅台 `sh600519` 返回 `items=0`、宁德/深股 `sz002815` 返回 10 条：根因为巨潮 `topSearch` 返回茅台 `orgId="gssh0600519"`（含字母），被 `firewatch_market.py` 中 `re.fullmatch(r"\d+", orgId)` 纯数字过滤丢弃。修复为安全字符串白名单 `[A-Za-z0-9_-]{1,40}`，并补非数字 orgId 单测。巨潮接口同时返回了 `financials`（定期财报公告列表）但原生 `DisclosuresDTO` 未解析展示。
+- 分时接口 `period="line"` 后端早已返回 242 个点且第 4 列为累计成交额（元），但 `intraday_values` 未计算均价线；个股详情 `period` 仅日/周/月 K，无分时与五日分时。
+
+### 腾讯财经个股页对标的数据与功能清单（本软件落地）
+参考腾讯财经（`gu.qq.com` / 自选股）个股页结构，结合本项目投研定位重构个股详情：
+1. **顶部行情头条（常驻）**：股票名称 + 大写代码 + 行业/概念标签（点击可下钻对应板块）+ 加自选/移除自选按钮；最新价大字、涨跌额、涨跌幅、币种、来源与 `as_of`（旧数据标记）；关键指标两行紧凑网格：今开、昨收、最高、最低、成交量、成交额、换手率、振幅、量比、均价、总市值、流通市值、市盈率、市净率、涨停价、跌停价。
+2. **走势（默认 Tab）**：左侧图表 + 右侧五档盘口同屏（对标腾讯「左图右盘」布局）。
+   - 周期切换：`分时`（默认，分时价格线 + `avg_price` 均价线 + 昨收虚线 `RuleMark` + 下方分时成交量柱、对称昨收 Y 轴、09:30/11:30/13:00/15:00 时间刻度）/ `五日`（后端新增 `period="line5"` 走腾讯 `day/query` 五日分时）/ `日K` / `周K` / `月K`（保留原 K 线指标与复权切换）。
+   - 实时性：处于 `分时` 周期时每 15 秒自动轮询刷新分时数据（`.task` 循环随切 Tab/周期/页面销毁自动取消），顶部报价结合实时 quote；非交易时段照常展示当日收盘分时并注明数据时间，绝不伪造盘中跳动。
+   - 五档盘口使用补全后的实时 quote（`model.quotes[symbol] ?? stockDetailQuotes[symbol]`，无盘口标的明确提示未提供），保留图表标注入口（原 `annotations` 功能不删除，放入「走势」下子入口或独立「标注」小按钮/Tab）。
+3. **资金**：独立「资金流向」Tab 直接展示已有 `FlowSection`（超大/大/中/小单净额、30 日柱状图、明细表）。
+4. **资讯**（补齐「个股相关资讯没有」问题）：子切换 `新闻` / `公告`（含「最新公告」与巨潮 `financials`「定期财报」两组，标题可点击打开原文/PDF）/ `研报`（新后端 `/api/market/company-intel/reports`：标题、机构简称、评级、分析师、发布日期、今年/明年预测 EPS、目标价区间、可点击正文链接）。每个子视图各自显示加载骨架、真实错误+局部重试、真实空态，不用统一 `暂无` 掩盖接口失败。
+5. **财务与分红**（或 Tab `财务`）：已有 `FinancialsSection`（10 指标 + 各报告期表格）+ 新增分红送配表（`/company-intel/dividends`：报告期、分红方案文案、股权登记日、除权除息日、进度）。
+6. **股东与资料**：保留 `股东` 独立 Tab（`HoldersSection`：股东户数及变动、机构历史、十大股东/流通股东/高管变动）与 `资料` Tab（公司概况、**主营构成** `/company-intel/business`：报告期切换、产品/行业/地区分类、主营收入、收入占比%、毛利率% 表格）。
+
+最终 Tab 排布建议：`走势`（默认）、`资金`、`资讯`、`财务`、`股东`、`资料`（图表标注作为 `走势` 内的「标注」开关或次级子 Tab 保留，不丢失已有标注数据与能力）。数据溯源与「模拟交易只读、绝不下真实订单」边界不变。
+
+### 后端新增/修改接口与规则
+- 修复 `announcements` `orgId` 正则限制。
+- `intraday_values` 与 `parse_five_day_line` 返回每行 `avg_price`（累计成交额/累计成交量股数，无累计额时 None）；`PERIODS` 增加 `line5` 并在 `MarketResearch.series` 接入 `line5_series`（腾讯 `day/query`，失败回退单日分时）。
+- 新增 `GET /api/market/company-intel/{block}?symbol=&report_date=`（`block ∈ reports/dividends/business`，均带 `response_model`）：全部经 `ProviderRuntime` host 级熔断与东财 RateGate，180s 缓存 + 上游失败返回旧快照（`stale: true`），单块独立请求互不影响；非法 block 422、非 A 股标的 422（港美股继续用原新闻/EDGAR/HKEX 公告接口）。

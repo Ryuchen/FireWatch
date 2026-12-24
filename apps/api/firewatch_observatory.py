@@ -21,6 +21,8 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
 
+from firewatch_assets import AssetClass, parse_asset_ref
+from firewatch_adapters.access import get_facade
 from firewatch_data import fetch_quotes_chain
 from firewatch_http import LOCAL_ORIGIN, body_for
 from firewatch_retry import with_retry
@@ -279,6 +281,74 @@ def slim_quote(q: dict) -> dict[str, Any]:
     return {k: q.get(k) for k in keys}
 
 
+def _obs_board_rows(env):
+    rows = []
+    for r in env.data or []:
+        item = dict(r)
+        src_id = item.get("board_id")
+        canon = item.get("canonical_board_id") or src_id
+        item["source_board_id"] = item.get("source_board_id") or src_id
+        item["board_id"] = canon
+        item["canonical_board_id"] = canon
+        item.setdefault("source", env.source)
+        rows.append(item)
+    return rows
+
+
+async def _breadth_eastmoney(client, runtime):
+    """Eastmoney full A-share paginated snapshot fallback for market breadth."""
+    url = "https://push2.eastmoney.com/api/qt/clist/get"
+    params = {"pz": 200, "po": 1, "np": 1, "fltt": 2, "invt": 2, "fid": "f3",
+              "fs": "m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23", "fields": "f12,f13,f14,f2,f3,f6,f18"}
+    headers = {"Referer": "https://quote.eastmoney.com/", "User-Agent": BROWSER_UA_VALUE, "Accept": "application/json"}
+    first = await runtime.get_json(client, url, params={**params, "pn": 1}, headers=headers,
+                                   provider_id="eastmoney", timeout=8)
+    data = (first or {}).get("data") or {}
+    total = data.get("total")
+    diff = data.get("diff") or []
+    if type(total) is not int or total <= 0 or not diff:
+        raise ValueError("Invalid Eastmoney breadth page")
+    items = list(diff)
+    pages = list(range(2, (total + 199) // 200 + 1))
+
+    async def page(pn):
+        p = await runtime.get_json(client, url, params={**params, "pn": pn}, headers=headers,
+                                   provider_id="eastmoney", timeout=8)
+        return ((p or {}).get("data") or {}).get("diff") or []
+
+    for start in range(0, len(pages), 4):
+        results = await asyncio.gather(*(page(pn) for pn in pages[start:start + 4]))
+        for chunk in results:
+            items.extend(chunk)
+        if start + 4 < len(pages):
+            await asyncio.sleep(0.08)
+    records = []
+    for item in items:
+        code = str(item.get("f12") or "")
+        if not code.isdigit():
+            continue
+        mkt = item.get("f13")
+        sym = ("sh" if mkt == 1 else "sz") + code
+        records.append({"symbol": sym, "name": item.get("f14") or sym, "price": fnum(item.get("f2")),
+                        "change_pct": fnum(item.get("f3")), "pre_close": fnum(item.get("f18")),
+                        "turnover_amount": fnum(item.get("f6"))})
+    breadth = compute_breadth(records, total)
+    breadth["source"] = "eastmoney"
+    return breadth
+
+
+BROWSER_UA_VALUE = "Mozilla/5.0 Chrome/120.0 Safari/537.36"
+
+
+async def _breadth_chain(client, runtime):
+    try:
+        b = await asyncio.wait_for(_fetch_full_breadth(client), timeout=30)
+        b["source"] = "tencent"
+        return b
+    except Exception:
+        return await _breadth_eastmoney(client, runtime)
+
+
 @router.get("/overview", response_model=dict[str, Any])
 async def overview(request: Request, market: str = "CN"):
     _local_guard(request)
@@ -305,16 +375,17 @@ async def overview(request: Request, market: str = "CN"):
         if cached and time.monotonic() - cached["at"] < OVERVIEW_TTL:
             return {**cached["payload"], "stale": False}
         client = _market_client(request)
+        facade = get_facade(request)
         industries_res, breadth_res, concepts_res = await asyncio.gather(
-            _fetch_board_rank(client, "hy", 31),
-            _fetch_full_breadth(client),
-            _fetch_board_rank(client, "gn", 12),
+            facade.board_rank(client, kind="hy", direction="down", limit=31),
+            _breadth_chain(client, facade.runtime),
+            facade.board_rank(client, kind="gn", direction="down", limit=12),
             return_exceptions=True,
         )
         warnings = []
-        industries = industries_res if isinstance(industries_res, list) else []
+        industries = _obs_board_rows(industries_res) if not isinstance(industries_res, Exception) else []
         breadth = breadth_res if isinstance(breadth_res, dict) else None
-        concepts = concepts_res if isinstance(concepts_res, list) else []
+        concepts = _obs_board_rows(concepts_res) if not isinstance(concepts_res, Exception) else []
         if not industries:
             warnings.append("一级行业排行暂未返回数据")
             logger.warning("industry rank failed: %r", industries_res)
@@ -331,7 +402,7 @@ async def overview(request: Request, market: str = "CN"):
             raise HTTPException(502, "市场观测数据源暂未返回可用数据，请稍后重试")
 
         payload = {
-            "market": "CN", "as_of": now_iso, "source": "腾讯财经", "stale": False,
+            "market": "CN", "as_of": now_iso, "source": "MarketDataFacade", "stale": False,
             "breadth": breadth, "industries": industries, "concepts": concepts,
             "warnings": warnings,
         }
@@ -360,15 +431,30 @@ async def watchlist_enrich(request: Request):
             symbols.append(key)
     client = _market_client(request)
     store = _catalog_store(request)
-    quotes, industries = await asyncio.gather(
-        fetch_chunked_quotes(client, symbols),
-        run_in_threadpool(store.industry_membership, symbols),
+    facade = get_facade(request)
+    stock_syms = []
+    asset_classes = {}
+    for s in symbols:
+        try:
+            ref = parse_asset_ref(s)
+        except ValueError:
+            continue
+        asset_classes[ref.symbol] = ref.asset_class
+        if ref.asset_class in (AssetClass.EQUITY, AssetClass.INDEX, AssetClass.ETF):
+            stock_syms.append(s)
+    env, industries = await asyncio.gather(
+        facade.quote_dataset(client, symbols),
+        run_in_threadpool(store.industry_membership, stock_syms),
     )
     return {
-        "as_of": datetime.now(timezone.utc).isoformat(),
-        "quotes": {s: slim_quote(q) for s, q in quotes.items()},
+        "as_of": env.as_of or datetime.now(timezone.utc).isoformat(),
+        "quotes": env.data,
         "industries": industries,
-        "missing": [s for s in symbols if s not in quotes] + invalid,
+        "asset_classes": asset_classes,
+        "missing": list(dict.fromkeys(list(env.missing) + invalid)),
+        "partial": env.partial,
+        "degraded": env.degraded,
+        "source": env.source,
     }
 
 
@@ -385,7 +471,9 @@ async def board_members(request: Request, board: str, offset: int = 0, limit: in
         raise HTTPException(404, "本地目录未收录该板块")
     symbols = [m["symbol"] for m in members]
     client = _market_client(request)
-    quotes = await fetch_chunked_quotes(client, symbols) if symbols else {}
+    facade = get_facade(request)
+    qenv = await facade.quote_dataset(client, symbols) if symbols else None
+    quotes = qenv.data if qenv is not None else {}
     industries = await run_in_threadpool(store.industry_membership, symbols) if symbols else {}
     rows = []
     for m in members:
@@ -403,5 +491,7 @@ async def board_members(request: Request, board: str, offset: int = 0, limit: in
         "board_id": meta["id"], "name": meta["name"], "kind": meta["kind"], "market": meta["market"],
         "total": total, "offset": offset, "limit": limit, "rows": rows,
         "missing_quotes": sum(1 for r in rows if r["price"] is None),
-        "source": "腾讯财经", "as_of": datetime.now(timezone.utc).isoformat(),
+        "source": qenv.source if qenv is not None else "本地目录", "as_of": datetime.now(timezone.utc).isoformat(),
+        "partial": qenv.partial if qenv is not None else False,
+        "degraded": qenv.degraded if qenv is not None else [],
     }

@@ -172,36 +172,33 @@ A_ETF_SYMBOL_RE = re.compile(r"^(sh5[0-9]{5}|sz1[56][0-9]{4})$")
 
 
 def domestic_futures_ref(code: str) -> AssetRef:
-    """Build a domestic futures AssetRef from code without the FUT: prefix (e.g. IF0, au2702, AU2702)."""
+    """Build a domestic futures AssetRef from code without FUT: prefix (IF0, au2702, or newer products)."""
     raw = code.strip().upper()
-    match = re.fullmatch(r"([A-Z]{1,4})(\d{1,4})", raw)
+    match = re.fullmatch(r"([A-Z]{1,4})(\d{3,4}|0)", raw)
     if not match:
         raise ValueError(f"无效的国内期货代码：{code}")
     product, digits = match.groups()
     info = CN_FUTURES_PRODUCTS.get(product)
-    if info is None:
-        raise ValueError(f"暂未接入的期货品种：{product}")
     is_main = digits == "0"
     canonical = f"FUT:{product}{digits}"
-    ex = info["exchange_short"]
+    ex = (info or {}).get("exchange_short") or ""
     return AssetRef(
         symbol=canonical,
         asset_class=AssetClass.FUTURES,
         market="CN",
         currency="CNY",
         instrument=product + digits,
-        name=f"{info['name']}{'主力连续' if is_main else digits}",
-        unit_label=info["unit"],
+        name=f"{info['name']}{'主力连续' if is_main else digits}" if info else (f"{product}连续" if is_main else f"{product}{digits}"),
+        unit_label=(info or {}).get("unit") or "",
         meta={
             "product": product,
             "digits": digits,
             "is_main": is_main,
-            "exchange": info["exchange"],
+            "exchange": (info or {}).get("exchange") or "",
             "exchange_short": ex,
-            "multiplier": info["multiplier"],
+            "multiplier": (info or {}).get("multiplier"),
             "sina": f"nf_{product}{digits}",
-            # Eastmoney f12 codes: CFFEX/CZCE uppercase, SHFE/INE/DCE/GFEX lowercase.
-            "em_code": (product + digits) if ex in ("CFFEX", "CZCE") else (product.lower() + digits),
+            "em_code": (product + digits) if ex in ("CFFEX", "CZCE") or product == "AD" else (product.lower() + digits),
         },
     )
 
@@ -281,7 +278,7 @@ def parse_asset_ref(symbol: str, asset_class: str | None = None) -> AssetRef:
     if s.startswith("CMDTY:"):
         if not CMDTY_SYMBOL_RE.fullmatch(s):
             raise ValueError(f"无效的大宗商品代码：{symbol}")
-        return commodity_ref(s[5:])
+        return commodity_ref(s[6:])
     if s.startswith("CRYPTO:"):
         if not CRYPTO_SYMBOL_RE.fullmatch(s):
             raise ValueError(f"无效的加密货币代码：{symbol}")

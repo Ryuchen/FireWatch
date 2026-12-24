@@ -544,6 +544,12 @@ class CatalogStore:
         board = self.db.execute(
             "SELECT id, name, kind, market FROM catalog_boards WHERE id=? AND active=1", (board_id,)).fetchone()
         if board is None:
+            board = self.db.execute(
+                "SELECT id, name, kind, market FROM catalog_boards WHERE name=? AND active=1 ORDER BY id LIMIT 1",
+                (board_id,)).fetchone()
+            if board is not None:
+                board_id = board["id"]
+        if board is None:
             return None, 0, []
         total = self.db.execute("SELECT COUNT(*) FROM catalog_members WHERE board=?", (board_id,)).fetchone()[0]
         rows = self.db.execute(

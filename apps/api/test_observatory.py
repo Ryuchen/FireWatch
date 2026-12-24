@@ -99,14 +99,21 @@ class CatalogObservationQueryTests(unittest.TestCase):
 
 class EndpointContractTests(unittest.TestCase):
     def test_overview_returns_breadth_and_boards(self):
-        sample_board = parse_board_row({
+        from types import SimpleNamespace
+        from firewatch_adapters.ports import DatasetEnvelope
+        from firewatch_adapters.runtime import ProviderRuntime
+
+        board = parse_board_row({
             "code": "pt01801890", "name": "机械设备", "zdf": "2.42", "zgb": "389/543", "turnover": "1000", "zljlr": "10",
         })
+        env = DatasetEnvelope(data=[board], source="tencent", sources=["tencent"])
         sample_breadth = compute_breadth([parse_astock_row(astock_row("sh600001", "A", 11, 10, 1))], 5584)
+        fake_facade = SimpleNamespace(board_rank=AsyncMock(side_effect=[env, env]),
+                                      runtime=ProviderRuntime())
         with TestClient(app) as client:
             client.app.state.observatory_cache = {}
             client.app.state.observatory_locks = {}
-            with patch("firewatch_observatory._fetch_board_rank", new=AsyncMock(side_effect=[[sample_board], [sample_board]])), \
+            with patch.object(client.app.state, "market_facade", fake_facade), \
                  patch("firewatch_observatory._fetch_full_breadth", new=AsyncMock(return_value=sample_breadth)):
                 r = client.get("/api/market/observatory/overview", params={"market": "CN"})
             self.assertEqual(r.status_code, 200, r.text)
@@ -115,15 +122,22 @@ class EndpointContractTests(unittest.TestCase):
             self.assertFalse(body["stale"])
             self.assertEqual(body["breadth"]["total"], 5584)
             self.assertEqual(body["industries"][0]["name"], "机械设备")
+            self.assertEqual(body["industries"][0]["canonical_board_id"], "pt01801890")
             self.assertEqual(body["concepts"][0]["board_id"], "pt01801890")
             bad = client.get("/api/market/observatory/overview", params={"market": "XX"})
             self.assertEqual(bad.status_code, 422)
 
     def test_watchlist_enrich_and_board_members(self):
+        from types import SimpleNamespace
+        from firewatch_adapters.ports import DatasetEnvelope
+        from firewatch_adapters.runtime import ProviderRuntime
+
         q = {
             "sh600001": {"symbol": "sh600001", "name": "甲", "price": 12.3, "change_pct": 2.5, "source": "tencent",
                          "as_of": "2026-12-24T07:00:00+00:00"},
         }
+        fake_env = DatasetEnvelope(data=q, source="tencent", sources=["tencent"], missing=["sh600002"])
+        fake_facade = SimpleNamespace(quote_dataset=AsyncMock(return_value=fake_env), runtime=ProviderRuntime())
         with TestClient(app) as client:
             store = client.app.state.catalog_sync.store
             db = store.db
@@ -134,14 +148,14 @@ class EndpointContractTests(unittest.TestCase):
                            (sym, "甲" if sym == "sh600001" else "乙", "CN", "CNY", "sh", "GP", sym, "2026-01-01"))
                 db.execute("INSERT OR IGNORE INTO catalog_members VALUES(?,?)", ("ptObsTest", sym))
             db.commit()
-            with patch("firewatch_observatory.fetch_chunked_quotes", new=AsyncMock(return_value=q)):
+            with patch.object(client.app.state, "market_facade", fake_facade):
                 w = client.post("/api/market/observatory/watchlist-enrich",
-                                json={"symbols": ["sh600001", "SH600001", "sh600002", "bad code!!"]})
+                                json={"symbols": ["sh600001", "SH600001", "sh600002", "FUT:AU0", "bad code!!"]})
                 self.assertEqual(w.status_code, 200, w.text)
                 wb = w.json()
                 self.assertEqual(list(wb["quotes"].keys()), ["sh600001"])
                 self.assertIn("bad code!!", wb["missing"])
-                self.assertIn("sh600002", wb["missing"])
+                self.assertEqual(wb["asset_classes"].get("FUT:AU0"), "futures")
 
                 b = client.get("/api/market/observatory/board-members", params={"board": "ptObsTest", "limit": 10})
                 self.assertEqual(b.status_code, 200, b.text)
