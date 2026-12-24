@@ -31,16 +31,16 @@ DEFAULT_CHAINS: dict[tuple[str, str], tuple[str, ...]] = {
     ("quotes", "stock"): ("tencent", "sina", "eastmoney", "yahoo"),
     ("quotes", "futures_cn"): ("sina_futures", "eastmoney"),
     ("quotes", "futures_global"): ("tencent", "sina_futures", "yahoo"),
-    ("quotes", "crypto"): ("binance", "yahoo", "coingecko"),
-    ("quotes", "commodity"): ("yahoo", "tencent", "sina_futures"),
+    ("quotes", "crypto"): ("binance", "coingecko", "yahoo"),
+    ("quotes", "commodity"): ("tencent", "sina_futures", "yahoo"),
     ("board_rank", "boards"): ("tencent", "eastmoney", "local_compute"),
     ("limit_pool", "pools"): ("eastmoney", "local_compute"),
     ("asset_list", "etf"): ("eastmoney", "local_compute"),
     ("asset_list", "futures"): ("eastmoney",),
     ("bars", "futures_cn"): ("sina_futures", "eastmoney"),
-    ("bars", "futures_global"): ("yahoo", "sina_futures"),
+    ("bars", "futures_global"): ("sina_futures", "yahoo"),
     ("bars", "crypto"): ("binance", "coingecko", "yahoo"),
-    ("bars", "commodity"): ("yahoo", "sina_futures"),
+    ("bars", "commodity"): ("sina_futures", "yahoo"),
     ("bars", "etf"): ("yahoo", "tencent"),
 }
 
@@ -184,7 +184,7 @@ class MarketDataFacade:
             data=found,
             source=dominant,
             sources=sources,
-            partial=bool(missing) or bool(degraded_map),
+            partial=bool(missing),
             stale=False,
             as_of=timestamps[-1] if timestamps else _now_iso(),
             asset_class=asset_class,
@@ -278,7 +278,7 @@ class MarketDataFacade:
                     result["count"] = len(result["rows"])
                 payload = DatasetEnvelope(
                     data=result["rows"], source=adapter.id, sources=[adapter.id],
-                    partial=bool(degraded), stale=False, as_of=_now_iso(), degraded=degraded,
+                    partial=False, stale=False, as_of=_now_iso(), degraded=degraded,
                     meta={"pool_kind": kind, "date": result.get("date"), "count": result.get("count") or len(result["rows"]),
                           "basis": result.get("basis", "provider_pool")},
                 ).to_dict("data")
@@ -383,7 +383,7 @@ class MarketDataFacade:
                     raise ValueError("Empty ETF page despite positive total")
                 payload = DatasetEnvelope(
                     data=result["rows"], source=adapter.id, sources=[adapter.id],
-                    partial=bool(degraded), stale=False, as_of=_now_iso(), asset_class=AssetClass.ETF,
+                    partial=False, stale=False, as_of=_now_iso(), asset_class=AssetClass.ETF,
                     degraded=degraded,
                     meta={"total": int(result.get("total") or len(result["rows"])), "category": category,
                           "offset": offset, "limit": limit},

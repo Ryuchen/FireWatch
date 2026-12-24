@@ -8,6 +8,28 @@ from firewatch_adapters.eastmoney import classify_etf_category
 from firewatch_adapters.ports import MarketDataAdapter, UnsupportedCapability
 from firewatch_catalog import cn_directory_rows
 
+SEED_ETFS = [
+    ("sh510300", "沪深300ETF"), ("sh510500", "中证500ETF"), ("sh512100", "中证1000ETF"),
+    ("sh510050", "上证50ETF"), ("sh588000", "科创50ETF"), ("sz159915", "创业板ETF"),
+    ("sh510310", "沪深300ETF易方达"), ("sz159949", "创业板50ETF"), ("sz159338", "中证A500ETF"),
+    ("sh512480", "半导体ETF"), ("sz159995", "芯片ETF"), ("sh512000", "券商ETF"),
+    ("sh512800", "银行ETF"), ("sz159928", "消费ETF"), ("sh512690", "酒ETF"),
+    ("sh512170", "医疗ETF"), ("sh512010", "医药ETF"), ("sh512660", "军工ETF"),
+    ("sh515790", "光伏ETF"), ("sh515030", "新能源车ETF"), ("sh512400", "有色金属ETF"),
+    ("sh515220", "煤炭ETF"), ("sh515210", "钢铁ETF"), ("sz159611", "电力ETF"),
+    ("sh512720", "计算机ETF"), ("sh512980", "传媒ETF"), ("sh515050", "5G通信ETF"), ("sz159869", "游戏ETF"),
+    ("sz159920", "恒生ETF"), ("sh513130", "恒生科技ETF"), ("sh513100", "纳指ETF"),
+    ("sh513500", "标普500ETF"), ("sz159941", "纳指ETF广发"), ("sh513050", "中概互联网ETF"),
+    ("sh513330", "恒生互联网ETF"), ("sh513880", "日经225ETF"), ("sh513080", "法国CAC40ETF"),
+    ("sh518880", "黄金ETF"), ("sz159934", "黄金ETF易方达"), ("sh518800", "黄金基金ETF"),
+    ("sz159985", "豆粕ETF"), ("sz159930", "能源ETF"),
+    ("sh511010", "国债ETF"), ("sh511260", "十年国债ETF"), ("sh511380", "可转债ETF"), ("sh511220", "城投债ETF"),
+    ("sh511880", "银华日利ETF"), ("sh511990", "华宝添益ETF"), ("sz159001", "货币ETF"),
+]
+POOL_RANK_URL = "https://proxy.finance.qq.com/cgi/cgi-bin/rank/hs/getBoardRankList"
+POOL_RANK_HEADERS = {"Referer": "https://stockapp.finance.qq.com/mstats/", "User-Agent": "Mozilla/5.0 FireWatch/1.0"}
+
+
 CN_TZ = ZoneInfo("Asia/Shanghai")
 MAX_SYMBOLS = 3000
 
@@ -92,9 +114,60 @@ class LocalComputeAdapter(MarketDataAdapter):
                                     -(r["change_pct"] or 0) if reverse else (r["change_pct"] or 0)))
         return results[:limit]
 
+    async def _limit_pool_from_rank(self, ctx, kind):
+        """Compute limit-up/down list from top/bottom 5 pages (1000 stocks) of Tencent rank."""
+        items = []
+        try:
+            for offset in range(0, 1000, 200):
+                payload = await ctx.runtime.get_json(
+                    ctx.client, POOL_RANK_URL, adapter=self, timeout=8, attempts=1,
+                    headers=POOL_RANK_HEADERS,
+                    params={"board_code": "aStock", "sort_type": "priceRatio",
+                            "direct": "down" if kind == "zt" else "up",
+                            "offset": offset, "count": 200, "_appver": "11.17.0"})
+                data = (payload or {}).get("data") or {}
+                page = data.get("rank_list") or []
+                items.extend(page)
+                if len(page) < 200:
+                    break
+        except Exception:
+            return None
+        rows = []
+        for item in items:
+            code = str(item.get("code") or "")
+            if not (code.startswith(("sh", "sz", "bj")) and len(code) == 8):
+                continue
+            name = str(item.get("name") or code)
+            try:
+                price = float(item.get("zxj"))
+                zd = float(item.get("zd"))
+            except (TypeError, ValueError):
+                continue
+            if price <= 0:
+                continue
+            pre_close = round(price - zd, 2)
+            if pre_close <= 0:
+                continue
+            up, down = limit_prices(code, name, pre_close)
+            if (kind == "zt" and round(price, 2) == up) or (kind == "dt" and round(price, 2) == down):
+                pct = (price - pre_close) / pre_close * 100
+                turnover = _to_float(item.get("turnover"))
+                rows.append({
+                    "symbol": code, "name": name, "price": price, "percent": pct,
+                    "streak": None, "turnover_amount": turnover * 10000 if turnover is not None else None,
+                    "first_limit_time": None, "final_limit_time": None, "industry": "",
+                    "provider": "tencent-rank",
+                })
+        rows.sort(key=lambda r: (-(r["percent"] or 0), r["symbol"]))
+        return rows
+
     async def fetch_limit_pool(self, ctx, kind, cutoff=None):
         if kind not in ("zt", "dt"):
             raise ValueError("limit pool kind must be zt or dt")
+        rows = await self._limit_pool_from_rank(ctx, kind)
+        if rows is not None:
+            return {"date": datetime.now(CN_TZ).strftime("%Y-%m-%d"), "count": len(rows), "rows": rows,
+                    "kind": kind, "basis": "price-limit-derived", "source": "local_compute"}
         directory = cn_directory_rows(ctx.catalog_store.db)[:MAX_SYMBOLS]
         quotes = await ctx.facade.quotes(ctx.client, [row["symbol"] for row in directory])
         if not quotes:
@@ -110,7 +183,7 @@ class LocalComputeAdapter(MarketDataAdapter):
             if (kind == "zt" and round(price, 2) == up) or (kind == "dt" and round(price, 2) == down):
                 rows.append({
                     "symbol": item["symbol"], "name": item["name"], "price": price,
-                    "percent": quote.get("change_pct"), "streak": None,
+                    "percent": quote.get("change_pct"), "change_pct": quote.get("change_pct"), "streak": None,
                     "turnover_amount": quote.get("turnover_amount"),
                     "first_limit_time": None, "final_limit_time": None, "industry": "",
                     "provider": quote.get("source"),
@@ -122,7 +195,11 @@ class LocalComputeAdapter(MarketDataAdapter):
     async def fetch_asset_list(self, ctx, asset_class, category="all", market="CN", sort="", offset=0, limit=50):
         if asset_class != "etf":
             raise UnsupportedCapability(self.id, "asset_list")
-        securities = ctx.catalog_store.local_etf_securities(limit=1500)
+        local_rows = ctx.catalog_store.local_etf_securities(limit=1500)
+        by_symbol = {s["symbol"]: s for s in local_rows}
+        for sym, name in SEED_ETFS:
+            by_symbol.setdefault(sym, {"symbol": sym, "name": name})
+        securities = sorted(by_symbol.values(), key=lambda s: s["symbol"])
         if not securities:
             raise ValueError("No local ETF securities available")
         envelope = await ctx.facade.quote_dataset(ctx.client, [s["symbol"] for s in securities], asset_class="etf")

@@ -8,6 +8,7 @@ from firewatch_data import EM_FIELDS, EM_KLINE, EM_LIST, EM_REFERER, EM_UA, EM_U
 from firewatch_pool import POOL_DPT, POOL_REFERER, POOL_UA, POOL_URLS, POOL_UT, parse_pool
 
 CLIST_URL = "https://push2.eastmoney.com/api/qt/clist/get"
+CLIST_HOSTS = ("https://push2.eastmoney.com", "https://31.push2.eastmoney.com", "https://push2delay.eastmoney.com")
 CLIST_HEADERS = {"Referer": EM_REFERER, "User-Agent": EM_UA, "Accept": "application/json"}
 FUT_FS = "m:113,m:114,m:115,m:142"
 FUT_FIELDS = "f12,f13,f14,f2,f3,f4,f5,f6,f15,f16,f17,f18,f108,f124"
@@ -86,8 +87,17 @@ class EastmoneyAdapter(MarketDataAdapter):
         self._etf_cache_at = 0.0
 
     async def _clist(self, ctx, params):
-        return await ctx.runtime.get_json(ctx.client, CLIST_URL, params=params, headers=CLIST_HEADERS,
-                                          adapter=self, timeout=self.default_timeout)
+        last_exc = None
+        for host in CLIST_HOSTS:
+            try:
+                merged = {"ut": EM_UT, **params}
+                return await ctx.runtime.get_json(ctx.client, host + "/api/qt/clist/get", params=merged,
+                                                  headers=CLIST_HEADERS, adapter=self,
+                                                  timeout=self.default_timeout, attempts=3)
+            except Exception as exc:
+                last_exc = exc
+                continue
+        raise last_exc or ValueError("All Eastmoney clist mirrors failed")
 
     async def _fetch_futures_rows(self, ctx):
         import time
@@ -207,14 +217,25 @@ class EastmoneyAdapter(MarketDataAdapter):
             return {"rows": collected[offset:offset + limit], "total": total}
         if self._etf_cache is None or now - self._etf_cache_at >= ETF_CACHE_TTL:
             collected = []
-            for page in range(1, 9):
+            seen_first = set()
+            total = 0
+            for page in range(1, 11):
                 payload = await self._clist(ctx, {"pn": page, "pz": 200, "po": 1, "np": 1, "fltt": 2, "invt": 2,
                                                   "fid": "f3", "fs": ETF_FS, "fields": ETF_FIELDS})
-                diff = (payload.get("data") or {}).get("diff") or []
-                collected.extend(self._etf_row(item) for item in diff)
-                total = int(_to_float((payload.get("data") or {}).get("total")) or len(collected))
-                if len(diff) < 200 or len(collected) >= total:
+                data = payload.get("data") or {}
+                diff = data.get("diff") or []
+                if not diff:
                     break
+                first_key = str(diff[0].get("f12"))
+                if first_key in seen_first and len(collected) > 0 and len(diff) < 200:
+                    break
+                seen_first.add(first_key)
+                collected.extend(self._etf_row(item) for item in diff)
+                total = int(_to_float(data.get("total")) or len(collected))
+                if len(collected) >= total:
+                    break
+            if len(collected) < min(total or len(collected), 200):
+                raise ValueError("Incomplete ETF pool page from Eastmoney")
             self._etf_cache = collected
             self._etf_cache_at = now
         rows = [r for r in self._etf_cache if r["category"] == category]
@@ -223,33 +244,36 @@ class EastmoneyAdapter(MarketDataAdapter):
         return {"rows": rows[offset:offset + limit], "total": len(rows)}
 
     async def _futures_contract_list(self, ctx, sort, offset, limit):
+        import time
+        now = time.monotonic()
+        cache = getattr(self, "_fut_contract_cache", None)
+        cache_at = getattr(self, "_fut_contract_cache_at", 0.0)
+        if cache is None or now - cache_at >= 15.0:
+            collected = []
+            total = None
+            for page in range(1, 12):
+                payload = await self._clist(ctx, {"pn": page, "pz": 200, "po": 1, "np": 1, "fltt": 2,
+                                                  "invt": 2, "fid": "f6", "fs": FUT_FS, "fields": FUT_FIELDS})
+                data = payload.get("data") or {}
+                diff = data.get("diff") or []
+                total = int(_to_float(data.get("total")) or 0)
+                collected.extend(diff)
+                if not diff or (total and len(collected) >= total):
+                    break
+            rows = []
+            for item in collected:
+                f12 = str(item.get("f12") or "")
+                if f12.endswith("m") and not any(ch.isdigit() for ch in f12):
+                    continue
+                rows.append(self._futures_contract_row(item))
+            self._fut_contract_cache = rows
+            self._fut_contract_cache_at = now
+        rows = list(self._fut_contract_cache)
         sort_key = sort.lstrip("-") or "turnover_amount"
         descending = not sort.startswith("-") if sort else True
-        fid_map = {"change_pct": "f3", "turnover_amount": "f6", "volume": "f5", "price": "f2"}
-        fid = fid_map.get(sort_key, "f6")
-        po = 0 if not descending else 1
-        needed = max(offset + limit, limit, 20)
-        collected, total = [], 0
-        for page in range(1, (needed // 200) + 3):
-            payload = await self._clist(ctx, {"pn": page, "pz": 200, "po": po, "np": 1, "fltt": 2, "invt": 2,
-                                              "fid": fid, "fs": FUT_FS, "fields": FUT_FIELDS})
-            data = payload.get("data") or {}
-            diff = data.get("diff") or []
-            collected.extend(diff)
-            total = int(_to_float(data.get("total")) or len(collected))
-            if not diff or len(diff) < 200 or len(collected) >= needed:
-                break
-        rows = []
-        for item in collected:
-            f12 = str(item.get("f12") or "")
-            if f12.endswith("m") and not any(ch.isdigit() for ch in f12):
-                continue
-            rows.append(self._futures_contract_row(item))
-        has_more = len(collected) >= min(total, needed) and len(collected) < total
-        est_total = total if total <= needed else max(len(rows), offset + len(rows[offset:offset + limit]) + (1 if has_more else 0))
-        if len(collected) <= offset:
-            return {"rows": [], "total": len(rows)}
-        return {"rows": rows[offset:offset + limit], "total": est_total}
+        rows.sort(key=lambda r: (r.get(sort_key) is None,
+                                 -(r.get(sort_key) or 0) if descending else (r.get(sort_key) or 0)))
+        return {"rows": rows[offset:offset + limit], "total": len(rows)}
 
     @staticmethod
     def _futures_contract_row(item):
@@ -345,6 +369,8 @@ class EastmoneyAdapter(MarketDataAdapter):
                                                      "first": 1, "last": 1},
                                              headers={"Referer": POOL_REFERER, "User-Agent": POOL_UA,
                                                       "Accept": "application/json"})
+        if not isinstance(payload, dict) or payload.get("rc") not in (0, None) or payload.get("data") is None:
+            raise ValueError(f"Eastmoney limit pool rejected: rc={payload.get('rc') if isinstance(payload, dict) else None}")
         result = parse_pool(payload, cutoff or datetime.now(timezone.utc))
         result["kind"] = kind
         result["basis"] = "provider_pool"

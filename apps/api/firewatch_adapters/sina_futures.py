@@ -191,8 +191,9 @@ def _parse_sina_daily(text):
 
 def _parse_sina_minute(text):
     try:
-        payload = json.loads(text)
-    except ValueError:
+        body = text.split("=(", 1)[1].rsplit(");", 1)[0] if "=(" in text else text
+        payload = json.loads(body)
+    except (ValueError, IndexError):
         return []
     rows = []
     for item in payload if isinstance(payload, list) else []:
@@ -207,6 +208,34 @@ def _parse_sina_minute(text):
                 "volume": float(item.get("v") or 0),
             })
         except (TypeError, ValueError, KeyError):
+            continue
+    return rows
+
+
+def _parse_sina_global_daily(text):
+    try:
+        body = text.split("=(", 1)[1].rsplit(");", 1)[0] if "=(" in text else text
+        payload = json.loads(body)
+    except (ValueError, IndexError):
+        return []
+    rows = []
+    for item in payload if isinstance(payload, list) else []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            close = float(item.get("c") or item.get("close"))
+            if close <= 0:
+                continue
+            vol = item.get("v", item.get("volume"))
+            rows.append({
+                "time": str(item.get("d") or item.get("date"))[:10],
+                "open": float(item.get("o") or item.get("open")),
+                "high": float(item.get("h") or item.get("high")),
+                "low": float(item.get("l") or item.get("low")),
+                "close": close,
+                "volume": float(vol) if vol is not None else None,
+            })
+        except (TypeError, ValueError):
             continue
     return rows
 
@@ -251,14 +280,29 @@ class SinaFuturesAdapter(MarketDataAdapter):
         return out
 
     async def fetch_bars(self, ctx, ref, period="day", adjustment="raw"):
-        native = str(ref.meta.get("sina") or "")
+        native = str(ref.meta.get("sina") or ref.meta.get("sina_hf") or "")
+        if native.startswith("hf_"):
+            if str(period).lower() not in ("day", "1d"):
+                raise ValueError("sina global futures bars only support daily period")
+            bare = native[3:]
+            url = ("https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_g=/"
+                   "GlobalFuturesService.getGlobalFuturesDailyKLine")
+            text = await ctx.runtime.get_text(ctx.client, url, params={"symbol": bare},
+                                              headers=_SINA_HEADERS, adapter=self,
+                                              timeout=self.default_timeout)
+            rows = _parse_sina_global_daily(text)
+            if not rows:
+                raise ValueError("sina global daily kline returned no rows")
+            return {"rows": rows[-500:], "basis": "raw", "adjustment": "raw",
+                    "currency": ref.currency or "USD", "source": self.id, "source_url": url}
         if not native.startswith("nf_"):
-            raise ValueError("sina_futures bars require domestic futures refs with nf_ sina codes")
+            raise ValueError("sina_futures bars require domestic nf_ or international hf_ codes")
         symbol = native[3:]
         period_key = str(period).lower()
         if period_key in ("day", "1d"):
             url = SINA_DAILY_KLINE_URL.format(sym=symbol, tag="2026")
-            text = await ctx.runtime.get_text(ctx.client, url, headers=_SINA_HEADERS, adapter=self,
+            text = await ctx.runtime.get_text(ctx.client, url, params={"symbol": symbol},
+                                              headers=_SINA_HEADERS, adapter=self,
                                               timeout=self.default_timeout)
             rows = _parse_sina_daily(text)
             if not rows:
