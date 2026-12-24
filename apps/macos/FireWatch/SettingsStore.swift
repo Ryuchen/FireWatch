@@ -101,27 +101,56 @@ final class SettingsStore: ObservableObject {
         }
     }
 
-    func saveFees(accountID: String, buyBps: Double, sellBps: Double, minimumCents: Int) async {
+    @discardableResult
+    func saveFees(accountID: String, buyBps: Double, sellBps: Double, minimumCents: Int) async throws -> BrokerInfoDTO {
         busy = true; error = nil; status = nil
-        do {
-            _ = try await apiProvider().request("/api/paper/accounts/\(accountID)/fees", method: "PUT",
-                body: .object(["buy_bps": .number(buyBps), "sell_bps": .number(sellBps), "minimum": .number(Double(minimumCents))]))
-            status = "费率已保存。"
-            await loadBroker(accountID: accountID)
-        } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
-        }
-        busy = false
+        defer { busy = false }
+        let body = JSONValue.object(["buy_bps": .number(buyBps), "sell_bps": .number(sellBps), "minimum": .number(Double(minimumCents))])
+        let updated: BrokerInfoDTO = try await apiProvider().requestCodable("/api/identity/accounts/\(accountID)/fees", method: "PUT", body: body)
+        brokerInfo = updated
+        status = "费率已保存。"
+        return updated
     }
 
-    func saveAccount(accountID: String, name: String, broker: String) async {
+    @discardableResult
+    func saveAccount(accountID: String, name: String, broker: String) async throws -> BrokerInfoDTO {
         busy = true; error = nil; status = nil
-        do {
-            _ = try await apiProvider().request("/api/paper/accounts/\(accountID)", method: "PUT", body: .object(["name": .text(name), "broker": .text(broker)]))
-            status = "账户信息已保存。"
-        } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
-        }
-        busy = false
+        defer { busy = false }
+        let body = JSONValue.object(["name": .text(name), "broker": .text(broker)])
+        let updated: BrokerInfoDTO = try await apiProvider().requestCodable("/api/identity/accounts/\(accountID)", method: "PUT", body: body)
+        brokerInfo = updated
+        status = "账户信息已保存。"
+        return updated
+    }
+
+    @discardableResult
+    func createAccount(name: String, broker: String, buyBps: Double, sellBps: Double, minimumCents: Int) async throws -> BrokerInfoDTO {
+        busy = true; error = nil; status = nil
+        defer { busy = false }
+        let body = JSONValue.object(["name": .text(name), "broker": .text(broker)])
+        let created: BrokerInfoDTO = try await apiProvider().requestCodable("/api/identity/accounts", method: "POST", body: body)
+        let feeBody = JSONValue.object(["buy_bps": .number(buyBps), "sell_bps": .number(sellBps), "minimum": .number(Double(minimumCents))])
+        let updated: BrokerInfoDTO = try await apiProvider().requestCodable("/api/identity/accounts/\(created.id)/fees", method: "PUT", body: feeBody)
+        brokerInfo = updated
+        status = "券商账户已创建。"
+        return updated
+    }
+}
+
+struct AccountFeeInput: Equatable {
+    let buyBps: Double
+    let sellBps: Double
+    let minimumCents: Int
+
+    static func parse(buy: String, sell: String, minimumYuan: String) -> AccountFeeInput? {
+        let b = buy.trimmingCharacters(in: .whitespacesAndNewlines)
+        let s = sell.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = #"^[0-9]{1,5}(?:\.[0-9]{1,2})?$"#
+        guard b.range(of: pattern, options: .regularExpression) != nil,
+              s.range(of: pattern, options: .regularExpression) != nil,
+              let buyBps = Double(b), let sellBps = Double(s),
+              buyBps.isFinite, sellBps.isFinite, buyBps <= 10000, sellBps <= 10000,
+              let minimumCents = Money.cents(from: minimumYuan) else { return nil }
+        return AccountFeeInput(buyBps: buyBps, sellBps: sellBps, minimumCents: minimumCents)
     }
 }

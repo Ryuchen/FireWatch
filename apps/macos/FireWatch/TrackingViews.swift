@@ -155,10 +155,16 @@ struct TrackingResultSheet: View {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "选股快照", subtitle: artifact.tradingDate)
                                 if !artifact.rows.isEmpty {
-                                    RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100),
-                                                          RecordColumn(key: "name", title: "名称", width: 120),
-                                                          RecordColumn(key: "close", title: "收盘"),
-                                                          RecordColumn(key: "change_pct", title: "涨跌幅")], rows: jsonRows(artifact.rows))
+                                    FWDataTable<FWTableJSONRow>(
+                                        columns: fwJSONTableColumns([
+                                            (key: "symbol", title: "证券代码", numeric: false, signed: false),
+                                            (key: "name", title: "名称", numeric: false, signed: false),
+                                            (key: "close", title: "收盘", numeric: true, signed: false),
+                                            (key: "change_pct", title: "涨跌幅", numeric: true, signed: true),
+                                        ]),
+                                        rows: fwJSONRows(jsonRows(artifact.rows)),
+                                        emptyText: "暂无选股快照"
+                                    )
                                 }
                                 HStack {
                                     MetricView(label: "候选", value: artifact.eligible?.value.map { String($0) } ?? "—")

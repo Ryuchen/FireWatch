@@ -751,18 +751,42 @@ struct BacktestResultView: View {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: variant.id == "top" ? "集中度限制 · 成交明细" : "所有确认信号 · 成交明细")
-                        RecordTable(columns: [RecordColumn(key: "date", title: "交易日", width: 100), RecordColumn(key: "symbol", title: "证券代码", width: 100),
-                            RecordColumn(key: "side", title: "方向", width: 56), RecordColumn(key: "quantity", title: "股数"),
-                            RecordColumn(key: "price", title: "成交价"), RecordColumn(key: "amount", title: "成交金额"),
-                            RecordColumn(key: "realized", title: "已实现")], rows: variant.fills)
-                        DisclosureGroup("每日净值") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
-                            RecordColumn(key: "drawdown_pct", title: "回撤")], rows: variant.daily) }
+                        FWDataTable<FWTableJSONRow>(
+                            columns: fwJSONTableColumns([
+                                (key: "date", title: "交易日", numeric: false, signed: false),
+                                (key: "symbol", title: "证券代码", numeric: false, signed: false),
+                                (key: "side", title: "方向", numeric: false, signed: false),
+                                (key: "quantity", title: "股数", numeric: true, signed: false),
+                                (key: "price", title: "成交价", numeric: true, signed: false),
+                                (key: "amount", title: "成交金额", numeric: true, signed: false),
+                                (key: "realized", title: "已实现", numeric: true, signed: true),
+                            ]),
+                            rows: fwJSONRows(variant.fills),
+                            emptyText: "暂无成交明细"
+                        )
+                        DisclosureGroup("每日净值") { FWDataTable<FWTableJSONRow>(
+                            columns: fwJSONTableColumns([
+                                (key: "date", title: "交易日", numeric: false, signed: false),
+                                (key: "equity", title: "资产", numeric: true, signed: false),
+                                (key: "drawdown_pct", title: "回撤", numeric: true, signed: true),
+                            ]),
+                            rows: fwJSONRows(variant.daily),
+                            emptyText: "暂无每日净值数据"
+                        ) }
                     }
                 }
             }
             GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "行情覆盖")
-                RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "warmup_bars", title: "前置日线"),
-                    RecordColumn(key: "minute_bars", title: "分钟线"), RecordColumn(key: "missing_sessions", title: "缺少日线的交易日")], rows: run.coverage)
+                FWDataTable<FWTableJSONRow>(
+                    columns: fwJSONTableColumns([
+                        (key: "symbol", title: "证券代码", numeric: false, signed: false),
+                        (key: "warmup_bars", title: "前置日线", numeric: true, signed: false),
+                        (key: "minute_bars", title: "分钟线", numeric: true, signed: false),
+                        (key: "missing_sessions", title: "缺少日线的交易日", numeric: true, signed: false),
+                    ]),
+                    rows: fwJSONRows(run.coverage),
+                    emptyText: "暂无行情覆盖数据"
+                )
             } }
         }
     }
@@ -833,9 +857,18 @@ struct SensitivityView: View {
                 if let error { ErrorBanner(text: error) }
                 if busy && study == nil { LoadingBlock(rows: 4) }
                 if let study {
-                    RecordTable(columns: [RecordColumn(key: "index", title: "情景", width: 56), RecordColumn(key: "return_pct", title: "累计收益"),
-                        RecordColumn(key: "drawdown_pct", title: "最大回撤"), RecordColumn(key: "pnl", title: "净盈亏"),
-                        RecordColumn(key: "change", title: "参数变化"), RecordColumn(key: "unavailable", title: "说明")], rows: scenarioRows)
+                    FWDataTable<FWTableJSONRow>(
+                        columns: fwJSONTableColumns([
+                            (key: "index", title: "情景", numeric: true, signed: false),
+                            (key: "return_pct", title: "累计收益", numeric: true, signed: true),
+                            (key: "drawdown_pct", title: "最大回撤", numeric: true, signed: true),
+                            (key: "pnl", title: "净盈亏", numeric: true, signed: true),
+                            (key: "change", title: "参数变化", numeric: false, signed: false),
+                            (key: "unavailable", title: "说明", numeric: false, signed: false),
+                        ]),
+                        rows: fwJSONRows(scenarioRows),
+                        emptyText: "暂无情景数据"
+                    )
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -949,14 +982,18 @@ struct RobustnessView: View {
             }
             if !report.grid.isEmpty {
                 Text("网格结果").font(.headline)
-                RecordTable(columns: [
-                    RecordColumn(key: "change", title: "参数组合"),
-                    RecordColumn(key: "score", title: "目标分"),
-                    RecordColumn(key: "pnl", title: "累计盈亏"),
-                    RecordColumn(key: "return_pct", title: "收益率"),
-                    RecordColumn(key: "drawdown_pct", title: "最大回撤"),
-                    RecordColumn(key: "closed", title: "交易数"),
-                ], rows: gridRows(report.grid))
+                FWDataTable<FWTableJSONRow>(
+                    columns: fwJSONTableColumns([
+                        (key: "change", title: "参数组合", numeric: false, signed: false),
+                        (key: "score", title: "目标分", numeric: true, signed: false),
+                        (key: "pnl", title: "累计盈亏", numeric: true, signed: true),
+                        (key: "return_pct", title: "收益率", numeric: true, signed: true),
+                        (key: "drawdown_pct", title: "最大回撤", numeric: true, signed: true),
+                        (key: "closed", title: "交易数", numeric: true, signed: false),
+                    ]),
+                    rows: fwJSONRows(gridRows(report.grid)),
+                    emptyText: "暂无网格结果"
+                )
                 heatmap(report)
             }
         }
@@ -1113,17 +1150,25 @@ struct QuantToolsView: View {
                 if let forecast = forecastResult, !forecast.forecast.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "Kronos 预测", subtitle: "未来 \(forecast.forecast.count) 根 K 线")
-                        RecordTable(columns: [RecordColumn(key: "time", title: "时间"),
-                            RecordColumn(key: "open", title: "开盘"), RecordColumn(key: "high", title: "最高"),
-                            RecordColumn(key: "low", title: "最低"), RecordColumn(key: "close", title: "收盘")], rows: forecast.forecast.map { row in
-                                .object([
+                        FWDataTable<FWTableJSONRow>(
+                            columns: fwJSONTableColumns([
+                                (key: "time", title: "时间", numeric: false, signed: false),
+                                (key: "open", title: "开盘", numeric: true, signed: false),
+                                (key: "high", title: "最高", numeric: true, signed: false),
+                                (key: "low", title: "最低", numeric: true, signed: false),
+                                (key: "close", title: "收盘", numeric: true, signed: false),
+                            ]),
+                            rows: forecast.forecast.enumerated().map { index, row in
+                                FWTableJSONRow(id: "\(index)", fields: [
                                     "time": .text(row.time),
                                     "open": .number(row.open?.double ?? 0),
                                     "high": .number(row.high?.double ?? 0),
                                     "low": .number(row.low?.double ?? 0),
                                     "close": .number(row.close?.double ?? 0),
                                 ])
-                            })
+                            },
+                            emptyText: "暂无预测数据"
+                        )
                     }
                 }
             }

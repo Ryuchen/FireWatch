@@ -44,33 +44,21 @@ struct FinancialsTable: View {
     let rows: [FinancialItemDTO]
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: FWSpacing.md) {
-                Text("报告期末").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                Text("报告").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
-                Text("披露日期").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                Text("营业收入").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("净利润").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-            Divider()
-            ForEach(Array(rows.prefix(12))) { row in
-                HStack(spacing: FWSpacing.md) {
-                    Text(row.date).font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
-                    Text(row.kind ?? "—").font(.callout).frame(width: 70, alignment: .leading)
-                    Text(row.published ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
-                    Text(Quantity.format(row.revenue?.value)).font(.callout).monospacedDigit()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(Quantity.format(row.profit?.value)).font(.callout).monospacedDigit()
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-                Divider().opacity(0.5)
-            }
-        }
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
+        FWDataTable<FinancialItemDTO>(
+            columns: columns,
+            rows: Array(rows.prefix(12)),
+            emptyText: "暂无财务数据"
+        )
+    }
+
+    private var columns: [FWTableColumn<FinancialItemDTO>] {
+        [
+            FWTableColumn.text("date", "报告期末", width: .fixed(100)) { $0.date },
+            FWTableColumn.text("kind", "报告", width: .fixed(80)) { $0.kind ?? "—" },
+            FWTableColumn.text("published", "披露日期", width: .fixed(100)) { $0.published ?? "—" },
+            FWTableColumn.number("revenue", "营业收入", width: .flex(min: 120)) { Quantity.format($0.revenue?.value) },
+            FWTableColumn.number("profit", "净利润", width: .flex(min: 120)) { Quantity.format($0.profit?.value) }
+        ]
     }
 }
 
@@ -136,44 +124,26 @@ struct FlowDetailTable: View {
     let items: [FlowItemDTO]
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: FWSpacing.md) {
-                Text("交易日").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                Text("主力净占比").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                Text("主力净额").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("超大单净额").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-            Divider()
-            ForEach(Array(items.prefix(20))) { row in
-                HStack(spacing: FWSpacing.md) {
-                    Text(row.date).font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
-                    Text(Money.percent(row.ratios?.main?.value)).font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
-                    Text(signedAmount(row.main?.value)).font(.callout).monospacedDigit()
-                        .foregroundStyle(tone(row.main?.value) ?? .primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(signedAmount(row.extraLarge?.value)).font(.callout).monospacedDigit()
-                        .foregroundStyle(tone(row.extraLarge?.value) ?? .primary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-                Divider().opacity(0.5)
-            }
-        }
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
+        FWDataTable<FlowItemDTO>(
+            columns: columns,
+            rows: Array(items.prefix(20)),
+            emptyText: "暂无资金流向明细"
+        )
+    }
+
+    private var columns: [FWTableColumn<FlowItemDTO>] {
+        [
+            FWTableColumn.text("date", "交易日", width: .fixed(100)) { $0.date },
+            FWTableColumn.number("mainRatio", "主力净占比", width: .fixed(100)) { Money.percent($0.ratios?.main?.value) },
+            FWTableColumn.signed("main", "主力净额", width: .flex(min: 120)) { signedAmount($0.main?.value) } sign: { $0.main?.value },
+            FWTableColumn.signed("extraLarge", "超大单净额", width: .flex(min: 120)) { signedAmount($0.extraLarge?.value) } sign: { $0.extraLarge?.value }
+        ]
     }
 
     func signedAmount(_ value: Double?) -> String {
         guard let value, value.isFinite else { return "—" }
         let sign = value > 0 ? "+" : ""
         return "\(sign)\(Quantity.format(value))"
-    }
-
-    func tone(_ value: Double?) -> Color? {
-        guard let value, value.isFinite else { return nil }
-        return value > 0 ? FWColors.up : value < 0 ? FWColors.down : nil
     }
 }
 
@@ -188,6 +158,24 @@ struct HoldersSection: View {
         !counts.isEmpty || !history.isEmpty || !positions.isEmpty || !floatPositions.isEmpty || !events.isEmpty
     }
 
+    private var holderColumns: [FWTableColumn<HolderPositionDTO>] {
+        [
+            FWTableColumn.text("name", "股东", width: .flex(min: 140)) { $0.name },
+            FWTableColumn.number("shares", "持股数", width: .flex(min: 110)) { Quantity.format($0.shares?.value) },
+            FWTableColumn.number("ratio", "持股占比", width: .flex(min: 100)) { Money.percent($0.ratio?.value) },
+            FWTableColumn.signed("change", "较上期变动", width: .flex(min: 110)) { Money.percent($0.change?.value) } sign: { $0.change?.value }
+        ]
+    }
+
+    private var floatHolderColumns: [FWTableColumn<FloatHolderDTO>] {
+        [
+            FWTableColumn.text("name", "股东", width: .flex(min: 140)) { $0.name },
+            FWTableColumn.number("shares", "持股数", width: .flex(min: 110)) { Quantity.format($0.shares?.value) },
+            FWTableColumn.number("ratio", "持股占比", width: .flex(min: 100)) { Money.percent($0.ratio?.value) },
+            FWTableColumn.signed("change", "较上期变动", width: .flex(min: 110)) { Money.percent($0.change?.value) } sign: { $0.change?.value }
+        ]
+    }
+
     var body: some View {
         GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
@@ -195,81 +183,62 @@ struct HoldersSection: View {
                 if hasData {
                     if !counts.isEmpty {
                         SectionHeader(title: "股东户数", subtitle: "报告期末 \(counts.first?.date ?? "—")")
-                        RecordTable(columns: [
-                            RecordColumn(key: "date", title: "统计日期", width: 100),
-                            RecordColumn(key: "count", title: "股东户数"),
-                            RecordColumn(key: "change_pct", title: "较上期"),
-                            RecordColumn(key: "average_shares", title: "户均流通股"),
-                        ], rows: counts.map { .object([
-                            "date": .text($0.date),
-                            "count": .number(Double($0.count?.value ?? 0)),
-                            "change_pct": .number($0.changePct?.value ?? 0),
-                            "average_shares": .number($0.averageShares?.value ?? 0),
-                        ]) })
+                        FWDataTable<HolderCountDTO>(
+                            columns: [
+                                FWTableColumn.text("date", "统计日期", width: .fixed(100)) { $0.date },
+                                FWTableColumn.number("count", "股东户数", width: .flex(min: 100)) { "\( $0.count?.value ?? 0)" },
+                                FWTableColumn.signed("changePct", "较上期", width: .flex(min: 100)) { Money.percent($0.changePct?.value) } sign: { $0.changePct?.value },
+                                FWTableColumn.number("averageShares", "户均流通股", width: .flex(min: 120)) { Quantity.format($0.averageShares?.value) }
+                            ],
+                            rows: counts,
+                            emptyText: "暂无股东户数数据"
+                        )
                     }
                     if !history.isEmpty {
                         SectionHeader(title: "机构持股趋势")
-                        RecordTable(columns: [
-                            RecordColumn(key: "date", title: "报告期末", width: 100),
-                            RecordColumn(key: "count", title: "机构家数"),
-                            RecordColumn(key: "shares", title: "合计股数"),
-                            RecordColumn(key: "ratio", title: "占比"),
-                            RecordColumn(key: "added", title: "增持机构"),
-                            RecordColumn(key: "reduced", title: "减持机构"),
-                        ], rows: history.map { .object([
-                            "date": .text($0.date),
-                            "count": .number(Double($0.count?.value ?? 0)),
-                            "shares": .number($0.shares?.value ?? 0),
-                            "ratio": .number($0.ratio?.value ?? 0),
-                            "added": .number(Double($0.added?.value ?? 0)),
-                            "reduced": .number(Double($0.reduced?.value ?? 0)),
-                        ]) })
+                        FWDataTable<InstitutionalHistoryDTO>(
+                            columns: [
+                                FWTableColumn.text("date", "报告期末", width: .fixed(100)) { $0.date },
+                                FWTableColumn.number("count", "机构家数", width: .flex(min: 90)) { "\($0.count?.value ?? 0)" },
+                                FWTableColumn.number("shares", "合计股数", width: .flex(min: 110)) { Quantity.format($0.shares?.value) },
+                                FWTableColumn.number("ratio", "占比", width: .flex(min: 90)) { Money.percent($0.ratio?.value) },
+                                FWTableColumn.number("added", "增持机构", width: .flex(min: 90)) { "\($0.added?.value ?? 0)" },
+                                FWTableColumn.number("reduced", "减持机构", width: .flex(min: 90)) { "\($0.reduced?.value ?? 0)" }
+                            ],
+                            rows: history,
+                            emptyText: "暂无机构持股趋势数据"
+                        )
                     }
                     if !positions.isEmpty {
                         SectionHeader(title: "十大股东", subtitle: "报告期末 \(positions.first?.date ?? "—")")
-                        RecordTable(columns: [
-                            RecordColumn(key: "name", title: "股东"),
-                            RecordColumn(key: "shares", title: "持股数"),
-                            RecordColumn(key: "ratio", title: "持股占比"),
-                            RecordColumn(key: "change", title: "较上期变动"),
-                        ], rows: positions.map { .object([
-                            "name": .text($0.name),
-                            "shares": .number($0.shares?.value ?? 0),
-                            "ratio": .number($0.ratio?.value ?? 0),
-                            "change": .number($0.change?.value ?? 0),
-                        ]) })
+                        FWDataTable<HolderPositionDTO>(
+                            columns: holderColumns,
+                            rows: positions,
+                            emptyText: "暂无十大股东数据"
+                        )
                     }
                     if !floatPositions.isEmpty {
                         SectionHeader(title: "十大流通股东", subtitle: "报告期末 \(floatPositions.first?.date ?? "—")")
-                        RecordTable(columns: [
-                            RecordColumn(key: "name", title: "股东"),
-                            RecordColumn(key: "shares", title: "持股数"),
-                            RecordColumn(key: "ratio", title: "持股占比"),
-                            RecordColumn(key: "change", title: "较上期变动"),
-                        ], rows: floatPositions.map { .object([
-                            "name": .text($0.name),
-                            "shares": .number($0.shares?.value ?? 0),
-                            "ratio": .number($0.ratio?.value ?? 0),
-                            "change": .number($0.change?.value ?? 0),
-                        ]) })
+                        FWDataTable<FloatHolderDTO>(
+                            columns: floatHolderColumns,
+                            rows: floatPositions,
+                            emptyText: "暂无十大流通股东数据"
+                        )
                     }
                     if !events.isEmpty {
                         SectionHeader(title: "近期权益变动")
-                        RecordTable(columns: [
-                            RecordColumn(key: "date", title: "变动日期", width: 100),
-                            RecordColumn(key: "name", title: "披露人"),
-                            RecordColumn(key: "change", title: "变动股数"),
-                            RecordColumn(key: "shares", title: "变动后股数"),
-                            RecordColumn(key: "ratio", title: "变动后占比"),
-                            RecordColumn(key: "note", title: "方向"),
-                        ], rows: events.map { .object([
-                            "date": .text($0.date),
-                            "name": .text($0.name ?? "—"),
-                            "change": .number($0.change?.value ?? 0),
-                            "shares": .number($0.shares?.value ?? 0),
-                            "ratio": .number($0.ratio?.value ?? 0),
-                            "note": .text($0.note ?? "—"),
-                        ]) })
+                        FWDataTable<HolderEventDTO>(
+                            columns: [
+                                FWTableColumn.text("date", "变动日期", width: .fixed(100)) { $0.date },
+                                FWTableColumn.text("name", "披露人", width: .flex(min: 120)) { $0.name ?? "—" },
+                                FWTableColumn.signed("change", "变动股数", width: .flex(min: 110)) { Quantity.format($0.change?.value) } sign: { $0.change?.value },
+                                FWTableColumn.number("shares", "变动后股数", width: .flex(min: 110)) { Quantity.format($0.shares?.value) },
+                                FWTableColumn.number("ratio", "变动后占比", width: .flex(min: 100)) { Money.percent($0.ratio?.value) },
+                                FWTableColumn.text("note", "方向", width: .flex(min: 90)) { $0.note ?? "—" }
+                            ],
+                            rows: events,
+                            emptyText: "暂无权益变动记录"
+                        )
                     }
                 } else {
                     Text("暂无股东持仓数据。").foregroundStyle(.secondary)

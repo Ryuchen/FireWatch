@@ -167,20 +167,11 @@ struct PortfolioOptimizationView: View {
         GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 SectionHeader(title: "配置权重")
-                ForEach(sortedWeights(result.weights), id: \.symbol) { item in
-                    HStack(spacing: FWSpacing.md) {
-                        Text(result.names[item.symbol] ?? item.symbol).frame(width: 112, alignment: .leading).font(FWTypography.body)
-                        GeometryReader { geo in
-                            ZStack(alignment: .leading) {
-                                RoundedRectangle(cornerRadius: FWRadius.pill).fill(FWColors.track.opacity(0.5))
-                                RoundedRectangle(cornerRadius: FWRadius.pill).fill(FWColors.accent)
-                                    .frame(width: max(geo.size.width * CGFloat(item.value / (sortedWeights(result.weights).first?.value ?? 1)), 2))
-                            }
-                        }
-                        .frame(height: 10)
-                        Text(percentText(item.value)).frame(width: 60, alignment: .trailing).font(FWTypography.body.monospacedDigit())
-                    }
-                }
+                FWDataTable<WeightRow>(
+                    columns: weightColumns(result),
+                    rows: weightRows(result),
+                    emptyText: "暂无权重数据"
+                )
             }
         }
 
@@ -188,24 +179,11 @@ struct PortfolioOptimizationView: View {
             GlassPanel {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "调仓清单", subtitle: rebalanceSubtitle(rebalance))
-                    if rebalance.orders.isEmpty {
-                        Text("当前配置与目标权重接近，无需调仓").font(FWTypography.body).foregroundStyle(FWColors.muted)
-                    } else {
-                        ForEach(rebalance.orders) { row in
-                            HStack(spacing: FWSpacing.lg) {
-                                Text(row.symbol).frame(width: 80, alignment: .leading)
-                                Text(percentText(row.currentWeight?.value)) .frame(width: 60, alignment: .trailing)
-                                Text(percentText(row.targetWeight?.value)) .frame(width: 60, alignment: .trailing)
-                                Text(directionLabel(row.direction ?? ""))
-                                    .frame(width: 40, alignment: .leading)
-                                    .foregroundStyle(row.direction == "buy" ? FWColors.down : FWColors.up)
-                                Spacer()
-                                Text(moneyText(row.tradeValue?.value.map { Double($0) })) .frame(width: 100, alignment: .trailing)
-                                Text("费 \(moneyText(row.estimatedFee?.value.map { Double($0) }))") .font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                            }
-                            Divider().opacity(0.4)
-                        }
-                    }
+                    FWDataTable<RebalanceOrderDTO>(
+                        columns: rebalanceColumns,
+                        rows: rebalance.orders,
+                        emptyText: "当前配置与目标权重接近，无需调仓"
+                    )
                 }
             }
         }
@@ -279,6 +257,57 @@ struct PortfolioOptimizationView: View {
 
     private func sortedWeights(_ weights: [String: Double]) -> [(symbol: String, value: Double)] {
         weights.map { ($0.key, $0.value) }.sorted { $0.1 > $1.1 }
+    }
+
+    private struct WeightRow: Identifiable {
+        let id: String
+        let symbol: String
+        let name: String
+        let target: Double
+        let current: Double?
+        let delta: Double?
+    }
+
+    private func weightRows(_ result: OptimizationDTO) -> [WeightRow] {
+        let currentPairs: [(String, Double)] = (result.rebalance?.orders ?? []).compactMap { order in
+            guard let current = order.currentWeight?.value else { return nil }
+            return (order.symbol, current)
+        }
+        let currentBySymbol = Dictionary(uniqueKeysWithValues: currentPairs)
+        return sortedWeights(result.weights).map { item in
+            let current = currentBySymbol[item.symbol]
+            return WeightRow(id: item.symbol, symbol: item.symbol, name: result.names[item.symbol] ?? item.symbol,
+                             target: item.value, current: current, delta: current.map { $0 - item.value })
+        }
+    }
+
+    private func weightColumns(_ result: OptimizationDTO) -> [FWTableColumn<WeightRow>] {
+        var columns: [FWTableColumn<WeightRow>] = []
+        columns.append(FWTableColumn(id: "name", title: "标的", width: .flex(min: 140), alignment: .leading) { row in
+            AnyView(VStack(alignment: .leading, spacing: FWSpacing.xxs) {
+                Text(row.name).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink).lineLimit(1)
+                Text(row.symbol).font(.system(size: 11)).foregroundStyle(FWColors.muted).lineLimit(1)
+            })
+        })
+        columns.append(FWTableColumn.number("target", "目标权重", width: .flex(min: 90)) { percentText($0.target) })
+        columns.append(FWTableColumn.number("current", "当前权重", width: .flex(min: 90)) { percentText($0.current) })
+        columns.append(FWTableColumn.signed("delta", "差额", width: .flex(min: 90)) { percentText($0.delta) } sign: { $0.delta })
+        return columns
+    }
+
+    private var rebalanceColumns: [FWTableColumn<RebalanceOrderDTO>] {
+        [
+            FWTableColumn.text("symbol", "标的", width: .flex(min: 100)) { $0.symbol },
+            FWTableColumn(id: "direction", title: "方向", width: .flex(min: 80), alignment: .leading) { row in
+                AnyView(Text(directionLabel(row.direction ?? ""))
+                    .font(FWTypography.body)
+                    .foregroundStyle(row.direction == "buy" ? FWColors.down : FWColors.up))
+            },
+            FWTableColumn.number("currentWeight", "当前权重", width: .flex(min: 90)) { percentText($0.currentWeight?.value) },
+            FWTableColumn.number("targetWeight", "目标权重", width: .flex(min: 90)) { percentText($0.targetWeight?.value) },
+            FWTableColumn.number("tradeValue", "交易金额", width: .flex(min: 110)) { moneyText($0.tradeValue?.value.map { Double($0) }) },
+            FWTableColumn.number("estimatedFee", "预估费用", width: .flex(min: 110)) { "费 \(moneyText($0.estimatedFee?.value.map { Double($0) }))" }
+        ]
     }
 
     private func rebalanceSubtitle(_ rb: RebalanceDTO) -> String {

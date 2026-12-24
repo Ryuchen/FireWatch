@@ -349,6 +349,8 @@ enum PoolMetric: String, CaseIterable, Identifiable {
         }
     }
     var isRangeable: Bool { self != .name && self != .symbol }
+
+    static var tableColumns: [PoolMetric] { [.price, .changePct, .volume, .turnoverAmount, .pe, .pb] }
 }
 
 struct PoolRange: Equatable {
@@ -562,87 +564,44 @@ struct StockPoolView: View {
     }
 
     var resultsTable: some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                tableHeader
-                if loading && stocks.isEmpty {
-                    LoadingBlock(rows: 6).padding(FWSpacing.lg).frame(maxWidth: .infinity, minHeight: 200, alignment: .top)
-                } else if filteredRows.isEmpty {
-                    EmptyState(title: stocks.isEmpty ? "没有符合条件的数据" : "没有符合条件的股票", detail: "可放宽筛选条件或重置。")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        FWDataTable<PoolRow>(
+            columns: poolColumns,
+            rows: Array(filteredRows.prefix(64)),
+            emptyText: stocks.isEmpty ? "没有符合条件的数据" : "没有符合条件的股票",
+            loading: loading,
+            onRowTap: { row in model.detailSymbol = row.stock.symbol },
+            initialSortKey: sortMetric.rawValue,
+            onSortChange: { key, ascending in
+                if let key, let metric = PoolMetric(rawValue: key) {
+                    sortMetric = metric
+                    self.ascending = ascending
                 } else {
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(filteredRows.prefix(64))) { row in
-                                tableRow(row)
-                                Divider().opacity(0.5)
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // 表头第三态恢复默认顺序时，外部状态回落到初始的涨跌幅降序
+                    sortMetric = .changePct
+                    self.ascending = false
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    var tableHeader: some View {
-        HStack(spacing: FWSpacing.md) {
-            Text("证券").font(FWTypography.captionMedium).foregroundStyle(.secondary).frame(width: 160, alignment: .leading)
-            Spacer()
-            ForEach(tableColumns, id: \.self) { metric in
-                Button { sortMetric = metric; ascending = sortMetric == metric ? !ascending : false } label: {
-                    HStack(spacing: FWSpacing.xxs) {
-                        Text(metric.label).font(FWTypography.captionMedium).foregroundStyle(.secondary)
-                        if sortMetric == metric {
-                            Image(systemName: ascending ? "chevron.up" : "chevron.down").font(FWTypography.caption)
-                        }
+    var poolColumns: [FWTableColumn<PoolRow>] {
+        [.entity("name", "证券", width: .fixed(160), sortType: .text, sortValue: { .text($0.stock.name) }, { $0.stock.name }, { $0.stock.symbol })]
+            + PoolMetric.tableColumns.map { metric in
+                FWTableColumn.signed(metric.rawValue, metric.label, width: .flex(min: 64), sortType: .number) { row in format(metric, for: row.stock) } sign: { row in metricValue(metric, for: row.stock) }
+            }
+            + [FWTableColumn(id: "actions", title: "操作", width: .fixed(116), alignment: .leading) { row in
+                AnyView(HStack(spacing: FWSpacing.sm) {
+                    Button("研究") { model.detailSymbol = row.stock.symbol }.buttonStyle(FWSecondaryButtonStyle())
+                    if row.watched {
+                        Button("移除") { Task { await model.removeWatch(symbol: row.stock.symbol) } }
+                            .buttonStyle(FWPrimaryButtonStyle())
+                    } else {
+                        Button("自选") { Task { await add(row.stock) } }
+                            .buttonStyle(FWSecondaryButtonStyle())
                     }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                // 指标列宽允许在 64–80 间弹性收缩：最小窗口宽度下优先压缩列宽而不是裁切尾部操作列
-                .frame(minWidth: 64, idealWidth: 80, maxWidth: 80, alignment: .trailing)
-            }
-            Text("操作").font(FWTypography.captionMedium).foregroundStyle(.secondary).frame(width: 116, alignment: .trailing)
-        }
-        .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
-    }
-
-    var tableColumns: [PoolMetric] { [.price, .changePct, .volume, .turnoverAmount, .pe, .pb] }
-
-    func tableRow(_ row: PoolRow) -> some View {
-        HStack(spacing: FWSpacing.md) {
-            VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                Text(row.stock.name).font(FWTypography.bodySemibold).lineLimit(1)
-                SymbolText(symbol: row.stock.symbol).font(FWTypography.caption).foregroundStyle(.secondary)
-            }
-            .frame(width: 160, alignment: .leading)
-            Spacer()
-            ForEach(tableColumns, id: \.self) { metric in
-                Text(format(metric, for: row.stock))
-                    .font(FWTypography.body.monospacedDigit())
-                    .foregroundStyle(metric == .changePct ? changeTone(for: row.stock) : .primary)
-                    .frame(minWidth: 64, idealWidth: 80, maxWidth: 80, alignment: .trailing)
-            }
-            HStack(spacing: FWSpacing.sm) {
-                Button("研究") { model.detailSymbol = row.stock.symbol }.buttonStyle(FWSecondaryButtonStyle())
-                if row.watched {
-                    Button("移除") { Task { await model.removeWatch(symbol: row.stock.symbol) } }
-                        .buttonStyle(FWPrimaryButtonStyle())
-                } else {
-                    Button("自选") { Task { await add(row.stock) } }
-                        .buttonStyle(FWSecondaryButtonStyle())
-                }
-            }
-            .frame(width: 116, alignment: .trailing)
-        }
-        .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
-        .background(Color.accentColor.opacity(0.025))
-        .contentShape(Rectangle())
-        .onTapGesture { model.detailSymbol = row.stock.symbol }
+                })
+            }]
     }
 
     var paginationBar: some View {
@@ -1044,6 +1003,14 @@ struct StockDetailView: View {
         }
         await marketStore.loadStockDetail(symbol: symbol, account: model.activeAccountID)
         loadingBars = false
+        Task { await refreshAnnotationsFromServer() }
+    }
+
+    private func refreshAnnotationsFromServer() async {
+        let remote = await AnnotationStore.shared.pullAnnotations(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
+        if !remote.isEmpty, remote != annotations {
+            annotations = remote
+        }
     }
 }
 
