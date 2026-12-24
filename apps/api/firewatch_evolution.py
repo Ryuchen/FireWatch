@@ -7,7 +7,7 @@ evidence-linked memory cards that feed the next generation. Real orders never le
 """
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import timedelta
 from gzip import compress, decompress
 from hashlib import sha256
 from math import isfinite, sqrt
@@ -21,14 +21,13 @@ from firewatch_accounts import research_preferences
 from firewatch_factors import strategy_catalog
 from firewatch_http import body_for
 from firewatch_performance import ANNUALIZATION_SESSIONS
-from firewatch_plan import DEFAULT_PLAN, parse_plan
+from firewatch_plan import DEFAULT_PLAN
 from firewatch_portfolio import (
-    BENCHMARK, MAX_SYMBOLS, backtest_input, benchmark_return, build_signals, compare, encoded,
+    BENCHMARK, backtest_input, benchmark_return, build_signals, compare, encoded,
     fill_warehouse_gaps, freeze_history, parse_date, replay, strategy_engine, symbols_for,
 )
 from firewatch_robustness import robustness_config, run_grid
 from firewatch_sensitivity import scenario_rules
-from firewatch_sources import CN
 from firewatch_station_history import CLOSE
 from firewatch_strategy_definitions import RULES, execution_rules, strategy_spec
 from firewatch_strategy_performance import performance_report as paper_performance_report
@@ -1016,7 +1015,8 @@ class EvolutionEngine:
                                     for t, info in strategy_catalog().items()}),
         ]
         schema = {"type": "object", "required": ["focus_brief", "risk_stance", "preferred_templates"],
-                  "properties": {"focus_brief": {"type": "string"}, "risk_stance": {"type": "string", "enum": ["conservative", "balanced", "aggressive"]},
+                  "properties": {"focus_brief": {"type": "string"},
+                                 "risk_stance": {"type": "string", "enum": ["conservative", "balanced", "aggressive"]},
                                  "preferred_templates": {"type": "array", "items": {"type": "string", "enum": list(TEMPLATES)}}},
                   "additionalProperties": False}
         instructions = (
@@ -1043,7 +1043,8 @@ class EvolutionEngine:
         try:
             result, _tid = await self._invoke_react(
                 client, account, campaign_id, max(1, camp["completed_generations"]), "cio", None, None,
-                instructions="你是 CIO 总调度（AI ReAct）。先调用工具查看各代结果，再用 120 字以内中文给出整体复盘评语（只做模拟研究评价）。",
+                instructions="你是 CIO 总调度（AI ReAct）。先调用工具查看各代结果，"
+                            "再用 120 字以内中文给出整体复盘评语（只做模拟研究评价）。",
                 task={"goal": camp["goal"]}, tools=[tool], final_schema=schema,
                 effort=state["effort"], model_config=state["model_config"], max_steps=4, timeout_seconds=120)
             return result["final"]["overall_assessment"][:240]
@@ -1203,8 +1204,10 @@ class EvolutionEngine:
                         "reserve_pct": rules["reserve_pct"], "position_times_count_pct": rules["position_pct"] * rules["positions"]}
 
             tools = [
-                ReactTool("inspect_candidate_rules", "读取该候选的模板、参数与规则诊断提示", {"type": "object", "properties": {}}, rule_tool),
-                ReactTool("check_duplicate_in_campaign", "检查该参数组合是否已在本计划历史中被检验过", {"type": "object", "properties": {}}, dup_tool),
+                ReactTool("inspect_candidate_rules", "读取该候选的模板、参数与规则诊断提示",
+                          {"type": "object", "properties": {}}, rule_tool),
+                ReactTool("check_duplicate_in_campaign", "检查该参数组合是否已在本计划历史中被检验过",
+                          {"type": "object", "properties": {}}, dup_tool),
                 ReactTool("get_similar_experience", "检索与该候选同模板或相似规则的历史失败经验",
                           {"type": "object", "properties": {"limit": {"type": "integer", "minimum": 1, "maximum": 10}}},
                           lambda args: store.compact_memory_cards(
@@ -1323,13 +1326,15 @@ class EvolutionEngine:
             return gate
 
         tools = [
-            ReactTool("run_portfolio_backtest", "执行并归档候选的本地组合回测，返回样本外收益、回撤、平仓笔数", {"type": "object", "properties": {}},
+            ReactTool("run_portfolio_backtest", "执行并归档候选的本地组合回测，返回样本外收益、回撤、平仓笔数",
+                      {"type": "object", "properties": {}},
                       backtest_tool, timeout=240),
             ReactTool("run_robustness_and_cost", "执行参数邻域稳健性网格与双倍成本压力测试", {"type": "object", "properties": {}},
                       robust_tool, timeout=240),
             ReactTool("get_stress_and_shadow", "读取双倍成本压力结果与末端留出影子窗口表现", {"type": "object", "properties": {}},
                       stress_holdout_tool, timeout=120),
-            ReactTool("evaluate_hard_gate", "调用代码硬门控计算 7 项指标检查与门控分（唯一权威门控结论）", {"type": "object", "properties": {}},
+            ReactTool("evaluate_hard_gate", "调用代码硬门控计算 7 项指标检查与门控分（唯一权威门控结论）",
+                      {"type": "object", "properties": {}},
                       gate_tool, timeout=240),
         ]
         schema = {"type": "object", "required": ["summary", "observation_note"],
@@ -1350,7 +1355,8 @@ class EvolutionEngine:
                 instructions=instructions, task=task, tools=tools, final_schema=schema,
                 effort=state["effort"], model_config=state["model_config"],
                 max_steps=10, timeout_seconds=600,
-                validate_final=lambda f: None if state_cache["gate_tool_called"] else "尚未调用 evaluate_hard_gate 工具；禁止凭空给出验证结论，请先调用工具")
+                validate_final=lambda f: None if state_cache["gate_tool_called"]
+                else "尚未调用 evaluate_hard_gate 工具；禁止凭空给出验证结论，请先调用工具")
             gate = state_cache["gate"]
             metrics = state_cache["metrics"]
             run_status = "error" if gate.get("status") == "engine_data_error" else "done"
@@ -1430,7 +1436,7 @@ class EvolutionEngine:
 
     async def promote(self, app, client, account, campaign_id, hypothesis_id):
         store = self.store
-        camp = store.get_campaign(client, account, campaign_id)
+        store.get_campaign(client, account, campaign_id)
         hyp = store.get_hypothesis(client, account, campaign_id, hypothesis_id)
         runs = [r for r in store.list_runs(campaign_id)
                 if r["hypothesis_id"] == hyp["id"] and r["backtest_run_id"]]
@@ -1516,7 +1522,8 @@ class EvolutionEngine:
                 return snap["summary"]
 
             tools = [
-                ReactTool("get_live_paper_summary", "读取模拟策略前向真实模拟成交绩效汇总", {"type": "object", "properties": {}}, snap_tool),
+                ReactTool("get_live_paper_summary", "读取模拟策略前向真实模拟成交绩效汇总",
+                          {"type": "object", "properties": {}}, snap_tool),
                 ReactTool("get_backtest_reference", "读取晋级前回测样本外基准参考值", {"type": "object", "properties": {}},
                           lambda args, b=backtest: b),
             ]
@@ -1528,7 +1535,8 @@ class EvolutionEngine:
                 result, _tid = await self._invoke_react(
                     client, account, campaign_id, max(1, run.get("generation") or 1) if "generation" in run else 1,
                     "attribution", run["hypothesis_id"], run["id"],
-                    instructions="你是归因分析师（AI ReAct）。先调用工具读取模拟盘前向绩效与回测参考，再用中文做前向归因（区分滑点/持仓/信号，120字内）。",
+                    instructions="你是归因分析师（AI ReAct）。先调用工具读取模拟盘前向绩效与回测参考，"
+                                "再用中文做前向归因（区分滑点/持仓/信号，120字内）。",
                     task={"paper_strategy_id": ps_id, "as_of": as_of, "pnl_fen": pnl},
                     tools=tools, final_schema=schema, effort=roles["attribution"]["effort"],
                     model_config=roles["attribution"]["model_config"], max_steps=5, timeout_seconds=150)

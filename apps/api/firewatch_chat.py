@@ -628,7 +628,8 @@ def register_chat(app, quote_lookup=None):
                                 instructions += (" report_index_metadata is bibliographic data, not report text. "
                                                  "Cite supplied links. Never infer findings from titles.")
                             async with model_client() as provider:
-                                async for piece in stream_model(provider, config, instructions, prompt, ranked_review=ranked, reasoning_effort=reasoning_effort):
+                                async for piece in stream_model(provider, config, instructions, prompt,
+                                                               ranked_review=ranked, reasoning_effort=reasoning_effort):
                                     await send("delta", text=piece)
                                     emitted = True
                                 if not emitted:

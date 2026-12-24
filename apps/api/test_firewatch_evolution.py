@@ -3,7 +3,7 @@
 import json
 import sqlite3
 import unittest
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4

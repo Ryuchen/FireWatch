@@ -46,7 +46,9 @@ class ReactRuntimeTests(unittest.IsolatedAsyncioTestCase):
             seen_args.append(args)
             return {"doubled": args["n"] * 2}
 
-        tool = ReactTool("double", "计算两倍", {"type": "object", "required": ["n"], "properties": {"n": {"type": "number"}}, "additionalProperties": False},
+        tool = ReactTool("double", "计算两倍",
+                         {"type": "object", "required": ["n"],
+                          "properties": {"n": {"type": "number"}}, "additionalProperties": False},
                          double_tool)
         result, server = await self.run_script([
             {"thought": "先算两倍", "action": "double", "arguments": {"n": 4}},
@@ -97,7 +99,8 @@ class ReactRuntimeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(ctx.exception.trace), 2)
 
     async def test_model_http_503_does_not_fake_reasoning(self):
-        server = FakeModelServer([httpx.HTTPStatusError("err", request=httpx.Request("POST", "https://mock.local"), response=httpx.Response(503))] * 5)
+        server = FakeModelServer([httpx.HTTPStatusError("err", request=httpx.Request("POST", "https://mock.local"),
+                                                     response=httpx.Response(503))] * 5)
 
         def handler(request):
             server.requests.append(json.loads(request.content.decode()))
