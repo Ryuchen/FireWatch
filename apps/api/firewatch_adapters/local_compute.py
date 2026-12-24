@@ -215,6 +215,7 @@ class LocalComputeAdapter(MarketDataAdapter):
                 "category_label": category_label, "price": quote.get("price"),
                 "change_pct": quote.get("change_pct"), "change_amount": None,
                 "volume": quote.get("volume"), "turnover_amount": quote.get("turnover_amount"),
+                "turnover_pct": quote.get("turnover_pct"),
                 "high": quote.get("high"), "low": quote.get("low"), "open": quote.get("open"),
                 "previous_close": quote.get("previous_close"), "main_inflow": None,
                 "currency": quote.get("currency") or "CNY", "asset_class": "etf",

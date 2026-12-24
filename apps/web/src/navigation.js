@@ -5,7 +5,7 @@ import {inMarket, selectedMarket, setMarket, marketName, marketRows} from './mar
 export {inMarket, marketName};
 import {researchRuns} from './research-state.js';
 import {researchSymbols, stockNode} from './mind-state.js';
-import {displayTicker, sectorNames, watchSectorLabels, watchlistLimit} from './state.js';
+import {displayTicker, sectorNames, watchSectorLabels, watchlistLimit, marketFor} from './state.js';
 import {indexNames} from './market-state.js';
 import {replaceSelectOptions} from './select-control.js';
 import {$, el, icon, button, option, empty} from './dom.js';
@@ -305,7 +305,7 @@ export function renderWorkspace() {
   renderConversation();
   renderLedger();
   workspaceModules.stationBrief.refresh();
-  if (activeView === 'overview') workspaceModules.marketOverview.refresh();
+  if (activeView === 'overview') { workspaceModules.marketOverview.refresh(); workspaceModules.observatory?.refresh(); }
   else if (activeView === 'detail') workspaceModules.stockDetail.show(workspaceModules.stockDetail.current());
   else if (activeView === 'research') workspaceModules.researchSpace.refresh();
   else if (activeView === 'tracking') workspaceModules.tracking.refresh();

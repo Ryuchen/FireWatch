@@ -3,7 +3,7 @@ import test from 'node:test';
 import {
   upperCode, groupWatchByIndustry, groupWatchBySector, averageChange, sortRows, sortBoards,
   formatFuturesChange, formatCryptoPrice, formatCommodityPrice, sourcesComparisonRows,
-  linkageSpreadText, breadthRatio, assetListColumns,
+  linkageSpreadText, breadthRatio, assetListColumns, degradedText, ETF_CATEGORY_KEYS,
 } from '../src/multi-asset-view.js';
 
 const watch = [
@@ -96,6 +96,52 @@ test('futures scope buttons map to backend category params and package stages su
   const pkg = readFileSync(new URL('../../../scripts/package_macos_embedded.sh', import.meta.url), 'utf8');
   assert.ok(tpl.includes('data-scope="contracts"'));
   assert.ok(tpl.includes('data-scope="international"'));
-  assert.ok(view.includes("assetClass === 'futures' ? futuresScope : assetCategory"));
+  assert.ok(view.includes("cls === 'futures' ? futuresScope : assetCategory"));
   assert.ok(pkg.includes('$pkg_dir/__init__.py'));
+});
+
+test('degradedText formats adapter objects and strings without [object Object]', () => {
+  assert.equal(degradedText([]), '');
+  assert.equal(degradedText(undefined), '');
+  const text = degradedText([
+    {adapter: 'eastmoney', reason: 'RemoteProtocolError', scope: 'asset_list'},
+    {adapter: 'tencent'},
+    'custom note',
+  ]);
+  assert.equal(text, '东方财富（连接中断）、腾讯财经、custom note');
+  assert.ok(!text.includes('[object Object]'));
+});
+
+test('template keeps panel chrome outside dynamic body containers and aligns ETF categories', async () => {
+  const {readFileSync} = await import('node:fs');
+  const tpl = (await import('../src/template-overview.js')).overviewTemplate;
+  const view = readFileSync(new URL('../src/observatory-view.js', import.meta.url), 'utf8');
+  for (const id of ['observatory-breadth', 'observatory-watch-groups', 'observatory-boards', 'observatory-members',
+    'asset-list-etf', 'asset-list-futures', 'asset-list-crypto', 'asset-list-commodity']) {
+    assert.ok(tpl.includes(`id="${id}-body"`), `missing ${id}-body container`);
+  }
+  assert.ok(!view.includes("const target = $('observatory-boards');"));
+  assert.ok(!view.includes("const target = $('asset-list-' + assetClass);"));
+  for (const key of ETF_CATEGORY_KEYS) {
+    assert.ok(tpl.includes(`value="${key}"`), `missing ETF category option ${key}`);
+  }
+  assert.ok(!tpl.includes('value="qdii"'));
+  assert.ok(!tpl.includes('value="index"'));
+});
+
+test('bootstrap binds observatory module into workspaceModules', async () => {
+  const {readFileSync} = await import('node:fs');
+  const boot = readFileSync(new URL('../src/bootstrap.js', import.meta.url), 'utf8');
+  const bindBlock = boot.slice(boot.indexOf('navigation.bindWorkspaceModules({'), boot.indexOf('navigation.bindWorkspaceModules({') + 900);
+  assert.ok(bindBlock.includes('observatory: registry.observatory'));
+});
+
+test('navigation.js binds every state.js export it calls (marketFor drill-down regression)', async () => {
+  const {readFileSync} = await import('node:fs');
+  const nav = readFileSync(new URL('../src/navigation.js', import.meta.url), 'utf8');
+  const stateExports = Object.keys(await import('../src/state.js'));
+  const importMatches = [...nav.matchAll(/import\s*\{([^}]+)\}\s*from\s*'\.\/state\.js'/g)];
+  const bound = new Set(importMatches.flatMap((m) => m[1].split(',').map((s) => s.trim().split(' as ').pop()).filter(Boolean)));
+  const missing = stateExports.filter((name) => new RegExp(`(?<![.\\w$])${name}\\s*\\(`).test(nav) && !bound.has(name));
+  assert.deepEqual(missing, []);
 });

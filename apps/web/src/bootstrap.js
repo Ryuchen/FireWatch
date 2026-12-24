@@ -31,6 +31,7 @@ navigation.bindWorkspaceModules({
   stationBrief: registry.stationBrief,
   candidates: registry.candidates,
   marketOverview: registry.marketOverview,
+  observatory: registry.observatory,
   stockDetail: registry.stockDetail,
   marketCatalog: registry.marketCatalog,
   researchSpace: registry.researchSpace,

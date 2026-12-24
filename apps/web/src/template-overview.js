@@ -22,7 +22,7 @@ export const overviewTemplate = `
         </div>
         <section id="observatory-breadth" class="panel market-block observatory-breadth-block" aria-labelledby="observatory-breadth-title">
           <div class="market-section-head"><h2 id="observatory-breadth-title">全市场宽度</h2></div>
-          <p class="market-empty">正在读取全市场宽度…</p>
+          <div id="observatory-breadth-body"><p class="market-empty">正在读取全市场宽度…</p></div>
         </section>
         <section id="observatory-watch-groups" class="panel market-block observatory-watch-block" aria-labelledby="observatory-watch-groups-title">
           <div class="market-section-head">
@@ -34,7 +34,7 @@ export const overviewTemplate = `
               </select>
             </label>
           </div>
-          <p class="market-empty">正在补全自选行情…</p>
+          <div id="observatory-watch-groups-body"><p class="market-empty">正在补全自选行情…</p></div>
         </section>
         <section id="observatory-boards" class="panel market-block observatory-board-block" aria-labelledby="observatory-boards-title">
           <div class="market-section-head">
@@ -46,11 +46,11 @@ export const overviewTemplate = `
               </select>
             </label>
           </div>
-          <p class="market-empty">正在读取板块排行…</p>
+          <div id="observatory-boards-body"><p class="market-empty">正在读取板块排行…</p></div>
         </section>
         <section id="observatory-members" class="panel market-block observatory-member-block" aria-labelledby="observatory-members-title">
           <div class="market-section-head"><h2 id="observatory-members-title">板块成分下钻</h2></div>
-          <p class="market-empty">点击板块行查看成分股行情。</p>
+          <div id="observatory-members-body"><p class="market-empty">点击板块行查看成分股行情。</p></div>
         </section>
         <section id="asset-list-etf" class="panel market-block asset-list-block" aria-labelledby="asset-list-etf-title" hidden>
           <div class="market-section-head">
@@ -58,15 +58,16 @@ export const overviewTemplate = `
             <label class="observatory-mode-label">分类
               <select id="asset-etf-category">
                 <option value="all" selected>全部</option>
-                <option value="index">指数型</option>
-                <option value="industry">行业主题型</option>
-                <option value="bond">债券型</option>
-                <option value="money">货币型</option>
-                <option value="qdii">QDII</option>
+                <option value="broad">宽基指数</option>
+                <option value="industry">行业主题</option>
+                <option value="cross_border">跨境海外</option>
+                <option value="commodity">商品与黄金</option>
+                <option value="bond">债券固收</option>
+                <option value="money">货币理财</option>
               </select>
             </label>
           </div>
-          <p class="market-empty">正在读取 ETF 列表…</p>
+          <div id="asset-list-etf-body"><p class="market-empty">正在读取 ETF 列表…</p></div>
         </section>
         <section id="asset-list-futures" class="panel market-block asset-list-block" aria-labelledby="asset-list-futures-title" hidden>
           <div class="market-section-head">
@@ -78,15 +79,15 @@ export const overviewTemplate = `
             </div>
           </div>
           <p class="market-caption">涨跌幅口径：较昨结算。</p>
-          <p class="market-empty">正在读取期货列表…</p>
+          <div id="asset-list-futures-body"><p class="market-empty">正在读取期货列表…</p></div>
         </section>
         <section id="asset-list-crypto" class="panel market-block asset-list-block" aria-labelledby="asset-list-crypto-title" hidden>
           <div class="market-section-head"><h2 id="asset-list-crypto-title">加密货币行情</h2></div>
-          <p class="market-empty">正在读取加密货币列表…</p>
+          <div id="asset-list-crypto-body"><p class="market-empty">正在读取加密货币列表…</p></div>
         </section>
         <section id="asset-list-commodity" class="panel market-block asset-list-block" aria-labelledby="asset-list-commodity-title" hidden>
           <div class="market-section-head"><h2 id="asset-list-commodity-title">大宗商品行情</h2></div>
-          <p class="market-empty">正在读取大宗商品列表…</p>
+          <div id="asset-list-commodity-body"><p class="market-empty">正在读取大宗商品列表…</p></div>
         </section>
         <dialog id="asset-detail-dialog" class="asset-detail-dialog" aria-labelledby="asset-detail-title">
           <header class="asset-detail-header">
