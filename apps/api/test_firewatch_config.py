@@ -2,9 +2,44 @@
 
 import os
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import firewatch_config as config
+
+
+class DataDirTest(unittest.TestCase):
+    def test_default_is_repo_data(self):
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(config.data_dir(), config.ROOT / "data")
+
+    def test_env_override(self):
+        with patch.dict(os.environ, {"FIREWATCH_DATA_DIR": "/tmp/fw-data"}):
+            self.assertEqual(config.data_dir(), Path("/tmp/fw-data"))
+
+    def test_blank_env_falls_back_to_default(self):
+        with patch.dict(os.environ, {"FIREWATCH_DATA_DIR": "   "}):
+            self.assertEqual(config.data_dir(), config.ROOT / "data")
+
+    def test_tracking_db_follows_data_dir(self):
+        with patch.dict(os.environ, {"FIREWATCH_DATA_DIR": "/tmp/fw-data"}, clear=True):
+            self.assertEqual(config.tracking_db(), "/tmp/fw-data/tracking.sqlite3")
+
+    def test_explicit_tracking_db_wins_over_data_dir(self):
+        with patch.dict(os.environ, {"FIREWATCH_DATA_DIR": "/tmp/fw-data", "FIREWATCH_TRACKING_DB": "/x/t.sqlite3"}):
+            self.assertEqual(config.tracking_db(), "/x/t.sqlite3")
+
+    def test_memory_tracking_unchanged(self):
+        with patch.dict(os.environ, {"FIREWATCH_TRACKING_DB": ":memory:"}):
+            self.assertEqual(config.tracking_db(), ":memory:")
+
+    def test_model_config_follows_data_dir(self):
+        with patch.dict(os.environ, {"FIREWATCH_DATA_DIR": "/tmp/fw-data"}, clear=True):
+            self.assertEqual(config.model_config("/tmp/fw-data/tracking.sqlite3"), "/tmp/fw-data/model-settings.json")
+
+    def test_explicit_model_config_wins_over_data_dir(self):
+        with patch.dict(os.environ, {"FIREWATCH_DATA_DIR": "/tmp/fw-data", "FIREWATCH_MODEL_CONFIG": "/z/m.json"}):
+            self.assertEqual(config.model_config("/tmp/fw-data/tracking.sqlite3"), "/z/m.json")
 
 
 class TrackingDbTest(unittest.TestCase):

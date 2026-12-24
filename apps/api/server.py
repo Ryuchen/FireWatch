@@ -23,6 +23,7 @@ from firewatch_eod_audit import router as eod_audit_router
 from firewatch_http import FIREWATCH_USER_AGENT, LOCAL_ORIGIN, http_client, research_client
 from firewatch_ledger import LedgerStore, router as ledger_router
 from firewatch_market import MarketResearch, router as market_router
+from firewatch_migrations import TRACKING_MIGRATIONS, apply_migrations
 from firewatch_models import ModelSettings, router as models_router
 from firewatch_evolution import EvolutionEngine, router as evolution_router
 from firewatch_plan import parse_plan
@@ -43,6 +44,7 @@ from firewatch_skills import BY_ID, catalog as skill_catalog, resolve_skill
 from firewatch_sources import INDEX_SYMBOLS, DataSources, cnkey, market_for, normalize, now, present, tencent_code
 from firewatch_station import router as station_router, run_station
 from firewatch_station_history import StationHistory, TradingCalendar
+from firewatch_supervisor import Supervisor
 from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking_router
 from firewatch_symbol_names import router as symbol_names_router
 from firewatch_warehouse import WarehouseStore, WarehouseSync
@@ -196,6 +198,9 @@ async def lifespan(app):
         app.state.station_history = StationHistory(store.db, calendar)
         app.state.portfolio_runs = PortfolioRuns(store.db)
         app.state.evolution = EvolutionEngine(store.db)
+        # The stores above create the baseline schema idempotently; record it as migration
+        # version 1 and apply any newer ordered migrations on top, transactionally.
+        apply_migrations(store.db, TRACKING_MIGRATIONS)
         worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_http)
         app.state.tracking = worker
         # Live HK/New York ticks and the cross-source sanity check run on their own slower cadence;
@@ -203,25 +208,28 @@ async def lifespan(app):
         bus = FeedBus(warehouse, client, app.state.market)
         app.state.market.bus = bus
         app.state.feed_bus = bus
-        tasks = [asyncio.create_task(app.state.market.run()), asyncio.create_task(worker.run()),
-                 asyncio.create_task(run_station(app.state)), asyncio.create_task(run_paper_strategies(app.state)),
-                 asyncio.create_task(app.state.catalog_sync.run()),
-                 asyncio.create_task(app.state.market.run_regional(app.state.market_research))]
-        tasks.append(asyncio.create_task(bus.run()))
+        supervisor = Supervisor(base_delay=0.5, max_delay=30.0, max_restarts=5)
+        app.state.supervisor = supervisor
+        supervisor.add("market", app.state.market.run)
+        supervisor.add("tracking-worker", worker.run)
+        supervisor.add("station", lambda: run_station(app.state))
+        supervisor.add("paper-strategies", lambda: run_paper_strategies(app.state))
+        supervisor.add("catalog-sync", app.state.catalog_sync.run)
+        supervisor.add("market-regional", lambda: app.state.market.run_regional(app.state.market_research))
+        supervisor.add("feed-bus", bus.run)
+        if warehouse:
+            # Only what the workspace actually watches, plus the benchmark indexes the charts compare against.
+            supervisor.add("warehouse-sync", lambda: WarehouseSync(app.state.market_research, warehouse,
+                                                                   lambda: set().union(app.state.market.symbols(), INDEX_SYMBOLS)).run())
         # Prewarm the report index in the background so the first user search never pays the
         # remote fetch (~1s) synchronously. Tests run with :memory: and keep the bundled snapshot.
         if path != ":memory:":
-            tasks.append(asyncio.create_task(app.state.report_index.refresh()))
-        if warehouse:
-            # Only what the workspace actually watches, plus the benchmark indexes the charts compare against.
-            tasks.append(asyncio.create_task(WarehouseSync(app.state.market_research, warehouse,
-                                                           lambda: set().union(app.state.market.symbols(), INDEX_SYMBOLS)).run()))
+            supervisor.add("report-index", app.state.report_index.refresh, kind="oneshot")
+        await supervisor.start()
         try:
             yield
         finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+            await supervisor.stop()
             # A cancelled backfill can leave its write transaction open, which would lock the file
             # for the next process that opens it, so the warehouse handle is released here too.
             if warehouse:
@@ -254,8 +262,13 @@ app.include_router(portfolio_optimization_router)
 @app.get("/health")
 async def health():
     market = app.state.market
-    return {"ok": True, "subscribers": len(market.subscriptions),
-            "provider_errors": dict(market.errors), "interval_seconds": 1}
+    supervisor = getattr(app.state, "supervisor", None)
+    # HTTP stays 200 even when degraded: the native launcher only treats 200 as a live port.
+    ok = supervisor.healthy if supervisor else True
+    background = supervisor.status() if supervisor else []
+    return {"ok": ok, "subscribers": len(market.subscriptions),
+            "provider_errors": dict(market.errors), "interval_seconds": 1,
+            "background": background}
 
 
 @app.get("/api/research-catalog")
