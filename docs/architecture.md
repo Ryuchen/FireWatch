@@ -1,15 +1,15 @@
 # Architecture
 
-FireWatch is a research desk, not a trading floor: four apps share one repo, one design system, and one CI gate.
+FireWatch is a research desk, not a trading floor: one FastAPI backend, a primary native macOS app, a browser workbench, and a classic client on demand — one repo, one design system, one CI gate.
 
 ## Topology
 
 | Piece | What it is | Talks to |
 | --- | --- | --- |
 | `apps/api` | FastAPI backend (Python 3.13, uvicorn) — market data, research index, tracking & warehouse stores, agent/skills library, model settings | provider endpoints; SQLite stores; research-index bundle |
-| `apps/web` | Vite workbench (vanilla ES modules) — the desktop research UI | `/api/*` and `/health` proxied to apps/api (dev) or served straight by apps/api (prod build) |
-| `apps/flutter` | classic Flutter client — desktop web + macOS | the API via the `FIREWATCH_URL` dart-define |
-| `apps/macos` | native SwiftUI macOS 14+ app — market, research, notes, paper, backtest and settings workspaces; no WebView | `/api/*` and native URLSession WebSockets; loopback API via `FIREWATCH_URL` |
+| `apps/web` | Vite workbench (vanilla ES modules) — the browser research UI | `/api/*` and `/health` proxied to apps/api (dev) or served straight by apps/api (prod build) |
+| `apps/flutter` | classic Flutter client (on-demand, manual CI) — web, macOS, Windows, Linux | the API via the `FIREWATCH_URL` dart-define |
+| `apps/macos` | primary native SwiftUI macOS 14+ app — market, research, notes, paper, backtest, evolution and settings workspaces; no WebView; self-contained Release bundle embeds Python + backend | `/api/*` and native URLSession WebSockets; loopback API via `FIREWATCH_URL` or its embedded `BackendLauncher` |
 | `research-index/` | `reports.json` — bibliographic metadata of institutional publications (AQR, Oaktree, Amundi, GIC, HKMA, BIS, …); never report bodies | refreshed by `scripts/sync_research_index.py` on a cron workflow |
 | `scripts/` | repo tools: CSS usage lint, Dart usage scan, dependency guard, research-index collector — all `__file__`-relative | repo tree |
 
@@ -52,13 +52,13 @@ Everything above tier-0 imports down, never up; the domain modules (data, catalo
 
 ## Web workbench structure
 
-`apps/web/src` — 60 ES modules, no framework:
+`apps/web/src` — 70 ES modules, no framework:
 
 - **State layer**: `state.js` (base constants + ticker/market helpers) plus the four workspace state modules `market-state.js` / `research-state.js` / `paper-state.js` / `mind-state.js`; import directions are pinned by `state-boundary.test.js`.
 - **Leaf primitives**: `dom.js` (`$`/`el`/`icon`/`button`/`option`/`empty`), `format.js` (`money`/`clamp`), `quote-format.js` (pure quote→display transforms) — each pinned by a boundary test (export surface, leaf purity, no-redefinition rule).
-- **Workspace modules**: 16 top-level factories (`market-workspace`, `paper`, `portfolio-backtest`, `paper-strategy`, `station-brief`, `research-space`, `market-catalog`, `agent-workbench`, `mind-map`, `candidate-screen`, `data-sources`, `tracking`, `model-settings`, `account-reference`, …) instantiated by the `main.js` orchestrator (~2121 LOC); their dependency-injection contracts are pinned by `workspace-boundary.test.js`.
-- **Tests**: 24 files under `apps/web/test` (node --test + happy-dom wire tests + fast-check property tests).
-- **Presentation**: `liquid-glass.css` unifies Apple-style translucent panels, inset data surfaces, floating chrome, controls, errors and empty states; `startup.css` plus critical inline startup CSS render the workspace skeleton before the full bundle. MiSans loads asynchronously, and startup failures retain structure with a retry action.
+- **Workspace modules**: top-level factories (`market-workspace`, `paper`, `portfolio-backtest`, `paper-strategy`, `station-brief`, `research-space`, `market-catalog`, `agent-workbench`, `mind-map`, `candidate-screen`, `data-sources`, `tracking`, `model-settings`, `account-reference`, …) instantiated by the `main.js` orchestrator (~2280 LOC); their dependency-injection contracts are pinned by `workspace-boundary.test.js`.
+- **Tests**: 32 files under `apps/web/test` (node --test + happy-dom wire tests + fast-check property tests).
+- **Presentation**: `page-frame.css` and `select.css` unify the Linear/Vercel-style restrained shell and enhanced native `<select>` (`base-select`) triggers/pickers; `liquid-glass.css` and `startup.css` plus critical inline startup CSS provide materials and pre-bundle skeletons. MiSans loads asynchronously, and startup failures retain structure with a retry action.
 
 ## Flutter client structure
 
@@ -74,9 +74,11 @@ The Flutter clients share `apps/flutter/lib` across Web, macOS, Windows and Linu
 
 ## Native macOS structure
 
-`apps/macos` contains both a Swift Package (`swift test`) and an Xcode app project. `AppModel` owns the selected market/account, native quote and research WebSockets, local watchlists and account-scoped research history; `APIClient` is the single HTTP boundary and normalizes actionable Chinese errors. SwiftUI views call the same FastAPI provider, research, paper, replay and risk contracts as the Web workbench rather than reimplementing financial rules. `DesignTokens.swift` maps the shared 4px, radius and semantic color vocabulary to native `.regularMaterial`, SF Symbols and `Charts`.
+`apps/macos` contains both a Swift Package (`swift test`) and an Xcode app project. `AppModel` owns the selected market/account, native quote and research WebSockets, local watchlists and account-scoped research history; `APIClient` is the single HTTP boundary and normalizes actionable Chinese errors. SwiftUI views call the same FastAPI provider, research, paper, backtest, evolution and risk contracts as the Web workbench rather than reimplementing financial rules. `DesignTokens.swift` maps the shared 4px, radius and semantic color vocabulary to native views, `FWIcon` renders Lucide vectors, and `FWDropdown` (`FWDropdown.swift`) reproduces the Web `base-select` trigger and picker panel.
 
-Native research history and mind notes are stored per account in `UserDefaults`; private local databases and model credentials stay in the backend's gitignored locations. Local watchlists persist across app restarts, while registered accounts use the identity API and a `user:<id>` client header. All order-related controls are explicitly simulated and cannot place real broker orders.
+Backend bootstrap (`AppModel.bootstrapBackend`) prefers an explicit `FIREWATCH_URL`, then reuses an API already healthy on `127.0.0.1:8765`, then launches the bundled `BackendLauncher` (embedded `PythonRuntime` + `backend` from `Contents/Resources`) on a free loopback port. When launched from a self-contained package, persistent SQLite and model settings live under `~/Library/Application Support/FireWatch/data/`; packaged native UI state (`UserDefaults`) stays on this Mac.
+
+Native research history and mind notes are stored per account in `UserDefaults`; private local databases and model credentials stay in the backend's gitignored locations (or Application Support for self-contained bundles). Local watchlists persist across app restarts, while registered accounts use the identity API and a `user:<id>` client header. All order-related controls are explicitly simulated and cannot place real broker orders.
 
 ## Storage
 
@@ -89,14 +91,17 @@ Native research history and mind notes are stored per account in `UserDefaults`;
 
 ## CI & release pipeline
 
-- `ci.yml` — Backend (ruff, dependency guard, unittest, compileall), Web (CSS lint, DESIGN.md lint, npm test, build), Flutter (pub get, gen-l10n, analyze, dart scan, test, build web + macos), Native macOS (`swift test`, `xcodebuild` without signing), aggregated by `gate`.
-- Triggers: every pull request, every push to `develop`/`main`, manual dispatch.
+- `ci.yml` — Backend (ruff, dependency guard, unittest, compileall), Web (CSS lint, DESIGN.md lint, npm test, build), Native macOS (`swift test`, Release self-contained packaging via `scripts/package_macos_embedded.sh`, embedded backend smoke test via `scripts/smoke_macos_embedded.sh`), aggregated by `gate`.
+- `ci.yml` triggers: every pull request, every push to `develop`/`main`, manual dispatch.
 - Branch protection on `develop` + `main`: `gate` required, MRs only, 0 approving reviews, `enforce_admins` on.
+- `flutter-ci.yml` — classic Flutter (pub get, gen-l10n, analyze, dart scan, test, build web + macOS) and Windows/Linux release archives; **manual `workflow_dispatch` only**, outside `gate`. Locally `./dev.sh test` still exercises Flutter tests.
 - `research-index.yml` — cron collector (02:17 / 14:17 UTC).
 - `codeql.yml` — weekly static analysis (python, javascript-typescript).
 - Dependabot — weekly Actions / pip / npm update PRs, targeting `develop`.
 
-Flow: `feature/*` → MR (gate) → `develop` → integration + packaging tests → MR (gate) → `main`. See [adr/0001](adr/0001-branch-workflow-and-release-gates.md) and [adr/0003](adr/0003-ci-gate-single-required-check.md).
+Local packaging: `./dev.sh package-native` builds `apps/macos/build/embedded/Build/Products/Release/FireWatch.app` (override with `FIREWATCH_BUILD_CONFIGURATION=Debug`), ad-hoc signed with App Sandbox disabled so the bundled Python can spawn. `scripts/smoke_macos_embedded.sh` verifies its signature and boots its embedded backend against a temporary data dir. Developer ID signing and notarization are separate future steps for public distribution.
+
+Flow: `feature/*` → MR (gate) → `develop` → integration + packaging tests → MR (gate) → `main`. See [adr/0001](adr/0001-branch-workflow-and-release-gates.md), [adr/0003](adr/0003-ci-gate-single-required-check.md) and [adr/0005](adr/0005-native-desktop-and-embedded-release.md).
 
 ## Governance maps
 

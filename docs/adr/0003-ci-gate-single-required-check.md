@@ -1,7 +1,7 @@
 # 3. The `gate` check as the single required status check
 
 Date: 2026-12-07
-Status: accepted
+Status: accepted (job list amended by [0005](0005-native-desktop-and-embedded-release.md); `gate` remains the single required check)
 
 ## Context
 

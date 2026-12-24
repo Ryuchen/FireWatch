@@ -77,10 +77,11 @@
 | --- | --- | --- |
 | 启动 [API](apps/api/) | `./dev.sh backend` | 同时提供已构建的 Web 页面和[健康检查](http://127.0.0.1:8765/health)。 |
 | 开发 [Web 工作台](apps/web/) | `./dev.sh web` | 保持 API 运行，在另一个终端启动 Vite。修改前端后页面自动更新。 |
-| 运行[原生 macOS 工作台](apps/macos/) | `./dev.sh native` 或 `open apps/macos/FireWatch.xcodeproj` | SwiftUI 原生 App，需 macOS 14+ 与 Xcode；先启动 API。`./dev.sh test-native` 运行模型测试。 |
+| 运行[原生 macOS 工作台](apps/macos/) | `./dev.sh native` 或 `open apps/macos/FireWatch.xcodeproj` | 主力桌面端 SwiftUI 原生 App，需 macOS 14+ 与 Xcode；开发模式优先连接 `127.0.0.1:8765` 的 API。`./dev.sh test-native` 运行模型测试。 |
+| 打包自包含原生 App | `./dev.sh package-native && ./scripts/smoke_macos_embedded.sh` | 默认构建 Release 包（内嵌 Python 3.13 运行时与后端），产物在 `apps/macos/build/embedded/Build/Products/Release/FireWatch.app`；双击即自动拉起内嵌后端，数据存于 `~/Library/Application Support/FireWatch/data/`。 |
 | 运行[经典客户端](apps/flutter/) | `./dev.sh classic` 或 `./dev.sh classic-web` | 分别使用 macOS 和 Chrome，需启动 API 并准备 Flutter 3.50.1。 |
 | 同源预览 Flutter | `./dev.sh build-classic-web` | 构建后启动或重启 API，访问 [Flutter 市场观察台](http://127.0.0.1:8765/classic/)。 |
-| 本地验证 | `./dev.sh test` | 运行后端单元测试、Web 测试与构建、Flutter 分析与测试。完整检查见 [CI](.github/workflows/ci.yml)。 |
+| 本地验证 | `./dev.sh test` | 运行后端单元测试、Web 测试与构建、Flutter 本地分析与测试及原生 Swift 测试。默认 PR 门禁见 [CI](.github/workflows/ci.yml)。 |
 
 ### 配置与排障
 
@@ -111,13 +112,13 @@
 
 ### 验证构建
 
-[GitHub Actions](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml) 为每个 PR 测试并打包四个平台。验证包保留 7 天。下载并解开 Actions 外层压缩包，在包含 `SHA256SUMS` 的目录执行 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。Windows 可在 Git Bash 执行后一条命令。桌面包请完整解压。macOS 使用临时签名，未经 Apple 公证。
+[GitHub Actions](https://github.com/Ryuchen/FireWatch/actions/workflows/ci.yml) 为每个 PR 运行后端、Web 与原生 macOS（含 Release 自包含内嵌包与冒烟测试）并聚合为 `gate`。经典 Flutter 与 Windows/Linux 打包移到手动触发的 [flutter-ci.yml](.github/workflows/flutter-ci.yml)，在 Actions 页面手动运行后产物保留 7 天。下载并解开 Actions 外层压缩包，在包含 `SHA256SUMS` 的目录执行 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。Windows 可在 Git Bash 执行后一条命令。桌面包请完整解压。本地自包含原生包使用 ad-hoc 临时签名（关闭 App Sandbox 以便运行内嵌 Python），未经 Apple 公证，适合本机使用。
 
 ## 开发与贡献
 
 从 `develop` 建立 `feature/*` 分支，提交 PR 到 `develop`。通过集成和打包验证后，再由 `develop` 向 `main` 发起发布 PR。根目录下的 [scripts/](scripts/) 和研究索引供定时任务和后端按固定路径访问。
 
-[架构说明](docs/architecture.md) · [量化开源生态调研](docs/quant-open-source-research.md) · [指标、因子与策略口径](docs/indicators-factors-strategies.md) · [仓库布局](docs/adr/0004-apps-monorepo-layout.md) · [分支与发布](docs/adr/0001-branch-workflow-and-release-gates.md) · [研究助手](apps/api/Agent.md) · [安全报告](SECURITY.md)
+[架构说明](docs/architecture.md) · [量化开源生态调研](docs/quant-open-source-research.md) · [指标、因子与策略口径](docs/indicators-factors-strategies.md) · [仓库布局](docs/adr/0004-apps-monorepo-layout.md) · [分支与发布](docs/adr/0001-branch-workflow-and-release-gates.md) · [原生桌面与自包含打包](docs/adr/0005-native-desktop-and-embedded-release.md) · [研究助手](apps/api/Agent.md) · [安全报告](SECURITY.md)
 
 [Apple Liquid Glass 设计规范](DESIGN.md) · [图标](docs/brand/firewatch-mark.svg) · [浅色背景字标](docs/brand/firewatch-light.svg) · [深色背景字标](docs/brand/firewatch-dark.svg) · [MiSans 字体许可](apps/web/public/assets/fonts/misans/MiSans-LICENSE.pdf)
 
