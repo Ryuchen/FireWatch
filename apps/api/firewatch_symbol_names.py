@@ -14,6 +14,7 @@ from firewatch_catalog import cn_directory_rows
 from firewatch_http import body_for
 from firewatch_sources import INDEX_SYMBOLS, normalize
 from firewatch_tracking import local_client
+from starlette.concurrency import run_in_threadpool
 
 
 router = APIRouter(prefix="/api/symbols", tags=["symbols"])
@@ -162,7 +163,7 @@ def search_stocks(db, query, limit=12):
 
 
 @router.get("/search")
-async def search_endpoint(request: Request, account: str, q: str = "", limit: int = 12):
+def search_endpoint(request: Request, account: str, q: str = "", limit: int = 12):
     local_client(request, account, "股票名称查询")
     if len(q) > 40 or type(limit) is not int or not 1 <= limit <= 30:
         raise HTTPException(422, "查询参数无效")
@@ -173,9 +174,11 @@ async def search_endpoint(request: Request, account: str, q: str = "", limit: in
 @router.post("/resolve")
 async def resolve_endpoint(request: Request, account: str):
     body = await body_for(request, "股票名称解析")
-    local_client(request, account, "股票名称解析")
-    values = body.get("values") if "values" in body else body.get("text")
-    try:
-        return _resolve_items(request.app.state.identity.db, values)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    def _fw_db_work():
+        local_client(request, account, "股票名称解析")
+        values = body.get("values") if "values" in body else body.get("text")
+        try:
+            return _resolve_items(request.app.state.identity.db, values)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    return await run_in_threadpool(_fw_db_work)

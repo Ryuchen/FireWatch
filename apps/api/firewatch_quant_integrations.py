@@ -38,7 +38,7 @@ def _apilot_available():
 
 
 @router.get("/integrations")
-async def integration_status():
+def integration_status():
     """Return availability of optional quant integrations."""
     return {
         "apilot": {"available": _apilot_available(), "source_url": "https://github.com/AlphaPilotHQ/apilot"},

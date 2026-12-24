@@ -768,14 +768,14 @@ def service(request, account):
 
 
 @router.get("", response_model=list[StrategyPublicResponse])
-async def list_strategies(request: Request, account: str):
+def list_strategies(request: Request, account: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
     return store.list(client, account)
 
 
 @router.get("/controls")
-async def account_control_status(request: Request, account: str, before: int | None = None):
+def account_control_status(request: Request, account: str, before: int | None = None):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
     return account_controls.status(store.db, client, account, now_cn(), before)
@@ -784,9 +784,11 @@ async def account_control_status(request: Request, account: str, before: int | N
 @router.post("/controls")
 async def change_account_control(request: Request, account: str):
     body = await body_for(request, "模拟策略风控")
-    ctx = account_context(request, account, "模拟策略")
-    store, client = request.app.state.paper_strategies, ctx.client
-    return account_controls.apply_control(store.db, client, account, body, now_cn)
+    def _fw_db_work():
+        ctx = account_context(request, account, "模拟策略")
+        store, client = request.app.state.paper_strategies, ctx.client
+        return account_controls.apply_control(store.db, client, account, body, now_cn)
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.post("")
@@ -803,7 +805,7 @@ async def deploy(request: Request, account: str):
 
 
 @router.get("/{strategy_id}/plans", response_model=list[StrategyPlanResponse])
-async def list_plans(request: Request, account: str, strategy_id: str):
+def list_plans(request: Request, account: str, strategy_id: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
@@ -811,7 +813,7 @@ async def list_plans(request: Request, account: str, strategy_id: str):
 
 
 @router.get("/{strategy_id}/orders")
-async def list_orders(request: Request, account: str, strategy_id: str, state: str = "", symbol: str = "",
+def list_orders(request: Request, account: str, strategy_id: str, state: str = "", symbol: str = "",
                       offset: int = 0, sort: str = "day", direction: str = "desc",
                       through: int | None = None, as_of: str | None = None):
     ctx = account_context(request, account, "模拟策略")
@@ -821,7 +823,7 @@ async def list_orders(request: Request, account: str, strategy_id: str, state: s
 
 
 @router.get("/{strategy_id}/plans/{plan_id}/orders/{order_id}/events")
-async def order_events(request: Request, account: str, strategy_id: str, plan_id: str, order_id: str):
+def order_events(request: Request, account: str, strategy_id: str, plan_id: str, order_id: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
@@ -831,14 +833,16 @@ async def order_events(request: Request, account: str, strategy_id: str, plan_id
 @router.post("/{strategy_id}/plans/{plan_id}/orders/{order_id}/cancel")
 async def cancel_order(request: Request, account: str, strategy_id: str, plan_id: str, order_id: str):
     body = await body_for(request, "模拟策略撤单")
-    ctx = account_context(request, account, "模拟策略")
-    store, client = request.app.state.paper_strategies, ctx.client
-    store.owned(client, account, strategy_id)
-    return store.cancel_order(strategy_id, plan_id, order_id, body.get("revision"), body.get("reason", ""))
+    def _fw_db_work():
+        ctx = account_context(request, account, "模拟策略")
+        store, client = request.app.state.paper_strategies, ctx.client
+        store.owned(client, account, strategy_id)
+        return store.cancel_order(strategy_id, plan_id, order_id, body.get("revision"), body.get("reason", ""))
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.get("/{strategy_id}/performance")
-async def performance(request: Request, account: str, strategy_id: str):
+def performance(request: Request, account: str, strategy_id: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
     strategy = store.owned(client, account, strategy_id)
@@ -848,7 +852,7 @@ async def performance(request: Request, account: str, strategy_id: str):
 
 
 @router.get("/{strategy_id}/plan-status", response_model=PlanStatusResponse | None)
-async def regeneration_status(request: Request, account: str, strategy_id: str):
+def regeneration_status(request: Request, account: str, strategy_id: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
@@ -856,7 +860,7 @@ async def regeneration_status(request: Request, account: str, strategy_id: str):
 
 
 @router.get("/{strategy_id}/plans/{plan_id}", response_model=StrategyPlanResponse)
-async def get_plan(request: Request, account: str, strategy_id: str, plan_id: str):
+def get_plan(request: Request, account: str, strategy_id: str, plan_id: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)

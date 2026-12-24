@@ -229,7 +229,7 @@ def require_user(request):
 
 
 @router.get("/session", response_model=SessionWorkspaceResponse)
-async def session(request: Request, response: Response):
+def session(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     identity = request.app.state.identity
     user = identity.current(request)
@@ -239,7 +239,7 @@ async def session(request: Request, response: Response):
 
 
 @router.get("/accounts/{account}/reference")
-async def account_reference(request: Request, response: Response, account: str):
+def account_reference(request: Request, response: Response, account: str):
     user = require_user(request)["id"]
     identity = request.app.state.identity
     identity.owned(user, account)
@@ -336,83 +336,90 @@ async def logout(request: Request, response: Response):
 @router.put("/accounts/{account}", response_model=AccountDetailResponse)
 async def save_account(request: Request, account: str = ""):
     data = await body_for(request, "证券账户")
-    user = require_user(request)["id"]
-    name = label(data.get("name"), 32, "账户名称")
-    broker = label(data.get("broker"), 64, "证券公司名称")
-    identity = request.app.state.identity
-    try:
-        with identity.db as db:
-            if request.method == "PUT":
-                identity.owned(user, account)
-                db.execute(
-                    "UPDATE brokerage_accounts SET name=?,broker=? WHERE user=? AND id=?",
-                    (name, broker, user, account),
-                )
-            else:
-                account = str(uuid4())
-                db.execute(
-                    "INSERT INTO brokerage_accounts(id,user,name,broker) VALUES(?,?,?,?)",
-                    (account, user, name, broker),
-                )
-    except sqlite3.IntegrityError as exc:
-        raise HTTPException(409, "此账户名称已存在") from exc
-    return identity.describe(identity.owned(user, account))
+    def _fw_db_work():
+        nonlocal account
+        user = require_user(request)["id"]
+        name = label(data.get("name"), 32, "账户名称")
+        broker = label(data.get("broker"), 64, "证券公司名称")
+        identity = request.app.state.identity
+        try:
+            with identity.db as db:
+                if request.method == "PUT":
+                    identity.owned(user, account)
+                    db.execute(
+                        "UPDATE brokerage_accounts SET name=?,broker=? WHERE user=? AND id=?",
+                        (name, broker, user, account),
+                    )
+                else:
+                    account = str(uuid4())
+                    db.execute(
+                        "INSERT INTO brokerage_accounts(id,user,name,broker) VALUES(?,?,?,?)",
+                        (account, user, name, broker),
+                    )
+        except sqlite3.IntegrityError as exc:
+            raise HTTPException(409, "此账户名称已存在") from exc
+        return identity.describe(identity.owned(user, account))
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.put("/accounts/{account}/fees", response_model=AccountDetailResponse)
 async def fees(request: Request, account: str):
     data = await body_for(request, "费率")
-    user = require_user(request)["id"]
-    identity = request.app.state.identity
-    identity.owned(user, account)
-    for key, limit in (("buy_bps", 10000), ("sell_bps", 10000), ("minimum", 100000000)):
-        value = data.get(key)
-        if (
-            type(value) not in (float, int)
-            or not 0 <= value <= limit
-            or (key == "minimum" and type(value) is not int)
-            or Decimal(str(value)).as_tuple().exponent < -2
-        ):
-            raise HTTPException(422, "手续费率或最低费用超出范围")
-    with identity.db as db:
-        db.execute(
-            "UPDATE brokerage_accounts SET buy_bps=?,sell_bps=?,minimum=? WHERE id=? AND user=?",
-            (data["buy_bps"], data["sell_bps"], data["minimum"], account, user),
-        )
-    return identity.describe(identity.owned(user, account))
+    def _fw_db_work():
+        user = require_user(request)["id"]
+        identity = request.app.state.identity
+        identity.owned(user, account)
+        for key, limit in (("buy_bps", 10000), ("sell_bps", 10000), ("minimum", 100000000)):
+            value = data.get(key)
+            if (
+                type(value) not in (float, int)
+                or not 0 <= value <= limit
+                or (key == "minimum" and type(value) is not int)
+                or Decimal(str(value)).as_tuple().exponent < -2
+            ):
+                raise HTTPException(422, "手续费率或最低费用超出范围")
+        with identity.db as db:
+            db.execute(
+                "UPDATE brokerage_accounts SET buy_bps=?,sell_bps=?,minimum=? WHERE id=? AND user=?",
+                (data["buy_bps"], data["sell_bps"], data["minimum"], account, user),
+            )
+        return identity.describe(identity.owned(user, account))
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.put("/accounts/{account}/watch/{ticker}", response_model=AccountDetailResponse)
 @router.delete("/accounts/{account}/watch/{ticker}", response_model=AccountDetailResponse)
 async def watch(request: Request, account: str, ticker: str):
     data = await body_for(request, "自选")
-    user = require_user(request)["id"]
-    identity = request.app.state.identity
-    row = identity.owned(user, account)
-    try:
-        symbol = normalize(ticker)
-    except ValueError as exc:
-        raise HTTPException(422, "无效的股票代码") from exc
-    with identity.db as db:
-        db.execute("BEGIN IMMEDIATE")
-        if request.method == "DELETE":
-            db.execute("DELETE FROM brokerage_watch WHERE account=? AND symbol=?", (account, symbol))
-        else:
-            name = label(data.get("name") or symbol, 120, "股票名称")
-            sector = data.get("sector", "")
-            if not isinstance(sector, str) or len(sector) > 64:
-                raise HTTPException(422, "板块名称过长")
-            count = db.execute(
-                "SELECT count(*) FROM brokerage_watch WHERE account=? AND symbol<>?", (account, symbol)
-            ).fetchone()[0]
-            if count >= WATCHLIST_LIMIT:
-                raise HTTPException(409, f"每个账户最多保存 {WATCHLIST_LIMIT} 只自选股")
-            db.execute(
-                """INSERT INTO brokerage_watch VALUES(?,?,?,?) ON CONFLICT(account,symbol)
-                DO UPDATE SET name=excluded.name,sector=excluded.sector""",
-                (account, symbol, name, sector),
-            )
-    return identity.describe(row)
+    def _fw_db_work():
+        user = require_user(request)["id"]
+        identity = request.app.state.identity
+        row = identity.owned(user, account)
+        try:
+            symbol = normalize(ticker)
+        except ValueError as exc:
+            raise HTTPException(422, "无效的股票代码") from exc
+        with identity.db as db:
+            db.execute("BEGIN IMMEDIATE")
+            if request.method == "DELETE":
+                db.execute("DELETE FROM brokerage_watch WHERE account=? AND symbol=?", (account, symbol))
+            else:
+                name = label(data.get("name") or symbol, 120, "股票名称")
+                sector = data.get("sector", "")
+                if not isinstance(sector, str) or len(sector) > 64:
+                    raise HTTPException(422, "板块名称过长")
+                count = db.execute(
+                    "SELECT count(*) FROM brokerage_watch WHERE account=? AND symbol<>?", (account, symbol)
+                ).fetchone()[0]
+                if count >= WATCHLIST_LIMIT:
+                    raise HTTPException(409, f"每个账户最多保存 {WATCHLIST_LIMIT} 只自选股")
+                db.execute(
+                    """INSERT INTO brokerage_watch VALUES(?,?,?,?) ON CONFLICT(account,symbol)
+                    DO UPDATE SET name=excluded.name,sector=excluded.sector""",
+                    (account, symbol, name, sector),
+                )
+        return identity.describe(row)
+    return await run_in_threadpool(_fw_db_work)
 
 
 def _portfolio_owner(request: Request):
@@ -430,7 +437,7 @@ def _portfolio_account(value):
 
 
 @router.get("/portfolios", response_model=PortfoliosResponse)
-async def get_research_portfolios(request: Request, account: str = ""):
+def get_research_portfolios(request: Request, account: str = ""):
     owner = _portfolio_owner(request)
     identity = request.app.state.identity
     return {"portfolios": identity.portfolios(owner, _portfolio_account(account))}

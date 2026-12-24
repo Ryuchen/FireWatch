@@ -24,6 +24,7 @@ from firewatch_pool import POOL_KINDS, eastmoney_pool
 from firewatch_regional import REGIONAL_MARKETS, regional_quote, regional_source
 from firewatch_sources import (CN, DAILY_URL, HK_INDEXES, INDEX_SYMBOLS, MINUTE_URL, cnkey, exchange_timezone,
                                market_for, normalize, now, tencent_code)
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/market")
 LINE_URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query"
@@ -571,7 +572,7 @@ async def factors_route(request: Request, symbol: str):
 
 
 @router.get("/warehouse")
-async def warehouse(request: Request):
+def warehouse(request: Request):
     """What the local store holds and which feeds are healthy."""
     store = getattr(request.app.state, "warehouse", None)
     if store is None:
@@ -580,7 +581,7 @@ async def warehouse(request: Request):
 
 
 @router.get("/feeds")
-async def feeds(request: Request):
+def feeds(request: Request):
     """Channel agreement for the watch list: which secondary source was compared, and how far apart."""
     bus = getattr(request.app.state, "feed_bus", None)
     if bus is None:
@@ -617,7 +618,7 @@ def _provider_spec(spec):
 
 
 @router.get("/providers")
-async def providers():
+def providers():
     """Installed market data providers and their declared capabilities."""
     return {"providers": [_provider_spec(spec) for spec in PROVIDERS.values()]}
 
@@ -646,21 +647,23 @@ async def pool_route(request: Request, kind: str):
 @router.get("/calendar/{market}")
 async def calendar_route(request: Request, market: str, start: str, end: str):
     """Trading days read from the local warehouse: a day with a bar is a day the market traded."""
-    store = getattr(request.app.state, "warehouse", None)
-    if store is None:
-        raise HTTPException(503, "本机行情仓库未启用")
-    if market not in CALENDAR_INDEX:
-        raise HTTPException(422, "该市场暂未接入交易日历")
-    try:
-        begin, finish = date.fromisoformat(start), date.fromisoformat(end)
-    except ValueError as exc:
-        raise HTTPException(422, "日期格式应为 YYYY-MM-DD") from exc
-    if finish < begin:
-        raise HTTPException(422, "结束日期早于开始日期")
-    reference = CALENDAR_INDEX[market]
-    rows = store.rows(reference, "raw", begin, finish)
-    return {"market": market, "reference": reference, "start": str(begin), "end": str(finish),
-            "open_days": [row["time"] for row in rows], "holes": store.gaps(reference, "raw", begin, finish)}
+    def _body():
+        store = getattr(request.app.state, "warehouse", None)
+        if store is None:
+            raise HTTPException(503, "本机行情仓库未启用")
+        if market not in CALENDAR_INDEX:
+            raise HTTPException(422, "该市场暂未接入交易日历")
+        try:
+            begin, finish = date.fromisoformat(start), date.fromisoformat(end)
+        except ValueError as exc:
+            raise HTTPException(422, "日期格式应为 YYYY-MM-DD") from exc
+        if finish < begin:
+            raise HTTPException(422, "结束日期早于开始日期")
+        reference = CALENDAR_INDEX[market]
+        rows = store.rows(reference, "raw", begin, finish)
+        return {"market": market, "reference": reference, "start": str(begin), "end": str(finish),
+                "open_days": [row["time"] for row in rows], "holes": store.gaps(reference, "raw", begin, finish)}
+    return await run_in_threadpool(_body)
 
 
 def index_key(raw):

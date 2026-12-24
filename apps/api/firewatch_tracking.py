@@ -19,6 +19,8 @@ from firewatch_plan import apply_depth, parse_plan
 from firewatch_screening import SCREENING_ID, screening_report, screening_snapshot
 from firewatch_skills import BY_ID, resolve_skill
 from firewatch_sources import CN, DataSources, cnkey, normalize
+from starlette.concurrency import run_in_threadpool
+from firewatch_sqlite import SharedConnection
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/tracking")
@@ -100,8 +102,7 @@ def public_run(row):
 
 class TrackingStore:
     def __init__(self, path):
-        self.db = sqlite3.connect(path, timeout=2)
-        self.db.row_factory = sqlite3.Row
+        self.db = SharedConnection(path)
         self.db.executescript("""
             PRAGMA foreign_keys = ON;
             PRAGMA journal_mode = WAL;
@@ -337,7 +338,7 @@ def tracker(request, account):
 
 
 @router.get("/tasks", response_model=list[TrackingTaskResponse])
-async def list_tasks(request: Request, account: str):
+def list_tasks(request: Request, account: str):
     ctx = account_context(request, account, "跟踪")
     return request.app.state.tracking.store.list(ctx.client, account)
 
@@ -345,40 +346,46 @@ async def list_tasks(request: Request, account: str):
 @router.post("/tasks", status_code=201, response_model=TrackingTaskResponse)
 async def create_task(request: Request, account: str):
     body = await body_for(request, "跟踪设置")
-    ctx = account_context(request, account, "跟踪")
-    try:
-        return request.app.state.tracking.store.create(ctx.client, account, body, epoch_now())
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(422, str(exc)) from exc
+    def _fw_db_work():
+        ctx = account_context(request, account, "跟踪")
+        try:
+            return request.app.state.tracking.store.create(ctx.client, account, body, epoch_now())
+        except (ValueError, TypeError) as exc:
+            raise HTTPException(422, str(exc)) from exc
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.patch("/tasks/{task}", response_model=TrackingTaskResponse)
 async def update_task(request: Request, account: str, task: str):
     body = await body_for(request, "跟踪设置")
-    ctx = account_context(request, account, "跟踪")
-    try:
-        return request.app.state.tracking.store.update(ctx.client, account, task, body, epoch_now())
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    def _fw_db_work():
+        ctx = account_context(request, account, "跟踪")
+        try:
+            return request.app.state.tracking.store.update(ctx.client, account, task, body, epoch_now())
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.post("/tasks/{task}/runs", status_code=202, response_model=TrackingTaskResponse)
 async def run_task(request: Request, account: str, task: str):
     await body_for(request, "跟踪设置")
-    ctx = account_context(request, account, "跟踪")
-    job = request.app.state.tracking.store.enqueue(ctx.client, account, task, epoch_now())
-    request.app.state.tracking.wake.set()
-    return job
+    def _fw_db_work():
+        ctx = account_context(request, account, "跟踪")
+        job = request.app.state.tracking.store.enqueue(ctx.client, account, task, epoch_now())
+        request.app.state.tracking.wake.set()
+        return job
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.get("/tasks/{task}/runs", response_model=RunHistoryResponse)
-async def task_runs(request: Request, account: str, task: str, before: int | None = None):
+def task_runs(request: Request, account: str, task: str, before: int | None = None):
     ctx = account_context(request, account, "跟踪")
     return request.app.state.tracking.store.history(ctx.client, account, task, before)
 
 
 @router.get("/tasks/{task}/runs/{run}", response_model=RunResultResponse)
-async def run_result(request: Request, account: str, task: str, run: int):
+def run_result(request: Request, account: str, task: str, run: int):
     ctx = account_context(request, account, "跟踪")
     return request.app.state.tracking.store.result(ctx.client, account, task, run)
 
@@ -386,6 +393,8 @@ async def run_result(request: Request, account: str, task: str, run: int):
 @router.delete("/tasks", response_model=OkResponse)
 async def remove_account_tasks(request: Request, account: str):
     await body_for(request, "跟踪设置")
-    ctx = account_context(request, account, "跟踪")
-    request.app.state.tracking.store.delete_account(ctx.client, account)
-    return {"ok": True}
+    def _fw_db_work():
+        ctx = account_context(request, account, "跟踪")
+        request.app.state.tracking.store.delete_account(ctx.client, account)
+        return {"ok": True}
+    return await run_in_threadpool(_fw_db_work)

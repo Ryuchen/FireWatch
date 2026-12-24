@@ -15,6 +15,7 @@ from firewatch_sources import INDEX_SYMBOLS, MARKETS, MARKET_TIMEZONES, market_c
 from firewatch_http import body_for
 from firewatch_accounts import brokerage_fee_rule_for_user, delete_brokerage_account, user_account_count
 from firewatch_tracking import delete_tracking_tasks, local_client
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/paper")
 
@@ -462,12 +463,12 @@ class PaperStore:
 
 
 @router.get("", response_model=PaperSnapshotResponse)
-async def snapshot(request: Request, account: str):
+def snapshot(request: Request, account: str):
     return request.app.state.paper.snapshot(local_client(request, account, "模拟盘"), account)
 
 
 @router.get("/wallet", response_model=PaperWalletSnapshotResponse)
-async def wallet_snapshot(request: Request, account: str, before: int | None = None):
+def wallet_snapshot(request: Request, account: str, before: int | None = None):
     client = local_client(request, account, "钱包")
     return request.app.state.paper.wallet_snapshot(client, before)
 
@@ -475,15 +476,17 @@ async def wallet_snapshot(request: Request, account: str, before: int | None = N
 @router.post("/wallet", response_model=PaperWalletSnapshotResponse)
 async def wallet_transfer(request: Request, account: str):
     body = await body_for(request, "钱包划转")
-    client = local_client(request, account, "钱包")
-    try:
-        return request.app.state.paper.wallet_transfer(client, body)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    def _fw_db_work():
+        client = local_client(request, account, "钱包")
+        try:
+            return request.app.state.paper.wallet_transfer(client, body)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.get("/chain", response_model=PaperChainStateResponse)
-async def chain(request: Request, account: str):
+def chain(request: Request, account: str):
     """One read for the whole simulated chain: binding, wallet, broker rules, cash, positions, fills."""
     client = local_client(request, account, "资金链路")
     identity = request.app.state.identity
@@ -514,7 +517,7 @@ def ledger_sort(columns, order, before, direction, through, offset):
 
 
 @router.get("/fills", response_model=PaperFillsPageResponse)
-async def history(request: Request, account: str, before: int | None = None, currency: str | None = None,
+def history(request: Request, account: str, before: int | None = None, currency: str | None = None,
                   symbol: str | None = None, side: str | None = None, first: int | None = None, last: int | None = None,
                   order: str | None = None, direction: str | None = None, through: int | None = None, offset: int = 0):
     client = local_client(request, account, "模拟盘")
@@ -525,7 +528,7 @@ async def history(request: Request, account: str, before: int | None = None, cur
 
 
 @router.get("/closures", response_model=PaperClosuresPageResponse)
-async def closures(request: Request, account: str, currency: str, symbol: str | None = None, before: int | None = None,
+def closures(request: Request, account: str, currency: str, symbol: str | None = None, before: int | None = None,
                    order: str | None = None, direction: str | None = None, through: int | None = None, offset: int = 0):
     client = local_client(request, account, "模拟盘")
     if currency not in CURRENCIES:
@@ -535,7 +538,7 @@ async def closures(request: Request, account: str, currency: str, symbol: str | 
 
 
 @router.get("/fills/{fill_id}", response_model=PaperFillResponse)
-async def fill_record(request: Request, account: str, fill_id: int):
+def fill_record(request: Request, account: str, fill_id: int):
     client = local_client(request, account, "模拟盘")
     if not 0 < fill_id < 2 ** 63:
         raise HTTPException(404, "当前账户找不到这笔模拟成交")
@@ -548,19 +551,21 @@ async def fill_record(request: Request, account: str, fill_id: int):
 @router.post("/fund", response_model=PaperSnapshotResponse)
 async def fund(request: Request, account: str):
     body = await body_for(request, "模拟资金设置")
-    client = local_client(request, account, "模拟盘")
-    currency = body.get("currency")
-    try:
-        if currency not in CURRENCIES:
-            raise ValueError("请选择支持的模拟资金币种")
-        initial = cents(money(body.get("initial"), 2, "期初虚拟资金"))
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    return request.app.state.paper.fund(client, account, currency, initial)
+    def _fw_db_work():
+        client = local_client(request, account, "模拟盘")
+        currency = body.get("currency")
+        try:
+            if currency not in CURRENCIES:
+                raise ValueError("请选择支持的模拟资金币种")
+            initial = cents(money(body.get("initial"), 2, "期初虚拟资金"))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return request.app.state.paper.fund(client, account, currency, initial)
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.get("/transfers", response_model=PaperTransfersPageResponse)
-async def transfers(request: Request, account: str, currency: str, before: int | None = None,
+def transfers(request: Request, account: str, currency: str, before: int | None = None,
                     order: str | None = None, direction: str | None = None, through: int | None = None, offset: int = 0):
     client = local_client(request, account, "资金流水")
     sort = ledger_sort(TRANSFER_SORT, order, before, direction, through, offset)
@@ -570,37 +575,43 @@ async def transfers(request: Request, account: str, currency: str, before: int |
 @router.post("/transfers", response_model=PaperSnapshotResponse)
 async def transfer(request: Request, account: str):
     body = await body_for(request, "资金划转")
-    client = local_client(request, account, "资金划转")
-    try:
-        return request.app.state.paper.transfer(client, account, body)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    def _fw_db_work():
+        client = local_client(request, account, "资金划转")
+        try:
+            return request.app.state.paper.transfer(client, account, body)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.post("/fills", response_model=PaperSnapshotResponse)
 async def fill(request: Request, account: str):
     body = await body_for(request, "模拟成交设置")
-    client = local_client(request, account, "模拟盘")
-    try:
-        return request.app.state.paper.fill(client, account, body, request.app.state.market)
-    except ValueError as exc:
-        raise HTTPException(422, str(exc)) from exc
+    def _fw_db_work():
+        client = local_client(request, account, "模拟盘")
+        try:
+            return request.app.state.paper.fill(client, account, body, request.app.state.market)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.delete("/account", response_model=OkResponse)
 async def remove_account(request: Request, account: str):
     await body_for(request, "账户设置")
-    client = local_client(request, account, "账户")
-    db = request.app.state.paper.db
-    with db:
-        db.execute("BEGIN IMMEDIATE")
-        if client.startswith("user:"):
-            if user_account_count(db, client[5:]) <= 1:
-                raise HTTPException(409, "请至少保留一个证券账户")
-            delete_brokerage_account(db, account, client[5:])
-        delete_tracking_tasks(db, client, account)
-        db.execute("DELETE FROM paper_wallets WHERE client=? AND account=?", (client, account))
-        request.app.state.station_history.delete_account(client, account)
-        request.app.state.portfolio_runs.delete_account(client, account)
-        request.app.state.paper_strategies.delete_account(client, account)
-    return {"ok": True}
+    def _fw_db_work():
+        client = local_client(request, account, "账户")
+        db = request.app.state.paper.db
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            if client.startswith("user:"):
+                if user_account_count(db, client[5:]) <= 1:
+                    raise HTTPException(409, "请至少保留一个证券账户")
+                delete_brokerage_account(db, account, client[5:])
+            delete_tracking_tasks(db, client, account)
+            db.execute("DELETE FROM paper_wallets WHERE client=? AND account=?", (client, account))
+            request.app.state.station_history.delete_account(client, account)
+            request.app.state.portfolio_runs.delete_account(client, account)
+            request.app.state.paper_strategies.delete_account(client, account)
+        return {"ok": True}
+    return await run_in_threadpool(_fw_db_work)

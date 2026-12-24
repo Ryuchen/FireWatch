@@ -11,6 +11,7 @@ from datetime import date
 from fastapi import APIRouter, HTTPException, Request
 
 from firewatch_sources import INDEX_SYMBOLS, market_for, normalize
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/research")
 
@@ -100,23 +101,25 @@ async def backtest(request: Request, symbol: str, condition: str = "volume_break
                    lookback: int = MIN_LOOKBACK, volume_ratio: float = 2.0,
                    start: str | None = None, end: str | None = None):
     """条件验证：量价突破（up）与放量跌破（down），报告自带覆盖区间与缺口。"""
-    store = getattr(request.app.state, "warehouse", None)
-    if store is None:
-        raise HTTPException(503, "本机行情仓库未启用")
-    key = normalize(symbol)
-    if key in INDEX_SYMBOLS or market_for(key) not in ("CN", "HK", "US"):
-        raise HTTPException(422, "该标的暂未接入仓库日线")
-    if condition not in CONDITIONS:
-        raise HTTPException(422, "只支持 volume_breakout 与 volume_fall")
-    if lookback < MIN_LOOKBACK or lookback > 250:
-        raise HTTPException(422, "回看窗口应在 20 到 250 根之间")
-    if not math.isfinite(volume_ratio) or volume_ratio < 1 or volume_ratio > 10:
-        raise HTTPException(422, "放量倍数应在 1 到 10 之间")
-    coverage = store.coverage(key, "qfq")
-    if not coverage or not coverage.get("first"):
-        raise HTTPException(404, "该标的的复权日线尚未回填")
-    begin = _day(start, "起始日期") if start else date.fromisoformat(coverage["first"])
-    finish = _day(end, "结束日期") if end else date.fromisoformat(coverage["last"])
-    if finish < begin:
-        raise HTTPException(422, "结束日期应不早于起始日期")
-    return report(store, key, condition, lookback, volume_ratio, begin, finish)
+    def _body():
+        store = getattr(request.app.state, "warehouse", None)
+        if store is None:
+            raise HTTPException(503, "本机行情仓库未启用")
+        key = normalize(symbol)
+        if key in INDEX_SYMBOLS or market_for(key) not in ("CN", "HK", "US"):
+            raise HTTPException(422, "该标的暂未接入仓库日线")
+        if condition not in CONDITIONS:
+            raise HTTPException(422, "只支持 volume_breakout 与 volume_fall")
+        if lookback < MIN_LOOKBACK or lookback > 250:
+            raise HTTPException(422, "回看窗口应在 20 到 250 根之间")
+        if not math.isfinite(volume_ratio) or volume_ratio < 1 or volume_ratio > 10:
+            raise HTTPException(422, "放量倍数应在 1 到 10 之间")
+        coverage = store.coverage(key, "qfq")
+        if not coverage or not coverage.get("first"):
+            raise HTTPException(404, "该标的的复权日线尚未回填")
+        begin = _day(start, "起始日期") if start else date.fromisoformat(coverage["first"])
+        finish = _day(end, "结束日期") if end else date.fromisoformat(coverage["last"])
+        if finish < begin:
+            raise HTTPException(422, "结束日期应不早于起始日期")
+        return report(store, key, condition, lookback, volume_ratio, begin, finish)
+    return await run_in_threadpool(_body)
