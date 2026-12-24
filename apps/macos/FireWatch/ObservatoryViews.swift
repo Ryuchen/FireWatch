@@ -614,7 +614,7 @@ struct AssetListTabView: View {
                 FWTableColumn.number("openInterest", "持仓量", width: .flex(min: 100), sortType: .number,
                                      { row in row.openInterest.map { Int64($0).formatted() } ?? "—" }),
                 FWTableColumn.number("prevSettle", "昨结算", width: .flex(min: 90), sortType: .number,
-                                     { row in row.prevSettle.map { String(format: "%.2f", $0) } ?? "—" }),
+                                     { row in (row.prevSettle ?? row.previousClose).map { String(format: "%.2f", $0) } ?? "—" }),
                 FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number,
                                      { row in Quantity.format(row.turnoverAmount) }),
             ]

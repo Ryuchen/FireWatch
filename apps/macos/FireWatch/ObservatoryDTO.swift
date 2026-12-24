@@ -289,11 +289,21 @@ struct AssetListRowDTO: Codable, Identifiable {
     var id: String { symbol }
 
     enum CodingKeys: String, CodingKey {
-        case symbol, name, price, currency, source, category, volume, high, low, open
+        case symbol, name, price, currency, source, category, volume, high, low, open, instrument
         case quoteCurrency = "quote_currency"
         case asOf = "as_of"
         case changePct = "change_pct"
-        case instrument, unitLabel, changeBasis, categoryLabel, changeAmount, previousClose, prevSettle, prevClose, openInterest, mainInflow, turnoverPct, turnoverAmount
+        case unitLabel = "unit_label"
+        case changeBasis = "change_basis"
+        case categoryLabel = "category_label"
+        case changeAmount = "change_amount"
+        case previousClose = "previous_close"
+        case prevSettle = "prev_settle"
+        case prevClose = "prev_close"
+        case openInterest = "open_interest"
+        case mainInflow = "main_inflow"
+        case turnoverPct = "turnover_pct"
+        case turnoverAmount = "turnover_amount"
     }
 }
 
