@@ -1,4 +1,5 @@
 import {marketFor, markets, normalizeTicker} from './state.js';
+export {marketFor};
 
 export let selectedMarket = 'CN';
 export function setMarket(code) {
