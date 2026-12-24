@@ -171,6 +171,29 @@ struct CompanyProfileDTO: Codable {
         case name, exchange, industry, founded, listed, chair, employees, site, address, description, business
         case englishName = "english_name"
     }
+
+    private enum EnvelopeKeys: String, CodingKey { case profile }
+
+    init(from decoder: Decoder) throws {
+        if let envelope = try? decoder.container(keyedBy: EnvelopeKeys.self),
+           let nested = try? envelope.decode(CompanyProfileDTO.self, forKey: .profile) {
+            self = nested
+            return
+        }
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = try? c.decode(String.self, forKey: .name)
+        englishName = try? c.decode(String.self, forKey: .englishName)
+        exchange = try? c.decode(String.self, forKey: .exchange)
+        industry = try? c.decode(String.self, forKey: .industry)
+        founded = try? c.decode(String.self, forKey: .founded)
+        listed = try? c.decode(String.self, forKey: .listed)
+        chair = try? c.decode(String.self, forKey: .chair)
+        employees = try? c.decode(FlexibleInt.self, forKey: .employees)
+        site = try? c.decode(String.self, forKey: .site)
+        address = try? c.decode(String.self, forKey: .address)
+        description = try? c.decode(String.self, forKey: .description)
+        business = try? c.decode(String.self, forKey: .business)
+    }
 }
 
 struct FinancialItemDTO: Codable, Identifiable {

@@ -45,6 +45,36 @@ enum IntradayParsing {
         let spread = max(prevClose * 0.003, maxDev * 1.08)
         return (prevClose - spread)...(prevClose + spread)
     }
+
+    static func chartTickIndices(count: Int, desired: Int = 5) -> [Int] {
+        guard count > 0, desired > 1 else { return count == 1 ? [0] : [] }
+        if count <= desired { return Array(0..<count) }
+        let raw = (0..<desired).map { Int(round(Double($0) * Double(count - 1) / Double(desired - 1))) }
+        return Array(Set(raw)).sorted()
+    }
+
+    static func volumeAxisLabel(_ value: Double) -> String {
+        guard value.isFinite else { return "—" }
+        let a = abs(value)
+        if a >= 100_000_000 { return String(format: "%.1f亿", value / 100_000_000) }
+        if a >= 10_000 { return String(format: "%.0f万", value / 10_000) }
+        return String(format: "%.0f", value)
+    }
+
+    static func tickTimeLabel(points: [IntradayPoint], index: Int, multiDay: Bool) -> String {
+        guard points.indices.contains(index) else { return "" }
+        let p = points[index]
+        return multiDay ? String(p.dateLabel.suffix(5)) + " " + p.shortTime : p.shortTime
+    }
+}
+
+func friendlySeriesSourceLabel(_ raw: String?) -> String? {
+    guard let raw, !raw.isEmpty else { return nil }
+    if raw.contains("gtimg.cn") { return "腾讯财经" }
+    if raw.contains("sina") { return "新浪财经" }
+    if raw.contains("eastmoney") { return "东方财富" }
+    if raw.hasPrefix("http") { return URL(string: raw)?.host() ?? "行情源" }
+    return raw
 }
 
 // MARK: - Intraday chart
@@ -55,6 +85,8 @@ struct IntradayChart: View {
     let loading: Bool
     let error: String?
     let onRetry: () -> Void
+
+    private var multiDay: Bool { Set(points.map(\.dateLabel)).count > 1 }
 
     var body: some View {
         if loading && points.isEmpty {
@@ -69,40 +101,68 @@ struct IntradayChart: View {
             EmptyState(title: "当前时段暂无分时数据", detail: "请切换周期或稍后重试。", systemImage: "chart.line.uptrend.xyaxis")
                 .frame(maxWidth: .infinity, minHeight: 340)
         } else {
+            let ticks = IntradayParsing.chartTickIndices(count: points.count, desired: 5)
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                Text("价格 / 均价").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                Text(multiDay ? "价格 / 均价" : "价格 / 均价线").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
                 Chart {
-                    ForEach(points) { point in
-                        LineMark(x: .value("时间", point.shortTime), y: .value("价格", point.price))
+                    ForEach(points.indices, id: \.self) { idx in
+                        let point = points[idx]
+                        LineMark(x: .value("序号", idx), y: .value("价格", point.price))
                             .foregroundStyle(FWColors.accent)
                             .lineStyle(StrokeStyle(lineWidth: 1.6))
                         if let avg = point.avgPrice {
-                            LineMark(x: .value("时间", point.shortTime), y: .value("均价", avg))
+                            LineMark(x: .value("序号", idx), y: .value("均价", avg))
                                 .foregroundStyle(FWColors.warning)
-                                .lineStyle(StrokeStyle(lineWidth: 1))
+                                .lineStyle(StrokeStyle(lineWidth: 1.1))
                         }
                     }
                     if let prevClose, prevClose > 0 {
                         RuleMark(y: .value("昨收", prevClose))
-                            .foregroundStyle(.secondary.opacity(0.5))
+                            .foregroundStyle(.secondary.opacity(0.55))
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                            .annotation(position: .top, alignment: .leading) {
-                                Text(String(format: "昨收 %.2f", prevClose)).font(FWTypography.caption).foregroundStyle(.secondary)
-                            }
                     }
                 }
                 .chartYScale(domain: IntradayParsing.intradayYDomain(prevClose: prevClose, points: points))
-                .chartXAxis { AxisMarks(values: .automatic(desiredCount: 5)) }
-                .frame(minHeight: 340)
+                .chartXAxis {
+                    AxisMarks(values: ticks) { value in
+                        AxisGridLine().foregroundStyle(FWColors.border.opacity(0.3))
+                        AxisTick().foregroundStyle(FWColors.muted)
+                        AxisValueLabel(IntradayParsing.tickTimeLabel(points: points, index: value.as(Int.self) ?? 0, multiDay: multiDay))
+                            .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    }
+                }
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
+                        AxisGridLine().foregroundStyle(FWColors.border.opacity(0.25))
+                        AxisValueLabel {
+                            if let d = value.as(Double.self) {
+                                Text(String(format: "%.2f", d)).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            }
+                        }
+                    }
+                }
+                .frame(minHeight: 300)
 
                 Chart {
-                    ForEach(points) { point in
-                        BarMark(x: .value("时间", point.shortTime), y: .value("成交量", point.volume ?? 0), width: .fixed(3))
-                            .foregroundStyle((prevClose ?? 0) > 0 && point.price >= (prevClose ?? 0) ? FWColors.up.opacity(0.7) : FWColors.down.opacity(0.7))
+                    ForEach(points.indices, id: \.self) { idx in
+                        let point = points[idx]
+                        let ref = idx > 0 ? points[idx - 1].price : (prevClose ?? point.price)
+                        BarMark(x: .value("序号", idx), y: .value("成交量", point.volume ?? 0), width: .fixed(2.5))
+                            .foregroundStyle(point.price >= ref ? FWColors.up.opacity(0.75) : FWColors.down.opacity(0.75))
                     }
                 }
                 .chartXAxis(.hidden)
-                .frame(height: 100)
+                .chartYAxis {
+                    AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { value in
+                        AxisGridLine().foregroundStyle(FWColors.border.opacity(0.2))
+                        AxisValueLabel {
+                            if let d = value.as(Double.self) {
+                                Text(IntradayParsing.volumeAxisLabel(d)).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            }
+                        }
+                    }
+                }
+                .frame(height: 92)
             }
         }
     }
