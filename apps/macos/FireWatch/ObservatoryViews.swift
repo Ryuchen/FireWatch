@@ -161,9 +161,17 @@ struct EquityIndexObservatoryView: View {
                     if marketStore.observatory?.stale == true {
                         Text("缓存快照 · 数据源暂不可用").font(FWTypography.caption).foregroundStyle(FWColors.warning)
                     }
+                } else if marketStore.observatoryLoading {
+                    ProgressView().controlSize(.small)
                 } else {
-                    Text(marketStore.observatory?.warnings?.joined(separator: "；") ?? "全市场宽度数据暂不可用")
-                        .font(FWTypography.body).foregroundStyle(FWColors.muted)
+                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                        let warningText = marketStore.observatory?.warnings?.joined(separator: "；") ?? ""
+                        Text(marketStore.observatoryError ?? (warningText.isEmpty ? "全市场宽度数据暂不可用" : warningText))
+                            .font(FWTypography.body).foregroundStyle(FWColors.muted)
+                        Button("重试") { Task { await marketStore.loadObservatory(market: model.market.rawValue) } }
+                            .buttonStyle(FWSecondaryButtonStyle())
+                            .controlSize(.small)
+                    }
                 }
             }
         }
@@ -412,7 +420,7 @@ struct EquityIndexObservatoryView: View {
     var boardColumns: [FWTableColumn<ObservatoryBoardItem>] {
         [.entity("name", "板块", width: .flex(min: 140), sortType: .text,
                  { $0.name ?? "—" },
-                 { item in "\(item.upCount ?? 0)/\(item.memberCount ?? 0) 上涨" })]
+                 { item in "\(Int(item.upCount ?? 0))/\(Int(item.memberCount ?? 0)) 上涨" })]
             + [
                 FWTableColumn.signed("changePct", "今日涨跌幅", width: .flex(min: 90), sortType: .number,
                                      { item in Money.percent(item.changePct) }, sign: { $0.changePct }),
@@ -512,7 +520,7 @@ struct IndexStripCell: View {
                 }
             }
             .frame(height: 3)
-            Text(quote?.stale == true ? "旧数据 · \(quote?.source ?? "")" : quote?.asOf.isEmpty == false ? quote!.asOf : "等待报价")
+            Text(quote?.stale == true ? "快照 · \(stripSourceLabel(quote?.source))" : quote?.asOf.isEmpty == false ? quote!.asOf : "等待报价")
                 .font(.system(size: 10)).foregroundStyle(quote?.stale == true ? FWColors.warning : FWColors.muted).lineLimit(1)
         }
         .padding(FWSpacing.sm)
@@ -802,5 +810,14 @@ struct CommodityObservatoryView: View {
         let instrumentColumn: FWTableColumn<AssetLinkageLegDTO> = FWTableColumn.text("instrument", "跟踪合约", width: .flex(min: 100)) { leg in leg.instrument.map { AssetFormat.displayCode($0) } ?? "—" }
         let statusColumn: FWTableColumn<AssetLinkageLegDTO> = FWTableColumn.text("status", "状态", width: .fixed(100)) { leg in leg.available == true ? "正常" : (leg.source ?? "该源暂不可用") }
         return [labelColumn, priceColumn, changeColumn, unitColumn, instrumentColumn, statusColumn]
+    }
+}
+
+func stripSourceLabel(_ source: String?) -> String {
+    switch source {
+    case "tencent": return "腾讯财经"
+    case "sina": return "新浪财经"
+    case "eastmoney": return "东方财富"
+    default: return source?.isEmpty == false ? source! : "多源"
     }
 }

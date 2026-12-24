@@ -124,4 +124,42 @@ final class MarketObservatoryTests: XCTestCase {
         let data = try! JSONEncoder().encode(JSONValue.object(fields))
         return try! JSONDecoder().decode(AssetListRowDTO.self, from: data)
     }
+
+    func testAssetListAndDetailDecodeDictionaryDegradedEntries() throws {
+        let listJSON = """
+        {"rows":[],"asset_class":"etf","total":49,"partial":false,
+         "degraded":[{"adapter":"eastmoney","reason":"CircuitOpenError","scope":"asset_list"}]}
+        """.data(using: .utf8)!
+        let list = try JSONDecoder().decode(AssetListDTO.self, from: listJSON)
+        XCTAssertEqual(list.degraded?.count, 1)
+        XCTAssertEqual(formatDegradedEntries(list.degraded), "东方财富（熔断保护中）")
+
+        let detailJSON = """
+        {"symbol":"FUT:AU0","asset_class":"futures","degraded":["custom note",{"adapter":"yahoo","reason":"TimeoutError"}]}
+        """.data(using: .utf8)!
+        let detail = try JSONDecoder().decode(AssetDetailDTO.self, from: detailJSON)
+        XCTAssertEqual(detail.degraded?.count, 2)
+        XCTAssertEqual(formatDegradedEntries(detail.degraded), "custom note、Yahoo Finance（请求超时）")
+    }
+
+    func testOverviewDecodesFractionalCountsAndIsolatesBrokenBoardItems() throws {
+        let json = """
+        {"market":"CN","as_of":"2026-12-24T09:00:00Z","source":"MarketDataFacade","stale":false,"warnings":[],
+         "breadth":{"up":2943,"down":2383,"flat":258,"total":5584,"limit_up":63,"limit_down":16,
+                    "median_pct":0.15,"turnover_amount":1205812990000.0,
+                    "buckets":[{"key":"up","label":"0~5%","count":2654}]},
+         "industries":[
+           {"board_id":"b1","name":"机械设备","change_pct":2.42,"up_count":389.0,"member_count":543.0},
+           {"board_id":"b2","name":"坏板块","up_count":"not-a-number","change_pct":"broken"},
+           "garbage-string"
+         ],
+         "concepts":[]}
+        """.data(using: .utf8)!
+        let dto = try JSONDecoder().decode(ObservatoryOverviewDTO.self, from: json)
+        XCTAssertEqual(dto.breadth?.up, 2943)
+        XCTAssertEqual(dto.breadth?.limitUp, 63)
+        XCTAssertEqual(dto.industries?.count, 1)
+        XCTAssertEqual(dto.industries?.first?.upCount, 389.0)
+        XCTAssertEqual(dto.industries?.first?.memberCount, 543.0)
+    }
 }
