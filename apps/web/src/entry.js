@@ -28,7 +28,6 @@ import {identity, identityRequest, restoreSession} from './identity.js';
 import { $ } from './dom.js';
 import {globalDialogsTemplate} from './template-global-dialogs.js';
 
-
 if (!document.getElementById('conversation')) (document.getElementById('workspace-shell') || document.body).insertAdjacentHTML('beforeend', globalDialogsTemplate);
 
 const form = $('identity-form');

@@ -50,7 +50,10 @@ export function scheduleWorkspacePush(getSnapshot) {
       const versionAtStart = pushVersion;
       const snapshot = JSON.parse(JSON.stringify(getSnapshot()));
       const serialized = JSON.stringify(snapshot);
-      if (serialized === lastPushedSnapshot) return;
+      if (serialized === lastPushedSnapshot) {
+        if (versionAtStart === pushVersion) dirty = false;
+        return;
+      }
       try {
         const result = await workspaceRequest('PUT', snapshot);
         if (typeof result?.revision === 'number') lastPushedSnapshot = serialized;
