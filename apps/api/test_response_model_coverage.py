@@ -26,6 +26,7 @@ WHITELIST = {
     "/ws/ticks",
     "/ws/chat",
     "/health",
+    "/classic",
     "/api/agent/Agent.md",
     "/api/agent/Agent.json",
     "/api/agent/skills/{skill_id}",
@@ -64,7 +65,10 @@ class ResponseModelCoverageTests(unittest.TestCase):
 
     def test_unannotated_routes_match_whitelist_exactly(self):
         unannotated = {route.path for route in app.routes if getattr(route, "response_model", None) is None}
-        self.assertEqual(unannotated, WHITELIST, "unannotated routes drifted from the agreed whitelist")
+        self.assertTrue(unannotated <= WHITELIST, f"unexpected unannotated routes: {sorted(unannotated - WHITELIST)}")
+        # /classic static mount only exists when Flutter web build artifacts are present.
+        self.assertTrue(WHITELIST - unannotated <= {"/classic"},
+                        f"expected routes missing from app: {sorted(WHITELIST - unannotated)}")
 
 
 class WorkspaceDocsSmokeTests(unittest.TestCase):
