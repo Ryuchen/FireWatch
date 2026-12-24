@@ -291,13 +291,13 @@ struct DisclosureItemDTO: Codable, Identifiable {
 }
 
 struct StockDetailDTO: Codable {
-    let fundamentals: [FundamentalRowDTO]
-    let profile: CompanyProfileDTO?
-    let financials: [FinancialItemDTO]
-    let flow: [FlowItemDTO]
-    let holders: HolderCountsDTO
-    let news: [NewsItemDTO]
-    let disclosures: [DisclosureItemDTO]
+    var fundamentals: [FundamentalRowDTO]
+    var profile: CompanyProfileDTO?
+    var financials: [FinancialItemDTO]
+    var flow: [FlowItemDTO]
+    var holders: HolderCountsDTO
+    var news: [NewsItemDTO]
+    var disclosures: [DisclosureItemDTO]
 }
 
 struct HolderCountsDTO: Codable {

@@ -9,6 +9,24 @@ final class MarketStore: ObservableObject {
     @Published var stockPoolTotal = 0
     @Published var stockDetail: StockDetailDTO?
     @Published var factors: [String: JSONValue] = [:]
+    @Published var detailSectionErrors: [String: String] = [:]
+    @Published var intelReports: [IntelReportItemDTO] = []
+    @Published var intelReportsLoading = false
+    @Published var intelReportsError: String?
+    @Published var intelDividends: [IntelDividendItemDTO] = []
+    @Published var intelDividendsLoading = false
+    @Published var intelDividendsError: String?
+    @Published var intelBusiness: [IntelBusinessItemDTO] = []
+    @Published var intelBusinessDates: [String] = []
+    @Published var intelBusinessSelectedDate: String?
+    @Published var intelBusinessLoading = false
+    @Published var intelBusinessError: String?
+    @Published var intradayPoints: [IntradayPoint] = []
+    @Published var intradayPrevClose: Double?
+    @Published var intradayLoading = false
+    @Published var intradayError: String?
+    @Published var intradaySource: String?
+    @Published var disclosureFinancials: [DisclosureItemDTO] = []
     @Published var warehouse: WarehouseDTO?
     @Published var feeds: FeedsDTO?
     @Published var calendars: [Market: CalendarDTO] = [:]
@@ -101,31 +119,140 @@ final class MarketStore: ObservableObject {
 
     func loadStockDetail(symbol: String, account: String) async {
         loading = true; error = nil
-        do {
-            async let fundamentalsTask: FundamentalsDTO = apiProvider().requestCodable("/api/market/fundamentals/\(symbol)", account: account)
-            async let factorsTask = apiProvider().request("/api/market/factors/\(symbol)", account: account)
-            async let profileTask: CompanyProfileDTO = apiProvider().requestCodable("/api/market/company/profile?symbol=\(symbol)", account: account)
-            async let financialsTask: FinancialsDTO = apiProvider().requestCodable("/api/market/company/financials?symbol=\(symbol)", account: account)
-            async let flowTask: FlowDTO = apiProvider().requestCodable("/api/market/company/flow?symbol=\(symbol)", account: account)
-            async let holdersTask: HolderCountsDTO = apiProvider().requestCodable("/api/market/company/holders?symbol=\(symbol)", account: account)
-            async let newsTask: NewsDTO = apiProvider().requestCodable("/api/market/company/news?symbol=\(symbol)", account: account)
-            async let disclosuresTask: DisclosuresDTO = apiProvider().requestCodable("/api/market/disclosures?symbol=\(symbol)", account: account)
-            let fundamentals = try await fundamentalsTask
-            factors = (try await factorsTask)["factors"]?.objectValue ?? [:]
-            stockDetail = StockDetailDTO(
-                fundamentals: fundamentals.rows,
-                profile: try await profileTask,
-                financials: (try await financialsTask).items,
-                flow: (try await flowTask).items,
-                holders: try await holdersTask,
-                news: (try await newsTask).items,
-                disclosures: (try await disclosuresTask).items
-            )
-            await enrichStockDetailQuote(symbol: symbol)
-        } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
-        }
+        detailSectionErrors = [:]
+        async let fundamentalsTask: FundamentalsDTO? = try? apiProvider().requestCodable("/api/market/fundamentals/\(symbol)", account: account)
+        async let factorsTask = try? apiProvider().request("/api/market/factors/\(symbol)", account: account)
+        async let profileTask: CompanyProfileDTO? = try? apiProvider().requestCodable("/api/market/company/profile?symbol=\(symbol)", account: account)
+        async let financialsTask: FinancialsDTO? = try? apiProvider().requestCodable("/api/market/company/financials?symbol=\(symbol)", account: account)
+        async let flowTask: FlowDTO? = try? apiProvider().requestCodable("/api/market/company/flow?symbol=\(symbol)", account: account)
+        async let holdersTask: HolderCountsDTO? = try? apiProvider().requestCodable("/api/market/company/holders?symbol=\(symbol)", account: account)
+        async let newsTask: NewsDTO? = try? apiProvider().requestCodable("/api/market/company/news?symbol=\(symbol)", account: account)
+        async let disclosuresTask: DisclosuresDTO? = try? apiProvider().requestCodable("/api/market/disclosures?symbol=\(symbol)", account: account)
+        let fundamentals = await fundamentalsTask
+        let factorsRaw = await factorsTask
+        let profile = await profileTask
+        let financials = await financialsTask
+        let flow = await flowTask
+        let holders = await holdersTask
+        let news = await newsTask
+        let disclosures = await disclosuresTask
+        if let fundamentals { stockDetail?.fundamentals = fundamentals.rows } else { detailSectionErrors["fundamentals"] = "财务指标加载失败" }
+        if let factorsRaw { factors = factorsRaw["factors"]?.objectValue ?? [:] } else { detailSectionErrors["factors"] = "技术指标加载失败" }
+        if let profile { stockDetail?.profile = profile } else { detailSectionErrors["profile"] = "公司资料加载失败" }
+        if let financials { stockDetail?.financials = financials.items } else { detailSectionErrors["financials"] = "财务数据加载失败" }
+        if let flow { stockDetail?.flow = flow.items } else { detailSectionErrors["flow"] = "资金流向加载失败" }
+        if let holders { stockDetail?.holders = holders } else { detailSectionErrors["holders"] = "股东数据加载失败" }
+        if let news { stockDetail?.news = news.items } else { detailSectionErrors["news"] = "新闻加载失败" }
+        if let disclosures { stockDetail?.disclosures = disclosures.items; disclosureFinancials = disclosures.financials } else { detailSectionErrors["disclosures"] = "公告加载失败" }
+        await enrichStockDetailQuote(symbol: symbol)
         loading = false
+    }
+
+    func loadStockSection(_ section: String, symbol: String, account: String, reportDate: String? = nil) async {
+        switch section {
+        case "profile":
+            do {
+                let profile: CompanyProfileDTO = try await apiProvider().requestCodable("/api/market/company/profile?symbol=\(symbol)", account: account)
+                stockDetail?.profile = profile
+                detailSectionErrors["profile"] = nil
+            } catch { detailSectionErrors["profile"] = (error as? APIError)?.message ?? error.localizedDescription }
+        case "fundamentals":
+            do {
+                let fundamentals: FundamentalsDTO = try await apiProvider().requestCodable("/api/market/fundamentals/\(symbol)", account: account)
+                stockDetail?.fundamentals = fundamentals.rows
+                detailSectionErrors["fundamentals"] = nil
+            } catch { detailSectionErrors["fundamentals"] = (error as? APIError)?.message ?? error.localizedDescription }
+        case "financials":
+            do {
+                let financials: FinancialsDTO = try await apiProvider().requestCodable("/api/market/company/financials?symbol=\(symbol)", account: account)
+                stockDetail?.financials = financials.items
+                detailSectionErrors["financials"] = nil
+            } catch { detailSectionErrors["financials"] = (error as? APIError)?.message ?? error.localizedDescription }
+        case "flow":
+            do {
+                let flow: FlowDTO = try await apiProvider().requestCodable("/api/market/company/flow?symbol=\(symbol)", account: account)
+                stockDetail?.flow = flow.items
+                detailSectionErrors["flow"] = nil
+            } catch { detailSectionErrors["flow"] = (error as? APIError)?.message ?? error.localizedDescription }
+        case "holders":
+            do {
+                let holders: HolderCountsDTO = try await apiProvider().requestCodable("/api/market/company/holders?symbol=\(symbol)", account: account)
+                stockDetail?.holders = holders
+                detailSectionErrors["holders"] = nil
+            } catch { detailSectionErrors["holders"] = (error as? APIError)?.message ?? error.localizedDescription }
+        case "news":
+            do {
+                let news: NewsDTO = try await apiProvider().requestCodable("/api/market/company/news?symbol=\(symbol)", account: account)
+                stockDetail?.news = news.items
+                detailSectionErrors["news"] = nil
+            } catch { detailSectionErrors["news"] = (error as? APIError)?.message ?? error.localizedDescription }
+        case "disclosures":
+            do {
+                let dto: DisclosuresDTO = try await apiProvider().requestCodable("/api/market/disclosures?symbol=\(symbol)", account: account)
+                stockDetail?.disclosures = dto.items
+                disclosureFinancials = dto.financials
+                detailSectionErrors["disclosures"] = nil
+            } catch { detailSectionErrors["disclosures"] = (error as? APIError)?.message ?? error.localizedDescription }
+        case "reports":
+            await loadIntelReports(symbol: symbol)
+        case "dividends":
+            await loadIntelDividends(symbol: symbol)
+        case "business":
+            await loadIntelBusiness(symbol: symbol, reportDate: reportDate)
+        default:
+            break
+        }
+    }
+
+    func loadIntraday(symbol: String, period: String, silent: Bool = false) async {
+        if !silent { intradayLoading = true }
+        do {
+            let dto: IntradaySeriesDTO = try await apiProvider().requestCodable("/api/market/series?symbol=\(symbol)&period=\(period)&adjustment=raw")
+            intradayPoints = IntradayParsing.parseIntradayPoints(from: dto.rows)
+            intradayPrevClose = dto.previousClose?.double
+            intradaySource = dto.source
+            intradayError = nil
+        } catch {
+            intradayError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        if !silent { intradayLoading = false }
+    }
+
+    func loadIntelReports(symbol: String) async {
+        intelReportsLoading = true; intelReportsError = nil
+        do {
+            let dto: IntelReportsDTO = try await apiProvider().requestCodable("/api/market/company-intel/reports?symbol=\(symbol)")
+            intelReports = dto.items
+        } catch {
+            intelReportsError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        intelReportsLoading = false
+    }
+
+    func loadIntelDividends(symbol: String) async {
+        intelDividendsLoading = true; intelDividendsError = nil
+        do {
+            let dto: IntelDividendsDTO = try await apiProvider().requestCodable("/api/market/company-intel/dividends?symbol=\(symbol)")
+            intelDividends = dto.items
+        } catch {
+            intelDividendsError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        intelDividendsLoading = false
+    }
+
+    func loadIntelBusiness(symbol: String, reportDate: String? = nil) async {
+        intelBusinessLoading = true; intelBusinessError = nil
+        do {
+            var path = "/api/market/company-intel/business?symbol=\(symbol)"
+            if let reportDate { path += "&report_date=\(reportDate)" }
+            let dto: IntelBusinessDTO = try await apiProvider().requestCodable(path)
+            intelBusiness = dto.items
+            intelBusinessDates = dto.reportDates
+            intelBusinessSelectedDate = dto.selectedDate
+        } catch {
+            intelBusinessError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        intelBusinessLoading = false
     }
 
     private func enrichStockDetailQuote(symbol: String) async {
@@ -293,4 +420,115 @@ struct NewsDTO: Codable {
 
 struct DisclosuresDTO: Codable {
     let items: [DisclosureItemDTO]
+    var financials: [DisclosureItemDTO] = []
+
+    enum CodingKeys: String, CodingKey {
+        case items, financials
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        items = try container.decode([DisclosureItemDTO].self, forKey: .items)
+        financials = (try? container.decode([DisclosureItemDTO].self, forKey: .financials)) ?? []
+    }
+}
+
+struct IntelReportItemDTO: Codable, Identifiable {
+    let title: String
+    let org: String?
+    let rating: String?
+    let date: String?
+    let researchers: String?
+    let epsThisYear: FlexibleDouble?
+    let epsNextYear: FlexibleDouble?
+    let targetPriceLow: FlexibleDouble?
+    let targetPriceHigh: FlexibleDouble?
+    let url: String?
+
+    var id: String { "\(date ?? "")-\(title)" }
+
+    enum CodingKeys: String, CodingKey {
+        case title, org, rating, date, researchers, url
+        case epsThisYear = "eps_this_year"
+        case epsNextYear = "eps_next_year"
+        case targetPriceLow = "target_price_low"
+        case targetPriceHigh = "target_price_high"
+    }
+}
+
+struct IntelReportsDTO: Codable {
+    let items: [IntelReportItemDTO]
+}
+
+struct IntelDividendItemDTO: Codable, Identifiable {
+    let date: String?
+    let plan: String?
+    let progress: String?
+    let recordDate: String?
+    let exDate: String?
+    let cashPer10: FlexibleDouble?
+    let bonusRatio: FlexibleDouble?
+    let transferRatio: FlexibleDouble?
+    let totalTransferRatio: FlexibleDouble?
+
+    var id: String { "\(date ?? "")-\(plan ?? "")" }
+
+    enum CodingKeys: String, CodingKey {
+        case date, plan, progress
+        case recordDate = "record_date"
+        case exDate = "ex_date"
+        case cashPer10 = "cash_per_10"
+        case bonusRatio = "bonus_ratio"
+        case transferRatio = "transfer_ratio"
+        case totalTransferRatio = "total_transfer_ratio"
+    }
+}
+
+struct IntelDividendsDTO: Codable {
+    let items: [IntelDividendItemDTO]
+}
+
+struct IntelBusinessItemDTO: Codable, Identifiable {
+    let reportDate: String?
+    let categoryType: String?
+    let categoryLabel: String?
+    let item: String?
+    let income: FlexibleDouble?
+    let incomeRatioPct: FlexibleDouble?
+    let cost: FlexibleDouble?
+    let grossMarginPct: FlexibleDouble?
+
+    var id: String { "\(reportDate ?? "")-\(categoryLabel ?? "")-\(item ?? "")" }
+
+    enum CodingKeys: String, CodingKey {
+        case item, income, cost
+        case reportDate = "report_date"
+        case categoryType = "category_type"
+        case categoryLabel = "category_label"
+        case incomeRatioPct = "income_ratio_pct"
+        case grossMarginPct = "gross_margin_pct"
+    }
+}
+
+struct IntelBusinessDTO: Codable {
+    let items: [IntelBusinessItemDTO]
+    let reportDates: [String]
+    let selectedDate: String?
+
+    enum CodingKeys: String, CodingKey {
+        case items
+        case reportDates = "report_dates"
+        case selectedDate = "selected_date"
+    }
+}
+
+struct IntradaySeriesDTO: Codable {
+    let previousClose: FlexibleDouble?
+    let source: String?
+    let rows: [JSONValue]
+
+    enum CodingKeys: String, CodingKey {
+        case rows, source
+        case previousClose = "previous_close"
+    }
 }

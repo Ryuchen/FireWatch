@@ -492,15 +492,29 @@ struct StockPoolView: View {
 }
 
 private enum StockDetailTab: String, CaseIterable, Identifiable {
-    case chart, book, profile, disclosures, annotations
+    case trend, funds, news, finance, holders, profile, annotations
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .chart: "行情"
-        case .book: "盘口"
-        case .profile: "公司资料"
-        case .disclosures: "公告披露"
+        case .trend: "走势"
+        case .funds: "资金"
+        case .news: "资讯"
+        case .finance: "财务"
+        case .holders: "股东"
+        case .profile: "资料"
         case .annotations: "标注"
+        }
+    }
+}
+
+private enum NewsSubTab: String, CaseIterable, Identifiable {
+    case news, disclosures, reports
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .news: "新闻"
+        case .disclosures: "公告"
+        case .reports: "研报"
         }
     }
 }
@@ -515,8 +529,9 @@ struct StockDetailView: View {
     let symbol: String
     var onClose: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
-    @State private var tab: StockDetailTab = .chart
-    @State private var period = "day"
+    @State private var tab: StockDetailTab = .trend
+    @State private var newsSubTab: NewsSubTab = .news
+    @State private var period = "line"
     @State private var adjustment = "qfq"
     @State private var priceStudy: PriceStudy = .ma
     @State private var lowerStudy: LowerStudy = .macd
@@ -557,120 +572,247 @@ struct StockDetailView: View {
             content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 switch tab {
-                case .chart: chartTab
-                case .book: bookTab
+                case .trend: trendTab
+                case .funds: fundsTab
+                case .news: newsTab
+                case .finance: financeTab
+                case .holders: holdersTab
                 case .profile: profileTab
-                case .disclosures: disclosuresTab
                 case .annotations: annotationsTab
                 }
             }
         )
-        .task(id: "\(tab)-\(period)-\(adjustment)-\(symbol)") { model.focus(on: symbol); await load() }
-    }
-
-    var chartTab: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                HStack(spacing: FWSpacing.lg) {
-                    Text("周期").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                    FWSegmentedControl(
-                        options: [FWSegmentedOption(value: "day", label: "日线"), FWSegmentedOption(value: "week", label: "周线"), FWSegmentedOption(value: "month", label: "月线")],
-                        selection: $period
-                    )
-                    .frame(width: 240)
-                    Text("复权").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                    FWDropdown(
-                        selection: $adjustment,
-                        options: [FWDropdownOption(value: "qfq", label: "前复权"), FWDropdownOption(value: "raw", label: "不复权")],
-                        minWidth: 100
-                    )
-                    Spacer()
-                }
-                HStack(spacing: FWSpacing.lg) {
-                    Text("主图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                    FWSegmentedControl(
-                        options: PriceStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                        selection: $priceStudy
-                    )
-                    .frame(width: 300)
-                    Text("副图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-                    FWSegmentedControl(
-                        options: LowerStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                        selection: $lowerStudy
-                    )
-                    Spacer()
-                }
-            }
-            }
-            GlassPanel {
-                VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                    SectionHeader(title: "行情与估值摘要", subtitle: stockQuote?.asOf ?? "")
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 5), spacing: FWSpacing.sm) {
-                        MetricView(label: "今开", value: stockQuote?.open.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "昨收", value: stockQuote?.previousClose.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "最高", value: stockQuote?.high.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "最低", value: stockQuote?.low.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "成交额", value: Quantity.format(stockQuote?.turnoverAmount))
-                        MetricView(label: "换手率", value: stockQuote?.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—")
-                        MetricView(label: "量比", value: stockQuote?.relativeVolume.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "振幅", value: stockQuote?.amplitudePct.map { String(format: "%.2f%%", $0) } ?? "—")
-                        MetricView(label: "市盈率", value: stockQuote?.pe.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "市净率", value: stockQuote?.pb.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "总市值", value: Quantity.format(stockQuote?.marketCap))
-                        MetricView(label: "流通市值", value: Quantity.format(stockQuote?.floatCap))
-                        MetricView(label: "涨停价", value: stockQuote?.limitUp.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "跌停价", value: stockQuote?.limitDown.map { String(format: "%.2f", $0) } ?? "—")
-                    }
-                }
-            }
-            GlassPanel {
-                if loadingBars {
-                    LoadingBlock(rows: 6).frame(maxWidth: .infinity, minHeight: 360)
-                } else if bars.isEmpty {
-                    Text("暂无行情数据。").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 360)
-                } else {
-                    let displayed = Array(bars.suffix(120))
-                    CandlestickChart(bars: displayed, priceStudy: Indicators.priceStudy(bars: displayed, kind: priceStudy), lowerStudy: Indicators.lowerStudy(bars: displayed, kind: lowerStudy))
-                        .frame(minHeight: 360)
-                }
-            }
-            HStack(alignment: .top, spacing: FWSpacing.lg) {
-                GlassPanel {
-                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        SectionHeader(title: "技术指标与因子", subtitle: marketStore.factors["as_of"]?.stringValue)
-                        if let factorError { ErrorBanner(text: factorError) }
-                        FactorSnapshotView(value: .object(marketStore.factors))
-                    }
-                }
-                GlassPanel {
-                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        SectionHeader(title: "财务指标")
-                        FundamentalView(rows: detail?.fundamentals ?? [])
-                    }
+        .task(id: "\(tab)-\(period)-\(adjustment)-\(symbol)") {
+            model.focus(on: symbol)
+            await load()
+            if period == "line" {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(15))
+                    if Task.isCancelled { break }
+                    await marketStore.loadIntraday(symbol: symbol, period: "line", silent: true)
                 }
             }
         }
     }
 
-    var bookTab: some View {
-        GlassPanel {
-                VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                    SectionHeader(title: "盘口", subtitle: "买卖档位 · 随行情推送更新")
-                    if model.market.indices.contains(symbol) {
-                        Text("指数提供行情与成交数据。").foregroundStyle(.secondary)
-                    } else if let quote = model.quotes[symbol], !quote.bid.isEmpty || !quote.ask.isEmpty {
-                        OrderBookView(bid: quote.bid, ask: quote.ask, mainland: isMainlandSymbol(symbol))
-                    } else {
-                        EmptyState(title: "暂无盘口数据", detail: "等待行情连接或切换至支持档位的证券。", systemImage: "book.closed")
+    var periodTitle: String {
+        switch period {
+        case "line": "分时走势"
+        case "line5": "五日走势"
+        case "day": "日K线"
+        case "week": "周K线"
+        default: "月K线"
+        }
+    }
+
+    var trendTab: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            GlassPanel {
+                VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                    HStack(spacing: FWSpacing.lg) {
+                        Text("周期").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                        FWSegmentedControl(
+                            options: [
+                                FWSegmentedOption(value: "line", label: "分时"),
+                                FWSegmentedOption(value: "line5", label: "五日"),
+                                FWSegmentedOption(value: "day", label: "日K"),
+                                FWSegmentedOption(value: "week", label: "周K"),
+                                FWSegmentedOption(value: "month", label: "月K")
+                            ],
+                            selection: $period
+                        )
+                        .frame(width: 340)
+                        Spacer()
+                    }
+                    if period == "day" || period == "week" || period == "month" {
+                        HStack(spacing: FWSpacing.lg) {
+                            Text("复权").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                            FWDropdown(
+                                selection: $adjustment,
+                                options: [FWDropdownOption(value: "qfq", label: "前复权"), FWDropdownOption(value: "raw", label: "不复权")],
+                                minWidth: 100
+                            )
+                            Text("主图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                            FWSegmentedControl(
+                                options: PriceStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                                selection: $priceStudy
+                            )
+                            .frame(width: 300)
+                            Text("副图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                            FWSegmentedControl(
+                                options: LowerStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                                selection: $lowerStudy
+                            )
+                            Spacer()
+                        }
                     }
                 }
+            }
+            HStack(alignment: .top, spacing: FWSpacing.lg) {
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                        SectionHeader(title: periodTitle, subtitle: marketStore.intradaySource ?? "")
+                        if period == "line" || period == "line5" {
+                            IntradayChart(
+                                points: marketStore.intradayPoints,
+                                prevClose: marketStore.intradayPrevClose,
+                                loading: marketStore.intradayLoading,
+                                error: marketStore.intradayError
+                            ) { Task { await loadIntraday() } }
+                        } else if loadingBars {
+                            LoadingBlock(rows: 6).frame(maxWidth: .infinity, minHeight: 360)
+                        } else if bars.isEmpty {
+                            Text("暂无行情数据。").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 360)
+                        } else {
+                            let displayed = Array(bars.suffix(120))
+                            CandlestickChart(bars: displayed, priceStudy: Indicators.priceStudy(bars: displayed, kind: priceStudy), lowerStudy: Indicators.lowerStudy(bars: displayed, kind: lowerStudy))
+                                .frame(minHeight: 360)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                    GlassPanel {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
+                            SectionHeader(title: "五档盘口")
+                            if model.market.indices.contains(symbol) {
+                                Text("指数不提供五档盘口").foregroundStyle(.secondary)
+                            } else if let quote = stockQuote, !quote.bid.isEmpty || !quote.ask.isEmpty {
+                                OrderBookView(bid: quote.bid, ask: quote.ask, mainland: isMainlandSymbol(symbol))
+                            } else {
+                                Text("暂无盘口数据").foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .frame(width: 270)
+                    if let quote = stockQuote {
+                        GlassPanel {
+                            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                                SectionHeader(title: "盘口指标")
+                                MetricView(label: "昨收", value: quote.previousClose.map { String(format: "%.2f", $0) } ?? "—")
+                                MetricView(label: "换手率", value: quote.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—")
+                            }
+                        }
+                        .frame(width: 270)
+                    }
+                }
+            }
+            if let industry = detail?.profile?.industry, !industry.isEmpty {
+                FWFlowLayout(spacing: FWSpacing.sm) {
+                    Text(industry).font(FWTypography.captionMedium).foregroundStyle(FWColors.accentText)
+                        .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.xs)
+                        .background(FWColors.accentDim, in: Capsule())
+                }
+            }
+            quoteSummaryPanel
+        }
+    }
+
+    var quoteSummaryPanel: some View {
+        GlassPanel {
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                SectionHeader(title: "行情与估值摘要", subtitle: stockQuote?.asOf ?? "")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 5), spacing: FWSpacing.sm) {
+                    MetricView(label: "今开", value: stockQuote?.open.map { String(format: "%.2f", $0) } ?? "—")
+                    MetricView(label: "昨收", value: stockQuote?.previousClose.map { String(format: "%.2f", $0) } ?? "—")
+                    MetricView(label: "最高", value: stockQuote?.high.map { String(format: "%.2f", $0) } ?? "—")
+                    MetricView(label: "最低", value: stockQuote?.low.map { String(format: "%.2f", $0) } ?? "—")
+                    MetricView(label: "成交额", value: Quantity.format(stockQuote?.turnoverAmount))
+                    MetricView(label: "换手率", value: stockQuote?.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—")
+                    MetricView(label: "量比", value: stockQuote?.relativeVolume.map { String(format: "%.2f", $0) } ?? "—")
+                    MetricView(label: "振幅", value: stockQuote?.amplitudePct.map { String(format: "%.2f%%", $0) } ?? "—")
+                    MetricView(label: "市盈率", value: stockQuote?.pe.map { String(format: "%.2f", $0) } ?? "—")
+                    MetricView(label: "市净率", value: stockQuote?.pb.map { String(format: "%.2f", $0) } ?? "—")
+                    MetricView(label: "总市值", value: Quantity.format(stockQuote?.marketCap))
+                    MetricView(label: "流通市值", value: Quantity.format(stockQuote?.floatCap))
+                    MetricView(label: "涨停价", value: stockQuote?.limitUp.map { String(format: "%.2f", $0) } ?? "—")
+                    MetricView(label: "跌停价", value: stockQuote?.limitDown.map { String(format: "%.2f", $0) } ?? "—")
+                }
+            }
+        }
+    }
+
+    var fundsTab: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            if let error = marketStore.detailSectionErrors["flow"] {
+                ErrorBanner(text: error) { Task { await marketStore.loadStockSection("flow", symbol: symbol, account: model.activeAccountID) } }
+            }
+            FlowSection(items: detail?.flow ?? [])
+        }
+    }
+
+    var newsTab: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            FWSegmentedControl(
+                options: NewsSubTab.allCases.filter { $0 != .reports || isMainlandSymbol(symbol) }.map { FWSegmentedOption(value: $0, label: $0.title) },
+                selection: $newsSubTab
+            )
+            .frame(width: 240, alignment: .leading)
+            switch newsSubTab {
+            case .news:
+                NewsListPanel(
+                    items: detail?.news ?? [],
+                    loading: false,
+                    error: marketStore.detailSectionErrors["news"],
+                    onRetry: { Task { await marketStore.loadStockSection("news", symbol: symbol, account: model.activeAccountID) } }
+                )
+            case .disclosures:
+                DisclosuresPanel(
+                    latest: detail?.disclosures ?? [],
+                    periodic: marketStore.disclosureFinancials,
+                    loading: false,
+                    error: marketStore.detailSectionErrors["disclosures"],
+                    onRetry: { Task { await marketStore.loadStockSection("disclosures", symbol: symbol, account: model.activeAccountID) } }
+                )
+            case .reports:
+                if isMainlandSymbol(symbol) {
+                    ReportsPanel(
+                        items: marketStore.intelReports,
+                        loading: marketStore.intelReportsLoading,
+                        error: marketStore.intelReportsError,
+                        onRetry: { Task { await marketStore.loadIntelReports(symbol: symbol) } }
+                    )
+                } else {
+                    GlassPanel { Text("研报数据当前仅接入 A 股。").foregroundStyle(.secondary) }
+                }
+            }
+        }
+    }
+
+    var financeTab: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            if let error = marketStore.detailSectionErrors["financials"] {
+                ErrorBanner(text: error) { Task { await marketStore.loadStockSection("financials", symbol: symbol, account: model.activeAccountID) } }
+            }
+            FinancialsSection(items: detail?.financials ?? [])
+            if isMainlandSymbol(symbol) {
+                DividendsPanel(
+                    items: marketStore.intelDividends,
+                    loading: marketStore.intelDividendsLoading,
+                    error: marketStore.intelDividendsError,
+                    onRetry: { Task { await marketStore.loadIntelDividends(symbol: symbol) } }
+                )
+            } else {
+                GlassPanel { Text("分红送配数据当前仅接入 A 股。").foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    var holdersTab: some View {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            if let error = marketStore.detailSectionErrors["holders"] {
+                ErrorBanner(text: error) { Task { await marketStore.loadStockSection("holders", symbol: symbol, account: model.activeAccountID) } }
+            }
+            HoldersSection(counts: detail?.holders.counts ?? [], history: detail?.holders.institutionalHistory ?? [], positions: detail?.holders.positions ?? [], floatPositions: detail?.holders.floatPositions ?? [], events: detail?.holders.events ?? [])
         }
     }
 
     var profileTab: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 if marketStore.loading { GlassPanel { LoadingBlock(rows: 6) } }
+                if let error = marketStore.detailSectionErrors["profile"] {
+                    ErrorBanner(text: error) { Task { await marketStore.loadStockSection("profile", symbol: symbol, account: model.activeAccountID) } }
+                }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "公司资料")
@@ -707,42 +849,16 @@ struct StockDetailView: View {
                         }
                     }
                 }
-                FinancialsSection(items: detail?.financials ?? [])
-                FlowSection(items: detail?.flow ?? [])
-                HoldersSection(counts: detail?.holders.counts ?? [], history: detail?.holders.institutionalHistory ?? [], positions: detail?.holders.positions ?? [], floatPositions: detail?.holders.floatPositions ?? [], events: detail?.holders.events ?? [])
-                NewsSection(items: detail?.news ?? [])
-            }
-    }
-
-    var disclosuresTab: some View {
-        GlassPanel {
-                VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                    SectionHeader(title: "公告披露")
-                    if marketStore.loading {
-                        LoadingBlock(rows: 5)
-                    } else {
-                        let items = detail?.disclosures ?? []
-                        if items.isEmpty {
-                            Text("暂无公告数据。").foregroundStyle(.secondary)
-                        } else {
-                            VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                ForEach(Array(items.prefix(20))) { item in
-                                    HStack(alignment: .top, spacing: FWSpacing.md) {
-                                        VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                            if let url = URL(string: item.url) {
-                                                Link(item.title, destination: url)
-                                            } else {
-                                                Text(item.title).font(.callout)
-                                            }
-                                            Text(item.date).font(.caption).foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                    }
-                                    Divider().opacity(0.5)
-                                }
-                            }
-                        }
-                    }
+                if isMainlandSymbol(symbol) {
+                    BusinessPanel(
+                        items: marketStore.intelBusiness,
+                        dates: marketStore.intelBusinessDates,
+                        selectedDate: marketStore.intelBusinessSelectedDate,
+                        loading: marketStore.intelBusinessLoading,
+                        error: marketStore.intelBusinessError,
+                        onRetry: { Task { await marketStore.loadIntelBusiness(symbol: symbol) } },
+                        onSelectDate: { date in Task { await marketStore.loadIntelBusiness(symbol: symbol, reportDate: date) } }
+                    )
                 }
             }
     }
@@ -754,14 +870,29 @@ struct StockDetailView: View {
     func load() async {
         error = nil; factorError = nil; loadingBars = true
         annotations = AnnotationStore.shared.annotations(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
-        do {
-            bars = try await model.bars(for: symbol, period: period, adjustment: adjustment)
-        } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
+        if period == "day" || period == "week" || period == "month" {
+            do {
+                bars = try await model.bars(for: symbol, period: period, adjustment: adjustment)
+            } catch {
+                self.error = (error as? APIError)?.message ?? error.localizedDescription
+            }
         }
         await marketStore.loadStockDetail(symbol: symbol, account: model.activeAccountID)
+        await loadIntraday()
+        if isMainlandSymbol(symbol) {
+            async let reportsTask: Void = marketStore.loadIntelReports(symbol: symbol)
+            async let dividendsTask: Void = marketStore.loadIntelDividends(symbol: symbol)
+            async let businessTask: Void = marketStore.loadIntelBusiness(symbol: symbol)
+            _ = await reportsTask
+            _ = await dividendsTask
+            _ = await businessTask
+        }
         loadingBars = false
         Task { await refreshAnnotationsFromServer() }
+    }
+
+    func loadIntraday() async {
+        await marketStore.loadIntraday(symbol: symbol, period: period)
     }
 
     private func refreshAnnotationsFromServer() async {
