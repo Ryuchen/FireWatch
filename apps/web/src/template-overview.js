@@ -11,6 +11,91 @@ export const overviewTemplate = `
           </div>
         </header>
         <p id="overview-feedback" class="market-feedback" role="status"></p>
+        <div class="asset-class-bar" aria-label="资产类别切换">
+          <div id="asset-class-segments" class="asset-class-segments" role="group">
+            <button type="button" data-asset="stocks" aria-pressed="true">股指</button>
+            <button type="button" data-asset="etf" aria-pressed="false">ETF</button>
+            <button type="button" data-asset="futures" aria-pressed="false">期货</button>
+            <button type="button" data-asset="crypto" aria-pressed="false">加密货币</button>
+            <button type="button" data-asset="commodity" aria-pressed="false">大宗商品</button>
+          </div>
+        </div>
+        <section id="observatory-breadth" class="panel market-block observatory-breadth-block" aria-labelledby="observatory-breadth-title">
+          <div class="market-section-head"><h2 id="observatory-breadth-title">全市场宽度</h2></div>
+          <p class="market-empty">正在读取全市场宽度…</p>
+        </section>
+        <section id="observatory-watch-groups" class="panel market-block observatory-watch-block" aria-labelledby="observatory-watch-groups-title">
+          <div class="market-section-head">
+            <h2 id="observatory-watch-groups-title">自选分组观测</h2>
+            <label class="observatory-mode-label">分组方式
+              <select id="observatory-watch-mode">
+                <option value="industry" selected>按行业板块</option>
+                <option value="sector">按自选分组</option>
+              </select>
+            </label>
+          </div>
+          <p class="market-empty">正在补全自选行情…</p>
+        </section>
+        <section id="observatory-boards" class="panel market-block observatory-board-block" aria-labelledby="observatory-boards-title">
+          <div class="market-section-head">
+            <h2 id="observatory-boards-title">板块强弱排行</h2>
+            <label class="observatory-mode-label">板块类型
+              <select id="observatory-board-kind">
+                <option value="industry" selected>一级行业</option>
+                <option value="concept">概念热点</option>
+              </select>
+            </label>
+          </div>
+          <p class="market-empty">正在读取板块排行…</p>
+        </section>
+        <section id="observatory-members" class="panel market-block observatory-member-block" aria-labelledby="observatory-members-title">
+          <div class="market-section-head"><h2 id="observatory-members-title">板块成分下钻</h2></div>
+          <p class="market-empty">点击板块行查看成分股行情。</p>
+        </section>
+        <section id="asset-list-etf" class="panel market-block asset-list-block" aria-labelledby="asset-list-etf-title" hidden>
+          <div class="market-section-head">
+            <h2 id="asset-list-etf-title">ETF 行情</h2>
+            <label class="observatory-mode-label">分类
+              <select id="asset-etf-category">
+                <option value="all" selected>全部</option>
+                <option value="index">指数型</option>
+                <option value="industry">行业主题型</option>
+                <option value="bond">债券型</option>
+                <option value="money">货币型</option>
+                <option value="qdii">QDII</option>
+              </select>
+            </label>
+          </div>
+          <p class="market-empty">正在读取 ETF 列表…</p>
+        </section>
+        <section id="asset-list-futures" class="panel market-block asset-list-block" aria-labelledby="asset-list-futures-title" hidden>
+          <div class="market-section-head">
+            <h2 id="asset-list-futures-title">期货行情</h2>
+            <div id="asset-futures-scope" class="asset-futures-scope" role="group" aria-label="期货范围">
+              <button type="button" data-scope="main" aria-pressed="true">主力连续</button>
+              <button type="button" data-scope="all" aria-pressed="false">全部合约</button>
+              <button type="button" data-scope="intl" aria-pressed="false">国际期货</button>
+            </div>
+          </div>
+          <p class="market-caption">涨跌幅口径：较昨结算。</p>
+          <p class="market-empty">正在读取期货列表…</p>
+        </section>
+        <section id="asset-list-crypto" class="panel market-block asset-list-block" aria-labelledby="asset-list-crypto-title" hidden>
+          <div class="market-section-head"><h2 id="asset-list-crypto-title">加密货币行情</h2></div>
+          <p class="market-empty">正在读取加密货币列表…</p>
+        </section>
+        <section id="asset-list-commodity" class="panel market-block asset-list-block" aria-labelledby="asset-list-commodity-title" hidden>
+          <div class="market-section-head"><h2 id="asset-list-commodity-title">大宗商品行情</h2></div>
+          <p class="market-empty">正在读取大宗商品列表…</p>
+        </section>
+        <dialog id="asset-detail-dialog" class="asset-detail-dialog" aria-labelledby="asset-detail-title">
+          <header class="asset-detail-header">
+            <h2 id="asset-detail-title">资产详情</h2>
+            <button type="button" class="icon-button" id="asset-detail-close" aria-label="关闭资产详情"><i data-lucide="x"></i></button>
+          </header>
+          <div id="asset-detail-body"></div>
+        </dialog>
+        <div id="overview-observation">
         <section class="panel market-block overview-indices-block" aria-labelledby="overview-indices-title">
           <div class="market-section-head">
             <div class="index-section-title"><h2 id="overview-indices-title">主要指数</h2><span id="index-quote-source"></span></div>
@@ -81,6 +166,7 @@ export const overviewTemplate = `
               <div id="overview-sectors" class="overview-sectors"></div>
             </section>
           </aside>
+        </div>
         </div>
       </section>
 `;

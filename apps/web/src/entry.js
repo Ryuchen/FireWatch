@@ -3,6 +3,7 @@ import './workspace.css';
 import './report-layout.css';
 import './settings.css';
 import './market-layout.css';
+import './observatory.css';
 import './station-brief.css';
 import './market-catalog.css';
 import './theme.css';

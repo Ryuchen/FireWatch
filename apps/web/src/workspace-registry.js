@@ -8,6 +8,7 @@ import {createPlanEditor, screeningDraft, defaultPlan} from './research-plan.js'
 import {createModelSettings} from './model-settings.js';
 import {createAgentWorkbench} from './agent-workbench.js';
 import {createMarketOverview, createStockDetail} from './market-workspace.js';
+import {createObservatory} from './observatory-view.js';
 import {createStationBrief} from './station-brief.js';
 import {createCandidateScreen} from './candidate-screen.js';
 import {createMarketCatalog} from './market-catalog.js';
@@ -131,6 +132,8 @@ export function createWorkspaceRegistry() {
     },
   });
 
+  const observatory = createObservatory({account, preferredName, openStock: navigation.openStockDetail});
+
   const stockDetail = createStockDetail({workspace, account, quotes, catalog, preferredName, renderIcons,
     openReport: (runId) => navigation.chooseView('research', {runId, focus: true}), openMind: conversation.openMindStock, openResearch: conversation.researchStock,
     openChanResearch: (context) => conversation.researchStock(context.symbol, context),
@@ -193,7 +196,7 @@ export function createWorkspaceRegistry() {
 
   return {
     workspaceShell, planEditor, tracking, paper, modelSettings, agentWorkbench, stationBrief, candidates,
-    marketOverview, stockDetail, marketCatalog, researchSpace, paperStrategies,
+    marketOverview, observatory, stockDetail, marketCatalog, researchSpace, paperStrategies,
     // Dependency bundles for the lazy modules, consumed by lazy-workspaces.js.
     mindDeps: {account, threads: () => workspace.threads, reportFiles: () => workspace.reportFiles,
       catalog, persist, renderIcons, showEvidence: conversation.renderLedger,
