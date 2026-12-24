@@ -511,6 +511,7 @@ struct FWDataTable<Row: Identifiable>: View {
     @ViewBuilder
     private func cellView(_ column: FWTableColumn<Row>, row: Row, width: CGFloat) -> some View {
         column.builder(row)
+            .lineLimit(1)
             .padding(.horizontal, FWSpacing.md)
             .padding(.vertical, FWSpacing.sm)
             .frame(width: width, alignment: column.alignment.swiftUI)

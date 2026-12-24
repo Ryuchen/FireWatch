@@ -588,9 +588,9 @@ struct StockPoolView: View {
     var poolColumns: [FWTableColumn<PoolRow>] {
         [.entity("name", "证券", width: .fixed(160), sortType: .text, sortValue: { .text($0.stock.name) }, { $0.stock.name }, { $0.stock.symbol })]
             + PoolMetric.tableColumns.map { metric in
-                FWTableColumn.signed(metric.rawValue, metric.label, width: .flex(min: 64), sortType: .number) { row in format(metric, for: row.stock) } sign: { row in metricValue(metric, for: row.stock) }
+                FWTableColumn.signed(metric.rawValue, metric.label, width: .flex(min: 88), sortType: .number) { row in format(metric, for: row.stock) } sign: { row in metricValue(metric, for: row.stock) }
             }
-            + [FWTableColumn(id: "actions", title: "操作", width: .fixed(116), alignment: .leading) { row in
+            + [FWTableColumn(id: "actions", title: "操作", width: .fixed(164), alignment: .leading) { row in
                 AnyView(HStack(spacing: FWSpacing.sm) {
                     Button("研究") { model.detailSymbol = row.stock.symbol }.buttonStyle(FWSecondaryButtonStyle())
                     if row.watched {
