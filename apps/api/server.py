@@ -235,6 +235,9 @@ async def lifespan(app):
             if warehouse:
                 warehouse.close()
             store.close()
+            # Do not leave a closed database handle on the shared app object: endpoints such as
+            # portfolio optimization treat identity=None as "no symbol-name DB" and degrade cleanly.
+            app.state.identity = None
 
 
 app = FastAPI(title="Firewatcher", lifespan=lifespan)
