@@ -16,9 +16,9 @@ private enum DSPageTab: String, CaseIterable, Identifiable {
 
 struct DataSourcesView: View {
     @ObservedObject var model: AppModel
-    @State private var warehouse: JSONValue?
-    @State private var feeds: JSONValue?
-    @State private var calendars: [String: JSONValue] = [:]
+    @State private var warehouse: WarehouseDTO?
+    @State private var feeds: FeedsDTO?
+    @State private var calendars: [String: CalendarDTO] = [:]
     @State private var loading = true
     @State private var error: String?
     @State private var tab: DSPageTab = .providers
@@ -60,7 +60,7 @@ struct DataSourcesView: View {
         let healthRows = mergedHealthRows(warehouse: warehouse)
         let healthyCount = healthRows.filter { !$0.missing && $0.ok }.count
         let arb = arbitrationSummary(warehouse: warehouse, feeds: feeds)
-        let symbolCount = warehouse?["symbols"]?.intValue ?? coverageBySymbol(warehouse?["coverage"]).count
+        let symbolCount = warehouse?.symbols?.int ?? coverageBySymbol(warehouse?.coverage).count
         let initial = loading && warehouse == nil && feeds == nil
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 16), count: 4), spacing: 16) {
             DSSummaryCard(icon: "lucide-layers", title: "已接入服务商",
@@ -96,27 +96,25 @@ struct DataSourcesView: View {
     func load() async {
         loading = true; error = nil
         do {
-            async let warehouseReq = model.api.request("/api/market/warehouse")
-            async let feedsReq = model.api.request("/api/market/feeds")
-            async let providersReq = model.api.request("/api/market/providers")
+            async let warehouseReq: WarehouseDTO = model.api.requestCodable("/api/market/warehouse")
+            async let feedsReq: FeedsDTO = model.api.requestCodable("/api/market/feeds")
             warehouse = try await warehouseReq
             feeds = try await feedsReq
-            let providersValue = try await providersReq
-            model.providers = providersValue["providers"]?.arrayValue?.compactMap(Provider.init(value:)) ?? []
+            await model.loadProviders()
             await loadCalendars()
         } catch { self.error = error.fireWatchMessage }
         loading = false
     }
 
     func loadCalendars() async {
-        let window = coverageWindow(warehouse?["coverage"])
+        let window = coverageWindow(warehouse?.coverage)
         guard window.start <= window.end else { return }
         let markets = ["CN", "HK", "US"]
-        await withTaskGroup(of: (String, JSONValue?).self) { group in
+        await withTaskGroup(of: (String, CalendarDTO?).self) { group in
             for market in markets {
                 group.addTask {
                     do {
-                        let value = try await self.model.api.request(
+                        let value: CalendarDTO = try await self.model.api.requestCodable(
                             "/api/market/calendar/\(market)?start=\(window.start)&end=\(window.end)")
                         return (market, value)
                     } catch { return (market, nil) }
@@ -139,12 +137,12 @@ struct DSHealthRow {
     let lastError: String?
     let missing: Bool
 
-    init(item: JSONValue, missing: Bool) {
-        provider = item["provider"]?.stringValue ?? "—"
-        ok = item["ok"]?.boolValue ?? false
-        errors = item["errors"]?.intValue ?? 0
-        lastOk = item["last_ok"]?.stringValue
-        lastError = item["last_error"]?.stringValue
+    init(item: ProviderHealthDTO, missing: Bool) {
+        provider = item.provider
+        ok = item.ok ?? false
+        errors = item.errors?.int ?? 0
+        lastOk = item.lastOk
+        lastError = item.lastError
         self.missing = missing
     }
 
@@ -154,12 +152,12 @@ struct DSHealthRow {
     }
 }
 
-func mergedHealthRows(warehouse: JSONValue?) -> [DSHealthRow] {
-    let health = warehouse?["health"]?.arrayValue ?? []
-    var byProvider: [String: JSONValue] = [:]
+func mergedHealthRows(warehouse: WarehouseDTO?) -> [DSHealthRow] {
+    let health = warehouse?.health ?? []
+    var byProvider: [String: ProviderHealthDTO] = [:]
     var orderedNames = providerNames
     for item in health {
-        guard let name = item["provider"]?.stringValue else { continue }
+        let name = item.provider
         if byProvider[name] == nil { byProvider[name] = item }
         if !orderedNames.contains(name) { orderedNames.append(name) }
     }
@@ -186,23 +184,23 @@ struct DSArbitrationSummary {
     let caption: String
 }
 
-func arbitrationSummary(warehouse: JSONValue?, feeds: JSONValue?) -> DSArbitrationSummary {
+func arbitrationSummary(warehouse: WarehouseDTO?, feeds: FeedsDTO?) -> DSArbitrationSummary {
     var merged: [String: DSArbRow] = [:]
-    for item in warehouse?["agreements"]?.arrayValue ?? [] {
-        guard let symbol = item["symbol"]?.stringValue, !symbol.isEmpty else { continue }
-        merged[symbol] = DSArbRow(symbol: symbol, primary: item["primary"]?.stringValue,
-                                  secondary: item["secondary"]?.stringValue,
-                                  diffPct: item["diff_pct"]?.doubleValue,
-                                  state: item["state"]?.stringValue ?? "unknown")
+    for item in warehouse?.agreements ?? [] {
+        guard !item.symbol.isEmpty else { continue }
+        merged[item.symbol] = DSArbRow(symbol: item.symbol, primary: item.primary,
+                                  secondary: item.secondary,
+                                  diffPct: item.diffPct?.value,
+                                  state: item.state ?? "unknown")
     }
-    for (symbol, item) in feeds?["detail"]?.objectValue ?? [:] where !symbol.isEmpty {
-        merged[symbol] = DSArbRow(symbol: symbol, primary: item["primary"]?.stringValue,
-                                  secondary: item["secondary"]?.stringValue,
-                                  diffPct: item["diff_pct"]?.doubleValue,
-                                  state: item["state"]?.stringValue ?? "unknown")
+    for (symbol, item) in feeds?.detail ?? [:] where !symbol.isEmpty {
+        merged[symbol] = DSArbRow(symbol: symbol, primary: item.primary,
+                                  secondary: item.secondary,
+                                  diffPct: item.diffPct?.value,
+                                  state: item.state ?? "unknown")
     }
     let rows = merged.values.sorted { $0.symbol < $1.symbol }
-    let divergedCount = (feeds?["diverged"]?.arrayValue ?? []).filter { ($0.stringValue ?? "").isEmpty == false }.count
+    let divergedCount = (feeds?.diverged ?? []).filter { !$0.isEmpty }.count
     let agreeCount = rows.filter { $0.state == "agree" }.count
     let caption = feeds != nil
         ? "本轮比对 \(rows.count) 个标的 · 分歧阈值 0.50% · 不一致 \(divergedCount) 个"
@@ -488,7 +486,7 @@ private struct ProviderCard: View {
 // MARK: - Health
 
 private struct ProviderHealthSection: View {
-    let feeds: JSONValue?
+    let feeds: FeedsDTO?
     let rows: [DSHealthRow]
 
     private let columns: [(String, CGFloat)] = [("通道", 130), ("状态", 90), ("失败次数", 80), ("最近成功", 160)]
@@ -512,7 +510,7 @@ private struct ProviderHealthSection: View {
     }
 
     private func rowView(_ row: DSHealthRow) -> some View {
-        let detail = feeds?["detail"]?.objectValue ?? [:]
+        let detail = feeds?.detail ?? [:]
         let delays = providerDelays(detail, provider: row.provider)
         return HStack(alignment: .center, spacing: 12) {
             Text(providerLabel(row.provider))
@@ -600,15 +598,15 @@ private struct ArbitrationSection: View {
 // MARK: - Coverage
 
 private struct CoverageSection: View {
-    let warehouse: JSONValue?
+    let warehouse: WarehouseDTO?
 
     private let columns: [(String, CGFloat)] = [("证券代码", 100), ("状态", 84), ("前复权区间", 190), ("不复权区间", 190)]
 
-    var entries: [JSONValue] { coverageBySymbol(warehouse?["coverage"]) }
+    var entries: [CoverageEntry] { coverageBySymbol(warehouse?.coverage) }
 
     var caption: String {
-        let count = warehouse?["symbols"]?.intValue ?? entries.count
-        let window = coverageWindow(warehouse?["coverage"])
+        let count = warehouse?.symbols?.int ?? entries.count
+        let window = coverageWindow(warehouse?.coverage)
         return "已收录 \(count) 个证券 · 声明区间 \(window.start) → \(window.end)"
     }
 
@@ -630,23 +628,23 @@ private struct CoverageSection: View {
         }
     }
 
-    private func rowView(_ entry: JSONValue) -> some View {
+    private func rowView(_ entry: CoverageEntry) -> some View {
         let incomplete = coverageIncomplete(entry)
         return HStack(alignment: .center, spacing: 12) {
-            Text(displayCodeUpper(entry["symbol"]?.stringValue ?? "—"))
+            Text(displayCodeUpper(entry.symbol))
                 .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1)
                 .frame(width: 100, alignment: .leading)
             DSBadge(text: incomplete ? "不完整" : "完整", color: incomplete ? FWColors.warning : FWColors.down)
                 .frame(width: 84, alignment: .leading)
-            Text(spanText(entry["qfq"]))
+            Text(spanText(entry.qfq))
                 .font(.system(size: 12).monospacedDigit()).foregroundStyle(FWColors.ink).lineLimit(1)
                 .frame(width: 190, alignment: .leading)
-            Text(spanText(entry["raw"]))
+            Text(spanText(entry.raw))
                 .font(.system(size: 12).monospacedDigit()).foregroundStyle(FWColors.ink).lineLimit(1)
                 .frame(width: 190, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
-                Text(providerLabel(entry["provider"]?.stringValue ?? "未知通道")).font(.system(size: 12)).foregroundStyle(FWColors.muted).lineLimit(1)
-                Text("同步 \(compactTime(entry["synced_at"]?.stringValue))").font(.system(size: 12)).foregroundStyle(FWColors.quiet).lineLimit(1)
+                Text(providerLabel(entry.provider ?? "未知通道")).font(.system(size: 12)).foregroundStyle(FWColors.muted).lineLimit(1)
+                Text("同步 \(compactTime(entry.syncedAt))").font(.system(size: 12)).foregroundStyle(FWColors.quiet).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -655,19 +653,27 @@ private struct CoverageSection: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func spanText(_ basis: JSONValue?) -> String {
-        guard let basis, basis.objectValue != nil else { return "缺失" }
-        let first = String((basis["first"]?.stringValue ?? "—").prefix(10))
-        let last = String((basis["last"]?.stringValue ?? "—").prefix(10))
-        let rows = basis["rows"]?.intValue ?? 0
+    private func spanText(_ basis: CoverageDTO?) -> String {
+        guard let basis else { return "缺失" }
+        let first = String((basis.first ?? "—").prefix(10))
+        let last = String((basis.last ?? "—").prefix(10))
+        let rows = basis.rows?.int ?? 0
         return "\(first) → \(last) · \(rows)"
     }
+}
+
+struct CoverageEntry {
+    var symbol: String
+    var raw: CoverageDTO?
+    var qfq: CoverageDTO?
+    var provider: String?
+    var syncedAt: String?
 }
 
 // MARK: - Calendar
 
 private struct CalendarSection: View {
-    let calendars: [String: JSONValue]
+    let calendars: [String: CalendarDTO]
 
     private let orderedMarkets = ["CN", "HK", "US"]
     private let marketNames = ["CN": "A 股", "HK": "港股", "US": "美股"]
@@ -683,7 +689,7 @@ private struct CalendarSection: View {
         }
     }
 
-    private func calendarCard(market: String, payload: JSONValue?) -> some View {
+    private func calendarCard(market: String, payload: CalendarDTO?) -> some View {
         let name = marketNames[market] ?? market
         let info = calendarLine(payload, marketName: name)
         let hasGap = !info.holes.isEmpty
@@ -727,40 +733,36 @@ func providerLabel(_ provider: String) -> String {
 
 let providerNames = ["tencent", "sina", "eastmoney", "yahoo", "edgar", "cninfo", "warehouse", "hkex", "csindex", "nasdaq"]
 
-func providerDelays(_ detail: [String: JSONValue], provider: String) -> String {
+func providerDelays(_ detail: [String: FeedDetailDTO], provider: String) -> String {
     var seen: [Double] = []
     for item in detail.values {
-        guard let owner = item["secondary"]?.stringValue ?? item["primary"]?.stringValue, owner == provider,
-              let delay = item["delay_seconds"]?.doubleValue, delay.isFinite else { continue }
+        guard let owner = item.secondary ?? item.primary, owner == provider,
+              let delay = item.delaySeconds?.value.map({ Double($0) }), delay.isFinite else { continue }
         if !seen.contains(delay) { seen.append(delay) }
     }
     guard !seen.isEmpty else { return "" }
     return "声明延迟 " + seen.sorted().map { String(format: "%g 秒", $0) }.joined(separator: "、")
 }
 
-func coverageBySymbol(_ coverage: JSONValue?) -> [JSONValue] {
-    guard let rows = coverage?.arrayValue else { return [] }
-    var grouped: [String: [String: JSONValue]] = [:]
+func coverageBySymbol(_ coverage: [CoverageDTO]?) -> [CoverageEntry] {
+    guard let rows = coverage else { return [] }
+    var grouped: [String: CoverageEntry] = [:]
     for row in rows {
-        guard let symbol = row["symbol"]?.stringValue else { continue }
-        var entry = grouped[symbol] ?? [:]
-        if let basis = row["basis"]?.stringValue, basis == "raw" || basis == "qfq" {
-            entry[basis] = row
+        var entry = grouped[row.symbol] ?? CoverageEntry(symbol: row.symbol, raw: nil, qfq: nil, provider: nil, syncedAt: nil)
+        if row.basis == "raw" || row.basis == "qfq" {
+            if row.basis == "raw" { entry.raw = row } else { entry.qfq = row }
         }
-        if let provider = row["provider"]?.stringValue { entry["provider"] = .text(provider) }
-        if let synced = row["synced_at"]?.stringValue {
-            if entry["synced_at"]?.stringValue.map({ synced > $0 }) ?? true { entry["synced_at"] = .text(synced) }
+        if let provider = row.provider { entry.provider = provider }
+        if let synced = row.syncedAt {
+            if entry.syncedAt.map({ synced > $0 }) ?? true { entry.syncedAt = synced }
         }
-        grouped[symbol] = entry
+        grouped[row.symbol] = entry
     }
-    return grouped.sorted { $0.key < $1.key }.map { symbol, entry in
-        .object(["symbol": .text(symbol), "raw": entry["raw"] ?? .null, "qfq": entry["qfq"] ?? .null,
-                 "provider": entry["provider"] ?? .null, "synced_at": entry["synced_at"] ?? .null])
-    }
+    return grouped.sorted { $0.key < $1.key }.map { _, entry in entry }
 }
 
-func coverageWindow(_ coverage: JSONValue?) -> (start: String, end: String) {
-    guard let rows = coverage?.arrayValue else {
+func coverageWindow(_ coverage: [CoverageDTO]?) -> (start: String, end: String) {
+    guard let rows = coverage else {
         let end = ISO8601DateFormatter().string(from: Date()).prefix(10).description
         let start = Calendar.current.date(byAdding: .day, value: -90, to: Date())
         return (start.map { ISO8601DateFormatter().string(from: $0).prefix(10).description } ?? end, end)
@@ -768,8 +770,8 @@ func coverageWindow(_ coverage: JSONValue?) -> (start: String, end: String) {
     var firsts: [String] = []
     var lasts: [String] = []
     for row in rows {
-        if let first = row["first"]?.stringValue, !first.isEmpty { firsts.append(String(first.prefix(10))) }
-        if let last = row["last"]?.stringValue, !last.isEmpty { lasts.append(String(last.prefix(10))) }
+        if let first = row.first, !first.isEmpty { firsts.append(String(first.prefix(10))) }
+        if let last = row.last, !last.isEmpty { lasts.append(String(last.prefix(10))) }
     }
     if firsts.isEmpty || lasts.isEmpty {
         let end = ISO8601DateFormatter().string(from: Date()).prefix(10).description
@@ -779,40 +781,37 @@ func coverageWindow(_ coverage: JSONValue?) -> (start: String, end: String) {
     return (firsts.sorted().first!, lasts.sorted().last!)
 }
 
-func coverageLine(_ entry: JSONValue) -> String {
-    func basisSpan(_ basis: JSONValue?, _ label: String) -> String {
+func coverageLine(_ entry: CoverageEntry) -> String {
+    func basisSpan(_ basis: CoverageDTO?, _ label: String) -> String {
         guard let basis else { return "\(label)缺失" }
-        let first = basis["first"]?.stringValue ?? "—"
-        let last = basis["last"]?.stringValue ?? "—"
-        let rows = basis["rows"]?.intValue ?? 0
+        let first = basis.first ?? "—"
+        let last = basis.last ?? "—"
+        let rows = basis.rows?.int ?? 0
         return "\(label) \(first.prefix(10)) → \(last.prefix(10)) · \(rows) 根"
     }
-    let raw = entry["raw"]
-    let qfq = entry["qfq"]
-    let provider = entry["provider"]?.stringValue ?? "—"
-    let synced = entry["synced_at"]?.stringValue ?? "无记录"
-    return "\(basisSpan(qfq, "前复权")) · \(basisSpan(raw, "不复权")) · \(providerLabel(provider)) · 最近同步 \(synced)"
+    let provider = entry.provider ?? "—"
+    let synced = entry.syncedAt ?? "无记录"
+    return "\(basisSpan(entry.qfq, "前复权")) · \(basisSpan(entry.raw, "不复权")) · \(providerLabel(provider)) · 最近同步 \(synced)"
 }
 
-func coverageIncomplete(_ entry: JSONValue) -> Bool {
-    entry["qfq"]?.objectValue == nil || entry["raw"]?.objectValue == nil
+func coverageIncomplete(_ entry: CoverageEntry) -> Bool {
+    entry.qfq == nil || entry.raw == nil
 }
 
-func calendarLine(_ payload: JSONValue?, marketName: String) -> (name: String, head: String, holes: [String], wholeRange: Bool) {
+func calendarLine(_ payload: CalendarDTO?, marketName: String) -> (name: String, head: String, holes: [String], wholeRange: Bool) {
     guard let payload else { return (marketName, "\(marketName) · 日历端点不可用", [], true) }
-    let reference = payload["reference"]?.stringValue ?? "未命名"
-    let start = payload["start"]?.stringValue ?? ""
-    let end = payload["end"]?.stringValue ?? ""
-    let openDays = payload["open_days"]?.arrayValue?.count ?? 0
-    let holes = (payload["holes"]?.arrayValue ?? []).compactMap(holeLine)
+    let reference = payload.reference ?? "未命名"
+    let start = payload.start ?? ""
+    let end = payload.end ?? ""
+    let openDays = payload.openDays.count
+    let holes = payload.holes.compactMap(holeLine)
     let head = "\(marketName) · 基准 \(reference) · 区间 \(start) → \(end) · 交易日 \(openDays)"
     return (marketName, head, holes, openDays == 0 && !holes.isEmpty)
 }
 
-func holeLine(_ hole: JSONValue) -> String? {
-    let from = (hole.arrayValue?.first?.stringValue ?? hole["from"]?.stringValue)?.prefix(10).description
-    let to = (hole.arrayValue?.last?.stringValue ?? hole["to"]?.stringValue)?.prefix(10).description
-    guard let from, let to else { return nil }
+func holeLine(_ hole: CalendarHoleDTO) -> String? {
+    let from = String(hole.from.prefix(10))
+    let to = String(hole.to.prefix(10))
     let days = tradedDays(from: from, to: to)
     return "\(from) → \(to)\(days > 0 ? " · \(days) 个工作日无 bar" : "")"
 }

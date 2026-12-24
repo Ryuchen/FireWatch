@@ -99,18 +99,16 @@ final class ModelTests: XCTestCase {
         XCTAssertFalse(PoolMetric.name.isRangeable)
     }
 
-    func testCoverageBySymbolAggregatesRawAndQFQAndLatestSync() {
-        let coverage: JSONValue = .array([
-            .object(["symbol": .text("sh600519"), "basis": .text("qfq"), "first": .text("2026-01-05"), "last": .text("2026-06-20"), "rows": .number(100), "provider": .text("tencent"), "synced_at": .text("2026-06-20T15:00:00")]),
-            .object(["symbol": .text("sh600519"), "basis": .text("raw"), "first": .text("2026-01-04"), "last": .text("2026-06-19"), "rows": .number(99), "provider": .text("tencent"), "synced_at": .text("2026-06-19T15:00:00")]),
-        ])
+    func testCoverageBySymbolAggregatesRawAndQFQAndLatestSync() throws {
+        let json = #"[{"symbol":"sh600519","basis":"qfq","first":"2026-01-05","last":"2026-06-20","rows":100,"provider":"tencent","synced_at":"2026-06-20T15:00:00"},{"symbol":"sh600519","basis":"raw","first":"2026-01-04","last":"2026-06-19","rows":99,"provider":"tencent","synced_at":"2026-06-19T15:00:00"}]"#
+        let coverage = try JSONDecoder().decode([CoverageDTO].self, from: Data(json.utf8))
         let entries = coverageBySymbol(coverage)
         XCTAssertEqual(entries.count, 1)
-        let entry = entries[0]
-        XCTAssertEqual(entry["symbol"]?.stringValue, "sh600519")
-        XCTAssertEqual(entry["qfq"]?["first"]?.stringValue, "2026-01-05")
-        XCTAssertEqual(entry["raw"]?["first"]?.stringValue, "2026-01-04")
-        XCTAssertEqual(entry["synced_at"]?.stringValue, "2026-06-20T15:00:00")
+        let entry = try XCTUnwrap(entries.first)
+        XCTAssertEqual(entry.symbol, "sh600519")
+        XCTAssertEqual(entry.qfq?.first, "2026-01-05")
+        XCTAssertEqual(entry.raw?.first, "2026-01-04")
+        XCTAssertEqual(entry.syncedAt, "2026-06-20T15:00:00")
     }
 
     func testCoverageWindowFallsBackToNinetyDaysWhenEmpty() {
@@ -122,16 +120,9 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(days, 90)
     }
 
-    func testCalendarLineParsesArrayAndObjectHoles() {
-        let payload: JSONValue = .object([
-            "market": .text("CN"), "reference": .text("sh000001"),
-            "start": .text("2026-01-01"), "end": .text("2026-01-10"),
-            "open_days": .array([.text("2026-01-05"), .text("2026-01-06")]),
-            "holes": .array([
-                .array([.text("2026-01-01"), .text("2026-01-02")]),
-                .object(["from": .text("2026-01-07"), "to": .text("2026-01-08")]),
-            ])
-        ])
+    func testCalendarLineParsesArrayAndObjectHoles() throws {
+        let json = #"{"market":"CN","reference":"sh000001","start":"2026-01-01","end":"2026-01-10","open_days":["2026-01-05","2026-01-06"],"holes":[["2026-01-01","2026-01-02"],{"from":"2026-01-07","to":"2026-01-08"}]}"#
+        let payload = try JSONDecoder().decode(CalendarDTO.self, from: Data(json.utf8))
         let line = calendarLine(payload, marketName: "A 股")
         XCTAssertTrue(line.head.contains("A 股"))
         XCTAssertTrue(line.head.contains("sh000001"))

@@ -3,12 +3,8 @@ import Charts
 
 struct MarketOverviewView: View {
     @ObservedObject var model: AppModel
+    @EnvironmentObject var marketStore: MarketStore
     @State private var symbol = ""
-    @State private var paper: JSONValue?
-    @State private var recent: [JSONValue] = []
-    @State private var sectors: [String] = []
-    @State private var loadError: String?
-    @State private var loading = true
 
     var body: some View {
         FWPage(
@@ -31,8 +27,8 @@ struct MarketOverviewView: View {
                 .frame(maxWidth: FWLayout.marketPickerWidth, alignment: .leading)
             },
             content: {
-                if let loadError { ErrorBanner(text: loadError) { Task { await load() } } }
-                if loading {
+                if let loadError = marketStore.error { ErrorBanner(text: loadError) { Task { await load() } } }
+                if marketStore.loading {
                     MarketOverviewSkeleton()
                 } else {
                 GlassPanel {
@@ -78,8 +74,8 @@ struct MarketOverviewView: View {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "我的持仓", subtitle: "模拟")
-                                if let paper {
-                                    WalletSummary(paper: paper)
+                                if let overview = marketStore.overview {
+                                    WalletSummary(overview: overview)
                                 } else {
                                     Text("尚未设置该币种的模拟资金").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                 }
@@ -88,16 +84,16 @@ struct MarketOverviewView: View {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "最近研究")
-                                if recent.isEmpty {
+                                if marketStore.recentBriefs.isEmpty {
                                     Text("当前市场暂无关联研究。").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                 } else {
-                                    ForEach(Array(recent.prefix(3).enumerated()), id: \.offset) { _, report in
+                                    ForEach(marketStore.recentBriefs.prefix(3)) { report in
                                         Button { model.selected = .briefs } label: {
                                             HStack {
                                                 VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                                                    Text(report["kind"]?.stringValue == "pre" ? "盘前计划" : (report["kind"]?.stringValue == "post" ? "盘后复盘" : "观测报告"))
+                                                    Text(report.kindLabel)
                                                         .font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                                                    Text(report["session_day"]?.stringValue ?? report["as_of"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                                    Text(report.sessionDay ?? "").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                                 }
                                                 Spacer()
                                             }
@@ -117,11 +113,11 @@ struct MarketOverviewView: View {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "板块观察")
-                                if sectors.isEmpty {
+                                if marketStore.sectors.isEmpty {
                                     Text("预置研究样本正在读取…").font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                 } else {
                                     LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.sm), GridItem(.flexible())], spacing: FWSpacing.sm) {
-                                        ForEach(sectors.prefix(8), id: \.self) { sector in
+                                        ForEach(marketStore.sectors.prefix(8), id: \.self) { sector in
                                             Text(sector)
                                                 .font(FWTypography.caption)
                                                 .foregroundStyle(FWColors.muted)
@@ -150,18 +146,7 @@ struct MarketOverviewView: View {
     }
 
     func load() async {
-        loading = true; loadError = nil
-        async let paperTask = model.api.request("/api/paper", account: model.activeAccountID)
-        async let recentTask = model.api.request("/api/station/briefs", account: model.activeAccountID)
-        async let catalogTask = model.api.request("/api/research-catalog")
-        do {
-            paper = try await paperTask
-            recent = (try await recentTask).arrayValue ?? []
-            sectors = (try await catalogTask)["sectors"]?.objectValue?.keys.sorted() ?? []
-        } catch {
-            loadError = (error as? APIError)?.message ?? error.localizedDescription
-        }
-        loading = false
+        await marketStore.loadOverview(market: model.market, account: model.activeAccountID)
     }
 }
 
@@ -301,41 +286,24 @@ struct QuoteValue: View {
 }
 
 struct WalletSummary: View {
-    let paper: JSONValue
+    let overview: PaperOverviewDTO
     var body: some View {
-        let wallets = paper["wallets"]?.arrayValue ?? []
-        return VStack(alignment: .leading, spacing: FWSpacing.md) {
-            ForEach(Array(wallets.enumerated()), id: \.offset) { _, wallet in
+        VStack(alignment: .leading, spacing: FWSpacing.md) {
+            ForEach(overview.wallets) { wallet in
                 HStack {
-                    Text(wallet["currency"]?.stringValue ?? "—")
+                    Text(wallet.currency)
                     Spacer()
                     VStack(alignment: .trailing) {
                         Text("可用").font(.caption).foregroundStyle(.secondary)
-                        Text(Money.format(wallet["cash"]?.intValue ?? 0, currency: wallet["currency"]?.stringValue ?? "CNY"))
+                        Text(Money.format(wallet.cash.value ?? 0, currency: wallet.currency))
                     }
                 }
             }
             HStack {
-                MetricView(label: "浮动盈亏", value: paper["unrealized"]?.intValue.map { Money.format($0) } ?? "—")
-                MetricView(label: "已实现盈亏", value: paper["realized"]?.intValue.map { Money.format($0) } ?? "—")
+                MetricView(label: "浮动盈亏", value: overview.unrealized?.value.map { Money.format($0) } ?? "—")
+                MetricView(label: "已实现盈亏", value: overview.realized?.value.map { Money.format($0) } ?? "—")
             }
         }
-    }
-}
-
-struct CatalogSecurity: Identifiable {
-    let symbol: String
-    let name: String
-    let sector: String
-    let quote: Quote?
-    var id: String { symbol }
-
-    init?(value: JSONValue) {
-        guard let symbol = value["symbol"]?.stringValue else { return nil }
-        self.symbol = symbol
-        name = value["name"]?.stringValue ?? symbol
-        sector = value["sector"]?.stringValue ?? ""
-        if let raw = value["quote"] { quote = Quote(value: raw) } else { quote = nil }
     }
 }
 
@@ -408,21 +376,18 @@ enum PoolPreset: String, CaseIterable, Identifiable {
 }
 
 struct PoolRow: Identifiable {
-    let stock: CatalogSecurity
+    let stock: CatalogSecurityDTO
     let watched: Bool
     var id: String { stock.symbol }
 }
 
 struct StockPoolView: View {
     @ObservedObject var model: AppModel
-    @State private var stocks: [CatalogSecurity] = []
+    @EnvironmentObject var marketStore: MarketStore
     @State private var query = ""
     @State private var concept = ""
     @State private var exchange = ""
     @State private var offset = 0
-    @State private var total = 0
-    @State private var loading = false
-    @State private var error: String?
     @State private var sortMetric: PoolMetric = .changePct
     @State private var ascending = false
     @State private var ranges: [PoolMetric: PoolRange] = [:]
@@ -431,6 +396,11 @@ struct StockPoolView: View {
 
     private let batchSize = 32
     private let rangeMetrics = PoolMetric.allCases.filter(\.isRangeable)
+
+    var stocks: [CatalogSecurityDTO] { marketStore.stockPool }
+    var total: Int { marketStore.stockPoolTotal }
+    var loading: Bool { marketStore.loading }
+    var error: String? { marketStore.error }
 
     var rows: [PoolRow] {
         let watchSet = Set(model.account.stocks.map(\.symbol))
@@ -603,7 +573,7 @@ struct StockPoolView: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 0) {
-                            ForEach(filteredRows.prefix(64)) { row in
+                            ForEach(Array(filteredRows.prefix(64))) { row in
                                 tableRow(row)
                                 Divider().opacity(0.5)
                             }
@@ -746,18 +716,7 @@ struct StockPoolView: View {
 
     func load(reset: Bool = false) async {
         if reset { offset = 0 }
-        loading = true
-        error = nil
-        do {
-            var url = "/api/catalog/securities?market=\(model.market.rawValue)&offset=\(offset)&limit=\(batchSize)&q=\(query)&concept=\(concept)"
-            if model.market == .CN, !exchange.isEmpty { url += "&tag=\(exchange)" }
-            let value = try await model.api.request(url)
-            stocks = value["rows"]?.arrayValue?.compactMap(CatalogSecurity.init(value:)) ?? []
-            total = value["total"]?.intValue ?? stocks.count
-        } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
-        }
-        loading = false
+        await marketStore.loadStockPool(market: model.market, account: model.activeAccountID, query: query, concept: concept, exchange: exchange, offset: offset)
     }
 
     func previous() async {
@@ -770,16 +729,15 @@ struct StockPoolView: View {
         await load()
     }
 
-    func add(_ stock: CatalogSecurity) async {
+    func add(_ stock: CatalogSecurityDTO) async {
         await model.addWatch(symbol: stock.symbol, name: stock.name, sector: stock.sector)
-        error = model.errorMessage
     }
 
     func displayTicker(_ symbol: String) -> String {
         symbol.replacingOccurrences(of: "sh", with: "").replacingOccurrences(of: "sz", with: "").replacingOccurrences(of: "bj", with: "")
     }
 
-    func metricValue(_ metric: PoolMetric, for stock: CatalogSecurity) -> Double? {
+    func metricValue(_ metric: PoolMetric, for stock: CatalogSecurityDTO) -> Double? {
         let live = model.quotes[stock.symbol]
         let catalog = stock.quote
         switch metric {
@@ -805,7 +763,7 @@ struct StockPoolView: View {
         }
     }
 
-    func sortValue(for stock: CatalogSecurity) -> Any {
+    func sortValue(for stock: CatalogSecurityDTO) -> Any {
         switch sortMetric {
         case .name: return stock.name
         case .symbol: return stock.symbol
@@ -821,7 +779,7 @@ struct StockPoolView: View {
         return false
     }
 
-    func format(_ metric: PoolMetric, for stock: CatalogSecurity) -> String {
+    func format(_ metric: PoolMetric, for stock: CatalogSecurityDTO) -> String {
         guard let value = metricValue(metric, for: stock), value.isFinite else { return "—" }
         switch metric {
         case .name, .symbol: return ""
@@ -832,7 +790,7 @@ struct StockPoolView: View {
         }
     }
 
-    func changeTone(for stock: CatalogSecurity) -> Color {
+    func changeTone(for stock: CatalogSecurityDTO) -> Color {
         guard let value = metricValue(.changePct, for: stock), value.isFinite else { return .primary }
         return value >= 0 ? FWColors.up : FWColors.down
     }
@@ -858,6 +816,7 @@ private func isMainlandSymbol(_ symbol: String) -> Bool {
 
 struct StockDetailView: View {
     @ObservedObject var model: AppModel
+    @EnvironmentObject var marketStore: MarketStore
     let symbol: String
     var onClose: (() -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
@@ -868,19 +827,11 @@ struct StockDetailView: View {
     @State private var lowerStudy: LowerStudy = .macd
     @State private var bars: [Bar] = []
     @State private var loadingBars = false
-    @State private var fundamentals: JSONValue?
-    @State private var factors: JSONValue?
-    @State private var profile: JSONValue?
-    @State private var financials: JSONValue?
-    @State private var flow: JSONValue?
-    @State private var holders: JSONValue?
-    @State private var news: JSONValue?
-    @State private var disclosures: JSONValue?
-    @State private var loadingCompany = false
-    @State private var loadingDisclosures = false
     @State private var annotations: [ChartAnnotation] = []
     @State private var factorError: String?
     @State private var error: String?
+
+    var detail: StockDetailDTO? { marketStore.stockDetail }
 
     var body: some View {
         FWPage(
@@ -970,15 +921,15 @@ struct StockDetailView: View {
             HStack(alignment: .top, spacing: FWSpacing.lg) {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        SectionHeader(title: "技术指标与因子", subtitle: factors?["as_of"]?.stringValue)
+                        SectionHeader(title: "技术指标与因子", subtitle: marketStore.factors["as_of"]?.stringValue)
                         if let factorError { ErrorBanner(text: factorError) }
-                        FactorSnapshotView(value: factors)
+                        FactorSnapshotView(value: .object(marketStore.factors))
                     }
                 }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
                         SectionHeader(title: "财务指标")
-                        FundamentalView(value: fundamentals)
+                        FundamentalView(rows: detail?.fundamentals ?? [])
                     }
                 }
             }
@@ -1002,34 +953,34 @@ struct StockDetailView: View {
 
     var profileTab: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                if loadingCompany { GlassPanel { LoadingBlock(rows: 6) } }
+                if marketStore.loading { GlassPanel { LoadingBlock(rows: 6) } }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "公司资料")
-                        if let profile = profile?["profile"] {
+                        if let profile = detail?.profile {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                if let name = profile["name"]?.stringValue { Text(name).font(.headline) }
-                                if let english = profile["english_name"]?.stringValue { Text(english).font(.callout).foregroundStyle(.secondary) }
+                                if let name = profile.name { Text(name).font(.headline) }
+                                if let english = profile.englishName { Text(english).font(.callout).foregroundStyle(.secondary) }
                                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 2), spacing: FWSpacing.md) {
-                                    MetricView(label: "交易所", value: profile["exchange"]?.stringValue ?? "—")
-                                    MetricView(label: "行业", value: profile["industry"]?.stringValue ?? "—")
-                                    MetricView(label: "成立日期", value: profile["founded"]?.stringValue ?? "—")
-                                    MetricView(label: "上市日期", value: profile["listed"]?.stringValue ?? "—")
-                                    MetricView(label: "董事长", value: profile["chair"]?.stringValue ?? "—")
-                                    MetricView(label: "员工人数", value: profile["employees"]?.displayText ?? "—")
+                                    MetricView(label: "交易所", value: profile.exchange ?? "—")
+                                    MetricView(label: "行业", value: profile.industry ?? "—")
+                                    MetricView(label: "成立日期", value: profile.founded ?? "—")
+                                    MetricView(label: "上市日期", value: profile.listed ?? "—")
+                                    MetricView(label: "董事长", value: profile.chair ?? "—")
+                                    MetricView(label: "员工人数", value: profile.employees?.value.map(String.init) ?? "—")
                                 }
-                                if let site = profile["site"]?.stringValue, let url = URL(string: site) {
+                                if let site = profile.site, let url = URL(string: site) {
                                     Link("官方网站", destination: url).font(.callout)
                                 }
-                                if let address = profile["address"]?.stringValue {
+                                if let address = profile.address {
                                     Text("总部地址").font(.caption).foregroundStyle(.secondary)
                                     Text(address).font(.callout)
                                 }
-                                if let description = profile["description"]?.stringValue {
+                                if let description = profile.description {
                                     Text("公司简介").font(.caption).foregroundStyle(.secondary)
                                     Text(description).font(.callout).fixedSize(horizontal: false, vertical: true)
                                 }
-                                if let business = profile["business"]?.stringValue {
+                                if let business = profile.business {
                                     Text("经营范围").font(.caption).foregroundStyle(.secondary)
                                     Text(business).font(.callout).fixedSize(horizontal: false, vertical: true)
                                 }
@@ -1039,10 +990,10 @@ struct StockDetailView: View {
                         }
                     }
                 }
-                FinancialsSection(value: financials)
-                FlowSection(value: flow)
-                HoldersSection(value: holders)
-                NewsSection(value: news)
+                FinancialsSection(items: detail?.financials ?? [])
+                FlowSection(items: detail?.flow ?? [])
+                HoldersSection(counts: detail?.holders.counts ?? [], history: detail?.holders.institutionalHistory ?? [], positions: detail?.holders.positions ?? [], floatPositions: detail?.holders.floatPositions ?? [], events: detail?.holders.events ?? [])
+                NewsSection(items: detail?.news ?? [])
             }
     }
 
@@ -1050,23 +1001,23 @@ struct StockDetailView: View {
         GlassPanel {
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     SectionHeader(title: "公告披露")
-                    if loadingDisclosures {
+                    if marketStore.loading {
                         LoadingBlock(rows: 5)
                     } else {
-                        let items = disclosures?["items"]?.arrayValue ?? []
+                        let items = detail?.disclosures ?? []
                         if items.isEmpty {
                             Text("暂无公告数据。").foregroundStyle(.secondary)
                         } else {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                ForEach(Array(items.prefix(20).enumerated()), id: \.offset) { _, item in
+                                ForEach(Array(items.prefix(20))) { item in
                                     HStack(alignment: .top, spacing: FWSpacing.md) {
                                         VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                            if let url = item["url"]?.stringValue.flatMap(URL.init(string:)) {
-                                                Link(item["title"]?.stringValue ?? "", destination: url)
+                                            if let url = URL(string: item.url) {
+                                                Link(item.title, destination: url)
                                             } else {
-                                                Text(item["title"]?.stringValue ?? "").font(.callout)
+                                                Text(item.title).font(.callout)
                                             }
-                                            Text(item["date"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary)
+                                            Text(item.date).font(.caption).foregroundStyle(.secondary)
                                         }
                                         Spacer()
                                     }
@@ -1084,345 +1035,15 @@ struct StockDetailView: View {
     }
 
     func load() async {
-        error = nil; factorError = nil; loadingCompany = true; loadingBars = true; loadingDisclosures = true
+        error = nil; factorError = nil; loadingBars = true
         annotations = AnnotationStore.shared.annotations(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
         do {
-            async let barsTask = model.bars(for: symbol, period: period, adjustment: adjustment)
-            async let fundamentalsTask = model.api.request("/api/market/fundamentals/\(symbol)")
-            async let factorsTask = model.api.request("/api/market/factors/\(symbol)")
-            async let profileTask = model.api.request("/api/market/company/profile?symbol=\(symbol)")
-            async let financialsTask = model.api.request("/api/market/company/financials?symbol=\(symbol)")
-            async let flowTask = model.api.request("/api/market/company/flow?symbol=\(symbol)")
-            async let holdersTask = model.api.request("/api/market/company/holders?symbol=\(symbol)")
-            async let newsTask = model.api.request("/api/market/company/news?symbol=\(symbol)")
-            async let disclosuresTask = model.api.request("/api/market/disclosures?symbol=\(symbol)")
-            bars = try await barsTask
-            do { factors = try await factorsTask } catch { factorError = error.fireWatchMessage }
-            do { fundamentals = try await fundamentalsTask } catch { factorError = error.fireWatchMessage }
-            do { profile = try await profileTask } catch { factorError = error.fireWatchMessage }
-            do { financials = try await financialsTask } catch { factorError = error.fireWatchMessage }
-            do { flow = try await flowTask } catch { factorError = error.fireWatchMessage }
-            do { holders = try await holdersTask } catch { factorError = error.fireWatchMessage }
-            do { news = try await newsTask } catch { factorError = error.fireWatchMessage }
-            do { disclosures = try await disclosuresTask } catch { factorError = error.fireWatchMessage }
+            bars = try await model.bars(for: symbol, period: period, adjustment: adjustment)
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
-        loadingCompany = false; loadingBars = false; loadingDisclosures = false
-    }
-}
-
-struct FinancialsSection: View {
-    let value: JSONValue?
-
-    struct Field {
-        let label: String
-        let key: String
-        let formatter: (JSONValue?) -> String
-    }
-
-    private var fields: [Field] {
-        [
-            Field(label: "营业收入", key: "revenue", formatter: { Quantity.format($0?.doubleValue) }),
-            Field(label: "营收同比", key: "revenue_yoy", formatter: { Money.percent($0?.doubleValue) }),
-            Field(label: "归母净利润", key: "profit", formatter: { Quantity.format($0?.doubleValue) }),
-            Field(label: "净利润同比", key: "profit_yoy", formatter: { Money.percent($0?.doubleValue) }),
-            Field(label: "扣非归母净利润", key: "adjusted_profit", formatter: { Quantity.format($0?.doubleValue) }),
-            Field(label: "基本每股收益", key: "eps", formatter: { $0?.displayText ?? "—" }),
-            Field(label: "净资产收益率", key: "roe", formatter: { Money.percent($0?.doubleValue) }),
-            Field(label: "毛利率", key: "gross_margin", formatter: { Money.percent($0?.doubleValue) }),
-            Field(label: "资产负债率", key: "debt_ratio", formatter: { Money.percent($0?.doubleValue) }),
-            Field(label: "每股经营现金流", key: "cash_per_share", formatter: { $0?.displayText ?? "—" }),
-        ]
-    }
-
-    private var availableFields: [Field] {
-        guard let items = value?["items"]?.arrayValue else { return [] }
-        return fields.filter { field in items.contains { $0[field.key] != nil } }
-    }
-
-    var body: some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                SectionHeader(title: "财务数据", subtitle: sourceSubtitle)
-                if let items = value?["items"]?.arrayValue, !items.isEmpty, let latest = items.first {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
-                        ForEach(availableFields.prefix(6), id: \.key) { field in
-                            MetricView(label: field.label, value: field.formatter(latest[field.key]))
-                        }
-                    }
-                    if availableFields.count > 6 || items.count > 1 {
-                        Text("各报告期指标").font(.headline)
-                        FinancialsTable(fields: availableFields, rows: items)
-                    }
-                } else {
-                    Text("暂无财务数据。").foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    var sourceSubtitle: String? {
-        let parts = [value?["provider"]?.stringValue, value?["cached_at"]?.stringValue].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
-    }
-}
-
-struct FinancialsTable: View {
-    let fields: [FinancialsSection.Field]
-    let rows: [JSONValue]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: FWSpacing.md) {
-                Text("报告期末").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                Text("报告").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 70, alignment: .leading)
-                Text("披露日期").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                ForEach(fields, id: \.key) { field in
-                    Text(field.label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-            Divider()
-            ForEach(Array(rows.prefix(12).enumerated()), id: \.offset) { _, row in
-                HStack(spacing: FWSpacing.md) {
-                    Text(row["date"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
-                    Text(row["kind"]?.stringValue ?? "—").font(.callout).frame(width: 70, alignment: .leading)
-                    Text(row["published"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
-                    ForEach(fields, id: \.key) { field in
-                        Text(field.formatter(row[field.key])).font(.callout).monospacedDigit()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-                Divider().opacity(0.5)
-            }
-        }
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
-    }
-}
-
-struct FlowSection: View {
-    let value: JSONValue?
-
-    struct Field {
-        let label: String
-        let key: String
-    }
-
-    private var fields: [Field] {
-        [
-            Field(label: "主力净额", key: "main"),
-            Field(label: "超大单净额", key: "extra_large"),
-            Field(label: "大单净额", key: "large"),
-            Field(label: "中单净额", key: "medium"),
-            Field(label: "小单净额", key: "small"),
-        ]
-    }
-
-    var body: some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                SectionHeader(title: "资金流向", subtitle: subtitle)
-                if let items = value?["items"]?.arrayValue, !items.isEmpty {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
-                        ForEach(fields, id: \.key) { field in
-                            MetricView(label: field.label, value: signedAmount(items.first?[field.key]), tone: tone(items.first?[field.key]))
-                        }
-                    }
-                    FlowBarChart(items: Array(items.prefix(30).reversed()))
-                    FlowDetailTable(fields: fields, items: items)
-                } else {
-                    Text("暂无资金流向数据。").foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    var subtitle: String? {
-        guard let latest = value?["items"]?.arrayValue?.first, let date = latest["date"]?.stringValue else { return nil }
-        return "\(date) · \(value?["currency"]?.stringValue ?? "CNY") · 主力净额为超大单与大单净额之和"
-    }
-
-    func signedAmount(_ value: JSONValue?) -> String {
-        guard let double = value?.doubleValue, double.isFinite else { return "—" }
-        let sign = double > 0 ? "+" : ""
-        return "\(sign)\(Quantity.format(double))"
-    }
-
-    func tone(_ value: JSONValue?) -> Color? {
-        guard let double = value?.doubleValue, double.isFinite else { return nil }
-        return double > 0 ? FWColors.up : double < 0 ? FWColors.down : nil
-    }
-}
-
-struct FlowBarChart: View {
-    let items: [JSONValue]
-    var body: some View {
-        let max = max(1, items.compactMap { abs($0["main"]?.doubleValue ?? 0) }.max() ?? 1)
-        Chart {
-            ForEach(Array(items.enumerated()), id: \.offset) { _, row in
-                let value = row["main"]?.doubleValue ?? 0
-                BarMark(x: .value("日期", row["date"]?.stringValue ?? ""), y: .value("主力净额", value / max))
-                    .foregroundStyle(value >= 0 ? FWColors.up : FWColors.down)
-            }
-        }
-        .frame(height: 120)
-        .chartYAxis(.hidden)
-        .chartXAxis(.hidden)
-    }
-}
-
-struct FlowDetailTable: View {
-    let fields: [FlowSection.Field]
-    let items: [JSONValue]
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: FWSpacing.md) {
-                Text("交易日").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                Text("主力净占比").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 90, alignment: .leading)
-                ForEach(fields, id: \.key) { field in
-                    Text(field.label).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-            Divider()
-            ForEach(Array(items.prefix(20).enumerated()), id: \.offset) { _, row in
-                HStack(spacing: FWSpacing.md) {
-                    Text(row["date"]?.stringValue ?? "—").font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
-                    Text(Money.percent(row["ratios"]?.objectValue?["main"]?.doubleValue)).font(.callout).monospacedDigit().frame(width: 90, alignment: .leading)
-                    ForEach(fields, id: \.key) { field in
-                        Text(signedAmount(row[field.key])).font(.callout).monospacedDigit()
-                            .foregroundStyle(tone(row[field.key]) ?? .primary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-                .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-                Divider().opacity(0.5)
-            }
-        }
-        .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
-    }
-
-    func signedAmount(_ value: JSONValue?) -> String {
-        guard let double = value?.doubleValue, double.isFinite else { return "—" }
-        let sign = double > 0 ? "+" : ""
-        return "\(sign)\(Quantity.format(double))"
-    }
-
-    func tone(_ value: JSONValue?) -> Color? {
-        guard let double = value?.doubleValue, double.isFinite else { return nil }
-        return double > 0 ? FWColors.up : double < 0 ? FWColors.down : nil
-    }
-}
-
-struct HoldersSection: View {
-    let value: JSONValue?
-
-    var body: some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                SectionHeader(title: "股东持仓")
-                if let value, hasData(value) {
-                    if let counts = value["counts"]?.arrayValue, !counts.isEmpty {
-                        SectionHeader(title: "股东户数", subtitle: "报告期末 \(counts.first?["date"]?.stringValue ?? "—")")
-                        RecordTable(columns: [
-                            RecordColumn(key: "date", title: "统计日期", width: 100),
-                            RecordColumn(key: "count", title: "股东户数"),
-                            RecordColumn(key: "change_pct", title: "较上期"),
-                            RecordColumn(key: "average_shares", title: "户均流通股"),
-                        ], rows: counts)
-                    }
-                    if let history = value["institutional_history"]?.arrayValue, !history.isEmpty {
-                        SectionHeader(title: "机构持股趋势")
-                        RecordTable(columns: [
-                            RecordColumn(key: "date", title: "报告期末", width: 100),
-                            RecordColumn(key: "count", title: "机构家数"),
-                            RecordColumn(key: "shares", title: "合计股数"),
-                            RecordColumn(key: "ratio", title: "占比"),
-                            RecordColumn(key: "added", title: "增持机构"),
-                            RecordColumn(key: "reduced", title: "减持机构"),
-                        ], rows: history)
-                    }
-                    if let positions = value["positions"]?.arrayValue, !positions.isEmpty {
-                        SectionHeader(title: "十大股东", subtitle: "报告期末 \(positions.first?["date"]?.stringValue ?? "—")")
-                        RecordTable(columns: [
-                            RecordColumn(key: "name", title: "股东"),
-                            RecordColumn(key: "shares", title: "持股数"),
-                            RecordColumn(key: "ratio", title: "持股占比"),
-                            RecordColumn(key: "change", title: "较上期变动"),
-                        ], rows: positions)
-                    }
-                    if let floatPositions = value["float_positions"]?.arrayValue, !floatPositions.isEmpty {
-                        SectionHeader(title: "十大流通股东", subtitle: "报告期末 \(floatPositions.first?["date"]?.stringValue ?? "—")")
-                        RecordTable(columns: [
-                            RecordColumn(key: "name", title: "股东"),
-                            RecordColumn(key: "shares", title: "持股数"),
-                            RecordColumn(key: "ratio", title: "持股占比"),
-                            RecordColumn(key: "change", title: "较上期变动"),
-                        ], rows: floatPositions)
-                    }
-                    if let events = value["events"]?.arrayValue, !events.isEmpty {
-                        SectionHeader(title: "近期权益变动")
-                        RecordTable(columns: [
-                            RecordColumn(key: "date", title: "变动日期", width: 100),
-                            RecordColumn(key: "name", title: "披露人"),
-                            RecordColumn(key: "change", title: "变动股数"),
-                            RecordColumn(key: "shares", title: "变动后股数"),
-                            RecordColumn(key: "ratio", title: "变动后占比"),
-                            RecordColumn(key: "note", title: "方向"),
-                        ], rows: events)
-                    }
-                } else {
-                    Text("暂无股东持仓数据。").foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    func hasData(_ value: JSONValue) -> Bool {
-        ["counts", "institutional_history", "positions", "float_positions", "events"].contains { key in
-            guard let array = value[key]?.arrayValue else { return false }
-            return !array.isEmpty
-        }
-    }
-}
-
-struct NewsSection: View {
-    let value: JSONValue?
-
-    var body: some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                SectionHeader(title: "公司新闻")
-                let items = value?["items"]?.arrayValue ?? []
-                if items.isEmpty {
-                    Text("暂无公司新闻。").foregroundStyle(.secondary)
-                } else {
-                    VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        ForEach(Array(items.prefix(12).enumerated()), id: \.offset) { _, item in
-                            HStack(alignment: .top, spacing: FWSpacing.md) {
-                                VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                    if let url = item["url"]?.stringValue.flatMap(URL.init(string:)) {
-                                        Link(item["title"]?.stringValue ?? "", destination: url)
-                                            .font(.callout)
-                                    } else {
-                                        Text(item["title"]?.stringValue ?? "").font(.callout)
-                                    }
-                                    let meta = [item["date"]?.stringValue.map { String($0.prefix(16)) }, item["media"]?.stringValue].compactMap { $0 }.joined(separator: " · ")
-                                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(.secondary) }
-                                }
-                                Spacer()
-                            }
-                            Divider().opacity(0.5)
-                        }
-                    }
-                }
-            }
-        }
+        await marketStore.loadStockDetail(symbol: symbol, account: model.activeAccountID)
+        loadingBars = false
     }
 }
 
@@ -1525,54 +1146,6 @@ extension StudyLine {
     }
 }
 
-struct FactorSnapshotView: View {
-    let value: JSONValue?
-    let keys = ["ma5", "ma10", "ma20", "ema12", "ema26", "macd_dif", "macd_dea", "macd_hist", "rsi14",
-        "kdj_k", "kdj_d", "kdj_j", "roc5", "roc20", "boll_middle", "boll_upper", "boll_lower", "atr14", "adx14", "rvol20"]
-    var body: some View {
-        let factors = value?["factors"]
-        VStack(alignment: .leading, spacing: FWSpacing.md) {
-            if let source = value?["source"]?.stringValue {
-                Text("日线 · \(value?["adjustment"]?.stringValue ?? "qfq") · \(source)").font(.caption).foregroundStyle(.secondary)
-            }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.sm), count: 2), spacing: FWSpacing.md) {
-                ForEach(keys, id: \.self) { key in
-                    MetricView(label: key.uppercased(), value: factors?[key]?.displayText ?? "—")
-                }
-            }
-            if factors == nil { Text("正在计算因子快照…").foregroundStyle(.secondary) }
-            DisclosureGroup("全部因子") { RecordInspector(value: factors) }
-        }
-    }
-}
-
-struct FundamentalView: View {
-    let value: JSONValue?
-    var body: some View {
-        let rows = value?["rows"]?.arrayValue ?? []
-        return Group {
-            if rows.isEmpty {
-                Text("该市场暂无可比财务指标。").foregroundStyle(.secondary)
-            } else {
-                ForEach(Array(rows.prefix(4).enumerated()), id: \.offset) { _, report in
-                    VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                        HStack {
-                            Text(report["period"]?.stringValue ?? "—")
-                            Spacer()
-                            Text("营收 \(report["revenue"]?.displayText ?? "—")")
-                            Text("净利润 \(report["net_profit"]?.displayText ?? "—")")
-                        }
-                        Text("ROE \(report["roe"]?.displayText ?? "—")% · EPS \(report["eps"]?.displayText ?? "—") · 毛利率 \(report["gross_margin"]?.displayText ?? "—")%")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .font(.callout)
-                }
-            }
-        }
-    }
-}
-
-
 struct OrderBookRowView: View {
     let index: Int
     let bid: [OrderBookLevel]
@@ -1636,4 +1209,3 @@ struct OrderBookView: View {
         }
     }
 }
-

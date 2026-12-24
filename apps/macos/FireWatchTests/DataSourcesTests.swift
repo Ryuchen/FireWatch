@@ -2,12 +2,12 @@ import XCTest
 @testable import FireWatch
 
 final class DataSourcesTests: XCTestCase {
-    private func decode(_ json: String) throws -> JSONValue {
-        try JSONDecoder().decode(JSONValue.self, from: Data(json.utf8))
+    private func decode<T: Decodable>(_ type: T.Type, _ json: String) throws -> T {
+        try JSONDecoder().decode(type, from: Data(json.utf8))
     }
 
     func testBoolValueAcceptsNumericHealthFlags() throws {
-        let value = try decode(#"{"ok":1,"fail":0,"yes":true,"no":false}"#)
+        let value = try decode(JSONValue.self, #"{"ok":1,"fail":0,"yes":true,"no":false}"#)
         XCTAssertEqual(value["ok"]?.boolValue, true)
         XCTAssertEqual(value["fail"]?.boolValue, false)
         XCTAssertEqual(value["yes"]?.boolValue, true)
@@ -16,14 +16,14 @@ final class DataSourcesTests: XCTestCase {
     }
 
     func testMergedHealthRowsUseCanonicalOrderAndIgnoreSymbolKeysInDetail() throws {
-        let warehouse = try decode(#"""
+        let warehouse = try decode(WarehouseDTO.self, #"""
         {"health":[
             {"provider":"sina","ok":1,"errors":0,"last_ok":"2026-12-22T08:00:00+08:00"},
             {"provider":"tencent","ok":0,"errors":2,"last_ok":null,"last_error":"timeout"},
             {"provider":"baostock","ok":1,"errors":0,"last_ok":"2026-12-22T09:00:00+08:00"}
         ]}
         """#)
-        let feeds = try decode(#"""
+        let feeds = try decode(FeedsDTO.self, #"""
         {"detail":{"sh000001":{"primary":"tencent","secondary":"sina","delay_seconds":5}}}
         """#)
         let rows = mergedHealthRows(warehouse: warehouse)
@@ -38,17 +38,17 @@ final class DataSourcesTests: XCTestCase {
         let baostock = try XCTUnwrap(rows.last)
         XCTAssertEqual(baostock.provider, "baostock")
         XCTAssertFalse(baostock.missing)
-        XCTAssertEqual(providerDelays(feeds["detail"]?.objectValue ?? [:], provider: "sina"), "声明延迟 5 秒")
+        XCTAssertEqual(providerDelays(feeds.detail, provider: "sina"), "声明延迟 5 秒")
     }
 
     func testArbitrationSummaryMergesWarehouseAgreementsAndLiveDetail() throws {
-        let warehouse = try decode(#"""
+        let warehouse = try decode(WarehouseDTO.self, #"""
         {"agreements":[
             {"symbol":"sh600000","primary":"tencent","secondary":"sina","diff_pct":0,"state":"agree","checked_at":"2026-12-20T15:00:00+08:00"},
             {"symbol":"sz000001","primary":"tencent","secondary":"sina","diff_pct":1.2,"state":"diverge","checked_at":"2026-12-20T15:00:00+08:00"}
         ]}
         """#)
-        let feeds = try decode(#"""
+        let feeds = try decode(FeedsDTO.self, #"""
         {"diverged":[],"detail":{
             "sz000001":{"primary":"tencent","secondary":"sina","diff_pct":0.1,"state":"agree"},
             "sh000001":{"primary":"tencent","secondary":null,"state":"single_channel"}

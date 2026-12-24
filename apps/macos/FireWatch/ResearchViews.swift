@@ -3,10 +3,8 @@ import AppKit
 
 struct BriefsView: View {
     @ObservedObject var model: AppModel
-    @State private var history: [JSONValue] = []
-    @State private var report: JSONValue?
-    @State private var schedule: JSONValue?
-    @State private var sectors: [String] = []
+    @EnvironmentObject var researchDataStore: ResearchDataStore
+    @State private var selectedBriefID: Int?
     @State private var board = ""
     @State private var daily = true
     @State private var useModel = false
@@ -14,10 +12,9 @@ struct BriefsView: View {
     @State private var scheduled = false
     @State private var pre = "08:30"
     @State private var post = "15:30"
-    @State private var loading = true
-    @State private var busy = false
-    @State private var error: String?
-    @State private var status: String?
+
+    private var sectors: [String] { researchDataStore.catalog?.sectors ?? [] }
+    private var schedule: StationScheduleDTO? { researchDataStore.schedule }
 
     var body: some View {
         FWPage(
@@ -27,16 +24,16 @@ struct BriefsView: View {
                 Button { Task { await load() } } label: {
                     HStack(spacing: FWSpacing.xs) {
                         FWIcon("lucide-refresh-cw", size: 13)
-                        Text(loading ? "刷新中…" : "刷新")
+                        Text(researchDataStore.loading ? "刷新中…" : "刷新")
                     }
                 }
                 .buttonStyle(FWSecondaryButtonStyle())
-                .disabled(loading)
+                .disabled(researchDataStore.loading)
             },
             content: {
-                if let error { ErrorBanner(text: error) { Task { await load() } } }
-                if let status { StatusMessage(text: status) }
-                if loading && history.isEmpty { BriefsSkeletonView() }
+                if let error = researchDataStore.error { ErrorBanner(text: error) { Task { await load() } } }
+                if let status = researchDataStore.status { StatusMessage(text: status) }
+                if researchDataStore.loading && researchDataStore.briefs.isEmpty { BriefsSkeletonView() }
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "生成观测报告", subtitle: model.market.title)
@@ -58,19 +55,19 @@ struct BriefsView: View {
                         HStack {
                             Button("生成盘前计划") { Task { await generate("pre") } }.buttonStyle(FWPrimaryButtonStyle())
                             Button("生成盘后复盘") { Task { await generate("post") } }.buttonStyle(FWSecondaryButtonStyle())
-                            if busy { ProgressView().controlSize(.small) }
-                        }.disabled(busy)
+                            if researchDataStore.busy { ProgressView().controlSize(.small) }
+                        }.disabled(researchDataStore.busy)
                     }
                 }
                 if model.market == .CN {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                            SectionHeader(title: "定时报告", subtitle: "下次盘前 \(schedule?["next_at"]?["pre"]?.stringValue ?? "—") · 盘后 \(schedule?["next_at"]?["post"]?.stringValue ?? "—")")
+                            SectionHeader(title: "定时报告", subtitle: "下次盘前 \(schedule?.nextAt?.pre ?? "—") · 盘后 \(schedule?.nextAt?.post ?? "—")")
                             Toggle("按交易日自动生成", isOn: $scheduled)
                             HStack(alignment: .bottom, spacing: FWSpacing.lg) {
                                 FWField("盘前时间") { TextField("08:30", text: $pre).textFieldStyle(GlassTextFieldStyle()) }.frame(width: 140)
                                 FWField("盘后时间") { TextField("15:30", text: $post).textFieldStyle(GlassTextFieldStyle()) }.frame(width: 140)
-                                Button("保存定时") { Task { await saveSchedule() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy || (scheduled && !daily))
+                                Button("保存定时") { Task { await saveSchedule() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(researchDataStore.busy || (scheduled && !daily))
                             }
                             if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").font(FWTypography.caption).foregroundStyle(FWColors.warningText) }
                         }
@@ -80,19 +77,19 @@ struct BriefsView: View {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "报告历史")
-                            if history.isEmpty && !loading {
+                            if researchDataStore.briefs.isEmpty && !researchDataStore.loading {
                                 EmptyState(title: "还没有观测报告", detail: "先选择样本并生成盘前计划或盘后复盘。", systemImage: "calendar")
                             } else {
-                                ForEach(Array(history.enumerated()), id: \.offset) { _, item in
-                                    Button { Task { await open(item) } } label: {
+                                ForEach(researchDataStore.briefs) { item in
+                                    Button { Task { await open(item.id) } } label: {
                                         HStack {
                                             VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                                Text(RecordText.value(item["kind"], key: "kind")).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                                                Text("\(item["session_day"]?.stringValue ?? "交易日待确认") · \(item["origin"]?.stringValue == "scheduled" ? "定时" : "手动")")
+                                                Text(item.kindLabel).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
+                                                Text("\(item.sessionDay ?? "交易日待确认") · \(item.createdAt ?? "")")
                                                     .font(FWTypography.caption).foregroundStyle(FWColors.muted)
                                             }
                                             Spacer()
-                                            Text(item["created_at"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(FWColors.quiet)
+                                            Text(item.createdAt ?? "").font(FWTypography.caption).foregroundStyle(FWColors.quiet)
                                         }.contentShape(Rectangle())
                                     }.buttonStyle(.plain).padding(.vertical, FWSpacing.sm)
                                     Divider().overlay(FWColors.navLine)
@@ -102,23 +99,23 @@ struct BriefsView: View {
                     }.frame(width: 300, alignment: .leading)
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                            if let report {
-                                BriefReportHeader(report: report)
-                                BriefModelView(report: report)
-                                if let comparison = report["comparison"]?.objectValue {
+                            if let detail = researchDataStore.briefDetail {
+                                BriefReportHeader(detail: detail, selected: selectedBrief)
+                                BriefModelView(model: detail.model)
+                                if let comparison = detail.comparison {
                                     BriefComparisonView(comparison: comparison)
                                 }
-                                BriefObservationsView(report: report)
-                                BriefPortfolioView(report: report)
-                                BriefTradesView(report: report)
-                                let conditions = report["conditions"]?.arrayValue ?? []
-                                if !conditions.isEmpty {
+                                BriefObservationsView(observations: detail.observations)
+                                BriefWalletsView(wallets: detail.wallets)
+                                BriefRisksView(risks: detail.risks)
+                                BriefPositionsView(positions: detail.positions)
+                                BriefFillsView(fills: detail.fills)
+                                if !detail.conditions.isEmpty {
                                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                         Text("次日观察条件").font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
-                                        ConditionsTableView(conditions: conditions)
+                                        ConditionsTableView(conditions: detail.conditions)
                                     }
                                 }
-                                DisclosureGroup("报告完整字段") { RecordInspector(value: report) }.tint(.secondary)
                             } else {
                                 EmptyState(title: "选择一份报告", detail: "这里会展示资金、行情、观察条件和完整来源字段。", systemImage: "doc.text.magnifyingglass")
                             }
@@ -130,55 +127,51 @@ struct BriefsView: View {
         .task(id: "\(model.activeAccountID)-\(model.market.rawValue)") { await load() }
     }
 
-    func load() async {
-        loading = true; error = nil
-        do {
-            async let reports = model.api.request("/api/station/briefs?market=\(model.market.rawValue)", account: model.activeAccountID)
-            async let catalog = model.api.request("/api/research-catalog")
-            history = try await reports.arrayValue ?? []
-            sectors = try await catalog["sectors"]?.objectValue?.keys.sorted() ?? []
-            if model.market == .CN {
-                schedule = try await model.api.request("/api/station/schedule", account: model.activeAccountID)
-                scheduled = schedule?["enabled"]?.boolValue ?? false
-                pre = schedule?["times"]?["pre"]?.stringValue ?? "08:30"
-                post = schedule?["times"]?["post"]?.stringValue ?? "15:30"
-                daily = schedule?["scope"]?["daily"]?.boolValue ?? true
-            }
-        } catch { self.error = error.fireWatchMessage }
-        loading = false
+    private var selectedBrief: BriefListItemDTO? {
+        researchDataStore.briefs.first(where: { $0.id == selectedBriefID })
     }
 
-    func open(_ item: JSONValue) async {
-        guard let id = item["id"]?.intValue else { report = item; return }
-        error = nil
-        do { report = try await model.api.request("/api/station/briefs/\(id)", account: model.activeAccountID) }
-        catch { self.error = error.fireWatchMessage }
+    func load() async {
+        await researchDataStore.loadBriefs(market: model.market, account: model.activeAccountID)
+        if let schedule = researchDataStore.schedule {
+            scheduled = schedule.enabled ?? false
+            pre = schedule.times?.pre ?? "08:30"
+            post = schedule.times?.post ?? "15:30"
+            daily = schedule.scope?.daily ?? true
+        }
+    }
+
+    func open(_ id: Int) async {
+        selectedBriefID = id
+        await researchDataStore.openBrief(id: id, account: model.activeAccountID)
     }
 
     func generate(_ kind: String) async {
-        busy = true; error = nil; status = nil
-        var fields = ["kind": JSONValue.text(kind), "boards": .array(board.isEmpty ? sectors.map(JSONValue.text) : [.text(board)]),
-                      "watch": .array(model.account.stocks.map { .text($0.symbol) }), "daily": .boolean(daily), "model": .boolean(useModel),
-                      "market": .text(model.market.rawValue)]
-        if !planDay.isEmpty { fields["plan_day"] = .text(planDay) }
-        do {
-            report = try await model.api.request("/api/station/briefs", method: "POST", body: .object(fields), account: model.activeAccountID, timeout: 120)
-            status = "报告已保存到当前账户。"
-            await load()
-        } catch { self.error = error.fireWatchMessage }
-        busy = false
+        let boards = board.isEmpty ? sectors : [board]
+        await researchDataStore.generateBrief(
+            market: model.market,
+            account: model.activeAccountID,
+            boards: boards,
+            watch: model.account.stocks.map(\.symbol),
+            daily: daily,
+            useModel: useModel,
+            planDay: planDay.isEmpty ? nil : planDay
+        )
+        await load()
     }
 
     func saveSchedule() async {
-        busy = true; error = nil; status = nil
-        let body = JSONValue.object(["enabled": .boolean(scheduled), "pre": .text(pre), "post": .text(post),
-            "boards": .array(board.isEmpty ? sectors.map(JSONValue.text) : [.text(board)]),
-            "watch": .array(model.account.stocks.map { .text($0.symbol) }), "daily": .boolean(daily)])
-        do {
-            schedule = try await model.api.request("/api/station/schedule", method: "PUT", body: body, account: model.activeAccountID)
-            status = "交易日定时已保存。"
-        } catch { self.error = error.fireWatchMessage }
-        busy = false
+        let boards = board.isEmpty ? sectors : [board]
+        await researchDataStore.saveSchedule(
+            enabled: scheduled,
+            pre: pre,
+            post: post,
+            boards: boards,
+            watch: model.account.stocks.map(\.symbol),
+            daily: daily,
+            account: model.activeAccountID
+        )
+        await load()
     }
 }
 
@@ -191,14 +184,9 @@ struct BriefsSkeletonView: View {
     }
 }
 
-private struct AssistantPortfolio: Identifiable, Equatable {
-    let id: String
-    let name: String
-    let stocks: [WatchStock]
-}
-
 struct ResearchAssistantDrawer: View {
     @ObservedObject var model: AppModel
+    @EnvironmentObject var researchDataStore: ResearchDataStore
     let onClose: () -> Void
     @State private var draft = ""
     @State private var reportsOpen = false
@@ -211,8 +199,6 @@ struct ResearchAssistantDrawer: View {
     @State private var scopeAccountID = ""
     @State private var scopeValue = "account"
     @AppStorage("fw-reasoning-effort") private var reasoningEffort = ""
-    @State private var portfolios: [AssistantPortfolio] = []
-    @State private var modelOptions: [FWDropdownOption<String>] = []
     @State private var selectedModelID = ""
     @State private var modelSwitching = false
 
@@ -233,10 +219,12 @@ struct ResearchAssistantDrawer: View {
         model.accounts.first(where: { $0.id == scopeAccountID }) ?? model.account
     }
 
+    private var portfolios: [PortfolioDTO] { researchDataStore.portfolios }
+
     private var scopeOptions: [FWDropdownOption<String>] {
         var items = [FWDropdownOption(value: "account", label: "自选池 · \(scopeAccount.name)")]
         items += scopeAccount.stocks.map { FWDropdownOption(value: "stock:\($0.symbol)", label: "个股 · \($0.name)") }
-        items += portfolios.map { FWDropdownOption(value: "group:\($0.id)", label: "组合 · \($0.name)") }
+        items += portfolios.map { FWDropdownOption(value: "group:\($0.id)", label: "组合 · \($0.name ?? $0.id)") }
         return items
     }
 
@@ -259,7 +247,7 @@ struct ResearchAssistantDrawer: View {
             return scopeAccount.stocks.first(where: { $0.symbol == symbol })?.name ?? "1 只标的"
         }
         if scopeValue.hasPrefix("group:"), let group = portfolios.first(where: { $0.id == String(scopeValue.dropFirst(6)) }) {
-            return "\(group.name)"
+            return "\(group.name ?? group.id)"
         }
         return resolvedSymbols.isEmpty ? "可输入股票" : "\(min(resolvedSymbols.count, 6)) 只标的 / 次"
     }
@@ -267,6 +255,23 @@ struct ResearchAssistantDrawer: View {
     private var editorHeight: CGFloat {
         let lines = draft.components(separatedBy: "\n").count
         return min(120, max(40, CGFloat(lines) * 22 + 18))
+    }
+
+    private var modelOptions: [FWDropdownOption<String>] {
+        guard let settings = researchDataStore.modelSettings else { return [] }
+        return settings.providers.filter { provider in
+            let saved = provider.savedUrl ?? ""
+            let modelID = provider.model ?? ""
+            let needsKey = provider.requiresKey ?? false
+            let hasKey = provider.hasKey ?? false
+            return !saved.isEmpty && !modelID.isEmpty && (!needsKey || hasKey)
+        }.compactMap { provider -> FWDropdownOption<String>? in
+            FWDropdownOption(value: provider.id, label: "\(provider.name ?? provider.id) · \(provider.model ?? "")")
+        }
+    }
+
+    private var selectedModelLabel: String {
+        modelOptions.first(where: { $0.value == selectedModelID })?.label ?? "读取模型…"
     }
 
     var body: some View {
@@ -591,10 +596,6 @@ struct ResearchAssistantDrawer: View {
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(draftFocused ? FWColors.lighterBorder : FWColors.border, lineWidth: 1))
     }
 
-    private var selectedModelLabel: String {
-        modelOptions.first(where: { $0.value == selectedModelID })?.label ?? "读取模型…"
-    }
-
     private var paramsPopover: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("研究参数").font(.system(size: 12, weight: .semibold)).foregroundStyle(FWColors.muted)
@@ -640,6 +641,13 @@ struct ResearchAssistantDrawer: View {
         return acct.broker.isEmpty ? acct.name : "\(acct.name) · \(acct.broker)"
     }
 
+    private func evidenceTitle(_ item: JSONValue) -> String {
+        guard let display = try? JSONDecoder().decode(EvidenceDisplayDTO.self, from: JSONEncoder().encode(item)) else {
+            return "研究证据"
+        }
+        return display.title ?? display.symbol ?? display.kind ?? "研究证据"
+    }
+
     private var evidencePane: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 8) {
@@ -660,7 +668,7 @@ struct ResearchAssistantDrawer: View {
                 } else {
                     ForEach(Array(model.researchEvidence.enumerated()), id: \.offset) { _, item in
                         VStack(alignment: .leading, spacing: 8) {
-                            Text(item["title"]?.stringValue ?? item["symbol"]?.stringValue ?? item["kind"]?.stringValue ?? "研究证据")
+                            Text(evidenceTitle(item))
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(FWColors.ink)
                             RecordInspector(value: item)
@@ -689,61 +697,27 @@ struct ResearchAssistantDrawer: View {
     private func loadPortfolios() async {
         guard !scopeAccountID.isEmpty else { return }
         let accountKey = scopeAccountID
-        do {
-            let result = try await model.api.request("/api/identity/portfolios", account: accountKey)
-            guard scopeAccountID == accountKey else { return }
-            portfolios = (result["portfolios"]?.arrayValue ?? []).compactMap { group in
-                guard let id = group["id"]?.stringValue, let name = group["name"]?.stringValue else { return nil }
-                let stocks = (group["stocks"]?.arrayValue ?? []).compactMap { row -> WatchStock? in
-                    guard let symbol = row["symbol"]?.stringValue else { return nil }
-                    return WatchStock(symbol: symbol, name: row["name"]?.stringValue ?? symbol, sector: row["sector"]?.stringValue ?? "")
-                }
-                return AssistantPortfolio(id: id, name: name, stocks: stocks)
-            }
-        } catch {
-            portfolios = []
-        }
+        await researchDataStore.loadPortfolios(account: accountKey)
+        if scopeAccountID != accountKey { return }
         if !scopeOptions.contains(where: { $0.value == scopeValue }) {
             scopeValue = "account"
         }
     }
 
     private func loadModels() async {
-        do {
-            let data = try await model.api.request("/api/model-settings")
-            let active = data["active"]?.stringValue ?? ""
-            let providers = data["providers"]?.arrayValue ?? []
-            let usable = providers.filter { row in
-                let saved = row["saved_url"]?.stringValue ?? ""
-                let modelID = row["model"]?.stringValue ?? ""
-                let needsKey = row["requires_key"]?.boolValue ?? false
-                let hasKey = row["has_key"]?.boolValue ?? false
-                return !saved.isEmpty && !modelID.isEmpty && (!needsKey || hasKey)
-            }
-            modelOptions = usable.compactMap { row -> FWDropdownOption<String>? in
-                guard let id = row["id"]?.stringValue else { return nil }
-                let name = row["name"]?.stringValue ?? id
-                let modelID = row["model"]?.stringValue ?? ""
-                return FWDropdownOption(value: id, label: "\(name) · \(modelID)")
-            }
-            selectedModelID = modelOptions.contains(where: { $0.value == active }) ? active : (modelOptions.first?.value ?? "")
-        } catch {
-            modelOptions = []
-        }
+        await researchDataStore.loadModelSettings()
+        let active = researchDataStore.modelSettings?.active ?? ""
+        selectedModelID = modelOptions.contains(where: { $0.value == active }) ? active : (modelOptions.first?.value ?? "")
     }
 
     private func switchModel(_ provider: String) {
         guard !modelSwitching else { return }
         modelSwitching = true
-        let encoded = provider.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? provider
         Task {
             defer { modelSwitching = false }
-            do {
-                _ = try await model.api.request("/api/model-settings/active/\(encoded)", method: "PUT")
-                await loadModels()
-            } catch {
-                model.errorMessage = "模型切换失败，请检查连接后重试。"
-            }
+            await researchDataStore.switchModel(id: provider)
+            let active = researchDataStore.modelSettings?.active ?? ""
+            selectedModelID = modelOptions.contains(where: { $0.value == active }) ? active : (modelOptions.first?.value ?? "")
         }
     }
 
@@ -804,16 +778,18 @@ private struct AssistantIconButton: View {
 
 struct ReportLibraryView: View {
     @ObservedObject var model: AppModel
+    @EnvironmentObject var researchDataStore: ResearchDataStore
     @Binding var draft: String
     @Environment(\.dismiss) private var dismiss
-    @State private var reports: [ResearchReport] = []
-    @State private var institutions: [String] = []
     @State private var query = ""
     @State private var institution = ""
     @State private var offset = 0
-    @State private var total = 0
-    @State private var loading = false
-    @State private var error: String?
+
+    private var reports: [ResearchReport] { researchDataStore.researchReports }
+    private var total: Int { researchDataStore.researchTotal }
+    private var institutions: [String] { researchDataStore.researchInstitutions }
+    private var loading: Bool { researchDataStore.loading }
+    private var error: String? { researchDataStore.error }
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xl) {
@@ -867,15 +843,8 @@ struct ReportLibraryView: View {
     }
 
     func search(_ start: Int) async {
-        loading = true; error = nil
-        let path = "/api/research-index?q=\(query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")&institution=\(institution.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")&limit=10&offset=\(start)"
-        do {
-            let value = try await model.api.request(path)
-            reports = value["items"]?.arrayValue?.compactMap(ResearchReport.init(value:)) ?? []
-            institutions = value["institutions"]?.arrayValue?.compactMap(\.stringValue) ?? []
-            total = value["total"]?.intValue ?? reports.count; offset = start
-        } catch { self.error = error.fireWatchMessage }
-        loading = false
+        await researchDataStore.searchResearch(query: query, institution: institution, limit: 10, offset: start)
+        offset = start
     }
 }
 
@@ -894,19 +863,20 @@ enum SkillFilter: String, CaseIterable {
 
 struct SkillsView: View {
     @ObservedObject var model: AppModel
-    @State private var skills: [Skill] = []
-    @State private var catalog: [JSONValue] = []
+    @EnvironmentObject var researchDataStore: ResearchDataStore
     @State private var selected: Skill?
     @State private var importer = false
     @State private var source = ""
     @State private var query = ""
     @State private var filter: SkillFilter = .all
-    @State private var loading = true
-    @State private var busy = false
-    @State private var error: String?
+
+    private var skills: [Skill] { researchDataStore.skills }
+    private var builtInIDs: Set<String> { Set(researchDataStore.catalog?.skills.map(\.id) ?? []) }
+    private var loading: Bool { researchDataStore.loading }
+    private var busy: Bool { researchDataStore.busy }
+    private var error: String? { researchDataStore.error }
     @State private var status: String?
 
-    var builtInIDs: Set<String> { Set(catalog.compactMap { $0["id"]?.stringValue }) }
     var filteredSkills: [Skill] {
         skills.filter { skill in
             let matchesQuery = query.isEmpty || skill.title.localizedCaseInsensitiveContains(query) || skill.id.localizedCaseInsensitiveContains(query)
@@ -1039,65 +1009,53 @@ struct SkillsView: View {
     }
 
     func load() async {
-        loading = true; error = nil
-        do {
-            async let library = model.api.request("/api/agent/skills")
-            async let research = model.api.request("/api/research-catalog")
-            skills = try await library.arrayValue?.compactMap(Skill.init(value:)) ?? []
-            catalog = try await research["skills"]?.arrayValue ?? []
-            if let selected { self.selected = skills.first(where: { $0.id == selected.id }) }
-        } catch { self.error = error.fireWatchMessage }
-        loading = false
+        await researchDataStore.loadSkills(account: model.activeAccountID)
+        if let selected { self.selected = skills.first(where: { $0.id == selected.id }) }
     }
     func open(_ skill: Skill) async {
-        do { selected = Skill(value: try await model.api.request("/api/agent/skills/\(skill.id)")) ?? skill }
-        catch { self.error = error.fireWatchMessage }
+        selected = skills.first(where: { $0.id == skill.id }) ?? skill
     }
     func toggle(_ skill: Skill, enabled: Bool) async {
-        busy = true; error = nil
-        do { _ = try await model.api.request("/api/agent/skills/\(skill.id)", method: "PUT", body: .object(["enabled": .boolean(enabled)])); status = enabled ? "技能已启用。" : "技能已停用。"; await load() }
-        catch { self.error = error.fireWatchMessage }
-        busy = false
+        await researchDataStore.toggleSkill(id: skill.id, enabled: enabled, account: model.activeAccountID)
+        status = enabled ? "技能已启用。" : "技能已停用。"
+        await load()
     }
     func remove(_ skill: Skill) async {
-        busy = true
-        do { _ = try await model.api.request("/api/agent/skills/\(skill.id)", method: "DELETE"); selected = nil; status = "技能已删除。"; await load() }
-        catch { self.error = error.fireWatchMessage }
-        busy = false
+        await researchDataStore.removeSkill(id: skill.id, account: model.activeAccountID)
+        selected = nil
+        status = "技能已删除。"
+        await load()
     }
     func importSkill() async {
-        busy = true; error = nil
         let text = source.trimmingCharacters(in: .whitespacesAndNewlines)
-        let body = text.hasPrefix("http") ? JSONValue.object(["url": .text(text)]) : .object(["text": .text(text)])
-        do { _ = try await model.api.request("/api/agent/skills", method: "POST", body: body); source = ""; importer = false; status = "技能已导入，请核对说明后启用。"; await load() }
-        catch { self.error = error.fireWatchMessage }
-        busy = false
+        await researchDataStore.importSkill(url: text.hasPrefix("http") ? text : nil, text: text.hasPrefix("http") ? nil : text, account: model.activeAccountID)
+        source = ""
+        importer = false
+        await load()
     }
 }
 
 struct ConditionsTableView: View {
-    let conditions: [JSONValue]
+    let conditions: [BriefConditionDTO]
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: FWSpacing.md) {
-                header("证券代码", width: 100)
-                header("条件")
-                header("观察价", width: 80)
-                header("实际值", width: 80)
+                header("指标", width: 120)
+                header("观察值", width: 100)
+                header("阈值", width: 100)
                 header("状态", width: 100)
             }
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
             Divider()
-            ForEach(Array(conditions.enumerated()), id: \.offset) { _, row in
+            ForEach(conditions) { row in
                 HStack(spacing: FWSpacing.md) {
-                    cell(row["symbol"]?.stringValue ?? "—", width: 100)
-                    cell(row["reason"]?.stringValue ?? "—")
-                    cell(row["level"]?.displayText ?? "—", width: 80)
-                    cell(row["actual"]?.displayText ?? "—", width: 80)
+                    cell(row.metric ?? "—", width: 120)
+                    cell(row.value ?? "—", width: 100)
+                    cell(row.threshold ?? "—", width: 100)
                     HStack {
-                        if let status = row["status"]?.stringValue {
-                            Badge(text: status, tone: tone(for: status))
+                        if let met = row.met {
+                            Badge(text: met ? "满足" : "未满足", tone: met ? .green : .orange)
                         } else {
                             Text("—").foregroundStyle(.secondary)
                         }
@@ -1123,34 +1081,26 @@ struct ConditionsTableView: View {
             .frame(width: width, alignment: .leading)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }
-
-    func tone(for status: String) -> Color {
-        switch status {
-        case "盘中触达", "量能达标": .green
-        case "跟踪中", "等待当日报价", "延时快照": .orange
-        case "数据不足", "非计划交易日": .red
-        default: .secondary
-        }
-    }
 }
 
 // MARK: - Brief report structured views
 
 private struct BriefReportHeader: View {
-    let report: JSONValue
+    let detail: BriefDetailDTO
+    let selected: BriefListItemDTO?
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.md) {
             HStack {
-                Text(reportTitle).font(FWTypography.pageTitle)
+                Text(selected?.kindLabel ?? "观测报告").font(FWTypography.pageTitle)
                 Spacer()
-                if report["origin"]?.stringValue == "scheduled" {
-                    Badge(text: "定时生成", tone: .blue)
+                if selected?.kind == "post" {
+                    Badge(text: "盘后复盘", tone: .blue)
                 } else {
-                    Badge(text: "手动生成", tone: .secondary)
+                    Badge(text: "盘前计划", tone: .secondary)
                 }
             }
-            Text("\(report["session_day"]?.stringValue ?? "交易日待确认") · 生成于 \(report["generated_at"]?.stringValue ?? "—")")
+            Text("\(selected?.sessionDay ?? "交易日待确认") · 生成于 \(selected?.createdAt ?? "—")")
                 .font(.callout).foregroundStyle(.secondary)
             let metrics = headerMetrics
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
@@ -1161,295 +1111,185 @@ private struct BriefReportHeader: View {
         }
     }
 
-    var reportTitle: String {
-        switch report["kind"]?.stringValue {
-        case "pre": return "盘前观察计划"
-        case "post": return "盘后复盘"
-        default: return "观测报告"
-        }
-    }
-
     var headerMetrics: [(label: String, value: String)] {
         var result: [(String, String)] = []
-        if let marketDates = report["market_dates"]?.objectValue {
-            for (currency, value) in marketDates.sorted(by: { $0.key < $1.key }) {
-                result.append(("\(currency) 收盘", value["date"]?.stringValue ?? "暂无数据"))
+        for wallet in detail.wallets {
+            if let cash = wallet.cash?.int {
+                result.append(("\(wallet.currency ?? "—") 现金", Money.format(cash, currency: wallet.currency ?? "CNY")))
             }
         }
-        let observations = report["observations"]?.arrayValue ?? []
-        let watchCount = report["watch_count"]?.intValue ?? observations.filter { $0["watch"]?.boolValue == true }.count
-        let aligned = observations.filter { $0["watch"]?.boolValue == true && $0["aligned"]?.boolValue == true }.count
-        let holdingCount = report["holding_count"]?.intValue ?? (report["positions"]?.arrayValue?.count ?? 0)
-        result.append(("自选行情覆盖", "\(aligned)/\(watchCount)"))
-        result.append(("模拟持仓", "\(holdingCount) 只"))
+        result.append(("模拟持仓", "\(detail.positions.count) 只"))
         return result
     }
 }
 
 private struct BriefModelView: View {
-    let report: JSONValue
+    let model: BriefModelDTO?
 
     var body: some View {
-        guard let model = report["model"]?.objectValue else { return AnyView(EmptyView()) }
-        let status = model["status"]?.stringValue ?? "off"
-        if status == "done", let text = model["text"]?.stringValue, !text.isEmpty {
-            return AnyView(VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                Label("模型解读", systemImage: "sparkles").font(.headline)
-                Text(text).font(.callout).textSelection(.enabled)
-            }.glassInset())
-        }
-        if status != "off" && status != "done" {
-            return AnyView(Text(modelStatusText(status)).font(.callout).foregroundStyle(.secondary))
-        }
-        return AnyView(EmptyView())
-    }
-
-    func modelStatusText(_ status: String) -> String {
-        switch status {
-        case "no_data": return "本次没有可供模型补充的公开行情。"
-        case "unconfigured": return "当前没有可用的模型配置。本次报告使用本地计算。"
-        case "unavailable": return "模型解读暂不可用。本次报告使用本地计算。"
-        default: return "模型解读状态：\(status)"
-        }
+        guard let model else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: FWSpacing.sm) {
+            Label("模型解读", systemImage: "sparkles").font(.headline)
+            Text("\(model.name ?? "未知模型") · \(model.provider ?? "未知来源") · 延迟 \(model.latencyMs?.int ?? 0)ms")
+                .font(.callout).textSelection(.enabled)
+        }.glassInset())
     }
 }
 
 private struct BriefComparisonView: View {
-    let comparison: [String: JSONValue]
-
-    var checks: [JSONValue] { comparison["checks"]?.arrayValue ?? [] }
+    let comparison: BriefComparisonDTO
 
     var body: some View {
-        if comparison["status"]?.stringValue == "missing_plan" {
-            AnyView(Text(comparison["session_day"]?.stringValue == nil ? "缺少可对照的市场收盘交易日。" : "该交易日没有可对照的开市前计划。")
-                .font(.callout).foregroundStyle(.secondary))
-        } else {
-            let triggered = checks.filter { $0["status"]?.stringValue == "triggered" }.count
-            let follow = checks.filter { $0["status"]?.stringValue == "follow" }.count
-            let unverified = checks.filter { $0["status"]?.stringValue == "unverified" }.count
-            AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                SectionHeader(title: "对照盘前计划", subtitle: "盘前计划生成于 \(comparison["plan_time"]?.stringValue ?? "—")")
-                HStack {
-                    MetricView(label: "已触发", value: String(triggered))
-                    MetricView(label: "待跟踪", value: String(follow))
-                    MetricView(label: "未核实", value: String(unverified))
-                }
-                if !checks.isEmpty {
-                    ConditionsTableView(conditions: checks)
-                }
-            })
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            SectionHeader(title: "策略对照", subtitle: "模拟组合 vs 基准")
+            HStack(spacing: FWSpacing.lg) {
+                comparisonColumn(title: "模拟组合", side: comparison.strategy)
+                comparisonColumn(title: "基准", side: comparison.benchmark)
+            }
         }
+    }
+
+    func comparisonColumn(title: String, side: BriefComparisonSideDTO?) -> some View {
+        VStack(alignment: .leading, spacing: FWSpacing.sm) {
+            Text(title).font(.headline)
+            MetricView(label: "收益率", value: Money.percent(side?.returnPct?.double))
+            MetricView(label: "最大回撤", value: Money.percent(side?.maxDrawdown?.double))
+            MetricView(label: "交易次数", value: "\(side?.trades?.int ?? 0)")
+            MetricView(label: "胜率", value: Money.percent(side?.winRate?.double))
+        }
+        .glassInset()
     }
 }
 
 private struct BriefObservationsView: View {
-    let report: JSONValue
-
-    var observations: [JSONValue] { report["observations"]?.arrayValue ?? [] }
+    let observations: [BriefObservationDTO]
 
     var body: some View {
         guard !observations.isEmpty else { return AnyView(EmptyView()) }
         return AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            SectionHeader(title: report["kind"]?.stringValue == "pre" ? "下一交易时段观察项" : "收盘结论",
-                          subtitle: "按交易市场的最新可得收盘日对齐 · 日线采用不复权价格")
-            ForEach(Array(observations.enumerated()), id: \.offset) { _, row in
+            SectionHeader(title: "观察项", subtitle: "按交易市场的最新可得收盘日对齐 · 日线采用不复权价格")
+            ForEach(observations) { row in
                 observationCard(row)
             }
         })
     }
 
-    func observationCard(_ row: JSONValue) -> some View {
-        let symbol = row["symbol"]?.stringValue ?? "—"
-        let groups = groups(for: row)
-        let aligned = row["aligned"]?.boolValue ?? false
-        let rangeLow = row["range_low"]?.doubleValue
-        let rangeHigh = row["range_high"]?.doubleValue
-        let close = row["close"]?.doubleValue
-        let range = rangeLow != nil && rangeHigh != nil
-        let crossed = range && close != nil && (close! > rangeHigh! || close! < rangeLow!)
-        let direction = (close ?? 0) > (rangeHigh ?? 0) ? "上沿" : "下沿"
-        return VStack(alignment: .leading, spacing: FWSpacing.sm) {
+    func observationCard(_ row: BriefObservationDTO) -> some View {
+        VStack(alignment: .leading, spacing: FWSpacing.sm) {
             HStack {
-                VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                    Text(symbol).font(.headline)
-                    Text(row["symbol"]?.stringValue ?? "").font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
+                Text(row.title ?? "—").font(.headline)
                 Spacer()
-                HStack(spacing: FWSpacing.xs) {
-                    ForEach(groups, id: \.self) { Badge(text: $0) }
+                if let severity = row.severity {
+                    Badge(text: severity, tone: severity == "high" ? .red : (severity == "medium" ? .orange : .secondary))
                 }
             }
-            if !aligned {
-                Text(row["date"]?.stringValue == nil ? "暂无可用收盘数据，待核对。" : "收盘日期与市场报告日不同，等待可比行情。")
-                    .font(.callout).foregroundStyle(.secondary)
-            } else {
-                HStack {
-                    MetricView(label: "收盘价", value: row["close"]?.displayText ?? "—")
-                    MetricView(label: "涨跌幅", value: RecordText.value(row["change_pct"], key: "change_pct"))
-                    if let volumeRatio = row["volume_ratio"]?.doubleValue {
-                        MetricView(label: "量能/20日中位数", value: String(format: "%.2f 倍", volumeRatio))
-                    }
-                }
-                Text(analysis(row: row, crossed: crossed, direction: direction, range: range, rangeLow: rangeLow, rangeHigh: rangeHigh))
-                    .font(.callout).foregroundStyle(.secondary)
-            }
+            Text(row.text ?? "").font(.callout).foregroundStyle(.secondary)
         }.glassInset()
-    }
-
-    func groups(for row: JSONValue) -> [String] {
-        var result: [String] = []
-        if row["held"]?.boolValue == true { result.append("持仓") }
-        if row["watch"]?.boolValue == true { result.append("自选") }
-        if let boards = row["boards"]?.arrayValue {
-            for board in boards { if let name = board.stringValue { result.append(name) } }
-        }
-        return result
-    }
-
-    func analysis(row: JSONValue, crossed: Bool, direction: String, range: Bool, rangeLow: Double?, rangeHigh: Double?) -> String {
-        let kind = row["kind"]?.stringValue ?? report["kind"]?.stringValue ?? "pre"
-        let limits: String
-        if let low = rangeLow, let high = rangeHigh {
-            limits = "前 20 个交易日区间 \(String(format: "%.2f", low)) – \(String(format: "%.2f", high))"
-        } else {
-            limits = "前 20 日行情不足"
-        }
-        if kind == "pre" {
-            return (crossed ? "复核收盘能否维持在区间\(direction)之外，并核对成交量。" : "观察价格接近区间边界时的收盘位置和量能。") + " \(limits)。"
-        } else {
-            return (crossed ? "收盘已越过区间\(direction)。" : (range ? "收盘位于此前区间内。" : "")) + " \(limits)。"
-        }
     }
 }
 
-private struct BriefPortfolioView: View {
-    let report: JSONValue
-
-    var wallets: [JSONValue] { report["wallets"]?.arrayValue ?? [] }
-    var risks: [JSONValue] { report["risks"]?.arrayValue ?? [] }
-    var positions: [JSONValue] { report["positions"]?.arrayValue ?? [] }
+private struct BriefWalletsView: View {
+    let wallets: [BriefWalletDTO]
 
     var body: some View {
-        guard !wallets.isEmpty || !risks.isEmpty || !positions.isEmpty else { return AnyView(EmptyView()) }
+        guard !wallets.isEmpty else { return AnyView(EmptyView()) }
         return AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            SectionHeader(title: "模拟持仓与风险", subtitle: "金额按币种分列")
-            if wallets.isEmpty {
-                Text("生成这份报告时，账户尚未设置模拟资金。").font(.callout).foregroundStyle(.secondary)
-            } else {
-                ForEach(Array(wallets.enumerated()), id: \.offset) { _, wallet in
-                    walletCard(wallet)
-                }
-            }
-            if !risks.isEmpty {
+            SectionHeader(title: "模拟资金", subtitle: "金额按币种分列")
+            ForEach(wallets) { wallet in
                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                    ForEach(Array(risks.enumerated()), id: \.offset) { _, risk in
-                        riskRow(risk)
-                    }
-                }
-            } else if !positions.isEmpty {
-                Text("本次未触发集中度、成本浮亏和数据缺口观察规则。").font(.callout).foregroundStyle(.secondary)
-            }
-            if !positions.isEmpty {
-                DisclosureGroup("逐股盈亏与仓重（\(positions.count)/\(report["holding_count"]?.intValue ?? positions.count)）") {
-                    VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        ForEach(Array(positions.enumerated()), id: \.offset) { _, position in
-                            positionRow(position)
-                        }
-                    }.padding(.top, FWSpacing.md)
-                }
+                    Text("\(wallet.currency ?? "—") 模拟账本").font(.headline)
+                    MetricView(label: "现金余额", value: Money.format(wallet.cash?.int ?? 0, currency: wallet.currency ?? "CNY"))
+                }.glassInset()
             }
         })
     }
+}
 
-    func walletCard(_ wallet: JSONValue) -> some View {
-        VStack(alignment: .leading, spacing: FWSpacing.sm) {
-            Text("\(wallet["currency"]?.stringValue ?? "—") 模拟账本").font(.headline)
-            HStack {
-                MetricView(label: "合计权益", value: RecordText.value(wallet["equity"], key: "equity", currency: wallet["currency"]?.stringValue))
-                MetricView(label: "累计已实现", value: RecordText.value(wallet["realized"], key: "realized", currency: wallet["currency"]?.stringValue))
-                MetricView(label: "浮动盈亏", value: RecordText.value(wallet["unrealized"], key: "unrealized", currency: wallet["currency"]?.stringValue))
-                MetricView(label: "总盈亏", value: RecordText.value(wallet["total_return"], key: "total_return", currency: wallet["currency"]?.stringValue))
+private struct BriefRisksView: View {
+    let risks: [BriefRiskDTO]
+
+    var body: some View {
+        guard !risks.isEmpty else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            SectionHeader(title: "风险提示")
+            ForEach(risks) { risk in
+                HStack(spacing: FWSpacing.sm) {
+                    Badge(text: risk.title ?? "风险", tone: .orange)
+                    Text(risk.detail ?? "").font(.callout)
+                    Spacer()
+                }.glassInset()
             }
-            Text([wallet["date"]?.stringValue, "估值 \(wallet["priced"]?.intValue ?? 0)/\(wallet["positions"]?.intValue ?? 0)"].compactMap { $0 }.joined(separator: " · "))
-                .font(.caption).foregroundStyle(.secondary)
-        }.glassInset()
-    }
-
-    func riskRow(_ risk: JSONValue) -> some View {
-        HStack(spacing: FWSpacing.sm) {
-            Badge(text: riskLabel(risk), tone: .orange)
-            Text(riskMessage(risk)).font(.callout)
-            Spacer()
-        }.glassInset()
-    }
-
-    func positionRow(_ position: JSONValue) -> some View {
-        VStack(alignment: .leading, spacing: FWSpacing.xs) {
-            HStack {
-                Text(position["symbol"]?.stringValue ?? "—").font(.headline)
-                Spacer()
-                Text("\(position["currency"]?.stringValue ?? "—")").font(.caption).foregroundStyle(.secondary)
-            }
-            HStack {
-                MetricView(label: "持仓市值", value: RecordText.value(position["value"], key: "value", currency: position["currency"]?.stringValue))
-                MetricView(label: "浮动盈亏", value: RecordText.value(position["unrealized"], key: "unrealized", currency: position["currency"]?.stringValue))
-                MetricView(label: "成本回报", value: RecordText.value(position["return_pct"], key: "return_pct"))
-                MetricView(label: "同币种仓重", value: position["weight_pct"]?.doubleValue.map { String(format: "%.2f%%", $0) } ?? "—")
-            }
-            Text("\(position["quantity"]?.intValue ?? 0) 股 · 成本 \(RecordText.value(position["basis"], key: "basis", currency: position["currency"]?.stringValue))")
-                .font(.caption).foregroundStyle(.secondary)
-        }.glassInset()
-    }
-
-    func riskLabel(_ risk: JSONValue) -> String {
-        switch risk["code"]?.stringValue {
-        case "coverage": return "估值不完整"
-        case "daily_gap": return "行情缺口"
-        case "concentration": return "集中度"
-        case "drawdown": return "成本浮亏"
-        default: return "风险"
-        }
-    }
-
-    func riskMessage(_ risk: JSONValue) -> String {
-        let code = risk["code"]?.stringValue ?? ""
-        let currency = risk["currency"]?.stringValue ?? "—"
-        let symbol = risk["symbol"]?.stringValue ?? ""
-        let name = risk["name"]?.stringValue ?? symbol
-        let missing = risk["missing"]?.intValue ?? 0
-        let count = risk["count"]?.intValue ?? 0
-        let pct = risk["pct"]?.doubleValue ?? 0
-        switch code {
-        case "coverage": return "\(currency) 缺少 \(missing)/\(count) 只持仓的同日收盘。该币种总权益与浮动盈亏暂缺。"
-        case "daily_gap": return "\(currency) 有 \(missing)/\(count) 只已估值的持仓缺少可比上一日收盘。"
-        case "concentration": return "\(name) 占 \(currency) 持仓市值 \(String(format: "%.2f", pct))%，达到 40% 集中度观察线。"
-        case "drawdown": return "\(name) 较模拟成本浮亏 \(String(format: "%.2f", -pct))%，达到 8% 亏损观察线。"
-        default: return risk["message"]?.stringValue ?? "风险项"
-        }
+        })
     }
 }
 
-private struct BriefTradesView: View {
-    let report: JSONValue
+private struct BriefPositionsView: View {
+    let positions: [BriefPositionDTO]
 
-    var fills: [JSONValue] { report["fills"]?.arrayValue ?? [] }
+    var body: some View {
+        guard !positions.isEmpty else { return AnyView(EmptyView()) }
+        return AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            SectionHeader(title: "持仓明细")
+            VStack(spacing: 0) {
+                HStack(spacing: FWSpacing.md) {
+                    header("代码", width: 100)
+                    header("名称")
+                    header("数量", width: 80)
+                    header("成本价", width: 90)
+                    header("现价", width: 90)
+                    header("盈亏%", width: 80)
+                }
+                .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
+                Divider()
+                ForEach(positions) { position in
+                    HStack(spacing: FWSpacing.md) {
+                        cell(position.symbol ?? "—", width: 100)
+                        cell(position.name ?? "—")
+                        cell("\(position.quantity?.int ?? 0)", width: 80)
+                        cell(position.avgPrice?.double.map { String(format: "%.2f", $0) } ?? "—", width: 90)
+                        cell(position.currentPrice?.double.map { String(format: "%.2f", $0) } ?? "—", width: 90)
+                        cell(Money.percent(position.pnlPct?.double), width: 80)
+                    }
+                    .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
+                    Divider().opacity(0.5)
+                }
+            }
+            .background(.quaternary.opacity(0.2), in: RoundedRectangle(cornerRadius: FWRadius.control))
+        })
+    }
+
+    func header(_ title: String, width: CGFloat? = nil) -> some View {
+        Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            .frame(width: width, alignment: .leading)
+            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+    }
+
+    func cell(_ text: String, width: CGFloat? = nil) -> some View {
+        Text(text).font(.callout).lineLimit(1)
+            .frame(width: width, alignment: .leading)
+            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
+    }
+}
+
+private struct BriefFillsView: View {
+    let fills: [BriefFillDTO]
 
     var body: some View {
         guard !fills.isEmpty else { return AnyView(EmptyView()) }
         return AnyView(VStack(alignment: .leading, spacing: FWSpacing.lg) {
             SectionHeader(title: "近期模拟成交")
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                ForEach(Array(fills.enumerated()), id: \.offset) { _, fill in
+                ForEach(fills) { fill in
                     HStack(spacing: FWSpacing.sm) {
                         VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                            Text(fill["symbol"]?.stringValue ?? "—").font(.headline)
-                            Text("\(fill["filled_at"]?.stringValue ?? "") · \(fill["side"]?.stringValue == "buy" ? "买入" : "卖出") \(fill["quantity"]?.intValue ?? 0) 股 · \(fill["price"]?.displayText ?? "—") \(fill["currency"]?.stringValue ?? "")")
+                            Text(fill.symbol ?? "—").font(.headline)
+                            Text("\(fill.date ?? "") · \(fill.side == "buy" ? "买入" : "卖出") \(fill.quantity?.int ?? 0) 股 · \(fill.price?.double.map { String(format: "%.2f", $0) } ?? "—")")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
-                        if let realized = fill["realized"]?.intValue {
-                            Text(RecordText.value(fill["realized"], key: "realized", currency: fill["currency"]?.stringValue))
-                                .font(.callout).foregroundStyle(realized >= 0 ? .green : .red)
+                        if let pnl = fill.pnl?.double {
+                            Text(Money.percent(pnl))
+                                .font(.callout).foregroundStyle(pnl >= 0 ? .green : .red)
                         }
                     }.glassInset()
                 }
