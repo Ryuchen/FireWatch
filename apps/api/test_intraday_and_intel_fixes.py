@@ -150,3 +150,34 @@ class IntradayFallbackChannelTests(unittest.TestCase):
         self.assertEqual(rows, sina_rows)
         self.assertEqual(previous, 14.98)
         self.assertEqual(basis, "raw")
+
+class StarMarketVolumeUnitTests(unittest.TestCase):
+    def test_lot_shares_multiplier(self):
+        from firewatch_sources import volume_lot_shares
+        self.assertEqual(volume_lot_shares("sh688676"), 1)
+        self.assertEqual(volume_lot_shares("sh689009"), 1)
+        self.assertEqual(volume_lot_shares("sh600519"), 100)
+        self.assertEqual(volume_lot_shares("sz002815"), 100)
+
+    def test_intraday_values_star_volume_and_avg_price_not_scaled_by_100(self):
+        node = {
+            "data": {"date": "20261224", "data": ["0930 50.27 249913 12565783", "0931 51.08 388090 31949776"]},
+            "qt": {"sh688676": ["", "", "", "50.09", "48.36"]},
+        }
+        rows, prev = intraday_values(node, "sh688676", "sh688676", datetime(2026, 12, 24, 15, tzinfo=CN))
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["volume"], 249913.0)
+        self.assertAlmostEqual(rows[0]["avg_price"], 12565783 / 249913, places=2)
+        self.assertEqual(rows[1]["volume"], 138177.0)
+        self.assertEqual(prev, 48.36)
+
+    def test_tencent_m1_star_volume_not_scaled(self):
+        from firewatch_data import parse_tencent_m1_intraday
+        payload = {"data": {"sh688676": {
+            "prec": "48.36",
+            "m1": [["202612240930", "50.27", "50.27", "50.27", "50.27", "249913.00", {}, ""]],
+        }}}
+        rows, prev, _ = parse_tencent_m1_intraday(payload, "sh688676", datetime(2026, 12, 24, 15, tzinfo=CN))
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["volume"], 249913.0)
+        self.assertEqual(prev, 48.36)

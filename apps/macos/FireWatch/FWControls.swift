@@ -81,6 +81,8 @@ struct FWSegmentedControl<Value: Hashable>: View {
                 } label: {
                     Text(option.label)
                         .font(FWTypography.body)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                         .foregroundStyle(selected ? FWColors.accentText : FWColors.ink)
                         .padding(.horizontal, FWSpacing.md)
                         .padding(.vertical, 6)
