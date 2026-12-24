@@ -20,7 +20,7 @@ usage() {
 默认执行全部三腿；任何一条启用的腿失败则退出码为 1。
 
 选项:
-  --fast              快速预检模式：跳过全量 unittest discover，仅跑 dependency_guard + compileall + ruff（若有）。
+  --fast              快速预检模式：跳过全量 unittest discover，其余默认检查照常运行。
   --strict-ruff        严格模式：本地找不到 ruff 时 Backend 腿直接失败（默认仅警告并跳过）。
   --skip-design-lint   跳过 DESIGN.md lint（默认执行 npx -y @google/design.md lint）。
   --embedded           额外执行内嵌 Python 打包与冒烟测试（scripts/package_macos_embedded.sh + smoke_macos_embedded.sh，约 90 秒）。
@@ -65,7 +65,7 @@ record_leg() {
 }
 
 run_leg() {
-  local name="$1"; shift
+  local cwd="$1" name="$2"; shift 2
   echo ""
   echo "============================================================"
   echo "开始: $name"
@@ -73,7 +73,11 @@ run_leg() {
   local start
   start=$(date +%s)
   local rc=0
-  ( set -e; "$@" ) || rc=$?
+  if [[ -n "$cwd" ]]; then
+    ( set -e; cd "$cwd" && "$@" ) || rc=$?
+  else
+    ( set -e; "$@" ) || rc=$?
+  fi
   local end
   end=$(date +%s)
   local elapsed=$((end - start))
@@ -139,19 +143,19 @@ if [[ -n "$PY" ]]; then
       BACKEND_NOTE="ruff: SKIPPED (not installed)"
     fi
   else
-    run_leg "Backend — ruff check ." "${RUFF_CMD[@]}" check .
+    run_leg "$repo_root/apps/api" "Backend — ruff check ." "${RUFF_CMD[@]}" check .
   fi
 
-  run_leg "Backend — dependency guard" "$PY" "$repo_root/scripts/dependency_guard.py"
+  run_leg "$repo_root/apps/api" "Backend — dependency guard" "$PY" "$repo_root/scripts/dependency_guard.py"
 
   if [[ $FAST -eq 1 ]]; then
     echo "fast 模式：跳过全量 unittest discover（仅本地快速预检用）"
     BACKEND_NOTE="${BACKEND_NOTE:+$BACKEND_NOTE; }unittest discover: SKIPPED (--fast)"
   else
-    run_leg "Backend — unittest discover" bash -c "cd '$repo_root/apps/api' && env FIREWATCH_TRACKING_DB=':memory:' '$PY' -m unittest discover"
+    run_leg "$repo_root/apps/api" "Backend — unittest discover" env FIREWATCH_TRACKING_DB=':memory:' "$PY" -m unittest discover
   fi
 
-  run_leg "Backend — compileall" "$PY" -m compileall -q .
+  run_leg "$repo_root/apps/api" "Backend — compileall" "$PY" -m compileall -q .
 fi
 
 # ---------- Web 腿 ----------
@@ -160,15 +164,15 @@ if [[ ! -e "$WEB_DIR/node_modules" ]]; then
   echo "错误: apps/web/node_modules 不存在，请先在 apps/web 下运行 npm ci" >&2
   record_leg "Web" "FAIL" "node_modules 缺失" 0
 else
-  run_leg "Web — CSS usage lint" python3 "$repo_root/scripts/css_usage_lint.py"
-  run_leg "Web — npm test" npm --prefix "$WEB_DIR" test
-  run_leg "Web — npm run build" npm --prefix "$WEB_DIR" run build
+  run_leg "$WEB_DIR" "Web — CSS usage lint" python3 "$repo_root/scripts/css_usage_lint.py"
+  run_leg "$WEB_DIR" "Web — npm test" npm test
+  run_leg "$WEB_DIR" "Web — npm run build" npm run build
 
   if [[ $SKIP_DESIGN_LINT -eq 1 ]]; then
     echo "已跳过 DESIGN.md lint（--skip-design-lint）"
     record_leg "Web — DESIGN.md lint" "SKIPPED" "--skip-design-lint" 0
   else
-    run_leg "Web — DESIGN.md lint" npx -y @google/design.md lint "$repo_root/DESIGN.md"
+    run_leg "$WEB_DIR" "Web — DESIGN.md lint" npx -y @google/design.md lint ../../DESIGN.md
   fi
 fi
 
@@ -178,12 +182,12 @@ if [[ ! -d "$MACOS_DIR" ]]; then
   echo "错误: apps/macos 目录不存在" >&2
   record_leg "Native macOS" "FAIL" "apps/macos 缺失" 0
 else
-  run_leg "Native macOS — swift test" bash -c "cd '$MACOS_DIR' && swift test"
-  run_leg "Native macOS — Release xcodebuild" bash -c "cd '$MACOS_DIR' && xcodebuild -project FireWatch.xcodeproj -scheme FireWatch -configuration Release -destination 'platform=macOS' -derivedDataPath '$repo_root/apps/macos/build/local-gate-derived' CODE_SIGNING_ALLOWED=NO build"
+  run_leg "$MACOS_DIR" "Native macOS — swift test" swift test
+  run_leg "$MACOS_DIR" "Native macOS — Release xcodebuild" xcodebuild -project FireWatch.xcodeproj -scheme FireWatch -configuration Release -destination platform=macOS -derivedDataPath "$repo_root/apps/macos/build/local-gate-derived" CODE_SIGNING_ALLOWED=NO build
 
   if [[ $EMBEDDED -eq 1 ]]; then
-    run_leg "Native macOS — embedded packaging" "$repo_root/scripts/package_macos_embedded.sh"
-    run_leg "Native macOS — embedded smoke test" "$repo_root/scripts/smoke_macos_embedded.sh"
+    run_leg "$repo_root" "Native macOS — embedded packaging" "$repo_root/scripts/package_macos_embedded.sh"
+    run_leg "$repo_root" "Native macOS — embedded smoke test" "$repo_root/scripts/smoke_macos_embedded.sh"
   fi
 fi
 
@@ -194,10 +198,10 @@ if [[ $WITH_FLUTTER -eq 1 ]]; then
     echo "错误: 本机未安装 flutter 命令，Flutter 腿失败" >&2
     record_leg "Flutter" "FAIL" "flutter 命令不存在" 0
   else
-    run_leg "Flutter — pub get" bash -c "cd '$FLUTTER_DIR' && flutter pub get --enforce-lockfile"
-    run_leg "Flutter — gen-l10n" bash -c "cd '$FLUTTER_DIR' && flutter gen-l10n"
-    run_leg "Flutter — analyze" bash -c "cd '$FLUTTER_DIR' && flutter analyze --no-pub"
-    run_leg "Flutter — test" bash -c "cd '$FLUTTER_DIR' && flutter test --no-pub"
+    run_leg "$FLUTTER_DIR" "Flutter — pub get" flutter pub get --enforce-lockfile
+    run_leg "$FLUTTER_DIR" "Flutter — gen-l10n" flutter gen-l10n
+    run_leg "$FLUTTER_DIR" "Flutter — analyze" flutter analyze --no-pub
+    run_leg "$FLUTTER_DIR" "Flutter — test" flutter test --no-pub
   fi
 fi
 
