@@ -46,6 +46,14 @@ struct FWTableColumnSpec: Identifiable {
 /// flex columns first receive their minimum, then split the remaining space by weight.
 /// When the sum of fixed and minimum widths exceeds the available width, columns keep
 /// their minimums so the table scrolls horizontally instead of squeezing (Web `overflow-x: auto`).
+/// Converging hysteresis for measured table container width: ignores sub-point jitter so
+/// width-dependent layout never oscillates across view updates.
+func nextTableContainerWidth(previous: CGFloat, candidate: CGFloat) -> CGFloat {
+    guard candidate.isFinite, candidate >= 0 else { return previous }
+    if abs(candidate - previous) < 1.0 { return previous }
+    return candidate.rounded(.down)
+}
+
 func resolveTableColumnWidths(specs: [FWTableColumnSpec], availableWidth: CGFloat) -> [CGFloat] {
     var widths: [CGFloat] = []
     var reserved: CGFloat = 0
@@ -375,20 +383,17 @@ struct FWDataTable<Row: Identifiable>: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            if needsHorizontalScroll {
-                ScrollView(.horizontal, showsIndicators: true) {
-                    tableBody.frame(width: tableContentWidth, alignment: .leading)
-                }
-            } else {
-                tableBody
-            }
+        ScrollView(.horizontal, showsIndicators: false) {
+            tableBody.frame(width: tableContentWidth, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, maxHeight: expandsVertically ? .infinity : nil, alignment: .topLeading)
+        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: expandsVertically ? .infinity : nil, alignment: .topLeading)
         .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous).stroke(FWColors.border, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { containerWidth = $0 }
+        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { candidate in
+            let next = nextTableContainerWidth(previous: containerWidth, candidate: candidate)
+            if next != containerWidth { containerWidth = next }
+        }
     }
 
     private var tableBody: some View {

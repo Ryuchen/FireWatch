@@ -54,8 +54,8 @@ struct ObservatoryBoardItem: Codable, Identifiable {
     let changePct: Double?
     let pct5d: Double?
     let pct20d: Double?
-    let upCount: Int?
-    let memberCount: Int?
+    let upCount: Double?
+    let memberCount: Double?
     let turnoverAmount: Double?
     let mainInflow: Double?
     let turnoverPct: Double?
@@ -80,6 +80,11 @@ struct ObservatoryBoardItem: Codable, Identifiable {
     }
 }
 
+private struct LossyElement<Element: Decodable>: Decodable {
+    let value: Element?
+    init(from decoder: Decoder) throws { value = try? Element(from: decoder) }
+}
+
 struct ObservatoryOverviewDTO: Codable {
     let market: String?
     let asOf: String?
@@ -93,6 +98,18 @@ struct ObservatoryOverviewDTO: Codable {
     enum CodingKeys: String, CodingKey {
         case market, source, stale, warnings, breadth, industries, concepts
         case asOf = "as_of"
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        market = try? c.decode(String.self, forKey: .market)
+        asOf = try? c.decode(String.self, forKey: .asOf)
+        source = try? c.decode(String.self, forKey: .source)
+        stale = try? c.decode(Bool.self, forKey: .stale)
+        warnings = try? c.decode([String].self, forKey: .warnings)
+        breadth = try? c.decode(ObservatoryBreadth.self, forKey: .breadth)
+        industries = (try? c.decode([LossyElement<ObservatoryBoardItem>].self, forKey: .industries))?.compactMap(\.value)
+        concepts = (try? c.decode([LossyElement<ObservatoryBoardItem>].self, forKey: .concepts))?.compactMap(\.value)
     }
 }
 
@@ -292,7 +309,7 @@ struct AssetListDTO: Codable {
     let partial: Bool?
     let stale: Bool?
     let missing: [String]?
-    let degraded: [String]?
+    let degraded: [JSONValue]?
     let asOf: String?
     let note: String?
 
@@ -407,7 +424,7 @@ struct AssetDetailDTO: Codable {
     let bars: [JSONValue]?
     let barsMeta: AssetBarsMetaDTO?
     let partial: Bool?
-    let degraded: [String]?
+    let degraded: [JSONValue]?
     let asOf: String?
     let source: String?
     let sources: [String]?
@@ -529,4 +546,24 @@ enum AssetFormat {
     static func quoteCurrencyLabel(_ row: AssetListRowDTO) -> String {
         row.quoteCurrency ?? row.currency ?? "—"
     }
+}
+
+func formatDegradedEntries(_ entries: [JSONValue]?) -> String {
+    guard let entries, !entries.isEmpty else { return "" }
+    let adapters: [String: String] = [
+        "tencent": "腾讯财经", "eastmoney": "东方财富", "sina": "新浪财经", "sina_futures": "新浪期货",
+        "local_compute": "本地计算", "yahoo": "Yahoo Finance", "binance": "币安", "coingecko": "CoinGecko",
+    ]
+    let reasons: [String: String] = [
+        "CircuitOpenError": "熔断保护中", "RemoteProtocolError": "连接中断", "TimeoutError": "请求超时",
+        "HTTPStatusError": "接口拒绝访问", "UnsupportedCapability": "不支持该数据",
+    ]
+    let parts = entries.compactMap { entry -> String? in
+        if let text = entry.stringValue { return text }
+        guard let adapter = entry["adapter"]?.stringValue else { return nil }
+        let name = adapters[adapter] ?? adapter
+        guard let reason = entry["reason"]?.stringValue, !reason.isEmpty else { return name }
+        return "\(name)（\(reasons[reason] ?? reason)）"
+    }
+    return parts.joined(separator: "、")
 }

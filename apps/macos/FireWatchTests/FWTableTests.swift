@@ -2,6 +2,18 @@ import XCTest
 @testable import FireWatch
 
 final class FWTableTests: XCTestCase {
+    func testNextTableContainerWidthConvergesUnderJitter() {
+        var width: CGFloat = 0
+        width = nextTableContainerWidth(previous: width, candidate: 1118.4)
+        XCTAssertEqual(width, 1118, accuracy: 0.001)
+        for candidate in [1118.6, 1118.2, 1117.7, 1118.5, 1117.8] {
+            let next = nextTableContainerWidth(previous: width, candidate: candidate)
+            XCTAssertEqual(next, width, accuracy: 0.001)
+            width = next
+        }
+        XCTAssertEqual(nextTableContainerWidth(previous: width, candidate: .nan), width)
+        XCTAssertEqual(nextTableContainerWidth(previous: width, candidate: 1200), 1200, accuracy: 0.001)
+    }
     func testResolveColumnWidthsKeepsFixedAndDistributesFlexByWeight() {
         let specs = [
             FWTableColumnSpec(id: "a", title: "A", width: .fixed(100), alignment: .leading),
