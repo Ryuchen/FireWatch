@@ -177,6 +177,18 @@ struct DSArbRow {
     let state: String
 }
 
+extension DSHealthRow: Identifiable {
+    var id: String { provider }
+}
+
+extension DSArbRow: Identifiable {
+    var id: String { "\(symbol)-\(state)" }
+}
+
+extension CoverageEntry: Identifiable {
+    var id: String { symbol }
+}
+
 struct DSArbitrationSummary {
     let rows: [DSArbRow]
     let agreeCount: Int
@@ -326,30 +338,6 @@ private struct DSBadge: View {
     }
 }
 
-private struct DSTableHeader: View {
-    let columns: [(String, CGFloat)]
-    let flexibleTitle: String
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ForEach(columns.indices, id: \.self) { i in
-                Text(columns[i].0)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(FWColors.muted)
-                    .lineLimit(1)
-                    .frame(width: columns[i].1, alignment: .leading)
-            }
-            Text(flexibleTitle)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(FWColors.muted)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-    }
-}
-
 private struct DSTableDivider: View {
     var body: some View { Rectangle().fill(FWColors.border).frame(height: 1) }
 }
@@ -489,63 +477,46 @@ private struct ProviderHealthSection: View {
     let feeds: FeedsDTO?
     let rows: [DSHealthRow]
 
-    private let columns: [(String, CGFloat)] = [("通道", 130), ("状态", 90), ("失败次数", 80), ("最近成功", 160)]
-
     var body: some View {
         DSPanel {
             SectionHeader(title: "通道健康", subtitle: "本机仓库记录与实时仲裁延迟")
-            if rows.isEmpty {
-                DSEmptyText(text: "暂无健康记录 · 点上方「刷新」重新核验。")
-            } else {
-                VStack(spacing: 0) {
-                    DSTableHeader(columns: columns, flexibleTitle: "详情 / 声明延迟")
-                    DSTableDivider()
-                    ForEach(rows.indices, id: \.self) { idx in
-                        if idx > 0 { DSTableDivider() }
-                        rowView(rows[idx])
-                    }
-                }
-            }
+            FWDataTable<DSHealthRow>(
+                columns: healthColumns,
+                rows: rows,
+                emptyText: "暂无健康记录 · 点上方「刷新」重新核验。"
+            )
         }
     }
 
-    private func rowView(_ row: DSHealthRow) -> some View {
-        let detail = feeds?.detail ?? [:]
-        let delays = providerDelays(detail, provider: row.provider)
-        return HStack(alignment: .center, spacing: 12) {
-            Text(providerLabel(row.provider))
-                .font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink).lineLimit(1)
-                .frame(width: 130, alignment: .leading)
-            Group {
-                if row.missing { DSBadge(text: "待核验", color: FWColors.muted) }
-                else if row.ok { DSBadge(text: "正常", color: FWColors.down) }
-                else { DSBadge(text: "异常", color: FWColors.up) }
+    private var healthColumns: [FWTableColumn<DSHealthRow>] {
+        [
+            FWTableColumn.text("provider", "通道", width: .fixed(130)) { row in providerLabel(row.provider) },
+            FWTableColumn(id: "state", title: "状态", width: .fixed(90), alignment: .leading) { row in
+                AnyView(Group {
+                    if row.missing { DSBadge(text: "待核验", color: FWColors.muted) }
+                    else if row.ok { DSBadge(text: "正常", color: FWColors.down) }
+                    else { DSBadge(text: "异常", color: FWColors.up) }
+                })
+            },
+            FWTableColumn.number("errors", "失败次数", width: .fixed(80)) { row in "\(row.errors)" },
+            FWTableColumn.text("lastOk", "最近成功", width: .fixed(160)) { row in compactTime(row.lastOk) },
+            FWTableColumn(id: "detail", title: "详情 / 声明延迟", width: .flex(min: 200), alignment: .leading) { row in
+                let detail = feeds?.detail ?? [:]
+                let delays = providerDelays(detail, provider: row.provider)
+                return AnyView(VStack(alignment: .leading, spacing: 2) {
+                    if !delays.isEmpty {
+                        Text(delays).font(.system(size: 12)).foregroundStyle(FWColors.accent).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let lastError = row.lastError, !row.ok {
+                        Text("最近错误：\(lastError)").font(.system(size: 12)).foregroundStyle(FWColors.upText)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    } else if row.missing {
+                        Text("后端本轮没有该通道的健康记录").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                })
             }
-            .frame(width: 90, alignment: .leading)
-            Text("\(row.errors)")
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(row.errors > 0 ? FWColors.up : FWColors.muted).lineLimit(1)
-                .frame(width: 80, alignment: .leading)
-            Text(compactTime(row.lastOk))
-                .font(.system(size: 12).monospacedDigit()).foregroundStyle(FWColors.ink).lineLimit(1)
-                .frame(width: 160, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                if !delays.isEmpty {
-                    Text(delays).font(.system(size: 12)).foregroundStyle(FWColors.accent).fixedSize(horizontal: false, vertical: true)
-                }
-                if let lastError = row.lastError, !row.ok {
-                    Text("最近错误：\(lastError)").font(.system(size: 12)).foregroundStyle(FWColors.upText)
-                        .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                } else if row.missing {
-                    Text("后端本轮没有该通道的健康记录").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        ]
     }
 }
 
@@ -554,44 +525,27 @@ private struct ProviderHealthSection: View {
 private struct ArbitrationSection: View {
     let summary: DSArbitrationSummary
 
-    private let columns: [(String, CGFloat)] = [("证券代码", 120), ("通道对", 220), ("状态", 110)]
-
     var body: some View {
         DSPanel {
             SectionHeader(title: "实时通道仲裁", subtitle: summary.caption)
-            if summary.rows.isEmpty {
-                DSEmptyText(text: "还没有比对记录 · 行情服务开始轮询后会展示主备源差异。")
-            } else {
-                VStack(spacing: 0) {
-                    DSTableHeader(columns: columns, flexibleTitle: "差异")
-                    DSTableDivider()
-                    ForEach(summary.rows.indices, id: \.self) { idx in
-                        if idx > 0 { DSTableDivider() }
-                        rowView(summary.rows[idx])
-                    }
-                }
-            }
+            FWDataTable<DSArbRow>(
+                columns: arbColumns,
+                rows: summary.rows,
+                emptyText: "还没有比对记录 · 行情服务开始轮询后会展示主备源差异。"
+            )
         }
     }
 
-    private func rowView(_ row: DSArbRow) -> some View {
-        let badge = dsArbStateMeta(row)
-        return HStack(alignment: .center, spacing: 12) {
-            Text(displayCodeUpper(row.symbol))
-                .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1)
-                .frame(width: 120, alignment: .leading)
-            Text(dsArbPairText(row))
-                .font(.system(size: 12)).foregroundStyle(FWColors.ink).lineLimit(1)
-                .frame(width: 220, alignment: .leading)
-            DSBadge(text: badge.label, color: badge.color)
-                .frame(width: 110, alignment: .leading)
-            Text(dsArbDiffText(row))
-                .font(.system(size: 12).monospacedDigit()).foregroundStyle(FWColors.muted).lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private var arbColumns: [FWTableColumn<DSArbRow>] {
+        [
+            FWTableColumn.text("symbol", "证券代码", width: .fixed(120)) { row in displayCodeUpper(row.symbol) },
+            FWTableColumn.text("pair", "通道对", width: .fixed(220)) { row in dsArbPairText(row) },
+            FWTableColumn(id: "state", title: "状态", width: .fixed(110), alignment: .leading) { row in
+                let badge = dsArbStateMeta(row)
+                return AnyView(DSBadge(text: badge.label, color: badge.color))
+            },
+            FWTableColumn.text("diff", "差异", width: .flex(min: 160)) { row in dsArbDiffText(row) }
+        ]
     }
 }
 
@@ -599,8 +553,6 @@ private struct ArbitrationSection: View {
 
 private struct CoverageSection: View {
     let warehouse: WarehouseDTO?
-
-    private let columns: [(String, CGFloat)] = [("证券代码", 100), ("状态", 84), ("前复权区间", 190), ("不复权区间", 190)]
 
     var entries: [CoverageEntry] { coverageBySymbol(warehouse?.coverage) }
 
@@ -613,44 +565,30 @@ private struct CoverageSection: View {
     var body: some View {
         DSPanel {
             SectionHeader(title: "本机仓库覆盖", subtitle: caption)
-            if entries.isEmpty {
-                DSEmptyText(text: "仓库里没有 K 线记录。")
-            } else {
-                VStack(spacing: 0) {
-                    DSTableHeader(columns: columns, flexibleTitle: "来源 / 最近同步")
-                    DSTableDivider()
-                    ForEach(entries.indices, id: \.self) { idx in
-                        if idx > 0 { DSTableDivider() }
-                        rowView(entries[idx])
-                    }
-                }
-            }
+            FWDataTable<CoverageEntry>(
+                columns: coverageColumns,
+                rows: entries,
+                emptyText: "仓库里没有 K 线记录。"
+            )
         }
     }
 
-    private func rowView(_ entry: CoverageEntry) -> some View {
-        let incomplete = coverageIncomplete(entry)
-        return HStack(alignment: .center, spacing: 12) {
-            Text(displayCodeUpper(entry.symbol))
-                .font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1)
-                .frame(width: 100, alignment: .leading)
-            DSBadge(text: incomplete ? "不完整" : "完整", color: incomplete ? FWColors.warning : FWColors.down)
-                .frame(width: 84, alignment: .leading)
-            Text(spanText(entry.qfq))
-                .font(.system(size: 12).monospacedDigit()).foregroundStyle(FWColors.ink).lineLimit(1)
-                .frame(width: 190, alignment: .leading)
-            Text(spanText(entry.raw))
-                .font(.system(size: 12).monospacedDigit()).foregroundStyle(FWColors.ink).lineLimit(1)
-                .frame(width: 190, alignment: .leading)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(providerLabel(entry.provider ?? "未知通道")).font(.system(size: 12)).foregroundStyle(FWColors.muted).lineLimit(1)
-                Text("同步 \(compactTime(entry.syncedAt))").font(.system(size: 12)).foregroundStyle(FWColors.quiet).lineLimit(1)
+    private var coverageColumns: [FWTableColumn<CoverageEntry>] {
+        [
+            FWTableColumn.text("symbol", "证券代码", width: .fixed(100)) { row in displayCodeUpper(row.symbol) },
+            FWTableColumn(id: "state", title: "状态", width: .fixed(84), alignment: .leading) { row in
+                let incomplete = coverageIncomplete(row)
+                return AnyView(DSBadge(text: incomplete ? "不完整" : "完整", color: incomplete ? FWColors.warning : FWColors.down))
+            },
+            FWTableColumn.text("qfq", "前复权区间", width: .fixed(190)) { row in spanText(row.qfq) },
+            FWTableColumn.text("raw", "不复权区间", width: .fixed(190)) { row in spanText(row.raw) },
+            FWTableColumn(id: "source", title: "来源 / 最近同步", width: .flex(min: 180), alignment: .leading) { row in
+                AnyView(VStack(alignment: .leading, spacing: 2) {
+                    Text(providerLabel(row.provider ?? "未知通道")).font(.system(size: 12)).foregroundStyle(FWColors.muted).lineLimit(1)
+                    Text("同步 \(compactTime(row.syncedAt))").font(.system(size: 12)).foregroundStyle(FWColors.quiet).lineLimit(1)
+                })
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        ]
     }
 
     private func spanText(_ basis: CoverageDTO?) -> String {

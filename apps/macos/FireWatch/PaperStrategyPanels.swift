@@ -82,11 +82,26 @@ struct PaperStrategyWorkspace: View {
                             if let plan {
                                 Text("信号日 \(plan.signalDay) · 执行日 \(plan.executionDay) · 资金基准 \(Money.format(plan.capital?.int ?? 0))")
                                     .font(.callout).foregroundStyle(.secondary)
-                                RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100), RecordColumn(key: "side", title: "方向", width: 56),
-                                    RecordColumn(key: "rank", title: "排名", width: 56), RecordColumn(key: "reference", title: "参考昨收"),
-                                    RecordColumn(key: "reason", title: "信号依据"), RecordColumn(key: "state", title: "状态")],
-                                    rows: jsonRows(plan.outcome))
-                                if !plan.skipped.isEmpty { DisclosureGroup("计划筛除记录（\(plan.skipped.count)）") { RecordTable(columns: [RecordColumn(key: "symbol", title: "代码"), RecordColumn(key: "reason", title: "原因")], rows: jsonRows(plan.skipped)) } }
+                                FWDataTable<FWTableJSONRow>(
+                                    columns: fwJSONTableColumns([
+                                        (key: "symbol", title: "证券代码", numeric: false, signed: false),
+                                        (key: "side", title: "方向", numeric: false, signed: false),
+                                        (key: "rank", title: "排名", numeric: true, signed: false),
+                                        (key: "reference", title: "参考昨收", numeric: true, signed: false),
+                                        (key: "reason", title: "信号依据", numeric: false, signed: false),
+                                        (key: "state", title: "状态", numeric: false, signed: false),
+                                    ]),
+                                    rows: fwJSONRows(jsonRows(plan.outcome)),
+                                    emptyText: "暂无计划明细"
+                                )
+                                if !plan.skipped.isEmpty { DisclosureGroup("计划筛除记录（\(plan.skipped.count)）") { FWDataTable<FWTableJSONRow>(
+                                    columns: fwJSONTableColumns([
+                                        (key: "symbol", title: "代码", numeric: false, signed: false),
+                                        (key: "reason", title: "原因", numeric: false, signed: false),
+                                    ]),
+                                    rows: fwJSONRows(jsonRows(plan.skipped)),
+                                    emptyText: "无筛除记录"
+                                ) } }
                             } else { Text("尚无模拟计划，请先生成。").foregroundStyle(.secondary) }
                         }
                     }
@@ -95,7 +110,14 @@ struct PaperStrategyWorkspace: View {
                         GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "预检结果", subtitle: "执行时将重新核对行情与账户余额")
                             Text(previewCaption(preview)).font(.caption).foregroundStyle(.secondary)
                             HStack { MetricView(label: "预检前现金", value: Money.format(preview.cashBefore?.int ?? 0)); MetricView(label: "预检后现金", value: Money.format(preview.cashAfter?.int ?? 0)) }
-                            RecordTable(columns: table.columns, rows: table.rows)
+                            FWDataTable<FWTableJSONRow>(
+                                columns: fwJSONTableColumns(table.columns.map { col in
+                                    let numericKeys: Set<String> = ["quantity", "price", "amount", "fee", "approved_quantity"]
+                                    return (key: col.key, title: col.title, numeric: numericKeys.contains(col.key), signed: false)
+                                }),
+                                rows: fwJSONRows(table.rows),
+                                emptyText: "暂无预检明细"
+                            )
                             let riskyOrders = preview.orders.filter { $0.risk != nil }
                             if !riskyOrders.isEmpty {
                                 Text("订单风控详情").font(.headline)
@@ -313,23 +335,48 @@ struct StrategyPerformanceView: View {
                 if !report.issues.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
                         Text("待核对记录（\(report.issues.count)）").font(.headline)
-                        RecordTable(columns: [RecordColumn(key: "day", title: "交易日", width: 120), RecordColumn(key: "symbol", title: "证券代码", width: 100),
-                            RecordColumn(key: "reason", title: "原因"), RecordColumn(key: "plan", title: "计划", width: 80)], rows: jsonRows(report.issues))
+                        FWDataTable<FWTableJSONRow>(
+                            columns: fwJSONTableColumns([
+                                (key: "day", title: "交易日", numeric: false, signed: false),
+                                (key: "symbol", title: "证券代码", numeric: false, signed: false),
+                                (key: "reason", title: "原因", numeric: false, signed: false),
+                                (key: "plan", title: "计划", numeric: false, signed: false),
+                            ]),
+                            rows: fwJSONRows(jsonRows(report.issues)),
+                            emptyText: "无待核对记录"
+                        )
                     }
                 }
                 if !report.rounds.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
                         Text("持仓与平仓明细（\(report.rounds.count)）").font(.headline)
-                        RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100), RecordColumn(key: "opened", title: "买入日", width: 120),
-                            RecordColumn(key: "state", title: "状态", width: 120), RecordColumn(key: "quantity", title: "股数", width: 80),
-                            RecordColumn(key: "cost", title: "含费成本"), RecordColumn(key: "market_value", title: "市值／卖出净额"),
-                            RecordColumn(key: "profit", title: "净盈亏")], rows: jsonRows(report.rounds))
+                        FWDataTable<FWTableJSONRow>(
+                            columns: fwJSONTableColumns([
+                                (key: "symbol", title: "证券代码", numeric: false, signed: false),
+                                (key: "opened", title: "买入日", numeric: false, signed: false),
+                                (key: "state", title: "状态", numeric: false, signed: false),
+                                (key: "quantity", title: "股数", numeric: true, signed: false),
+                                (key: "cost", title: "含费成本", numeric: true, signed: false),
+                                (key: "market_value", title: "市值／卖出净额", numeric: true, signed: false),
+                                (key: "profit", title: "净盈亏", numeric: true, signed: true),
+                            ]),
+                            rows: fwJSONRows(jsonRows(report.rounds)),
+                            emptyText: "暂无持仓与平仓明细"
+                        )
                     }
                 }
                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
                     Text("每日收盘盈亏").font(.headline)
-                    RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "realized", title: "已实现"),
-                        RecordColumn(key: "unrealized", title: "浮动盈亏"), RecordColumn(key: "pnl", title: "累计净盈亏")], rows: jsonRows(report.daily.reversed()))
+                    FWDataTable<FWTableJSONRow>(
+                        columns: fwJSONTableColumns([
+                            (key: "date", title: "交易日", numeric: false, signed: false),
+                            (key: "realized", title: "已实现", numeric: true, signed: false),
+                            (key: "unrealized", title: "浮动盈亏", numeric: true, signed: true),
+                            (key: "pnl", title: "累计净盈亏", numeric: true, signed: true),
+                        ]),
+                        rows: fwJSONRows(jsonRows(report.daily.reversed())),
+                        emptyText: "暂无每日盈亏数据"
+                    )
                 }
             }
         }

@@ -86,11 +86,6 @@ struct PaperSkeletonView: View {
 
 private enum PaperSheet: String, Identifiable { case cash, fill; var id: String { rawValue } }
 
-private struct FillRowKey: Decodable {
-    let filled_at: String?
-    let symbol: String?
-}
-
 struct LedgerView: View {
     let account: PaperAccountDTO?
     @State private var selectedFill: PaperFillDTO?
@@ -116,23 +111,38 @@ struct LedgerView: View {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "当前持仓")
-                        RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 112),
-                            RecordColumn(key: "currency", title: "币种", width: 64), RecordColumn(key: "quantity", title: "数量（股）"),
-                            RecordColumn(key: "basis", title: "含费成本")], rows: jsonRows(account?.positions ?? []))
+                        FWDataTable<FWTableJSONRow>(
+                            columns: fwJSONTableColumns([
+                                (key: "symbol", title: "证券代码", numeric: false, signed: false),
+                                (key: "currency", title: "币种", numeric: false, signed: false),
+                                (key: "quantity", title: "数量（股）", numeric: true, signed: false),
+                                (key: "basis", title: "含费成本", numeric: true, signed: false),
+                            ]),
+                            rows: fwJSONRows(jsonRows(account?.positions ?? [])),
+                            emptyText: "暂无持仓记录"
+                        )
                     }
                 }
                 HStack(alignment: .top, spacing: FWSpacing.xl) {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "成交台账")
-                            RecordTable(columns: [RecordColumn(key: "filled_at", title: "时间", width: 168),
-                                RecordColumn(key: "symbol", title: "证券代码", width: 96), RecordColumn(key: "side", title: "方向", width: 56),
-                                RecordColumn(key: "quantity", title: "股数", width: 72), RecordColumn(key: "price", title: "价格", width: 80),
-                                RecordColumn(key: "amount", title: "金额"), RecordColumn(key: "realized", title: "已实现")],
-                                rows: jsonRows(account?.fills ?? []), onSelect: { row in
-                                    guard let data = try? JSONEncoder().encode(row),
-                                          let key = try? JSONDecoder().decode(FillRowKey.self, from: data) else { return }
-                                    selectedFill = account?.fills.first { $0.filledAt == key.filled_at && $0.symbol == key.symbol }
+                            FWDataTable<FWTableJSONRow>(
+                                columns: fwJSONTableColumns([
+                                    (key: "filled_at", title: "时间", numeric: false, signed: false),
+                                    (key: "symbol", title: "证券代码", numeric: false, signed: false),
+                                    (key: "side", title: "方向", numeric: false, signed: false),
+                                    (key: "quantity", title: "股数", numeric: true, signed: false),
+                                    (key: "price", title: "价格", numeric: true, signed: false),
+                                    (key: "amount", title: "金额", numeric: true, signed: false),
+                                    (key: "realized", title: "已实现", numeric: true, signed: true),
+                                ]),
+                                rows: fwJSONRows(jsonRows(account?.fills ?? [])),
+                                emptyText: "暂无成交记录",
+                                onRowTap: { row in
+                                    let filledAt = row.fields["filled_at"]?.stringValue
+                                    let symbol = row.fields["symbol"]?.stringValue
+                                    selectedFill = account?.fills.first { $0.filledAt == filledAt && $0.symbol == symbol }
                                 })
                         }
                     }
@@ -163,8 +173,15 @@ struct CashWorkspace: View {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "个人钱包", subtitle: "外部虚拟资金与账户资金分层管理")
-                            RecordTable(columns: [RecordColumn(key: "currency", title: "币种"), RecordColumn(key: "balance", title: "钱包余额"),
-                                RecordColumn(key: "contributed", title: "累计充值")], rows: jsonRows(chain?.wallet?.wallets ?? []))
+                            FWDataTable<FWTableJSONRow>(
+                                columns: fwJSONTableColumns([
+                                    (key: "currency", title: "币种", numeric: false, signed: false),
+                                    (key: "balance", title: "钱包余额", numeric: true, signed: false),
+                                    (key: "contributed", title: "累计充值", numeric: true, signed: false),
+                                ]),
+                                rows: fwJSONRows(jsonRows(chain?.wallet?.wallets ?? [])),
+                                emptyText: "暂无钱包记录"
+                            )
                         }
                     }
                     GlassPanel {
@@ -191,12 +208,28 @@ struct CashWorkspace: View {
                                 minWidth: 100
                             )
                         }
-                        RecordTable(columns: [RecordColumn(key: "created_at", title: "时间", width: 180), RecordColumn(key: "route", title: "方向"),
-                            RecordColumn(key: "currency", title: "币种", width: 72), RecordColumn(key: "delta", title: "变动"),
-                            RecordColumn(key: "balance", title: "余额")], rows: jsonRows(chain?.wallet?.items ?? []), currency: currency)
+                        FWDataTable<FWTableJSONRow>(
+                            columns: fwJSONTableColumns([
+                                (key: "created_at", title: "时间", numeric: false, signed: false),
+                                (key: "route", title: "方向", numeric: false, signed: false),
+                                (key: "currency", title: "币种", numeric: false, signed: false),
+                                (key: "delta", title: "变动", numeric: true, signed: true),
+                                (key: "balance", title: "余额", numeric: true, signed: false),
+                            ]),
+                            rows: fwJSONRows(jsonRows(chain?.wallet?.items ?? [])),
+                            emptyText: "暂无钱包流水"
+                        )
                         SectionHeader(title: "账户资金流水")
-                        RecordTable(columns: [RecordColumn(key: "created_at", title: "时间", width: 180), RecordColumn(key: "kind", title: "类型"),
-                            RecordColumn(key: "delta", title: "变动"), RecordColumn(key: "balance", title: "余额")], rows: jsonRows(model.paperStore.transfers), currency: currency)
+                        FWDataTable<FWTableJSONRow>(
+                            columns: fwJSONTableColumns([
+                                (key: "created_at", title: "时间", numeric: false, signed: false),
+                                (key: "kind", title: "类型", numeric: false, signed: false),
+                                (key: "delta", title: "变动", numeric: true, signed: true),
+                                (key: "balance", title: "余额", numeric: true, signed: false),
+                            ]),
+                            rows: fwJSONRows(jsonRows(model.paperStore.transfers)),
+                            emptyText: "暂无账户资金流水"
+                        )
                     }
                 }
                 if let error { ErrorBanner(text: error) { Task { await loadTransfers() } } }
