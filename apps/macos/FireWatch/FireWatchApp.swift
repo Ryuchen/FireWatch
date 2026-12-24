@@ -329,7 +329,7 @@ private struct AppSidebar: View {
                     VStack(spacing: 4) {
                         FWDropdown(
                             selection: Binding(get: { model.activeAccountID }, set: { model.changeAccount($0) }),
-                            options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.name) },
+                            options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.shortLabel) },
                             arrowEdge: .top,
                             compact: true,
                             compactIcon: "lucide-wallet"
@@ -342,7 +342,7 @@ private struct AppSidebar: View {
                     HStack(spacing: 8) {
                         FWDropdown(
                             selection: Binding(get: { model.activeAccountID }, set: { model.changeAccount($0) }),
-                            options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.name) },
+                            options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.shortLabel) },
                             arrowEdge: .top,
                             fillWidth: true,
                             boxHeight: 36

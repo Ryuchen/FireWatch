@@ -344,7 +344,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private static func account(from value: JSONValue) -> BrokerAccount? {
+    static func account(from value: JSONValue) -> BrokerAccount? {
         guard let id = value["id"]?.stringValue else { return nil }
         let stocks = value["stocks"]?.arrayValue?.compactMap { stock -> WatchStock? in
             guard let symbol = stock["symbol"]?.stringValue else { return nil }
@@ -352,7 +352,9 @@ final class AppModel: ObservableObject {
                               sector: stock["sector"]?.stringValue ?? "")
         } ?? []
         return BrokerAccount(id: id, name: value["name"]?.stringValue ?? id,
-                             broker: value["broker"]?.stringValue ?? "", stocks: stocks)
+                             broker: value["broker"]?.stringValue ?? "", stocks: stocks,
+                             buyBps: value["buy_bps"]?.doubleValue, sellBps: value["sell_bps"]?.doubleValue,
+                             minimumCents: value["minimum"]?.intValue ?? value["minimum"]?.doubleValue.map(Int.init))
     }
 
     func logout() async {

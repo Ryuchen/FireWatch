@@ -224,7 +224,24 @@ struct BrokerAccount: Identifiable, Equatable {
     let name: String
     let broker: String
     var stocks: [WatchStock]
+    var buyBps: Double? = nil
+    var sellBps: Double? = nil
+    var minimumCents: Int? = nil
     static let local = BrokerAccount(id: "default", name: "我的研究", broker: "本机工作区", stocks: [])
+
+    var shortLabel: String {
+        if broker.isEmpty || broker == name { return name }
+        return "\(broker) · \(name)"
+    }
+
+    var feeSummaryText: String {
+        guard let buy = buyBps, let sell = sellBps, let minimumCents else { return "费率未设置" }
+        func clean(_ value: Double) -> String {
+            value.truncatingRemainder(dividingBy: 1) == 0 ? String(format: "%.0f", value) : String(format: "%g", value)
+        }
+        let minYuan = String(format: "%.2f", Double(minimumCents) / 100)
+        return "买 \(clean(buy)) bp · 卖 \(clean(sell)) bp · 最低 \(minYuan) 元"
+    }
 }
 
 struct OrderBookLevel: Identifiable, Equatable {
