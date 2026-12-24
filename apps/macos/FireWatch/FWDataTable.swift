@@ -73,6 +73,16 @@ func resolveTableColumnWidths(specs: [FWTableColumnSpec], availableWidth: CGFloa
     return widths
 }
 
+/// Minimum table width in points: sum of fixed widths and flex minimums. Drives horizontal scrolling.
+func tableMinimumWidth(specs: [FWTableColumnSpec]) -> CGFloat {
+    specs.reduce(CGFloat(0)) { total, spec in
+        switch spec.width {
+        case .fixed(let value): return total + value
+        case .flex(let min, _): return total + min
+        }
+    }
+}
+
 extension FWTableColumnSpec {
     var flexWeight: CGFloat {
         if case .flex(_, let weight) = width { return weight }
@@ -314,16 +324,45 @@ struct FWDataTable<Row: Identifiable>: View {
     var onSortChange: ((String?, Bool) -> Void)? = nil
 
     @State private var sortKey: String?
-    @State private var sortAscending: Bool = true
+    @State private var sortAscending: Bool
     @State private var hoveredRowID: Row.ID?
     @State private var containerWidth: CGFloat = 900
+
+    init(columns: [FWTableColumn<Row>], rows: [Row], emptyText: String = "暂无数据", loading: Bool = false,
+         maxHeight: CGFloat? = nil, onRowTap: ((Row) -> Void)? = nil, initialSortKey: String? = nil,
+         onSortChange: ((String?, Bool) -> Void)? = nil) {
+        self.columns = columns
+        self.rows = rows
+        self.emptyText = emptyText
+        self.loading = loading
+        self.maxHeight = maxHeight
+        self.onRowTap = onRowTap
+        self.initialSortKey = initialSortKey
+        self.onSortChange = onSortChange
+        _sortKey = State(initialValue: initialSortKey)
+        _sortAscending = State(initialValue: sortKey.map { key in
+            columns.first(where: { $0.id == key })?.sortType?.firstAscending ?? true
+        } ?? true)
+    }
 
     private var specs: [FWTableColumnSpec] {
         columns.map { FWTableColumnSpec(id: $0.id, title: $0.title, width: $0.width, alignment: $0.alignment) }
     }
 
+    private var minimumWidth: CGFloat {
+        tableMinimumWidth(specs: specs)
+    }
+
+    private var needsHorizontalScroll: Bool {
+        minimumWidth > containerWidth + 0.5
+    }
+
+    private var tableContentWidth: CGFloat {
+        max(containerWidth, minimumWidth)
+    }
+
     private var resolvedWidths: [CGFloat] {
-        resolveTableColumnWidths(specs: specs, availableWidth: containerWidth)
+        resolveTableColumnWidths(specs: specs, availableWidth: tableContentWidth)
     }
 
     private var displayedRows: [Row] {
@@ -333,6 +372,22 @@ struct FWDataTable<Row: Identifiable>: View {
     }
 
     var body: some View {
+        Group {
+            if needsHorizontalScroll {
+                ScrollView(.horizontal, showsIndicators: true) {
+                    tableBody.frame(width: tableContentWidth)
+                }
+            } else {
+                tableBody.frame(width: max(0, containerWidth))
+            }
+        }
+        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous).stroke(FWColors.border, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
+        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { containerWidth = $0 }
+    }
+
+    private var tableBody: some View {
         VStack(spacing: 0) {
             headerRow
             if loading && rows.isEmpty {
@@ -343,10 +398,6 @@ struct FWDataTable<Row: Identifiable>: View {
                 rowsList
             }
         }
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { containerWidth = $0 }
     }
 
     private var headerRow: some View {
@@ -380,9 +431,9 @@ struct FWDataTable<Row: Identifiable>: View {
                     label
                     FWTableSortArrows(active: active, ascending: sortAscending)
                 }
-                .frame(width: width, alignment: column.alignment.swiftUI)
                 .padding(.horizontal, FWSpacing.md)
                 .padding(.vertical, FWSpacing.sm)
+                .frame(width: width, alignment: column.alignment.swiftUI)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -391,9 +442,9 @@ struct FWDataTable<Row: Identifiable>: View {
             .accessibilityLabel("\(column.title)，\(sortAccessibilityText(column))")
         } else {
             label
-                .frame(width: width, alignment: column.alignment.swiftUI)
                 .padding(.horizontal, FWSpacing.md)
                 .padding(.vertical, FWSpacing.sm)
+                .frame(width: width, alignment: column.alignment.swiftUI)
                 .background(background)
         }
     }
@@ -459,9 +510,9 @@ struct FWDataTable<Row: Identifiable>: View {
     @ViewBuilder
     private func cellView(_ column: FWTableColumn<Row>, row: Row, width: CGFloat) -> some View {
         column.builder(row)
-            .frame(width: width, alignment: column.alignment.swiftUI)
             .padding(.horizontal, FWSpacing.md)
             .padding(.vertical, FWSpacing.sm)
+            .frame(width: width, alignment: column.alignment.swiftUI)
     }
 
     private var emptyRow: some View {

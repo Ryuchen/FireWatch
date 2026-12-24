@@ -360,7 +360,7 @@ final class AppModel: ObservableObject {
     func logout() async {
         userID = nil
         userName = ""
-        await api.updateClientID(UUID().uuidString)
+        await api.updateClientID(UUID().uuidString.lowercased())
         accounts = [.local]
         activeAccountID = "default"
         messages = []

@@ -23,6 +23,8 @@ final class FWTableTests: XCTestCase {
         let widths = resolveTableColumnWidths(specs: specs, availableWidth: 100)
         XCTAssertEqual(widths[0], 300, accuracy: 0.01)
         XCTAssertEqual(widths[1], 200, accuracy: 0.01)
+        XCTAssertEqual(tableMinimumWidth(specs: specs), 500, accuracy: 0.01)
+        XCTAssertEqual(resolveTableColumnWidths(specs: specs, availableWidth: 100).reduce(0, +), tableMinimumWidth(specs: specs), accuracy: 0.01)
     }
 
     func testNextSortStateCyclesThroughThreeStates() {
