@@ -21,6 +21,10 @@ class ResilienceRegressionTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         reset_breakers()
 
+    def test_yahoo_one_hour_period_mapped_for_crypto_fallback(self):
+        from firewatch_adapters.yahoo import _BAR_PERIODS
+        self.assertEqual(_BAR_PERIODS.get("1h"), ("1h", "1mo"))
+
     async def test_eastmoney_mirror_failover_and_ut_param(self):
         hosts_seen = []
 
