@@ -723,7 +723,7 @@ def local_mutation(request):
 
 
 @router.get("/status")
-async def catalog_status(request: Request):
+def catalog_status(request: Request):
     return request.app.state.catalog_sync.status()
 
 
@@ -743,7 +743,7 @@ async def catalog_candidates(request: Request, market: str, kind: str, sector: s
 
 
 @router.get("/boards")
-async def catalog_boards(request: Request, market: str = "", kind: str = "", q: str = Query("", max_length=80),
+def catalog_boards(request: Request, market: str = "", kind: str = "", q: str = Query("", max_length=80),
                           offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60),
                           as_of: date | None = None, session_start: date | None = None,
                           sort: Literal["", "name", "market", "count"] = "", direction: Literal["asc", "desc"] = "asc"):
@@ -760,13 +760,13 @@ async def catalog_boards(request: Request, market: str = "", kind: str = "", q: 
 
 
 @router.get("/boards/{board}/members")
-async def catalog_concept_members(request: Request, board: str, limit: int = Query(100, ge=1, le=100), as_of: date | None = None):
+def catalog_concept_members(request: Request, board: str, limit: int = Query(100, ge=1, le=100), as_of: date | None = None):
     require_closed_date(as_of)
     return request.app.state.catalog_sync.store.concept_members(board, limit, as_of)
 
 
 @router.get("/securities")
-async def catalog_securities(request: Request, market: str = "", board: str = Query("", max_length=80),
+def catalog_securities(request: Request, market: str = "", board: str = Query("", max_length=80),
                               concept: str = Query("", max_length=80), tag: str = Query("", max_length=48),
                               q: str = Query("", max_length=80),
                               offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60),
@@ -776,7 +776,7 @@ async def catalog_securities(request: Request, market: str = "", board: str = Qu
 
 
 @router.get("/securities/{symbol}")
-async def catalog_security(request: Request, symbol: str):
+def catalog_security(request: Request, symbol: str):
     try:
         row = request.app.state.catalog_sync.store.get_security(catalog_symbol(symbol))
     except ValueError:

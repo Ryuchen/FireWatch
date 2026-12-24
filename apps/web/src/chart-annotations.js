@@ -1,6 +1,7 @@
 import {price} from './market-state.js';
 import { $ } from './dom.js';
 import { clamp } from './format.js';
+import {pullAnnotation, scheduleAnnotationPush, deleteAnnotationsForAccount} from './workspace-sync.js';
 
 const types = {line: '线段', rectangle: '矩形'};
 const limit = 80;
@@ -18,6 +19,7 @@ export function removeChartAnnotations(storage, account) {
     const key = storage.key(index);
     if (key?.startsWith(prefix)) storage.removeItem(key);
   }
+  deleteAnnotationsForAccount(account);
 }
 
 function validPoint(point) {
@@ -82,7 +84,7 @@ export function createChartAnnotations(canvas, redraw) {
   const undo = $('detail-chart-undo'), status = $('detail-drawing-status');
   const log = $('detail-drawing-log'), records = $('detail-drawing-records');
   const form = $('detail-drawing-edit'), remove = $('detail-chart-delete');
-  let key, shapes = [], mode = 'pan', anchor, cursor, pointer, preview, selected = -1, times = [], indexes;
+  let key, shapes = [], mode = 'pan', anchor, cursor, pointer, preview, selected = -1, times = [], indexes, currentAccount;
 
   function renderSelection() {
     const shape = shapes[selected];
@@ -128,6 +130,7 @@ export function createChartAnnotations(canvas, redraw) {
     }
     shapes = next;
     renderRecords();
+    scheduleAnnotationPush(key, currentAccount, next);
     return true;
   }
 
@@ -224,6 +227,7 @@ export function createChartAnnotations(canvas, redraw) {
     active: () => mode !== 'pan',
     reset(data, barIndexes) {
       key = chartAnnotationKey(data);
+      currentAccount = data?.account;
       times = key ? data.rows.map(({time}) => time) : [];
       indexes = barIndexes;
       $('detail-drawing-times').replaceChildren(...times.map((time) => new Option(time, time)));
@@ -237,6 +241,21 @@ export function createChartAnnotations(canvas, redraw) {
       } catch { /* Invalid saved data cannot affect the chart. */ }
       setMode('pan');
       renderRecords();
+      if (key) {
+        // Local cache renders instantly; the remote document syncs in the background.
+        const localAtRequest = JSON.stringify(shapes);
+        pullAnnotation(key, currentAccount).then((remote) => {
+          if (JSON.stringify(shapes) !== localAtRequest) return; // Local edits during the pull win.
+          if (remote) {
+            try { localStorage.setItem(key, JSON.stringify(remote)); } catch { /* Cache write is best-effort. */ }
+            shapes = remote.slice(0, limit).map((item) => annotationShape(item?.type, item?.start, item?.end)).filter(Boolean);
+            renderRecords();
+            redraw();
+          } else if (shapes.length) {
+            scheduleAnnotationPush(key, currentAccount, shapes);
+          }
+        }).catch(() => {});
+      }
     },
     pointerDown(event, frame) {
       if (event.offsetX < frame.left || event.offsetX > frame.right || event.offsetY < frame.top || event.offsetY > frame.bottom) return;

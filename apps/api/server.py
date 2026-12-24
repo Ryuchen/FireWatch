@@ -49,6 +49,7 @@ from firewatch_tracking import TrackingStore, TrackingWorker, router as tracking
 from firewatch_symbol_names import router as symbol_names_router
 from firewatch_warehouse import WarehouseStore, WarehouseSync
 from firewatch_universe import sector_catalog
+from firewatch_workspace_docs import WorkspaceDocsStore, router as workspace_docs_router
 
 WORKBENCH = Path(__file__).resolve().parents[1] / "web" / "dist"
 
@@ -201,6 +202,7 @@ async def lifespan(app):
         # The stores above create the baseline schema idempotently; record it as migration
         # version 1 and apply any newer ordered migrations on top, transactionally.
         apply_migrations(store.db, TRACKING_MIGRATIONS)
+        app.state.workspace_docs = WorkspaceDocsStore(store.db)
         worker = TrackingWorker(store, Research(app.state.market.quote_lookup), research_http)
         app.state.tracking = worker
         # Live HK/New York ticks and the cross-source sanity check run on their own slower cadence;
@@ -260,6 +262,7 @@ app.include_router(quant_integrations_router)
 app.include_router(portfolio_router)
 app.include_router(evolution_router)
 app.include_router(portfolio_optimization_router)
+app.include_router(workspace_docs_router)
 
 
 @app.get("/health")

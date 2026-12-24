@@ -170,7 +170,7 @@ class SkillLibrary:
 
 
 @router.get("/skills")
-async def list_skills(request: Request):
+def list_skills(request: Request):
     library = local_workbench(request).skill_library
     return {"items": [*({**skill, "enabled": True, "kind": "builtin"} for skill in catalog()),
                       *(skill.entry() for skill in library.all())]}
@@ -194,7 +194,7 @@ async def import_skill(request: Request):
 
 
 @router.get("/skills/{skill_id}")
-async def read_skill(request: Request, skill_id: str):
+def read_skill(request: Request, skill_id: str):
     skill = local_workbench(request).skill_library.get(skill_id)
     if not skill:
         raise HTTPException(404, "技能不存在。")
@@ -211,5 +211,5 @@ async def enable_skill(request: Request, skill_id: str):
 
 
 @router.delete("/skills/{skill_id}", status_code=204)
-async def remove_skill(request: Request, skill_id: str):
+def remove_skill(request: Request, skill_id: str):
     local_workbench(request).skill_library.remove(skill_id)

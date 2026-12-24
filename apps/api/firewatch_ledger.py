@@ -327,7 +327,7 @@ class LedgerStore:
 
 
 @router.get("/{account}")
-async def snapshot(request: Request, account: str):
+def snapshot(request: Request, account: str):
     user = require_user(request)["id"]
     identity = request.app.state.identity
     identity.owned(user, account)
@@ -335,7 +335,7 @@ async def snapshot(request: Request, account: str):
 
 
 @router.get("/{account}/merged")
-async def merged_snapshot(request: Request, account: str, currency: str | None = None):
+def merged_snapshot(request: Request, account: str, currency: str | None = None):
     user = require_user(request)["id"]
     identity = request.app.state.identity
     identity.owned(user, account)
