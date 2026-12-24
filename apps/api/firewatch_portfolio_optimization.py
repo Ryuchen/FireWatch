@@ -10,6 +10,7 @@ import numpy as np
 from firewatch_http import body_for
 from firewatch_sources import CN, INDEX_SYMBOLS, normalize
 from firewatch_symbol_names import ETF_NAMES, names_for_symbols, resolve_tokens
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/research/portfolio-optimization")
 
@@ -486,7 +487,9 @@ def _weights_for_method(method, mu, cov, symbols, body):
 
 @router.get("/models")
 async def list_models():
-    return {"models": MODEL_CATALOG, "presets": ASSET_CLASS_PRESETS}
+    def _fw_sync_route_body():
+        return {"models": MODEL_CATALOG, "presets": ASSET_CLASS_PRESETS}
+    return await run_in_threadpool(_fw_sync_route_body)
 
 
 @router.post("/optimize")
@@ -566,31 +569,35 @@ async def optimize_portfolio(request: Request):
 @router.post("/rebalance")
 async def rebalance_endpoint(request: Request):
     body = await body_for(request, "组合再平衡请求")
-    try:
-        target_weights = body.get("target_weights") or {}
-        current_weights = body.get("current_weights") or {}
-        prices = body.get("prices") or {}
-        if not target_weights or not prices:
-            raise ValueError("必须提供 target_weights 和 prices")
-        result = rebalance_plan(
-            current_weights, target_weights, prices,
-            portfolio_value=body.get("portfolio_value"),
-            holdings=body.get("holdings"), cash=body.get("cash", 0.0),
-            commission_rate=float(body.get("commission_rate", 0.0003) or 0.0003),
-            min_fee=float(body.get("min_fee", 5.0) or 5.0),
-            min_trade_value=float(body.get("min_trade_value", 1000.0) or 1000.0),
-        )
-        return result
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    def _fw_db_work():
+        try:
+            target_weights = body.get("target_weights") or {}
+            current_weights = body.get("current_weights") or {}
+            prices = body.get("prices") or {}
+            if not target_weights or not prices:
+                raise ValueError("必须提供 target_weights 和 prices")
+            result = rebalance_plan(
+                current_weights, target_weights, prices,
+                portfolio_value=body.get("portfolio_value"),
+                holdings=body.get("holdings"), cash=body.get("cash", 0.0),
+                commission_rate=float(body.get("commission_rate", 0.0003) or 0.0003),
+                min_fee=float(body.get("min_fee", 5.0) or 5.0),
+                min_trade_value=float(body.get("min_trade_value", 1000.0) or 1000.0),
+            )
+            return result
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.post("/stress")
 async def stress_endpoint(request: Request):
     body = await body_for(request, "组合压力测试请求")
-    try:
-        weights = body.get("weights") or {}
-        scenarios = body.get("scenarios") or []
-        return {"results": stress_test(weights, scenarios)}
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    def _fw_db_work():
+        try:
+            weights = body.get("weights") or {}
+            scenarios = body.get("scenarios") or []
+            return {"results": stress_test(weights, scenarios)}
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return await run_in_threadpool(_fw_db_work)
