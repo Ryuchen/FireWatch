@@ -183,12 +183,12 @@ def local_workbench(request):
 
 
 @router.get("/prompt")
-async def get_prompt(request: Request):
+def get_prompt(request: Request):
     return local_workbench(request).agent_settings.public()
 
 
 @router.get("/runtime")
-async def get_runtime(request: Request):
+def get_runtime(request: Request):
     state = local_workbench(request)
     agent, _ = state.agent_settings.snapshot()
     config = state.model_settings.current()
@@ -205,14 +205,14 @@ async def put_prompt(request: Request):
 
 
 @router.get("/Agent.md", response_class=PlainTextResponse)
-async def download_prompt(request: Request):
+def download_prompt(request: Request):
     prompt = local_workbench(request).agent_settings.instructions()
     return PlainTextResponse(prompt, media_type="text/markdown",
                              headers={"Content-Disposition": 'attachment; filename="Agent.md"', "Cache-Control": "no-store"})
 
 
 @router.get("/Agent.json")
-async def download_agent_json(request: Request):
+def download_agent_json(request: Request):
     content = local_workbench(request).agent_settings.portable()
     return PlainTextResponse(json.dumps(content, ensure_ascii=False, indent=2) + "\n", media_type="application/json",
                              headers={"Content-Disposition": 'attachment; filename="Agent.json"', "Cache-Control": "no-store"})

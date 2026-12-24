@@ -312,7 +312,7 @@ async def run_eod_audit(request: Request, account: str):
 
 
 @router.get("/{account}/audit/history")
-async def get_audit_history(request: Request, account: str, limit: int = 30):
+def get_audit_history(request: Request, account: str, limit: int = 30):
     user = require_user(request)["id"]
     state = request.app.state
     state.identity.owned(user, account)

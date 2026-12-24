@@ -1566,7 +1566,7 @@ def evolution_engine(request):
 
 
 @router.get("/overview")
-async def overview(request: Request, account: str):
+def overview(request: Request, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
     config = model_config_for(request)
@@ -1581,7 +1581,7 @@ async def overview(request: Request, account: str):
 
 
 @router.get("/roles")
-async def list_roles(request: Request, account: str):
+def list_roles(request: Request, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
     config = model_config_for(request)
@@ -1626,7 +1626,7 @@ async def create_campaign(request: Request, account: str):
 
 
 @router.get("/campaigns/{campaign_id}")
-async def get_campaign(request: Request, campaign_id: str, account: str):
+def get_campaign(request: Request, campaign_id: str, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
     engine.store.get_campaign(client, account, campaign_id)
@@ -1649,10 +1649,12 @@ async def start_campaign(request: Request, campaign_id: str, account: str):
 @router.post("/campaigns/{campaign_id}/pause")
 async def pause_campaign(request: Request, campaign_id: str, account: str):
     await body_for(request, "暂停进化计划")
-    client = local_client(request, account, "进化实验")
-    engine = evolution_engine(request)
-    engine.pause(client, account, campaign_id)
-    return engine.detail(request, client, account, campaign_id)
+    def _fw_db_work():
+        client = local_client(request, account, "进化实验")
+        engine = evolution_engine(request)
+        engine.pause(client, account, campaign_id)
+        return engine.detail(request, client, account, campaign_id)
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.post("/campaigns/{campaign_id}/promote")
@@ -1686,7 +1688,7 @@ async def sync_paper(request: Request, campaign_id: str, account: str):
 
 
 @router.get("/campaigns/{campaign_id}/traces/{trace_id}")
-async def get_trace_detail(request: Request, campaign_id: str, trace_id: str, account: str):
+def get_trace_detail(request: Request, campaign_id: str, trace_id: str, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
     engine.store.get_campaign(client, account, campaign_id)
@@ -1694,7 +1696,7 @@ async def get_trace_detail(request: Request, campaign_id: str, trace_id: str, ac
 
 
 @router.delete("/campaigns/{campaign_id}")
-async def delete_campaign(request: Request, campaign_id: str, account: str):
+def delete_campaign(request: Request, campaign_id: str, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
     task = engine.tasks.get(campaign_id)

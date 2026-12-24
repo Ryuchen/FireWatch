@@ -19,6 +19,7 @@ from firewatch_station_history import OPEN, read_times
 from firewatch_http import body_for
 from firewatch_tracking import local_client
 from firewatch_universe import BASKETS
+from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/station")
 logger = logging.getLogger(__name__)
@@ -367,7 +368,7 @@ async def generate_brief(request: Request, account: str):
 
 
 @router.get("/briefs")
-async def brief_history(request: Request, account: str, before: int | None = None, market: str | None = None):
+def brief_history(request: Request, account: str, before: int | None = None, market: str | None = None):
     client = local_client(request, account, "观测台")
     if before is not None and not 0 < before < 2 ** 63:
         raise HTTPException(422, "报告游标无效")
@@ -375,7 +376,7 @@ async def brief_history(request: Request, account: str, before: int | None = Non
 
 
 @router.get("/briefs/{report_id}")
-async def brief_detail(request: Request, account: str, report_id: int):
+def brief_detail(request: Request, account: str, report_id: int):
     client = local_client(request, account, "观测台")
     report = request.app.state.station_history.report(client, account, report_id) if 0 < report_id < 2 ** 63 else None
     if report is None:
@@ -384,7 +385,7 @@ async def brief_detail(request: Request, account: str, report_id: int):
 
 
 @router.get("/schedule")
-async def read_schedule(request: Request, account: str):
+def read_schedule(request: Request, account: str):
     client = local_client(request, account, "观测台")
     return request.app.state.station_history.schedule(client, account, now())
 
@@ -392,27 +393,31 @@ async def read_schedule(request: Request, account: str):
 @router.put("/schedule")
 async def update_schedule(request: Request, account: str):
     body = await body_for(request, "观测台定时设置")
-    client = local_client(request, account, "观测台")
-    try:
-        _, boards, watch, daily, _ = read_scope({**body, "kind": "pre", "model": False})
-        times = read_times(body)
-        enabled = body.get("enabled")
-        if type(enabled) is not bool or enabled and not daily:
-            raise ValueError("开启定时报告需要启用日 K 线")
-    except ValueError as error:
-        raise HTTPException(422, str(error)) from error
-    store = request.app.state.station_history
-    store.save_schedule(client, account, enabled, {"boards": boards, "watch": watch, "daily": daily}, times)
-    return store.schedule(client, account, now())
+    def _fw_db_work():
+        client = local_client(request, account, "观测台")
+        try:
+            _, boards, watch, daily, _ = read_scope({**body, "kind": "pre", "model": False})
+            times = read_times(body)
+            enabled = body.get("enabled")
+            if type(enabled) is not bool or enabled and not daily:
+                raise ValueError("开启定时报告需要启用日 K 线")
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        store = request.app.state.station_history
+        store.save_schedule(client, account, enabled, {"boards": boards, "watch": watch, "daily": daily}, times)
+        return store.schedule(client, account, now())
+    return await run_in_threadpool(_fw_db_work)
 
 
 @router.put("/schedule/scope")
 async def update_scheduled_scope(request: Request, account: str):
     body = await body_for(request, "观测台定时范围")
-    client = local_client(request, account, "观测台")
-    try:
-        _, _, watch, daily, _ = read_scope({**body, "kind": "pre", "boards": [], "model": False})
-    except ValueError as error:
-        raise HTTPException(422, str(error)) from error
-    request.app.state.station_history.sync_scope(client, account, watch, daily)
-    return {"ok": True}
+    def _fw_db_work():
+        client = local_client(request, account, "观测台")
+        try:
+            _, _, watch, daily, _ = read_scope({**body, "kind": "pre", "boards": [], "model": False})
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
+        request.app.state.station_history.sync_scope(client, account, watch, daily)
+        return {"ok": True}
+    return await run_in_threadpool(_fw_db_work)

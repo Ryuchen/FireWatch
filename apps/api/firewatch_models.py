@@ -258,7 +258,7 @@ async def stream_model(client, config, instructions, content, *, ranked_review=F
 
 
 @router.get("")
-async def get_settings(request: Request):
+def get_settings(request: Request):
     return local_settings(request).public()
 
 
@@ -275,7 +275,7 @@ async def save_settings(request: Request):
 
 
 @router.put("/active/{provider}")
-async def activate_connection(provider: str, request: Request):
+def activate_connection(provider: str, request: Request):
     settings = local_settings(request)
     if provider not in PRESETS and provider not in settings.profiles:
         raise HTTPException(404, "模型连接不存在")
