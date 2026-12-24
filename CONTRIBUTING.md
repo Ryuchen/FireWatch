@@ -57,6 +57,8 @@ Environment variables are plain shell env — no dotenv loader anywhere. Copy kn
 
 Classic Flutter (`pub get`, `gen-l10n`, `analyze`, dart scan, tests, web/macOS/Windows/Linux builds) runs in `flutter-ci.yml`, which is manual (`workflow_dispatch`) only and not part of `gate`. Run it manually from the GitHub Actions tab before touching `apps/flutter`.
 
+For a local pre-merge check that mirrors the `gate` job, run `./scripts/local_gate.sh` from the repo root. It runs the Backend, Web and Native macOS checks locally and prints a summary table. Options: `--fast` (skip the full `unittest discover` suite for a quick pre-check), `--embedded` (also run the self-contained packaging and smoke test scripts), `--skip-design-lint` (skip the DESIGN.md lint), `--strict-ruff` (fail the Backend leg if ruff is missing locally), `--with-flutter` (also run the Flutter checks). If ruff is not installed locally, the script warns and skips it by default and marks it as skipped in the summary; use `--strict-ruff` or install `requirements-dev.txt` when you need strict parity with CI.
+
 ## Pull requests
 
 - Fill in the PR template; keep PRs scoped to one concern.

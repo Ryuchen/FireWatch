@@ -282,7 +282,8 @@ async def run_react_agent(*, role_name, instructions, task, tools, final_schema,
                 arguments = data.get("arguments", {})
                 if arguments is None:
                     arguments = {}
-                arg_error = validate_json_args(tool_map[action].parameters, arguments, path="arguments") if isinstance(arguments, dict) else "arguments 必须是 JSON 对象"
+                arg_error = (validate_json_args(tool_map[action].parameters, arguments, path="arguments")
+                             if isinstance(arguments, dict) else "arguments 必须是 JSON 对象")
                 tool = tool_map[action]
                 if arg_error:
                     obs = {"error": f"工具参数校验失败：{arg_error}"}
