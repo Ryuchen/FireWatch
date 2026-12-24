@@ -28,6 +28,7 @@ import {identity, identityRequest, restoreSession} from './identity.js';
 import { $ } from './dom.js';
 import {globalDialogsTemplate} from './template-global-dialogs.js';
 
+
 if (!document.getElementById('conversation')) (document.getElementById('workspace-shell') || document.body).insertAdjacentHTML('beforeend', globalDialogsTemplate);
 
 const form = $('identity-form');
@@ -96,6 +97,14 @@ async function start() {
     document.body.dataset.entry = 'workbench';
     document.body.setAttribute('aria-busy', 'false');
     openLinkedView();
+    // Backend workspace sync runs after the skeleton is up; failures stay silent.
+    const [{renderWorkspace}, {syncWorkspaceFromServer}, {applyWorkspaceSnapshot, workspace}] = await Promise.all([
+      import('./navigation.js'), import('./workspace-sync.js'), import('./workspace-state.js'),
+    ]);
+    syncWorkspaceFromServer({
+      getSnapshot: () => workspace,
+      onApplied: (snapshot) => { applyWorkspaceSnapshot(snapshot); renderWorkspace(); },
+    }).catch(() => {});
   } catch (error) {
     showStartupError(error);
   }

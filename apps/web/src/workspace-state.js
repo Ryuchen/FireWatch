@@ -4,6 +4,7 @@
 import {displayTicker} from './state.js';
 import {identityRequest, userWorkspace, workspaceKey} from './identity.js';
 import {createAccountReference} from './account-reference.js';
+import {scheduleWorkspacePush} from './workspace-sync.js';
 import {$} from './dom.js';
 
 export const workspace = userWorkspace();
@@ -27,12 +28,20 @@ export function persist() {
   try {
     localStorage.setItem(workspaceKey(), JSON.stringify(workspace));
     $('storage-alert').hidden = true;
+    try { scheduleWorkspacePush(() => workspace); } catch { /* Remote sync must never break local persistence. */ }
     return true;
   } catch {
     // A persistence failure stays visible next to the workspace, not only in a toast.
     $('storage-alert').hidden = false;
     return false;
   }
+}
+
+// Applies a normalized remote workspace snapshot in place, then persists it so
+// the local cache and the backend stay aligned.
+export function applyWorkspaceSnapshot(snapshot) {
+  Object.assign(workspace, snapshot);
+  persist();
 }
 
 let notifyTimer;
