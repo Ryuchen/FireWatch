@@ -11,6 +11,8 @@ from decimal import Decimal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from firewatch_schemas import (AccountDetailResponse, AuthSessionResponse, OkResponse, PortfoliosResponse,
+                               SessionWorkspaceResponse)
 from firewatch_sources import normalize
 from firewatch_http import LOCAL_ORIGIN, body_for
 from starlette.concurrency import run_in_threadpool
@@ -226,7 +228,7 @@ def require_user(request):
     return user
 
 
-@router.get("/session")
+@router.get("/session", response_model=SessionWorkspaceResponse)
 async def session(request: Request, response: Response):
     response.headers["Cache-Control"] = "no-store"
     identity = request.app.state.identity
@@ -250,8 +252,8 @@ async def account_reference(request: Request, response: Response, account: str):
     return json.loads(row["payload"])
 
 
-@router.post("/register", status_code=201)
-@router.post("/login")
+@router.post("/register", status_code=201, response_model=AuthSessionResponse)
+@router.post("/login", response_model=AuthSessionResponse)
 async def authenticate(request: Request, response: Response):
     guard(request)
     body = await body_for(request, "登录资料")
@@ -291,7 +293,7 @@ async def authenticate(request: Request, response: Response):
     return {"ok": True, "session": token}
 
 
-@router.put("/password")
+@router.put("/password", response_model=AuthSessionResponse)
 async def change_password(request: Request, response: Response):
     identity = request.app.state.identity
     user = require_user(request)["id"]
@@ -317,7 +319,7 @@ async def change_password(request: Request, response: Response):
     return {"ok": True, "session": token}
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=OkResponse)
 async def logout(request: Request, response: Response):
     guard(request)
     if request.headers.get("x-firewatch-client") and request.app.state.identity.current(request):
@@ -330,8 +332,8 @@ async def logout(request: Request, response: Response):
     return {"ok": True}
 
 
-@router.post("/accounts", status_code=201)
-@router.put("/accounts/{account}")
+@router.post("/accounts", status_code=201, response_model=AccountDetailResponse)
+@router.put("/accounts/{account}", response_model=AccountDetailResponse)
 async def save_account(request: Request, account: str = ""):
     data = await body_for(request, "证券账户")
     user = require_user(request)["id"]
@@ -357,7 +359,7 @@ async def save_account(request: Request, account: str = ""):
     return identity.describe(identity.owned(user, account))
 
 
-@router.put("/accounts/{account}/fees")
+@router.put("/accounts/{account}/fees", response_model=AccountDetailResponse)
 async def fees(request: Request, account: str):
     data = await body_for(request, "费率")
     user = require_user(request)["id"]
@@ -380,8 +382,8 @@ async def fees(request: Request, account: str):
     return identity.describe(identity.owned(user, account))
 
 
-@router.put("/accounts/{account}/watch/{ticker}")
-@router.delete("/accounts/{account}/watch/{ticker}")
+@router.put("/accounts/{account}/watch/{ticker}", response_model=AccountDetailResponse)
+@router.delete("/accounts/{account}/watch/{ticker}", response_model=AccountDetailResponse)
 async def watch(request: Request, account: str, ticker: str):
     data = await body_for(request, "自选")
     user = require_user(request)["id"]
@@ -427,14 +429,14 @@ def _portfolio_account(value):
     return value
 
 
-@router.get("/portfolios")
+@router.get("/portfolios", response_model=PortfoliosResponse)
 async def get_research_portfolios(request: Request, account: str = ""):
     owner = _portfolio_owner(request)
     identity = request.app.state.identity
     return {"portfolios": identity.portfolios(owner, _portfolio_account(account))}
 
 
-@router.put("/portfolios")
+@router.put("/portfolios", response_model=PortfoliosResponse)
 async def put_research_portfolios(request: Request):
     owner = _portfolio_owner(request)
     data = await body_for(request, "自建组合", max_bytes=200000)

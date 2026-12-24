@@ -5,7 +5,7 @@ import json
 import logging
 import re
 import sqlite3
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from datetime import date, datetime, time, timedelta
 from uuid import UUID, uuid4
 
@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from firewatch_accounts import account_exists
 from firewatch_chat import evidence_sources
+from firewatch_schemas import (OkResponse, RunHistoryResponse, RunResultResponse, TrackingTaskResponse)
 from firewatch_http import LOCAL_ORIGIN, body_for
 from firewatch_plan import apply_depth, parse_plan
 from firewatch_screening import SCREENING_ID, screening_report, screening_snapshot
@@ -316,60 +317,75 @@ def local_client(request, account, feature):
     return client
 
 
+@dataclass(frozen=True)
+class AccountContext:
+    """Immutable resolved owner context for one account-scoped request."""
+
+    client: str
+    account: str
+    feature: str
+
+
+def account_context(request, account, feature):
+    """Resolve the owner once via local_client and expose it as a frozen context."""
+    return AccountContext(client=local_client(request, account, feature), account=account, feature=feature)
+
+
 def tracker(request, account):
+    """Deprecated compatibility shim; prefer account_context(request, account, "跟踪")."""
     return request.app.state.tracking, local_client(request, account, "跟踪")
 
 
-@router.get("/tasks")
+@router.get("/tasks", response_model=list[TrackingTaskResponse])
 async def list_tasks(request: Request, account: str):
-    runner, client = tracker(request, account)
-    return runner.store.list(client, account)
+    ctx = account_context(request, account, "跟踪")
+    return request.app.state.tracking.store.list(ctx.client, account)
 
 
-@router.post("/tasks", status_code=201)
+@router.post("/tasks", status_code=201, response_model=TrackingTaskResponse)
 async def create_task(request: Request, account: str):
     body = await body_for(request, "跟踪设置")
-    runner, client = tracker(request, account)
+    ctx = account_context(request, account, "跟踪")
     try:
-        return runner.store.create(client, account, body, epoch_now())
+        return request.app.state.tracking.store.create(ctx.client, account, body, epoch_now())
     except (ValueError, TypeError) as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.patch("/tasks/{task}")
+@router.patch("/tasks/{task}", response_model=TrackingTaskResponse)
 async def update_task(request: Request, account: str, task: str):
     body = await body_for(request, "跟踪设置")
-    runner, client = tracker(request, account)
+    ctx = account_context(request, account, "跟踪")
     try:
-        return runner.store.update(client, account, task, body, epoch_now())
+        return request.app.state.tracking.store.update(ctx.client, account, task, body, epoch_now())
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.post("/tasks/{task}/runs", status_code=202)
+@router.post("/tasks/{task}/runs", status_code=202, response_model=TrackingTaskResponse)
 async def run_task(request: Request, account: str, task: str):
     await body_for(request, "跟踪设置")
-    runner, client = tracker(request, account)
-    job = runner.store.enqueue(client, account, task, epoch_now())
-    runner.wake.set()
+    ctx = account_context(request, account, "跟踪")
+    job = request.app.state.tracking.store.enqueue(ctx.client, account, task, epoch_now())
+    request.app.state.tracking.wake.set()
     return job
 
 
-@router.get("/tasks/{task}/runs")
+@router.get("/tasks/{task}/runs", response_model=RunHistoryResponse)
 async def task_runs(request: Request, account: str, task: str, before: int | None = None):
-    runner, client = tracker(request, account)
-    return runner.store.history(client, account, task, before)
+    ctx = account_context(request, account, "跟踪")
+    return request.app.state.tracking.store.history(ctx.client, account, task, before)
 
 
-@router.get("/tasks/{task}/runs/{run}")
+@router.get("/tasks/{task}/runs/{run}", response_model=RunResultResponse)
 async def run_result(request: Request, account: str, task: str, run: int):
-    runner, client = tracker(request, account)
-    return runner.store.result(client, account, task, run)
+    ctx = account_context(request, account, "跟踪")
+    return request.app.state.tracking.store.result(ctx.client, account, task, run)
 
 
-@router.delete("/tasks")
+@router.delete("/tasks", response_model=OkResponse)
 async def remove_account_tasks(request: Request, account: str):
     await body_for(request, "跟踪设置")
-    runner, client = tracker(request, account)
-    runner.store.delete_account(client, account)
+    ctx = account_context(request, account, "跟踪")
+    request.app.state.tracking.store.delete_account(ctx.client, account)
     return {"ok": True}
