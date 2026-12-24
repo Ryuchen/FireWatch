@@ -89,3 +89,13 @@ test('assetListColumns provides class-specific columns', () => {
   assert.ok(assetListColumns('crypto').some(({key}) => key === 'quote_currency'));
   assert.ok(assetListColumns('commodity').some(({key}) => key === 'unit_label'));
 });
+test('futures scope buttons map to backend category params and package stages subpackages', async () => {
+  const {readFileSync} = await import('node:fs');
+  const tpl = readFileSync(new URL('../src/template-overview.js', import.meta.url), 'utf8');
+  const view = readFileSync(new URL('../src/observatory-view.js', import.meta.url), 'utf8');
+  const pkg = readFileSync(new URL('../../../scripts/package_macos_embedded.sh', import.meta.url), 'utf8');
+  assert.ok(tpl.includes('data-scope="contracts"'));
+  assert.ok(tpl.includes('data-scope="international"'));
+  assert.ok(view.includes("assetClass === 'futures' ? futuresScope : assetCategory"));
+  assert.ok(pkg.includes('$pkg_dir/__init__.py'));
+});

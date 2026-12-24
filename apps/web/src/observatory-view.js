@@ -330,7 +330,7 @@ export function createObservatory({account, preferredName, openStock}) {
     target.replaceChildren(el('p', 'market-empty', '正在读取资产列表…'));
     try {
       const data = await request('assets/list', {params: {
-        asset_class: assetClass, category: assetCategory, sort: 'change_pct', direction: 'desc',
+        asset_class: assetClass, category: assetClass === 'futures' ? futuresScope : assetCategory, sort: 'change_pct', direction: 'desc',
         offset: assetOffset, limit: pageSize,
       }});
       renderAssetList(data);
