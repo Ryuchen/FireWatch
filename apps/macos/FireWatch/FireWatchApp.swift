@@ -85,7 +85,16 @@ struct RootView: View {
             }
             .allowsHitTesting(model.assistantOpen)
         }
-        .onChange(of: model.selected) { _, _ in model.detailSymbol = nil }
+        .onChange(of: model.selected) { _, _ in
+            model.detailSymbol = nil
+            model.assetRoute = nil
+        }
+        .onChange(of: model.detailSymbol) { _, next in
+            if next != nil { model.assetRoute = nil }
+        }
+        .onChange(of: model.assetRoute) { _, next in
+            if next != nil { model.detailSymbol = nil }
+        }
     }
 
     private var assistantFAB: some View {
@@ -136,7 +145,9 @@ struct RootView: View {
 
     @ViewBuilder
     private var contentView: some View {
-        if let symbol = model.detailSymbol {
+        if let route = model.assetRoute {
+            MultiAssetDetailView(model: model, route: route)
+        } else if let symbol = model.detailSymbol {
             StockDetailView(model: model, symbol: symbol, onClose: { model.detailSymbol = nil })
         } else {
             switch model.selected {
