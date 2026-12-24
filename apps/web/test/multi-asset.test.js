@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  upperCode, groupWatchByIndustry, groupWatchBySector, averageChange, sortRows, sortBoards,
+  formatFuturesChange, formatCryptoPrice, formatCommodityPrice, sourcesComparisonRows,
+  linkageSpreadText, breadthRatio, assetListColumns,
+} from '../src/multi-asset-view.js';
+
+const watch = [
+  {symbol: 'sh600519', sector: 'PCB', quote: {change_pct: 3.2}},
+  {symbol: 'sz000001', sector: 'PCB', quote: {change_pct: null}},
+  {symbol: 'sh601318', sector: '', quote: {change_pct: -1.5}},
+];
+const industries = {sh600519: {name: '白酒'}, sz000001: {name: '银行'}};
+
+test('groupWatchByIndustry groups by industry name and ignores missing change_pct in averages', () => {
+  const groups = groupWatchByIndustry(watch, industries);
+  assert.deepEqual(groups.map(({name}) => name), ['白酒', '未归类行业', '银行']);
+  assert.equal(groups[0].average, 3.2);
+  assert.equal(groups[1].average, -1.5);
+  assert.equal(groups[2].average, null);
+});
+
+test('groupWatchBySector falls back to 未分组 for stocks without a sector', () => {
+  const groups = groupWatchBySector(watch);
+  assert.deepEqual(groups.map(({name}) => name), ['PCB', '未分组']);
+  assert.equal(groups[0].stocks.length, 2);
+});
+
+test('averageChange returns null when no quote has a finite change_pct', () => {
+  assert.equal(averageChange([{quote: {}}, {quote: {change_pct: 'x'}}]), null);
+});
+
+test('sortRows keeps numeric nulls last and sorts text with localeCompare', () => {
+  const rows = [{name: '乙', price: 2}, {name: '甲', price: null}, {name: '丙', price: 1}];
+  assert.deepEqual(sortRows(rows, 'price', 'desc').map(({name}) => name), ['乙', '丙', '甲']);
+  assert.deepEqual(sortRows(rows, 'name', 'asc').map(({name}) => name), ['丙', '乙', '甲']);
+});
+
+test('sortBoards delegates to numeric sorting with direction', () => {
+  const rows = [{change_pct: 1}, {change_pct: 5}, {change_pct: null}];
+  assert.deepEqual(sortBoards(rows, 'change_pct', 'desc').map(({change_pct}) => change_pct), [5, 1, null]);
+});
+
+test('formatFuturesChange states the prev-settle basis and sign', () => {
+  assert.equal(formatFuturesChange({change_pct: 2.5, change_basis: 'prev_settle'}), '较昨结算 +2.50%');
+  assert.equal(formatFuturesChange({change_pct: -0.4, change_basis: 'prev_close'}), '较前收 -0.40%');
+  assert.equal(formatFuturesChange({}), '—');
+});
+
+test('formatCryptoPrice uses quote_currency and formatCommodityPrice appends unit_label', () => {
+  assert.equal(formatCryptoPrice({price: 95000.12345, quote_currency: 'USDT'}), '95,000.1235 USDT');
+  assert.equal(formatCryptoPrice({price: 100}), '100');
+  assert.equal(formatCommodityPrice({price: 2650.5, unit_label: '美元/盎司'}), '2,650.5 美元/盎司');
+});
+
+test('upperCode uppercases ETF/crypto codes and keeps mainland display format', () => {
+  assert.equal(upperCode('510300.SH'), '510300.SH');
+  assert.equal(upperCode('btc-usdt'), 'BTC-USDT');
+  assert.equal(upperCode('sh600519'), '600519.SH');
+  assert.equal(upperCode(null), '—');
+});
+
+test('sourcesComparisonRows maps available and failed sources with deviation text', () => {
+  const detail = {sources_comparison: [
+    {name: 'Binance', available: true, price: 95000, deviation_pct: 0.12},
+    {name: 'Coinbase', available: false, reason: '接口超时'},
+  ]};
+  const rows = sourcesComparisonRows(detail);
+  assert.equal(rows[0].deviation, '+0.12%');
+  assert.equal(rows[1].available, false);
+  assert.equal(rows[1].reason, '接口超时');
+});
+
+test('linkageSpreadText formats the signed spread percentage', () => {
+  assert.equal(linkageSpreadText({link_spread_pct: -1.25}), '内外盘联动差 -1.25 个百分点');
+  assert.equal(linkageSpreadText({}), '联动差暂不可计算');
+});
+
+test('breadthRatio computes up/flat/down shares from traded counts', () => {
+  const ratio = breadthRatio({traded: 100, up: 40, flat: 10, down: 50});
+  assert.deepEqual(ratio, {up: 0.4, flat: 0.1, down: 0.5});
+  assert.deepEqual(breadthRatio({}), {up: 0, flat: 0, down: 0});
+});
+
+test('assetListColumns provides class-specific columns', () => {
+  assert.ok(assetListColumns('etf').some(({key}) => key === 'category_label'));
+  assert.ok(assetListColumns('futures').some(({key}) => key === 'open_interest'));
+  assert.ok(assetListColumns('crypto').some(({key}) => key === 'quote_currency'));
+  assert.ok(assetListColumns('commodity').some(({key}) => key === 'unit_label'));
+});

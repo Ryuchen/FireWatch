@@ -180,6 +180,7 @@ export function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, b
   if (prior !== view) window.scrollTo(0, 0);
   if (view === 'overview') {
     workspaceModules.marketOverview.refresh();
+    workspaceModules.observatory?.refresh();
     workspaceModules.stationBrief.enter();
     if (prior !== view) refreshOverviewLedger();
     loadScene();

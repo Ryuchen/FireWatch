@@ -43,7 +43,7 @@ export function doSubscribe() {
   }
   updateMarket();
   if (activeView === 'paper' || workspaceModules.paper.tradeSymbol()) workspaceModules.paper.updateQuotes();
-  if (activeView === 'overview') workspaceModules.marketOverview.update();
+  if (activeView === 'overview') { workspaceModules.marketOverview.update(); workspaceModules.observatory?.updateQuotes(); }
   if (activeView === 'detail') workspaceModules.stockDetail.update();
   if (activeView === 'stocks' && poolView === 'portfolio') workspaceModules.marketCatalog.updateQuotes();
 }
@@ -77,7 +77,7 @@ export function connectFeeds() {
     }
     updateMarket();
     if (activeView === 'paper' || workspaceModules.paper.tradeSymbol()) workspaceModules.paper.updateQuotes();
-    if (activeView === 'overview') workspaceModules.marketOverview.update();
+    if (activeView === 'overview') { workspaceModules.marketOverview.update(); workspaceModules.observatory?.updateQuotes(); }
     if (activeView === 'detail') { workspaceModules.stockDetail.update(); workspaceModules.stockDetail.refreshChart(); }
     if (activeView === 'stocks') renderPool();
     workspaceModules.stationBrief.updateSignals();
