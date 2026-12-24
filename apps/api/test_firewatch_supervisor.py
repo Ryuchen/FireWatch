@@ -28,6 +28,27 @@ class DaemonRestartTest(unittest.TestCase):
         self.assertIn("RuntimeError", state["last_error"])
         self.assertFalse(sup.healthy)
 
+    def test_restarts_reset_after_stable_run(self):
+        attempts = 0
+
+        async def flaky():
+            nonlocal attempts
+            attempts += 1
+            await asyncio.sleep(0.06)
+            raise RuntimeError("transient after stable run")
+
+        async def run():
+            sup = Supervisor(base_delay=0.005, max_delay=0.01, max_restarts=1, stable_seconds=0.05)
+            sup.add("worker", flaky)
+            await sup.start()
+            await asyncio.sleep(0.3)
+            self.assertTrue(sup.healthy)
+            self.assertNotEqual(sup.status()[0]["state"], "failed")
+            self.assertGreaterEqual(attempts, 4)
+            await sup.stop()
+
+        asyncio.run(run())
+
     def test_daemon_returning_normally_is_treated_as_unexpected_exit(self):
         calls = []
 

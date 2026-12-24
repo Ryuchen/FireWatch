@@ -28,10 +28,11 @@ class TaskState:
 class Supervisor:
     """Starts, watches, restarts and stops background tasks by name."""
 
-    def __init__(self, base_delay=1.0, max_delay=60.0, max_restarts=5):
+    def __init__(self, base_delay=1.0, max_delay=60.0, max_restarts=5, stable_seconds=60.0):
         self._base_delay = base_delay
         self._max_delay = max_delay
         self._max_restarts = max_restarts
+        self._stable_seconds = stable_seconds
         self._tasks = {}  # name -> (asyncio.Task | None, TaskState)
         self._factories = {}  # name -> zero-arg callable returning a coroutine
 
@@ -54,10 +55,14 @@ class Supervisor:
 
     async def _watch(self, name):
         state = self._tasks[name][1]
+        loop = asyncio.get_running_loop()
+        started_at = loop.time()
         try:
             await self._factories[name]()
             if state.kind == "daemon":
                 # A daemon loop that returns on its own never planned to stop.
+                if loop.time() - started_at >= self._stable_seconds:
+                    state.restarts = 0
                 await self._restart(name)
             else:
                 state.state = "completed"
@@ -66,6 +71,8 @@ class Supervisor:
             raise
         except Exception as exc:
             state.last_error = f"{type(exc).__name__}: {str(exc)[:120]}"
+            if loop.time() - started_at >= self._stable_seconds:
+                state.restarts = 0
             await self._restart(name)
 
     async def _restart(self, name):

@@ -18,7 +18,7 @@ DEFAULT_OPENAI_MODEL = "gpt-4.1-mini"
 def data_dir() -> Path:
     """FIREWATCH_DATA_DIR, or <root>/data when unset or blank. The single root for all default data files."""
     raw = os.getenv("FIREWATCH_DATA_DIR")
-    return Path(raw) if raw and raw.strip() else ROOT / "data"
+    return Path(raw.strip()) if raw and raw.strip() else ROOT / "data"
 
 
 def tracking_db() -> str:
