@@ -50,11 +50,12 @@ Environment variables are plain shell env — no dotenv loader anywhere. Copy kn
 
 | Gate | Checks |
 | --- | --- |
-| Backend | ruff, `unittest discover`, `compileall` |
+| Backend | ruff, dependency guard, `unittest discover`, `compileall` |
 | Web | CSS usage lint, DESIGN.md lint, `npm test`, `npm run build` |
-| Flutter | `pub get --enforce-lockfile`, `gen-l10n`, `analyze`, dart usage scan, `test`, `build web`, `build macos` |
-| Desktop | Windows and Linux x64 tests, release builds and archive validation |
-| gate | Aggregates Backend, Web, Flutter and both Desktop jobs. Required on protected branches. |
+| Native macOS | `swift test`, Release self-contained packaging (`scripts/package_macos_embedded.sh`), embedded backend smoke test |
+| gate | Aggregates Backend, Web and Native macOS. Required on protected branches. |
+
+Classic Flutter (`pub get`, `gen-l10n`, `analyze`, dart scan, tests, web/macOS/Windows/Linux builds) runs in `flutter-ci.yml`, which is manual (`workflow_dispatch`) only and not part of `gate`. Run it manually from the GitHub Actions tab before touching `apps/flutter`.
 
 ## Pull requests
 

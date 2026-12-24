@@ -39,7 +39,8 @@ case "${1:-}" in
  classic|classic-web) d=macos; [[ "$1" != classic-web ]] || d=chrome; cd apps/flutter; exec "$flutter_bin" run -d "$d" --dart-define="FIREWATCH_URL=${FIREWATCH_URL:-http://127.0.0.1:8765}" ;;
  native) build_native; export FIREWATCH_URL="${FIREWATCH_URL:-http://127.0.0.1:${FIREWATCH_PORT:-8765}}"; open "$root/apps/macos/build/DerivedData/Build/Products/Debug/FireWatch.app" ;;
  build-native) build_native ;;
+ package-native) "$root/scripts/package_macos_embedded.sh" ;;
  test-native) (cd apps/macos && swift test) ;;
  test) setup_backend; (cd apps/api && FIREWATCH_TRACKING_DB=:memory: "$envdir/bin/python" -m unittest discover -v); setup_workbench; (cd apps/web && npm test && npm run build); (cd apps/flutter && "$flutter_bin" gen-l10n && "$flutter_bin" analyze && "$flutter_bin" test); (cd apps/macos && swift test); build_native ;;
- *) echo 'Usage: ./dev.sh {backend|web|build|build-classic-web|classic|classic-web|native|build-native|test-native|test}' >&2; exit 2 ;;
+ *) echo 'Usage: ./dev.sh {backend|web|build|build-classic-web|classic|classic-web|native|build-native|package-native|test-native|test}' >&2; exit 2 ;;
 esac

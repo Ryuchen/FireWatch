@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -72,109 +72,10 @@ jobs:
       - name: Build Web workbench
         run: npm run build
 
-  flutter:
-    name: Flutter
-    runs-on: macos-26
-    timeout-minutes: 25
-    defaults:
-      run:
-        working-directory: apps/flutter
-    env:
-      FLUTTER_SUPPRESS_ANALYTICS: 'true'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: '3.50.1'
-          cache: true
-      - name: Install dependencies
-        run: flutter pub get --enforce-lockfile
-      - name: Generate localizations
-        run: flutter gen-l10n
-      - name: Analyze Flutter client
-        run: flutter analyze --no-pub
-      - name: Dart usage scan
-        run: python3 ../../scripts/dart_usage_scan.py
-      - name: Run Flutter tests
-        run: flutter test --no-pub
-      - name: Build Flutter Web
-        run: flutter build web --release --no-pub
-      - name: Build Flutter macOS
-        run: flutter build macos --release --no-pub
-      - name: Verify macOS and Web archives
-        run: bash tool/package_ci.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: FireWatch-clients
-          path: apps/flutter/build/ci/
-          retention-days: 7
-          if-no-files-found: error
-
-  desktop:
-    name: Desktop (${{ matrix.target }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: linux
-            runner: ubuntu-24.04
-          - target: windows
-            runner: windows-2025
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-        working-directory: apps/flutter
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Install ZIP tools for Flutter on Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: choco install unzip -y --no-progress
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
-        with:
-          channel: stable
-          flutter-version: '3.50.1'
-          cache: true
-      - name: Install Linux desktop dependencies
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-14-dev
-      - run: flutter pub get --enforce-lockfile
-      - run: flutter gen-l10n
-      - run: flutter test --no-pub
-      - run: flutter build ${{ matrix.target }} --release --no-pub
-      - name: Package complete desktop bundle
-        run: |
-          mkdir -p build/ci
-          if [[ "${{ matrix.target }}" == linux ]]; then
-            test -x build/linux/x64/release/bundle/firewatch
-            tar -C build/linux/x64/release -czf build/ci/FireWatch-linux-x64.tar.gz bundle
-            tar -tzf build/ci/FireWatch-linux-x64.tar.gz >/dev/null
-          else
-            test -f build/windows/x64/runner/Release/firewatch.exe
-            (cd build/windows/x64/runner/Release && 7z a -tzip "../../../../ci/FireWatch-windows-x64.zip" .)
-            7z t build/ci/FireWatch-windows-x64.zip
-          fi
-          cd build/ci
-          sha256sum FireWatch-* > SHA256SUMS
-          sha256sum -c SHA256SUMS
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: FireWatch-${{ matrix.target }}-x64
-          path: apps/flutter/build/ci/
-          retention-days: 7
-          if-no-files-found: error
-
   native:
     name: Native macOS
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: apps/macos
@@ -184,12 +85,14 @@ jobs:
           persist-credentials: false
       - name: Test Swift models and API contracts
         run: swift test
-      - name: Build native macOS app
-        run: xcodebuild -project FireWatch.xcodeproj -scheme FireWatch -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+      - name: Package self-contained Release app
+        run: ../../scripts/package_macos_embedded.sh
+      - name: Smoke test embedded backend bundle
+        run: ../../scripts/smoke_macos_embedded.sh
 
   gate:
     name: gate
-    needs: [backend, web, flutter, native, desktop]
+    needs: [backend, web, native]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -198,8 +101,6 @@ jobs:
         env:
           BACKEND: ${{ needs.backend.result }}
           WEB: ${{ needs.web.result }}
-          DESKTOP: ${{ needs.desktop.result }}
-          FLUTTER: ${{ needs.flutter.result }}
           NATIVE: ${{ needs.native.result }}
         run: |
           {
@@ -209,11 +110,9 @@ jobs:
             echo "| --- | --- |"
             echo "| Backend — ruff, dependency guard, unittest discover, compileall | ${BACKEND} |"
             echo "| Web — CSS lint, DESIGN.md lint, npm test, npm run build | ${WEB} |"
-            echo "| Windows and Linux — test, build and package | ${DESKTOP} |"
-            echo "| Flutter — analyze, dart scan, test, build web + macos | ${FLUTTER} |"
-            echo "| Native macOS — swift test, xcodebuild | ${NATIVE} |"
+            echo "| Native macOS — swift test, Release embedded packaging, embedded smoke test | ${NATIVE} |"
             echo ""
-            if [ "${BACKEND}" = "success" ] && [ "${WEB}" = "success" ] && [ "${FLUTTER}" = "success" ] && [ "${NATIVE}" = "success" ] && [ "${DESKTOP}" = "success" ]; then
+            if [ "${BACKEND}" = "success" ] && [ "${WEB}" = "success" ] && [ "${NATIVE}" = "success" ]; then
               echo "All gates passed."
             else
               echo "A gate did not pass — do not merge until green."
