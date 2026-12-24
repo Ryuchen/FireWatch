@@ -46,6 +46,14 @@ for file in "$repo_root/apps/api/"*.py; do
   esac
   cp "$file" "$staging/apps/api/"
 done
+for pkg_dir in "$repo_root/apps/api/"*/; do
+  if [[ -f "$pkg_dir/__init__.py" ]]; then
+    pkg_name="$(basename "$pkg_dir")"
+    cp -R "$pkg_dir" "$staging/apps/api/$pkg_name"
+  fi
+done
+find "$staging/apps/api" -type d -name '__pycache__' -prune -exec rm -rf {} + 2>/dev/null || true
+find "$staging/apps/api" -type f -name '*.pyc' -delete 2>/dev/null || true
 cp "$repo_root/apps/api/Agent.md" "$staging/apps/api/"
 cp "$repo_root/apps/api/requirements.txt" "$staging/apps/api/"
 cp "$repo_root/research-index/reports.json" "$staging/research-index/"

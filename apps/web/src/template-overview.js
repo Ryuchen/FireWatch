@@ -73,8 +73,8 @@ export const overviewTemplate = `
             <h2 id="asset-list-futures-title">期货行情</h2>
             <div id="asset-futures-scope" class="asset-futures-scope" role="group" aria-label="期货范围">
               <button type="button" data-scope="main" aria-pressed="true">主力连续</button>
-              <button type="button" data-scope="all" aria-pressed="false">全部合约</button>
-              <button type="button" data-scope="intl" aria-pressed="false">国际期货</button>
+              <button type="button" data-scope="contracts" aria-pressed="false">全部合约</button>
+              <button type="button" data-scope="international" aria-pressed="false">国际期货</button>
             </div>
           </div>
           <p class="market-caption">涨跌幅口径：较昨结算。</p>
