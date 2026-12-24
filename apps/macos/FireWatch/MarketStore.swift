@@ -25,11 +25,11 @@ final class MarketStore: ObservableObject {
         loading = true; error = nil
         do {
             async let paperTask: PaperOverviewDTO = apiProvider().requestCodable("/api/paper", account: account)
-            async let briefsTask: [BriefListItemDTO] = apiProvider().requestCodable("/api/station/briefs", account: account)
+            async let briefsTask: BriefListResponseDTO = apiProvider().requestCodable("/api/station/briefs", account: account)
             async let catalogTask: CatalogDTO = apiProvider().requestCodable("/api/research-catalog")
             overview = try await paperTask
-            recentBriefs = try await briefsTask
-            sectors = (try await catalogTask).sectors.sorted()
+            recentBriefs = try await briefsTask.reports
+            sectors = (try await catalogTask).sectorNames
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }

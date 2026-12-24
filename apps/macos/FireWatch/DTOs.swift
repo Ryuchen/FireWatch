@@ -59,6 +59,11 @@ struct PaperOverviewDTO: Codable {
     let realized: FlexibleInt?
 }
 
+struct BriefListResponseDTO: Codable {
+    let reports: [BriefListItemDTO]
+    let before: Int?
+}
+
 struct BriefListItemDTO: Codable, Identifiable {
     let id: Int
     let kind: String
@@ -92,7 +97,7 @@ struct SourceProfileDTO: Codable, Identifiable {
 }
 
 struct CatalogDTO: Codable {
-    let sectors: [String]
+    let sectors: [String: JSONValue]?
     let skills: [SkillCatalogEntryDTO]
     let sourceProfiles: [SourceProfileDTO]?
 
@@ -100,6 +105,8 @@ struct CatalogDTO: Codable {
         case sectors, skills
         case sourceProfiles = "source_profiles"
     }
+
+    var sectorNames: [String] { (sectors ?? [:]).keys.sorted() }
 }
 
 struct CatalogSecurityDTO: Codable, Identifiable {

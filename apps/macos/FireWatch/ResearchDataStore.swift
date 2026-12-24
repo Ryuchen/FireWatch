@@ -26,7 +26,8 @@ final class ResearchDataStore: ObservableObject {
     func loadBriefs(market: Market, account: String) async {
         loading = true; error = nil
         do {
-            briefs = try await apiProvider().requestCodable("/api/station/briefs?market=\(market.rawValue)", account: account)
+            let page: BriefListResponseDTO = try await apiProvider().requestCodable("/api/station/briefs?market=\(market.rawValue)", account: account)
+            briefs = page.reports
             catalog = try await apiProvider().requestCodable("/api/research-catalog")
             if market == .CN {
                 schedule = try await apiProvider().requestCodable("/api/station/schedule", account: account)

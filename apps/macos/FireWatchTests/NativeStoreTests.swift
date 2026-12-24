@@ -50,6 +50,20 @@ final class NativeStoreTests: XCTestCase {
         XCTAssertNil(fromGarbage.ratio.value)
     }
 
+    func testLiveCatalogAndBriefListEnvelopeDecoding() throws {
+        let catalogJSON = #"{"sectors":{"PCB":[{"symbol":"sh600001","name":"样本"}],"半导体":[{"symbol":"sh600002"}]},"sources":{},"skills":[{"id":"s1","name":"选股"}],"source_profiles":[{"id":"tencent","name":"腾讯财经"}]}"#
+        let catalog = try JSONDecoder().decode(CatalogDTO.self, from: Data(catalogJSON.utf8))
+        XCTAssertEqual(catalog.sectorNames, ["PCB", "半导体"])
+        XCTAssertEqual(catalog.skills.first?.id, "s1")
+        XCTAssertEqual(catalog.sourceProfiles?.first?.id, "tencent")
+
+        let briefsJSON = #"{"reports":[{"id":12,"kind":"pre","session_day":"2026-12-24","origin":"schedule","created_at":"2026-12-24T08:30:00+08:00"}],"before":null}"#
+        let page = try JSONDecoder().decode(BriefListResponseDTO.self, from: Data(briefsJSON.utf8))
+        XCTAssertEqual(page.reports.first?.id, 12)
+        XCTAssertEqual(page.reports.first?.kindLabel, "盘前计划")
+        XCTAssertNil(page.before)
+    }
+
     // MARK: - EvolutionStore offline state flow
 
     @MainActor

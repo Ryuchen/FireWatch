@@ -13,7 +13,7 @@ struct BriefsView: View {
     @State private var pre = "08:30"
     @State private var post = "15:30"
 
-    private var sectors: [String] { researchDataStore.catalog?.sectors ?? [] }
+    private var sectors: [String] { researchDataStore.catalog?.sectorNames ?? [] }
     private var schedule: StationScheduleDTO? { researchDataStore.schedule }
 
     var body: some View {
