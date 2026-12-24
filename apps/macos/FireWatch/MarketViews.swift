@@ -1,271 +1,6 @@
 import SwiftUI
 import Charts
 
-struct MarketOverviewView: View {
-    @ObservedObject var model: AppModel
-    @EnvironmentObject var marketStore: MarketStore
-    @State private var symbol = ""
-
-    var body: some View {
-        FWPage(
-            title: "市场观测台",
-            subtitle: "\(model.account.name) · \(model.account.stocks.count) 只本市场自选",
-            trailing: {
-                HStack(spacing: FWSpacing.sm) {
-                    TextField("股票代码或名称", text: $symbol)
-                        .textFieldStyle(GlassTextFieldStyle())
-                        .frame(width: 200)
-                        .onSubmit(openStock)
-                    Button("查看", action: openStock).buttonStyle(FWPrimaryButtonStyle())
-                }
-            },
-            bar: {
-                FWSegmentedControl(
-                    options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                    selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
-                )
-                .frame(maxWidth: FWLayout.marketPickerWidth, alignment: .leading)
-            },
-            content: {
-                if let loadError = marketStore.error { ErrorBanner(text: loadError) { Task { await load() } } }
-                if marketStore.loading {
-                    MarketOverviewSkeleton()
-                } else {
-                GlassPanel {
-                    VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        SectionHeader(title: "主要指数", subtitle: model.connected ? "实时 / 快照" : "等待连接")
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
-                            ForEach(model.market.indices, id: \.self) { code in
-                                IndexCard(code: code, quote: model.quotes[code])
-                            }
-                        }
-                    }
-                }
-                HStack(alignment: .top, spacing: FWSpacing.lg) {
-                    GlassPanel {
-                        VStack(alignment: .leading, spacing: FWSpacing.md) {
-                            SectionHeader(title: "我的自选", subtitle: "\(model.account.stocks.count) 只")
-                            if model.account.stocks.isEmpty {
-                                EmptyState(title: "还没有自选证券", detail: "到股票池搜索并加入自选。")
-                            } else {
-                                ForEach(model.account.stocks) { stock in
-                                    Button {
-                                        model.detailSymbol = stock.symbol
-                                    } label: {
-                                        HStack {
-                                            VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                                                Text(stock.name).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                                                SymbolText(symbol: stock.symbol).font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                                            }
-                                            Spacer()
-                                            QuoteValue(symbol: stock.symbol, model: model)
-                                        }
-                                        .contentShape(Rectangle())
-                                    }
-                                    .buttonStyle(.plain)
-                                    .padding(.vertical, FWSpacing.sm)
-                                    Divider().overlay(FWColors.navLine)
-                                }
-                            }
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    VStack(spacing: FWSpacing.lg) {
-                        GlassPanel {
-                            VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                SectionHeader(title: "我的持仓", subtitle: "模拟")
-                                if let overview = marketStore.overview {
-                                    WalletSummary(overview: overview)
-                                } else {
-                                    Text("尚未设置该币种的模拟资金").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                                }
-                            }
-                        }
-                        GlassPanel {
-                            VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                SectionHeader(title: "最近研究")
-                                if marketStore.recentBriefs.isEmpty {
-                                    Text("当前市场暂无关联研究。").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                                } else {
-                                    ForEach(marketStore.recentBriefs.prefix(3)) { report in
-                                        Button { model.selected = .briefs } label: {
-                                            HStack {
-                                                VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                                                    Text(report.kindLabel)
-                                                        .font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                                                    Text(report.sessionDay ?? "").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                                                }
-                                                Spacer()
-                                            }
-                                            .contentShape(Rectangle())
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
-                        GlassPanel {
-                            VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                SectionHeader(title: "市场宽度", subtitle: "本市场指数与自选")
-                                MarketBreadthView(model: model)
-                            }
-                        }
-                        GlassPanel {
-                            VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                SectionHeader(title: "板块观察")
-                                if marketStore.sectors.isEmpty {
-                                    Text("预置研究样本正在读取…").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                                } else {
-                                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.sm), GridItem(.flexible())], spacing: FWSpacing.sm) {
-                                        ForEach(marketStore.sectors.prefix(8), id: \.self) { sector in
-                                            Text(sector)
-                                                .font(FWTypography.caption)
-                                                .foregroundStyle(FWColors.muted)
-                                                .lineLimit(1)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                                .padding(.horizontal, FWSpacing.sm)
-                                                .padding(.vertical, FWSpacing.sm)
-                                                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.pill))
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .frame(width: FWLayout.rightColumnWidth, alignment: .topLeading)
-                }
-                }
-            }
-        )
-        .task(id: model.activeAccountID) { await load() }
-    }
-
-    func openStock() {
-        let value = symbol.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !value.isEmpty { model.detailSymbol = value }
-    }
-
-    func load() async {
-        await marketStore.loadOverview(market: model.market, account: model.activeAccountID)
-    }
-}
-
-struct MarketOverviewSkeleton: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.xl) {
-            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "主要指数"); LoadingBlock(rows: 2) } }
-            HStack(alignment: .top, spacing: FWSpacing.xl) {
-                GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "我的自选"); LoadingBlock(rows: 5) } }.frame(maxWidth: .infinity)
-                VStack(spacing: FWSpacing.xl) {
-                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "我的持仓"); LoadingBlock(rows: 2) } }
-                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "最近研究"); LoadingBlock(rows: 2) } }
-                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "市场宽度"); LoadingBlock(rows: 2) } }
-                    GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "板块观察"); LoadingBlock(rows: 3) } }
-                }
-                .frame(width: FWLayout.rightColumnWidth)
-            }
-        }
-    }
-}
-
-struct MarketBreadthView: View {
-    @ObservedObject var model: AppModel
-
-    var symbols: [String] { model.market.indices + model.account.stocks.map(\.symbol) }
-    var aligned: [Quote] {
-        symbols.compactMap { model.quotes[$0] }.filter { $0.changePct != nil }
-    }
-    var up: Int { aligned.filter { ($0.changePct ?? 0) > 0 }.count }
-    var down: Int { aligned.filter { ($0.changePct ?? 0) < 0 }.count }
-    var flat: Int { aligned.filter { ($0.changePct ?? 0) == 0 }.count }
-    var average: Double {
-        aligned.isEmpty ? 0 : aligned.reduce(0) { $0 + ($1.changePct ?? 0) } / Double(aligned.count)
-    }
-
-    var body: some View {
-        if aligned.isEmpty {
-            Text("等待行情连接…").foregroundStyle(.secondary)
-        } else {
-            VStack(alignment: .leading, spacing: FWSpacing.md) {
-                HStack(spacing: FWSpacing.md) {
-                    breadthPill(label: "上涨", count: up, tone: .green)
-                    breadthPill(label: "下跌", count: down, tone: .red)
-                    breadthPill(label: "平盘", count: flat, tone: .secondary)
-                }
-                HStack {
-                    MetricView(label: "平均涨跌幅", value: Money.percent(average), tone: average >= 0 ? .green : .red)
-                    Spacer()
-                    Text("样本 \(aligned.count)").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    func breadthPill(label: String, count: Int, tone: Color) -> some View {
-        VStack(spacing: FWSpacing.xs) {
-            Text("\(count)").font(FWTypography.metricValue).monospacedDigit().foregroundStyle(tone)
-            Text(label).font(FWTypography.captionMedium).foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, FWSpacing.sm)
-        .background(tone.opacity(0.08), in: RoundedRectangle(cornerRadius: FWRadius.control))
-    }
-}
-
-struct IndexCard: View {
-    let code: String
-    let quote: Quote?
-
-    var rangeProgress: Double {
-        guard let quote, let low = quote.low, let high = quote.high, let price = quote.price, high > low else { return 0.5 }
-        return (price - low) / (high - low)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.md) {
-            HStack(alignment: .firstTextBaseline, spacing: FWSpacing.sm) {
-                Text(quote?.name ?? code).font(FWTypography.bodySemibold).lineLimit(1)
-                Spacer()
-                SymbolText(symbol: code).font(FWTypography.caption).foregroundStyle(.secondary)
-            }
-            HStack(alignment: .firstTextBaseline, spacing: FWSpacing.sm) {
-                Text(quote?.price.map { String(format: "%.2f", $0) } ?? "—")
-                    .font(FWTypography.metricValue)
-                Spacer()
-                Text(Money.percent(quote?.changePct))
-                    .font(FWTypography.bodySemibold)
-                    .foregroundStyle((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
-            }
-            if let quote, let low = quote.low, let high = quote.high, high > low {
-                GeometryReader { geometry in
-                    let width = geometry.size.width
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.quaternary).frame(height: 3)
-                        Capsule().fill((quote.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
-                            .frame(width: max(3, width * rangeProgress), height: 3)
-                    }
-                }
-                .frame(height: 3)
-                HStack {
-                    Text(String(format: "低 %.2f", low)).font(FWTypography.caption).foregroundStyle(.secondary).monospacedDigit()
-                    Spacer()
-                    Text(String(format: "高 %.2f", high)).font(FWTypography.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
-            }
-            HStack(spacing: FWSpacing.sm) {
-                if let volume = quote?.volume, volume > 0 {
-                    Text("量 \(Quantity.format(volume))")
-                        .font(FWTypography.caption).foregroundStyle(.secondary).monospacedDigit()
-                }
-                Spacer()
-                Text(quote?.stale == true ? "旧数据 · \(quote?.source ?? "来源待核对")" : quote?.asOf.isEmpty == false ? quote!.asOf : "等待报价")
-                    .font(FWTypography.caption).foregroundStyle(quote?.stale == true ? .orange : .secondary).lineLimit(1)
-            }
-        }
-        .glassInset()
-    }
-}
-
 struct QuoteValue: View {
     let symbol: String
     @ObservedObject var model: AppModel
@@ -698,7 +433,7 @@ struct StockPoolView: View {
     }
 
     func metricValue(_ metric: PoolMetric, for stock: CatalogSecurityDTO) -> Double? {
-        let live = model.quotes[stock.symbol]
+        let live = model.quotes[stock.symbol] ?? marketStore.stockPoolQuotes[stock.symbol]
         let catalog = stock.quote
         switch metric {
         case .name, .symbol: return nil
@@ -792,10 +527,11 @@ struct StockDetailView: View {
     @State private var error: String?
 
     var detail: StockDetailDTO? { marketStore.stockDetail }
+    var stockQuote: Quote? { model.quotes[symbol] ?? marketStore.stockDetailQuotes[symbol] }
 
     var body: some View {
         FWPage(
-            title: model.quotes[symbol]?.name ?? symbol,
+            title: stockQuote?.name ?? symbol,
             subtitle: "\(symbol) · 个股详情",
             trailing: {
                 HStack(spacing: FWSpacing.lg) {
@@ -866,6 +602,27 @@ struct StockDetailView: View {
                     Spacer()
                 }
             }
+            }
+            GlassPanel {
+                VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                    SectionHeader(title: "行情与估值摘要", subtitle: stockQuote?.asOf ?? "")
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 5), spacing: FWSpacing.sm) {
+                        MetricView(label: "今开", value: stockQuote?.open.map { String(format: "%.2f", $0) } ?? "—")
+                        MetricView(label: "昨收", value: stockQuote?.previousClose.map { String(format: "%.2f", $0) } ?? "—")
+                        MetricView(label: "最高", value: stockQuote?.high.map { String(format: "%.2f", $0) } ?? "—")
+                        MetricView(label: "最低", value: stockQuote?.low.map { String(format: "%.2f", $0) } ?? "—")
+                        MetricView(label: "成交额", value: Quantity.format(stockQuote?.turnoverAmount))
+                        MetricView(label: "换手率", value: stockQuote?.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—")
+                        MetricView(label: "量比", value: stockQuote?.relativeVolume.map { String(format: "%.2f", $0) } ?? "—")
+                        MetricView(label: "振幅", value: stockQuote?.amplitudePct.map { String(format: "%.2f%%", $0) } ?? "—")
+                        MetricView(label: "市盈率", value: stockQuote?.pe.map { String(format: "%.2f", $0) } ?? "—")
+                        MetricView(label: "市净率", value: stockQuote?.pb.map { String(format: "%.2f", $0) } ?? "—")
+                        MetricView(label: "总市值", value: Quantity.format(stockQuote?.marketCap))
+                        MetricView(label: "流通市值", value: Quantity.format(stockQuote?.floatCap))
+                        MetricView(label: "涨停价", value: stockQuote?.limitUp.map { String(format: "%.2f", $0) } ?? "—")
+                        MetricView(label: "跌停价", value: stockQuote?.limitDown.map { String(format: "%.2f", $0) } ?? "—")
+                    }
+                }
             }
             GlassPanel {
                 if loadingBars {

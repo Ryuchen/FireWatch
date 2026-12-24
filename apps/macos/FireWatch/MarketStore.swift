@@ -15,6 +15,37 @@ final class MarketStore: ObservableObject {
     @Published var loading = false
     @Published var error: String?
 
+    // MARK: - Observatory (multi-asset)
+
+    @Published var observatory: ObservatoryOverviewDTO?
+    @Published var observatoryLoading = false
+    @Published var observatoryError: String?
+    @Published var watchlistQuotes: [String: ObservatoryQuote] = [:]
+    @Published var watchlistIndustries: [String: String] = [:]
+    @Published var watchlistMissing: Set<String> = []
+    @Published var watchlistLoading = false
+    @Published var boardRows: [ObservatoryBoardItem] = []
+    @Published var concepts: [ObservatoryBoardItem] = []
+    @Published var selectedBoardId: String?
+    @Published var selectedBoardName: String?
+    @Published var boardMembers: [ObservatoryBoardMemberRow] = []
+    @Published var boardMembersLoading = false
+    @Published var boardMembersError: String?
+    @Published var boardMembersTotal = 0
+    @Published var assetListRows: [AssetListRowDTO] = []
+    @Published var assetListTotal = 0
+    @Published var assetListLoading = false
+    @Published var assetListError: String?
+    @Published var assetListPartial = false
+    @Published var assetListSource: String?
+    @Published var assetListNote: String?
+    @Published var assetDetail: AssetDetailDTO?
+    @Published var assetDetailLoading = false
+    @Published var assetDetailError: String?
+    @Published var assetBars: [Bar] = []
+    @Published var stockPoolQuotes: [String: Quote] = [:]
+    @Published var stockDetailQuotes: [String: Quote] = [:]
+
     private let apiProvider: @MainActor () -> APIClient
 
     init(apiProvider: @escaping @MainActor () -> APIClient) {
@@ -46,10 +77,26 @@ final class MarketStore: ObservableObject {
             let pool: CatalogPoolDTO = try await apiProvider().requestCodable(path, account: account)
             stockPool = pool.rows
             stockPoolTotal = pool.total
+            await enrichStockPoolQuotes(symbols: pool.rows.map(\.symbol))
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
         loading = false
+    }
+
+    private func enrichStockPoolQuotes(symbols: [String]) async {
+        guard !symbols.isEmpty else { return }
+        do {
+            let body = JSONValue.object(["symbols": .array(symbols.map(JSONValue.text))])
+            let value = try await apiProvider().request("/api/market/assets/quotes", method: "POST", body: body)
+            var updated: [String: Quote] = [:]
+            for (symbol, raw) in value["quotes"]?.objectValue ?? [:] {
+                if let quote = Quote(value: raw) { updated[symbol] = quote }
+            }
+            stockPoolQuotes = updated
+        } catch {
+            // 目录行情补全失败不阻断股票池主列表展示
+        }
     }
 
     func loadStockDetail(symbol: String, account: String) async {
@@ -74,10 +121,126 @@ final class MarketStore: ObservableObject {
                 news: (try await newsTask).items,
                 disclosures: (try await disclosuresTask).items
             )
+            await enrichStockDetailQuote(symbol: symbol)
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
         loading = false
+    }
+
+    private func enrichStockDetailQuote(symbol: String) async {
+        do {
+            let body = JSONValue.object(["symbols": .array([.text(symbol)])])
+            let value = try await apiProvider().request("/api/market/assets/quotes", method: "POST", body: body)
+            if let raw = value["quotes"]?[symbol], let quote = Quote(value: raw) {
+                stockDetailQuotes[symbol] = quote
+            }
+        } catch {
+            // 个股行情兜底失败时继续依赖 WS 推送与目录快照
+        }
+    }
+
+    // MARK: - Observatory loading
+
+    func loadObservatory(market: String) async {
+        observatoryLoading = true; observatoryError = nil
+        do {
+            observatory = try await apiProvider().requestCodable("/api/market/observatory/overview?market=\(market)")
+            boardRows = observatory?.industries ?? []
+            concepts = observatory?.concepts ?? []
+            if selectedBoardId == nil, let first = boardRows.first {
+                await loadBoardMembers(boardId: first.id, name: first.name ?? first.boardId ?? "")
+            }
+        } catch {
+            observatoryError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        observatoryLoading = false
+    }
+
+    func loadWatchlistEnrich(symbols: [String]) async {
+        guard !symbols.isEmpty else { watchlistQuotes = [:]; watchlistIndustries = [:]; watchlistMissing = []; return }
+        watchlistLoading = true
+        do {
+            let body = JSONValue.object(["symbols": .array(symbols.map(JSONValue.text))])
+            let value = try await apiProvider().request("/api/market/observatory/watchlist-enrich", method: "POST", body: body)
+            var quotes: [String: ObservatoryQuote] = [:]
+            for (symbol, raw) in value["quotes"]?.objectValue ?? [:] {
+                if let quote = ObservatoryQuote(value: raw) { quotes[symbol] = quote }
+            }
+            watchlistQuotes = quotes
+            watchlistIndustries = (value["industries"]?.objectValue ?? [:]).reduce(into: [String: String]()) { result, entry in
+                if let name = entry.value["name"]?.stringValue { result[entry.key] = name }
+            }
+            watchlistMissing = Set(value["missing"]?.arrayValue?.compactMap(\.stringValue) ?? [])
+        } catch {
+            observatoryError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        watchlistLoading = false
+    }
+
+    func loadBoardMembers(boardId: String, name: String) async {
+        selectedBoardId = boardId
+        selectedBoardName = name
+        boardMembersLoading = true; boardMembersError = nil
+        do {
+            let dto: ObservatoryBoardMembersDTO = try await apiProvider().requestCodable("/api/market/observatory/board-members?board=\(boardId)&offset=0&limit=100")
+            boardMembers = dto.rows ?? []
+            boardMembersTotal = dto.total ?? boardMembers.count
+        } catch {
+            boardMembersError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        boardMembersLoading = false
+    }
+
+    func loadAssetList(assetClass: String, category: String, sort: String, offset: Int, limit: Int) async {
+        assetListLoading = true; assetListError = nil
+        do {
+            let dto: AssetListDTO = try await apiProvider().requestCodable("/api/market/assets/list?asset_class=\(assetClass)&category=\(category)&sort=\(sort)&direction=desc&offset=\(offset)&limit=\(limit)")
+            assetListRows = dto.rows ?? []
+            assetListTotal = dto.total ?? assetListRows.count
+            assetListPartial = dto.partial ?? false
+            assetListSource = dto.source
+            assetListNote = dto.note
+        } catch {
+            assetListError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        assetListLoading = false
+    }
+
+    func fetchQuotes(symbols: [String], assetClass: String? = nil) async -> [String: ObservatoryQuote] {
+        guard !symbols.isEmpty else { return [:] }
+        var fields: [String: JSONValue] = ["symbols": .array(symbols.map(JSONValue.text))]
+        if let assetClass { fields["asset_class"] = .text(assetClass) }
+        do {
+            let value = try await apiProvider().request("/api/market/assets/quotes", method: "POST", body: .object(fields))
+            var result: [String: ObservatoryQuote] = [:]
+            for (symbol, raw) in value["quotes"]?.objectValue ?? [:] {
+                if let quote = ObservatoryQuote(value: raw) { result[symbol] = quote }
+            }
+            return result
+        } catch {
+            return [:]
+        }
+    }
+
+    func loadAssetDetail(symbol: String, assetClass: String) async {
+        assetDetailLoading = true; assetDetailError = nil
+        do {
+            assetDetail = try await apiProvider().requestCodable("/api/market/assets/detail?symbol=\(symbol)&asset_class=\(assetClass)")
+            assetBars = (assetDetail?.bars ?? []).compactMap(Bar.init(value:))
+        } catch {
+            assetDetailError = (error as? APIError)?.message ?? error.localizedDescription
+        }
+        assetDetailLoading = false
+    }
+
+    func loadAssetBars(symbol: String, assetClass: String, period: String) async {
+        do {
+            let value = try await apiProvider().request("/api/market/assets/bars?symbol=\(symbol)&asset_class=\(assetClass)&period=\(period)&adjustment=raw")
+            assetBars = (value["rows"]?.arrayValue ?? []).compactMap(Bar.init(value:))
+        } catch {
+            assetDetailError = (error as? APIError)?.message ?? error.localizedDescription
+        }
     }
 
     func loadDataSource() async {

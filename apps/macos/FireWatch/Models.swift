@@ -278,6 +278,8 @@ struct Quote: Identifiable, Equatable {
     let relativeVolume: Double?
     let pe: Double?
     let pb: Double?
+    let limitUp: Double?
+    let limitDown: Double?
     let bid: [OrderBookLevel]
     let ask: [OrderBookLevel]
     var id: String { symbol }
@@ -305,6 +307,8 @@ struct Quote: Identifiable, Equatable {
         relativeVolume = value["relative_volume"]?.doubleValue
         pe = value["pe"]?.doubleValue
         pb = value["pb"]?.doubleValue
+        limitUp = value["limit_up"]?.doubleValue
+        limitDown = value["limit_down"]?.doubleValue
         bid = value["bid"]?.arrayValue?.compactMap(OrderBookLevel.init(value:)) ?? []
         ask = value["ask"]?.arrayValue?.compactMap(OrderBookLevel.init(value:)) ?? []
     }
@@ -322,14 +326,13 @@ struct Bar: Identifiable, Equatable {
     init?(value: JSONValue) {
         guard let time = value["time"]?.stringValue ?? value["date"]?.stringValue,
               let open = value["open"]?.doubleValue, let high = value["high"]?.doubleValue,
-              let low = value["low"]?.doubleValue, let close = value["close"]?.doubleValue,
-              let volume = value["volume"]?.doubleValue else { return nil }
+              let low = value["low"]?.doubleValue, let close = value["close"]?.doubleValue else { return nil }
         self.time = time
         self.open = open
         self.high = high
         self.low = low
         self.close = close
-        self.volume = volume
+        self.volume = value["volume"]?.doubleValue ?? 0
     }
 }
 
@@ -541,5 +544,7 @@ extension Quote: Codable {
         case turnoverPct = "turnover_pct"
         case amplitudePct = "amplitude_pct"
         case relativeVolume = "relative_volume"
+        case limitUp = "limit_up"
+        case limitDown = "limit_down"
     }
 }

@@ -18,6 +18,12 @@ enum AuthMode {
     case loading, login, ready
 }
 
+struct AssetRoute: Equatable, Identifiable {
+    let symbol: String
+    let assetClass: String
+    var id: String { symbol }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     @Published var authMode: AuthMode = .loading
@@ -25,6 +31,7 @@ final class AppModel: ObservableObject {
     @Published var settingsInitialTab = "model"
     @Published var assistantOpen = false
     @Published var detailSymbol: String?
+    @Published var assetRoute: AssetRoute?
     @Published var market: Market = .CN
     @Published var accounts: [BrokerAccount] = []
     @Published var activeAccountID = "default"
