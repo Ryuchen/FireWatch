@@ -1,4 +1,5 @@
 """Local library of instruction-only public Agent Skills."""
+from typing import Any
 
 from dataclasses import dataclass
 from hashlib import sha256
@@ -169,14 +170,14 @@ class SkillLibrary:
                 raise HTTPException(404, "技能不存在。")
 
 
-@router.get("/skills")
+@router.get("/skills", response_model=dict[str, Any])
 def list_skills(request: Request):
     library = local_workbench(request).skill_library
     return {"items": [*({**skill, "enabled": True, "kind": "builtin"} for skill in catalog()),
                       *(skill.entry() for skill in library.all())]}
 
 
-@router.post("/skills", status_code=201)
+@router.post("/skills", status_code=201, response_model=dict[str, Any])
 async def import_skill(request: Request):
     library = local_workbench(request).skill_library
     payload = await body_for(request, "技能导入", max_bytes=MAX_BYTES * 4 + 1024)
@@ -193,7 +194,7 @@ async def import_skill(request: Request):
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.get("/skills/{skill_id}")
+@router.get("/skills/{skill_id}", response_model=dict[str, Any])
 def read_skill(request: Request, skill_id: str):
     skill = local_workbench(request).skill_library.get(skill_id)
     if not skill:
@@ -201,7 +202,7 @@ def read_skill(request: Request, skill_id: str):
     return skill.entry(detail=True)
 
 
-@router.put("/skills/{skill_id}")
+@router.put("/skills/{skill_id}", response_model=dict[str, Any])
 async def enable_skill(request: Request, skill_id: str):
     library = local_workbench(request).skill_library
     payload = await body_for(request, "技能设置")

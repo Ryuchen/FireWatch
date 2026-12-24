@@ -4,6 +4,7 @@ The point of this module is honesty about coverage: a condition is only as good 
 were actually stored, so every report carries the window it read, the row count, and the holes in
 that window. Results are observations about price and volume — never a trading instruction.
 """
+from typing import Any
 
 import math
 from datetime import date
@@ -96,7 +97,7 @@ def _day(value, label):
         raise HTTPException(422, f"{label} 应为 YYYY-MM-DD") from exc
 
 
-@router.get("/backtest")
+@router.get("/backtest", response_model=dict[str, Any])
 async def backtest(request: Request, symbol: str, condition: str = "volume_breakout",
                    lookback: int = MIN_LOOKBACK, volume_ratio: float = 2.0,
                    start: str | None = None, end: str | None = None):

@@ -1,4 +1,5 @@
 """Product Agent instructions and structured configuration for the local workbench."""
+from typing import Any
 
 import json
 import re
@@ -182,12 +183,12 @@ def local_workbench(request):
     return research_preferences(request)
 
 
-@router.get("/prompt")
+@router.get("/prompt", response_model=dict[str, Any])
 def get_prompt(request: Request):
     return local_workbench(request).agent_settings.public()
 
 
-@router.get("/runtime")
+@router.get("/runtime", response_model=dict[str, Any])
 def get_runtime(request: Request):
     state = local_workbench(request)
     agent, _ = state.agent_settings.snapshot()
@@ -195,7 +196,7 @@ def get_runtime(request: Request):
     return {"agent": agent, "route": config.route(agent), "provider_name": config.display_name}
 
 
-@router.put("/prompt")
+@router.put("/prompt", response_model=dict[str, Any])
 async def put_prompt(request: Request):
     settings = local_workbench(request).agent_settings
     try:
@@ -218,7 +219,7 @@ def download_agent_json(request: Request):
                              headers={"Content-Disposition": 'attachment; filename="Agent.json"', "Cache-Control": "no-store"})
 
 
-@router.post("/prompt/import")
+@router.post("/prompt/import", response_model=dict[str, Any])
 async def preview_agent_import(request: Request):
     local_workbench(request)
     payload = await body_for(request, "Agent 文件", max_bytes=64000)

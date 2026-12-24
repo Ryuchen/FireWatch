@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import httpx
-from typing import Annotated
+from typing import Any,  Annotated
 
 from fastapi import APIRouter, Body, Query, Request, Response
 from pydantic import StringConstraints
@@ -102,7 +102,7 @@ def citation_rows(rows):
     return [{key: row[key] for key in ("id", "institution", "title", "url")} for row in rows]
 
 
-@router.post("/resolve")
+@router.post("/resolve", response_model=list[dict[str, Any]])
 async def resolve_citations(request: Request,
                             keys: Annotated[list[Annotated[str, StringConstraints(max_length=4096)]], Body(max_length=64)]):
     # Older chat records contain report tokens or bibliography URLs. Only look up known index entries.
@@ -130,7 +130,7 @@ def bibliography(rows, zh=True):
     return "\n\n### " + heading + "\n\n" + "\n".join(lines)
 
 
-@router.get("")
+@router.get("", response_model=dict[str, Any])
 async def report_index(request: Request, response: Response, q: str = Query("", max_length=200),
                        institution: str = Query("", max_length=120),
                        limit: int = Query(15, ge=1, le=50), offset: int = Query(0, ge=0)):

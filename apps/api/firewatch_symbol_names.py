@@ -4,6 +4,7 @@ Users enter Chinese stock names (exact or unambiguous partial) or codes; names r
 through the local catalog directory plus known preset ETFs, with explicit disambiguation
 errors instead of guessing among multiple matches.
 """
+from typing import Any
 
 import re
 import sqlite3
@@ -162,7 +163,7 @@ def search_stocks(db, query, limit=12):
     return [{"symbol": symbol, "name": name} for _score, _length, symbol, name in scored[:limit]]
 
 
-@router.get("/search")
+@router.get("/search", response_model=dict[str, Any])
 def search_endpoint(request: Request, account: str, q: str = "", limit: int = 12):
     local_client(request, account, "股票名称查询")
     if len(q) > 40 or type(limit) is not int or not 1 <= limit <= 30:
@@ -171,7 +172,7 @@ def search_endpoint(request: Request, account: str, q: str = "", limit: int = 12
     return {"results": search_stocks(db, q, limit)}
 
 
-@router.post("/resolve")
+@router.post("/resolve", response_model=dict[str, Any])
 async def resolve_endpoint(request: Request, account: str):
     body = await body_for(request, "股票名称解析")
     def _fw_db_work():

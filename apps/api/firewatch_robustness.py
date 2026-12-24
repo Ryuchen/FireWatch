@@ -1,4 +1,5 @@
 """Strategy robustness lab: two-factor grids, minimum-trade thresholds, and truncated-replay lookahead checks."""
+from typing import Any
 
 from gzip import decompress
 import json
@@ -247,7 +248,7 @@ def _load_run(store, client, account, run_id):
     return history, saved
 
 
-@router.post("/{run_id}/robustness")
+@router.post("/{run_id}/robustness", response_model=dict[str, Any])
 async def create_robustness_study(request: Request, account: str, run_id: str):
     store, client = _account_runs(request, account)
     body = await body_for(request, "稳健性实验设置")

@@ -4,6 +4,7 @@ Each adapter is imported lazily so the backend starts even when the optional pac
 are not installed.  Endpoints return a clear ``availability`` field when a dependency
 is missing.
 """
+from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -37,7 +38,7 @@ def _apilot_available():
         return False
 
 
-@router.get("/integrations")
+@router.get("/integrations", response_model=dict[str, Any])
 def integration_status():
     """Return availability of optional quant integrations."""
     return {
@@ -47,7 +48,7 @@ def integration_status():
     }
 
 
-@router.post("/qtmath-risk")
+@router.post("/qtmath-risk", response_model=dict[str, Any])
 async def qtmath_risk(request: Request):
     """Compute a risk/return summary for a return series using quant-trading-math.
 
@@ -74,7 +75,7 @@ async def qtmath_risk(request: Request):
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.post("/qtmath-check")
+@router.post("/qtmath-check", response_model=dict[str, Any])
 async def qtmath_check(request: Request):
     """One-command sanity check for a return series, modelled on ``qtmath-check``.
 
@@ -96,7 +97,7 @@ async def qtmath_check(request: Request):
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.post("/kronos-forecast")
+@router.post("/kronos-forecast", response_model=dict[str, Any])
 async def kronos_forecast(request: Request):
     """Forecast future OHLCV bars from historical K-lines using Kronos.
 

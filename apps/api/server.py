@@ -1,4 +1,5 @@
 """FastAPI wiring: mounts the domain routers, wires stores and environment config, and serves the built workbench."""
+from typing import Any
 
 import asyncio
 import json
@@ -277,7 +278,7 @@ async def health():
             "background": background}
 
 
-@app.get("/api/research-catalog")
+@app.get("/api/research-catalog", response_model=dict[str, Any])
 async def research_catalog(request: Request):
     skills = [*skill_catalog(), *(skill.entry() for skill in research_preferences(request).skill_library.all() if skill.enabled)]
     return {"sectors": sector_catalog(), "sources": asdict(DataSources()), "skills": skills,
@@ -293,7 +294,7 @@ async def research_catalog(request: Request):
             ]}
 
 
-@app.post("/api/research/screening")
+@app.post("/api/research/screening", response_model=dict[str, Any])
 async def imported_screening(request: Request):
     origin = request.headers.get("origin")
     if origin and not LOCAL_ORIGIN.fullmatch(origin):

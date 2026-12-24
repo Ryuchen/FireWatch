@@ -1,4 +1,5 @@
 """Low-frequency discipline and EOD risk audit for multi-brokerage portfolios."""
+from typing import Any
 
 import asyncio
 import json
@@ -299,7 +300,7 @@ async def eod_audit(state, account, user):
     }
 
 
-@router.post("/{account}/audit")
+@router.post("/{account}/audit", response_model=dict[str, Any])
 async def run_eod_audit(request: Request, account: str):
     user = require_user(request)["id"]
     state = request.app.state
@@ -311,7 +312,7 @@ async def run_eod_audit(request: Request, account: str):
     return {"ok": True, **result}
 
 
-@router.get("/{account}/audit/history")
+@router.get("/{account}/audit/history", response_model=dict[str, Any])
 def get_audit_history(request: Request, account: str, limit: int = 30):
     user = require_user(request)["id"]
     state = request.app.state

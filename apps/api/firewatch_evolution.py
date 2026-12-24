@@ -5,6 +5,7 @@ a critic screens before compute, the existing deterministic backtest and robustn
 produce measurements, a code-only gate decides promotion eligibility, and attribution writes
 evidence-linked memory cards that feed the next generation. Real orders never leave simulation.
 """
+from typing import Any
 
 import asyncio
 from datetime import timedelta
@@ -1565,7 +1566,7 @@ def evolution_engine(request):
     return engine
 
 
-@router.get("/overview")
+@router.get("/overview", response_model=dict[str, Any])
 def overview(request: Request, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
@@ -1580,7 +1581,7 @@ def overview(request: Request, account: str):
                       "model": config.model if config else None}}
 
 
-@router.get("/roles")
+@router.get("/roles", response_model=dict[str, Any])
 def list_roles(request: Request, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
@@ -1591,7 +1592,7 @@ def list_roles(request: Request, account: str):
                       "model": config.model if config else None}}
 
 
-@router.put("/roles/{role}")
+@router.put("/roles/{role}", response_model=dict[str, Any])
 async def update_role(request: Request, role: str, account: str):
     if role not in ROLE_IDS:
         raise HTTPException(404, "找不到该智能体角色")
@@ -1611,7 +1612,7 @@ async def update_role(request: Request, role: str, account: str):
     return {"roles": roles_public(request, client, account, engine.store)}
 
 
-@router.post("/campaigns", status_code=201)
+@router.post("/campaigns", status_code=201, response_model=dict[str, Any])
 async def create_campaign(request: Request, account: str):
     body = await body_for(request, "进化计划", max_bytes=8 * 1024 * 1024)
     client = local_client(request, account, "进化实验")
@@ -1625,7 +1626,7 @@ async def create_campaign(request: Request, account: str):
     return engine.detail(request, client, account, campaign["id"])
 
 
-@router.get("/campaigns/{campaign_id}")
+@router.get("/campaigns/{campaign_id}", response_model=dict[str, Any])
 def get_campaign(request: Request, campaign_id: str, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
@@ -1633,7 +1634,7 @@ def get_campaign(request: Request, campaign_id: str, account: str):
     return engine.detail(request, client, account, campaign_id)
 
 
-@router.post("/campaigns/{campaign_id}/start")
+@router.post("/campaigns/{campaign_id}/start", response_model=dict[str, Any])
 async def start_campaign(request: Request, campaign_id: str, account: str):
     body = await body_for(request, "启动进化计划")
     client = local_client(request, account, "进化实验")
@@ -1646,7 +1647,7 @@ async def start_campaign(request: Request, campaign_id: str, account: str):
     return engine.detail(request, client, account, campaign_id)
 
 
-@router.post("/campaigns/{campaign_id}/pause")
+@router.post("/campaigns/{campaign_id}/pause", response_model=dict[str, Any])
 async def pause_campaign(request: Request, campaign_id: str, account: str):
     await body_for(request, "暂停进化计划")
     def _fw_db_work():
@@ -1657,7 +1658,7 @@ async def pause_campaign(request: Request, campaign_id: str, account: str):
     return await run_in_threadpool(_fw_db_work)
 
 
-@router.post("/campaigns/{campaign_id}/promote")
+@router.post("/campaigns/{campaign_id}/promote", response_model=dict[str, Any])
 async def promote_campaign(request: Request, campaign_id: str, account: str):
     body = await body_for(request, "晋级模拟盘")
     client = local_client(request, account, "进化实验")
@@ -1674,7 +1675,7 @@ async def promote_campaign(request: Request, campaign_id: str, account: str):
     return {**result, "detail": engine.detail(request, client, account, campaign_id)}
 
 
-@router.post("/campaigns/{campaign_id}/sync-paper")
+@router.post("/campaigns/{campaign_id}/sync-paper", response_model=dict[str, Any])
 async def sync_paper(request: Request, campaign_id: str, account: str):
     await body_for(request, "同步模拟盘复盘")
     client = local_client(request, account, "进化实验")
@@ -1687,7 +1688,7 @@ async def sync_paper(request: Request, campaign_id: str, account: str):
     return {**summary, "detail": engine.detail(request, client, account, campaign_id)}
 
 
-@router.get("/campaigns/{campaign_id}/traces/{trace_id}")
+@router.get("/campaigns/{campaign_id}/traces/{trace_id}", response_model=dict[str, Any])
 def get_trace_detail(request: Request, campaign_id: str, trace_id: str, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)
@@ -1695,7 +1696,7 @@ def get_trace_detail(request: Request, campaign_id: str, trace_id: str, account:
     return engine.store.get_agent_trace(client, account, campaign_id, trace_id)
 
 
-@router.delete("/campaigns/{campaign_id}")
+@router.delete("/campaigns/{campaign_id}", response_model=dict[str, Any])
 def delete_campaign(request: Request, campaign_id: str, account: str):
     client = local_client(request, account, "进化实验")
     engine = evolution_engine(request)

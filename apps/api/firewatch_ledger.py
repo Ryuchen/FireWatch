@@ -1,4 +1,5 @@
 """Multi-brokerage ledger: account-scoped historical trades, cash flows, and exact fee breakdown."""
+from typing import Any
 
 import csv
 import io
@@ -326,7 +327,7 @@ class LedgerStore:
                 "round_trip_bps": round((buy_fees + sell_fees) / (buy_amounts + sell_amounts) * 10000, 2) if rows else 0.0}
 
 
-@router.get("/{account}")
+@router.get("/{account}", response_model=dict[str, Any])
 def snapshot(request: Request, account: str):
     user = require_user(request)["id"]
     identity = request.app.state.identity
@@ -334,7 +335,7 @@ def snapshot(request: Request, account: str):
     return request.app.state.ledger.snapshot(account, request.app.state.market)
 
 
-@router.get("/{account}/merged")
+@router.get("/{account}/merged", response_model=dict[str, Any])
 def merged_snapshot(request: Request, account: str, currency: str | None = None):
     user = require_user(request)["id"]
     identity = request.app.state.identity
@@ -342,7 +343,7 @@ def merged_snapshot(request: Request, account: str, currency: str | None = None)
     return request.app.state.ledger.merged_snapshot(user, currency or "CNY")
 
 
-@router.post("/{account}/import", status_code=201)
+@router.post("/{account}/import", status_code=201, response_model=dict[str, Any])
 async def import_batch(request: Request, account: str):
     user = require_user(request)["id"]
     identity = request.app.state.identity
@@ -368,7 +369,7 @@ async def import_batch(request: Request, account: str):
     return {**result, "snapshot": request.app.state.ledger.snapshot(account, request.app.state.market)}
 
 
-@router.put("/{account}/fees")
+@router.put("/{account}/fees", response_model=dict[str, Any])
 async def set_transfer_fee(request: Request, account: str):
     user = require_user(request)["id"]
     identity = request.app.state.identity
