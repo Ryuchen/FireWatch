@@ -78,12 +78,14 @@ export async function doRequestRecommendations(force = false) {
   }
 }
 
+let overviewLedgerRequest;
+
 export async function refreshOverviewLedger() {
   if (document.hidden || activeView !== 'overview') return;
   const owner = account().id;
-  if (workspaceModules.overviewLedgerRequest?.owner === owner) return;
+  if (overviewLedgerRequest?.owner === owner) return;
   const request = {owner};
-  workspaceModules.overviewLedgerRequest = request;
+  overviewLedgerRequest = request;
   try { await workspaceModules.paper.refresh({quiet: true}); }
-  finally { if (workspaceModules.overviewLedgerRequest === request) workspaceModules.overviewLedgerRequest = undefined; }
+  finally { if (overviewLedgerRequest === request) overviewLedgerRequest = undefined; }
 }

@@ -31,4 +31,4 @@ main.insertAdjacentHTML('beforeend', settingsTemplate);
 main.insertAdjacentHTML('beforeend', trackingTemplate);
 main.insertAdjacentHTML('beforeend', data_sourcesTemplate);
 main.insertAdjacentHTML('beforeend', evolutionTemplate);
-document.body.insertAdjacentHTML('beforeend', globalDialogsTemplate);
+if (!document.getElementById('conversation')) document.getElementById('workspace-shell').insertAdjacentHTML('beforeend', globalDialogsTemplate);

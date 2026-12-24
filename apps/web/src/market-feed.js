@@ -5,8 +5,8 @@ import {inMarket, selectedMarket, setMarket, marketName, marketRows} from './mar
 import {displayTicker, watchSectorLabels, sectorNames} from './state.js';
 import {$, el, button, option, empty} from './dom.js';
 import {priceText, changeText, changeSign, quoteTime} from './quote-format.js';
-import {workspace, quotes, watchQuotes, account, preferredName, wsUrl, motionPreference, marketNodes} from './workspace-state.js';
-import {activeView, poolView, catalogPool, poolSector, scene, tickSocket, tickRetry, retries, connected, channelError, setTickSocket, setTickRetry, setRetries, setConnected, setChannelError, marketKey, setMarketKey, paperScopeKey, overviewLedgerRequest, workspaceModules, renderPool, subscribe, chooseView, setPool, poolCandidates, rankKey, localPoolData, requestRecommendations, refreshOverviewLedger, showSceneFailure, setPaused, updateScene, activeChannelLabel, syncMarketControls, switchMarket, detailReturn} from './navigation.js';
+import {workspace, quotes, watchQuotes, catalog, account, preferredName, wsUrl, motionPreference, marketNodes} from './workspace-state.js';
+import {activeView, poolView, catalogPool, poolSector, scene, tickSocket, tickRetry, retries, connected, channelError, setTickSocket, setTickRetry, setRetries, setConnected, setChannelError, marketKey, setMarketKey, paperScopeKey, workspaceModules, renderPool, renderScope, openStockDetail, sceneLoad, setScene, setSceneLoad, subscribe, chooseView, setPool, poolCandidates, rankKey, localPoolData, requestRecommendations, refreshOverviewLedger, showSceneFailure, setPaused, updateScene, activeChannelLabel, syncMarketControls, switchMarket, detailReturn} from './navigation.js';
 
 export function subscribedSymbols() {
   const readPool = activeView === 'stocks' && poolView === 'watch';
@@ -63,7 +63,7 @@ export function connectFeeds() {
     if (frame.sectors) {
       Object.assign(catalog, frame.sectors);
       doSubscribe();
-      workspaceModules.renderScope();
+      renderScope();
     }
     setChannelError(Object.keys(frame.status?.provider_errors ?? {}).length > 0);
     const symbols = subscribedSymbols();
@@ -105,7 +105,7 @@ export function updateMarket() {
     list.replaceChildren();
     if (!stocks.length) list.append(empty('这个账户暂无自选股。'));
     for (const stock of stocks) {
-      const row = button('', 'quote-row', null, () => workspaceModules.openStockDetail(stock.symbol), displayTicker(stock.symbol));
+      const row = button('', 'quote-row', null, () => openStockDetail(stock.symbol), displayTicker(stock.symbol));
       const names = el('span');
       const name = el('strong');
       const meta = el('small');
@@ -139,9 +139,9 @@ export function updateMarket() {
 }
 
 export function loadScene() {
-  workspaceModules.sceneLoad ??= import('./scene.js').then(({mountWatchSignal}) => {
-    workspaceModules.scene = mountWatchSignal($('watch-signal'), showSceneFailure);
+  if (!sceneLoad) setSceneLoad(import('./scene.js').then(({mountWatchSignal}) => {
+    setScene(mountWatchSignal($('watch-signal'), showSceneFailure));
     setPaused(workspace.paused);
     updateScene();
-  }).catch(() => showSceneFailure(true));
+  }).catch(() => showSceneFailure(true)));
 }

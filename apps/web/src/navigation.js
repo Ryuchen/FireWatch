@@ -68,6 +68,8 @@ export function setConnected(value) { connected = value; }
 export function setChannelError(value) { channelError = value; }
 export let scene;
 export let sceneLoad;
+export function setScene(value) { scene = value; }
+export function setSceneLoad(value) { sceneLoad = value; }
 export let stockBeingEdited;
 export let selectedForRemoval;
 export function setSelectedForRemoval(value) { selectedForRemoval = value; }
@@ -77,7 +79,6 @@ export function setMarketKey(value) {
 }
 export let paperScopeKey;
 export function setPaperScopeKey(value) { paperScopeKey = value; }
-export let overviewLedgerRequest;
 
 export function openStockDetail(symbol) {
   if (activeView !== 'detail') detailReturn = activeView;

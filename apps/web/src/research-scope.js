@@ -5,7 +5,7 @@ import {assistantExamples, fetchResearchPortfolios, saveResearchPortfolios} from
 import {displayTicker, sectorNames, watchSectorLabels} from './state.js';
 import {$, el, button, option} from './dom.js';
 import {workspace, account, thread, persist, preferredName, scopeAccount, skills} from './workspace-state.js';
-import {mindDraft, researchDetailSymbol, selectedSkill, setSelectedSkill, poolResearchScope, workspaceModules, updateMarket} from './navigation.js';
+import {mindDraft, researchDetailSymbol, selectedSkill, setSelectedSkill, poolResearchScope, workspaceModules, updateMarket, activeResearch} from './navigation.js';
 import {setChartDraft, setPageDraft, suggestQuestion} from './research-conversation.js';
 import {focusResearch} from './navigation.js';
 import {identity} from './identity.js';
@@ -125,7 +125,7 @@ export function updateScope() {
 import {chartDraft, pageDraft} from './research-conversation.js';
 
 export function refreshScreeningTools() {
-  $('send').disabled = Boolean(workspaceModules.activeResearch) || !$('prompt').value.trim();
+  $('send').disabled = Boolean(activeResearch) || !$('prompt').value.trim();
   const usesScreening = screeningDraft($('prompt').value, selectedSkill, skills);
   const control = $('screening-dataset-control');
   const changed = control.hidden !== !usesScreening;
