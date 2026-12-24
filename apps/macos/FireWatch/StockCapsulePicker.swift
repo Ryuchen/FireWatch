@@ -42,8 +42,7 @@ func removeCapsuleItems(_ items: [StockCapsuleItem], symbol: String) -> [StockCa
 
 struct StockCapsulePicker: View {
     @Binding var items: [StockCapsuleItem]
-    let client: APIClient
-    let account: String
+    let apiProvider: @MainActor () -> APIClient
     var placeholder: String = "输入股票名称搜索…"
 
     @State private var query = ""
@@ -149,11 +148,10 @@ struct StockCapsulePicker: View {
         if Task.isCancelled { return }
         let encoded = tail.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? tail
         do {
-            let value = try await client.request("/api/symbols/search?q=\(encoded)", account: account, timeout: 15)
+            let value: SymbolSearchDTO = try await apiProvider().requestCodable("/api/symbols/search?q=\(encoded)", timeout: 15)
             if Task.isCancelled || committing { return }
-            suggestions = (value["results"]?.arrayValue ?? []).compactMap { row in
-                guard let symbol = row["symbol"]?.stringValue, let name = row["name"]?.stringValue else { return nil }
-                return StockCapsuleItem(symbol: symbol, name: name)
+            suggestions = value.results.map { row in
+                StockCapsuleItem(symbol: row.symbol, name: row.name ?? row.symbol)
             }
         } catch {
             if !Task.isCancelled { suggestions = [] }
@@ -167,11 +165,10 @@ struct StockCapsulePicker: View {
         committing = true
         defer { committing = false }
         do {
-            let value = try await client.request("/api/symbols/resolve", method: "POST",
-                                                 body: .object(["text": .text(text)]), account: account, timeout: 20)
-            let incoming = (value["items"]?.arrayValue ?? []).compactMap { item -> StockCapsuleItem? in
-                guard let symbol = item["symbol"]?.stringValue, let name = item["name"]?.stringValue else { return nil }
-                return StockCapsuleItem(symbol: symbol, name: name)
+            let value: SymbolResolveDTO = try await apiProvider().requestCodable("/api/symbols/resolve", method: "POST",
+                                                 body: .object(["text": .text(text)]), timeout: 20)
+            let incoming = value.items.map { item in
+                StockCapsuleItem(symbol: item.symbol, name: item.name ?? item.symbol)
             }
             guard !incoming.isEmpty else { throw APIError.http(status: 422, detail: "没有识别出有效标的") }
             items = mergeCapsuleItems(existing: items, incoming: incoming)

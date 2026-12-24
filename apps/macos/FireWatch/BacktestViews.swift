@@ -283,11 +283,11 @@ private func ruleChanges(before: JSONValue, after: JSONValue) -> [(label: String
 
 struct BacktestView: View {
     @ObservedObject var model: AppModel
-    @State private var history: [JSONValue] = []
+    @State private var history: [BacktestListItemDTO] = []
     @State private var versions: [StrategyDefinition] = []
     @State private var defaults: JSONValue?
     @State private var templates: [String: JSONValue] = [:]
-    @State private var factors: [JSONValue] = []
+    @State private var factors: [FactorCatalogItemDTO] = []
     @State private var selectedVersion = ""
     @State private var start = ""
     @State private var end = ""
@@ -301,7 +301,7 @@ struct BacktestView: View {
     @State private var testing = "5"
     @State private var dataset: JSONValue?
     @State private var datasetName = ""
-    @State private var run: JSONValue?
+    @State private var run: BacktestRunDTO?
     @State private var loading = true
     @State private var busy = false
     @State private var error: String?
@@ -379,13 +379,13 @@ struct BacktestView: View {
                         }
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             FWFormRow(label: "回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(GlassTextFieldStyle()) }
-                            FWFormRow(label: "证券名称（可多选）") { StockCapsulePicker(items: $selectedStocks, client: model.api, account: model.activeAccountID, placeholder: "输入股票名称搜索加入；留空用自选") }
+                            FWFormRow(label: "证券名称（可多选）") { StockCapsulePicker(items: $selectedStocks, apiProvider: { model.api }, placeholder: "输入股票名称搜索加入；留空用自选") }
                         }
                         DisclosureGroup("概念板块与滚动验证") {
                             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                                 Text("指定板块后会替代上方的自由证券名称。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
                                 TextField("板块名称", text: $groupName).textFieldStyle(GlassTextFieldStyle())
-                                StockCapsulePicker(items: $selectedGroupStocks, client: model.api, account: model.activeAccountID, placeholder: "成分股名称搜索加入胶囊")
+                                StockCapsulePicker(items: $selectedGroupStocks, apiProvider: { model.api }, placeholder: "成分股名称搜索加入胶囊")
                                 Toggle("启用滚动样本外验证", isOn: $walk)
                                 if walk {
                                     HStack(spacing: FWSpacing.lg) {
@@ -438,10 +438,10 @@ struct BacktestView: View {
                 if !factors.isEmpty {
                     DisclosureGroup("指标与因子字典（\(factors.count) 项）") {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
-                            ForEach(Array(factors.enumerated()), id: \.offset) { _, factor in
+                            ForEach(factors) { factor in
                                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                    HStack { Text(factor["label"]?.stringValue ?? "").font(FWTypography.bodySemibold); Spacer(); Text(factor["group"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(.secondary) }
-                                    Text(factor["description"]?.stringValue ?? "").font(FWTypography.caption).foregroundStyle(.secondary)
+                                    HStack { Text(factor.label ?? "").font(FWTypography.bodySemibold); Spacer(); Text(factor.group ?? "").font(FWTypography.caption).foregroundStyle(.secondary) }
+                                    Text(factor.description ?? "").font(FWTypography.caption).foregroundStyle(.secondary)
                                 }.glassInset()
                             }
                         }.padding(.top, FWSpacing.md)
@@ -452,11 +452,11 @@ struct BacktestView: View {
                         SectionHeader(title: "历史回测")
                         FWFormRow(label: "选择记录") {
                             FWDropdown(
-                                selection: Binding(get: { run?["id"]?.stringValue ?? "" }, set: { id in if !id.isEmpty { Task { await open(id) } } }),
+                                selection: Binding(get: { run?.id ?? "" }, set: { id in if !id.isEmpty { Task { await open(id) } } }),
                                 options: [FWDropdownOption(value: "", label: "请选择一条回测")] + history.map { item in
                                     FWDropdownOption(
-                                        value: item["id"]?.stringValue ?? "",
-                                        label: "\(item["label"]?.stringValue ?? "A 股样本") · \(item["strategy_label"]?.stringValue ?? "") · \(item["start"]?.stringValue ?? "") 至 \(item["end"]?.stringValue ?? "")"
+                                        value: item.id,
+                                        label: "\(item.label ?? "A 股样本") · \(item.strategyLabel ?? "") · \(item.start ?? "") 至 \(item.end ?? "")"
                                     )
                                 },
                                 minWidth: 480
@@ -465,7 +465,7 @@ struct BacktestView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let run { BacktestResultView(model: model, run: run, versions: versions, refresh: { await open(run["id"]?.stringValue ?? "") }) }
+                if let run { BacktestResultView(model: model, run: run, versions: versions, refresh: { await open(run.id) }) }
             }
         )
         .task(id: model.activeAccountID) { await load() }.sheet(isPresented: $editor) { versionSheet }
@@ -588,13 +588,13 @@ struct BacktestView: View {
     func load() async {
         loading = true; error = nil
         do {
-            async let runs = model.api.request("/api/research/portfolio-backtests", account: model.activeAccountID)
-            async let definitions = model.api.request("/api/research/portfolio-backtests/definitions", account: model.activeAccountID)
-            history = try await runs.arrayValue ?? []
+            async let runs: [BacktestListItemDTO] = model.api.requestCodable("/api/research/portfolio-backtests")
+            async let definitions: BacktestDefinitionsDTO = model.api.requestCodable("/api/research/portfolio-backtests/definitions")
+            history = try await runs
             let library = try await definitions
-            versions = library["versions"]?.arrayValue?.compactMap(StrategyDefinition.init(value:)) ?? []
-            defaults = library["defaults"]; templates = library["templates"]?.objectValue ?? [:]
-            factors = library["factor_catalog"]?.arrayValue ?? []
+            versions = library.versions.compactMap { StrategyDefinition(value: $0) }
+            defaults = library.defaults; templates = library.templates
+            factors = library.factorCatalog
             if !versions.contains(where: { $0.selectionID == selectedVersion }) { selectedVersion = versions.first?.selectionID ?? "" }
             applyVersion()
         } catch { self.error = error.fireWatchMessage }
@@ -633,8 +633,8 @@ struct BacktestView: View {
             "spec": form.spec
         ])
         do {
-            let saved = try await model.api.request("/api/research/portfolio-backtests/definitions", method: "POST", body: body, account: model.activeAccountID)
-            selectedVersion = "\(saved["id"]?.stringValue ?? "")-\(saved["revision"]?.intValue ?? 0)"; editor = false; status = "策略版本已保存。"; await load()
+            let saved: SaveDefinitionDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/definitions", method: "POST", body: body)
+            selectedVersion = "\(saved.id)-\(saved.revision)"; editor = false; status = "策略版本已保存。"; await load()
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
@@ -649,15 +649,15 @@ struct BacktestView: View {
         if walk, let train = Int(training), let test = Int(testing) { body["walk_forward"] = .object(["training_sessions": .number(Double(train)), "test_sessions": .number(Double(test))]) }
         if let dataset { body["dataset"] = dataset; if selectedStocks.isEmpty { body.removeValue(forKey: "symbols") } }
         do {
-            run = try await model.api.request("/api/research/portfolio-backtests", method: "POST", body: .object(body), account: model.activeAccountID, timeout: 150)
-            status = "回测已保存，可用冻结快照复跑核验。"; history = try await model.api.request("/api/research/portfolio-backtests", account: model.activeAccountID).arrayValue ?? []
+            run = try await model.api.requestCodable("/api/research/portfolio-backtests", method: "POST", body: .object(body), timeout: 150)
+            status = "回测已保存，可用冻结快照复跑核验。"; history = try await model.api.requestCodable("/api/research/portfolio-backtests")
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
     func open(_ id: String) async {
         guard !id.isEmpty else { run = nil; return }
         error = nil
-        do { run = try await model.api.request("/api/research/portfolio-backtests/\(id)", account: model.activeAccountID) }
+        do { run = try await model.api.requestCodable("/api/research/portfolio-backtests/\(id)") }
         catch { self.error = error.fireWatchMessage }
     }
     static func codes(_ text: String) -> [String] { text.split { $0.isWhitespace || $0 == "," || $0 == "，" || $0 == "、" }.map(String.init) }
@@ -693,7 +693,7 @@ struct BacktestSkeletonView: View {
 
 struct BacktestResultView: View {
     @ObservedObject var model: AppModel
-    let run: JSONValue
+    let run: BacktestRunDTO
     let versions: [StrategyDefinition]
     let refresh: () async -> Void
     @State private var arm = "top"
@@ -705,13 +705,12 @@ struct BacktestResultView: View {
     @State private var robustness = false
     @State private var quantTools = false
 
-    var report: JSONValue? { run["performance"]?["variants"]?[arm] }
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xl) {
             GlassPanel {
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     HStack {
-                        SectionHeader(title: run["label"]?.stringValue ?? "A 股样本", subtitle: "\(run["start"]?.stringValue ?? "") 至 \(run["end"]?.stringValue ?? "")")
+                        SectionHeader(title: run.label ?? "A 股样本", subtitle: "\(run.start ?? "") 至 \(run.end ?? "")")
                         Spacer()
                         if verifying { ProgressView().controlSize(.small) }
                         Button("复跑核验") { Task { await verify() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(verifying)
@@ -719,7 +718,7 @@ struct BacktestResultView: View {
                     }
                     if let status { StatusMessage(text: status) }
                     if let error { ErrorBanner(text: error) }
-                    Text("期初资金 \(RecordText.value(run["capital"], key: "capital")) · 基准区间 \(RecordText.value(run["benchmark_pct"], key: "benchmark_pct")) · 来源 \(run["source"]?.stringValue ?? "—")")
+                    Text("期初资金 \(run.capital ?? "—") · 基准区间 \(run.benchmarkPct ?? "—") · 来源 \(run.source ?? "—")")
                         .font(FWTypography.caption).foregroundStyle(FWColors.muted)
                     FWFormRow(label: "版本对照") {
                         FWDropdown(
@@ -728,7 +727,7 @@ struct BacktestResultView: View {
                             minWidth: 320
                         )
                     }
-                    Text("输入快照 SHA-256 · \(run["input_hash"]?.stringValue ?? "—")").font(FWTypography.caption).foregroundStyle(FWColors.quiet).textSelection(.enabled)
+                    Text("输入快照 SHA-256 · \(run.inputHash ?? "—")").font(FWTypography.caption).foregroundStyle(FWColors.quiet).textSelection(.enabled)
                     HStack(spacing: FWSpacing.sm) {
                         FWSegmentedControl(
                             options: [FWSegmentedOption(value: "top", label: "集中度限制"), FWSegmentedOption(value: "all", label: "所有确认信号")],
@@ -736,7 +735,7 @@ struct BacktestResultView: View {
                         )
                         .frame(maxWidth: 340, alignment: .leading)
                         Spacer()
-                        if run["walk_forward"] != nil {
+                        if run.walkForward != nil {
                             Button(robustness ? "收起稳健性" : "稳健性实验室") { robustness.toggle() }.buttonStyle(FWSecondaryButtonStyle())
                         }
                         Button(sensitivity ? "收起敏感性" : "参数敏感性") { sensitivity.toggle() }.buttonStyle(FWSecondaryButtonStyle())
@@ -745,36 +744,33 @@ struct BacktestResultView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if let report { PerformanceReportView(report: report) }
             if sensitivity { SensitivityView(model: model, run: run) }
             if robustness { RobustnessView(model: model, run: run) }
             if quantTools { QuantToolsView(model: model, run: run) }
-            if let variants = run["variants"]?.arrayValue {
-                ForEach(Array(variants.enumerated()), id: \.offset) { _, variant in
-                    GlassPanel {
-                        VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                            SectionHeader(title: variant["id"]?.stringValue == "top" ? "集中度限制 · 成交明细" : "所有确认信号 · 成交明细")
-                            RecordTable(columns: [RecordColumn(key: "date", title: "交易日", width: 100), RecordColumn(key: "symbol", title: "证券代码", width: 100),
-                                RecordColumn(key: "side", title: "方向", width: 56), RecordColumn(key: "quantity", title: "股数"),
-                                RecordColumn(key: "price", title: "成交价"), RecordColumn(key: "amount", title: "成交金额"),
-                                RecordColumn(key: "realized", title: "已实现")], rows: variant["fills"]?.arrayValue ?? [])
-                            DisclosureGroup("每日净值") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
-                                RecordColumn(key: "drawdown_pct", title: "回撤")], rows: variant["daily"]?.arrayValue ?? []) }
-                        }
+            ForEach(run.variants) { variant in
+                GlassPanel {
+                    VStack(alignment: .leading, spacing: FWSpacing.lg) {
+                        SectionHeader(title: variant.id == "top" ? "集中度限制 · 成交明细" : "所有确认信号 · 成交明细")
+                        RecordTable(columns: [RecordColumn(key: "date", title: "交易日", width: 100), RecordColumn(key: "symbol", title: "证券代码", width: 100),
+                            RecordColumn(key: "side", title: "方向", width: 56), RecordColumn(key: "quantity", title: "股数"),
+                            RecordColumn(key: "price", title: "成交价"), RecordColumn(key: "amount", title: "成交金额"),
+                            RecordColumn(key: "realized", title: "已实现")], rows: variant.fills)
+                        DisclosureGroup("每日净值") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
+                            RecordColumn(key: "drawdown_pct", title: "回撤")], rows: variant.daily) }
                     }
                 }
             }
             GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "行情覆盖")
                 RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "warmup_bars", title: "前置日线"),
-                    RecordColumn(key: "minute_bars", title: "分钟线"), RecordColumn(key: "missing_sessions", title: "缺少日线的交易日")], rows: run["coverage"]?.arrayValue ?? [])
+                    RecordColumn(key: "minute_bars", title: "分钟线"), RecordColumn(key: "missing_sessions", title: "缺少日线的交易日")], rows: run.coverage)
             } }
         }
     }
     func verify() async {
         verifying = true; status = nil; error = nil
         do {
-            let result = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/verify", method: "POST", body: .object([:]), account: model.activeAccountID, timeout: 120)
-            status = result["verified"]?.boolValue == true ? "复跑一致，行情快照与计算结果已核验。" : "复跑结果与保存的记录存在差异。"
+            let result: VerifyAckDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/verify", method: "POST", body: .object([:]), timeout: 120)
+            status = result.verified == true ? "复跑一致，行情快照与计算结果已核验。" : "复跑结果与保存的记录存在差异。"
         } catch { self.error = error.fireWatchMessage }
         verifying = false
     }
@@ -783,9 +779,9 @@ struct BacktestResultView: View {
         Task {
             error = nil
             do {
-                let result = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/compare-version", method: "POST",
-                    body: .object(["definition": definition.reference, "baseline_variant": .text("top")]), account: model.activeAccountID, timeout: 120)
-                status = "版本对比已保存为新回测记录：\(result["id"]?.stringValue ?? "已完成")。"
+                let result: CompareAckDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/compare-version", method: "POST",
+                    body: .object(["definition": definition.reference, "baseline_variant": .text("top")]), timeout: 120)
+                status = "版本对比已保存为新回测记录：\(result.id ?? "已完成")。"
             } catch { self.error = error.fireWatchMessage }
         }
     }
@@ -798,89 +794,26 @@ struct PerformancePoint: Identifiable {
     var id: String { date }
 }
 
-struct PerformanceReportView: View {
-    let report: JSONValue
-    var points: [PerformancePoint] {
-        report["series"]?.arrayValue?.compactMap { row in
-            guard let date = row["date"]?.stringValue else { return nil }
-            return PerformancePoint(date: date, strategy: row["strategy_index"]?.doubleValue, benchmark: row["benchmark_index"]?.doubleValue)
-        } ?? []
-    }
-    var drawdownPoints: [PerformancePoint] {
-        report["series"]?.arrayValue?.compactMap { row in
-            guard let date = row["date"]?.stringValue, let drawdown = row["drawdown_pct"]?.doubleValue else { return nil }
-            return PerformancePoint(date: date, strategy: -drawdown, benchmark: nil)
-        } ?? []
-    }
-    var body: some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.xl) {
-                SectionHeader(title: "收益与风险", subtitle: "年化按 252 个交易日 · 无风险利率 0%")
-                let summary = report["summary"]
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: FWSpacing.md)], spacing: FWSpacing.lg) {
-                    MetricView(label: "累计收益", value: RecordText.value(summary?["total_return_pct"], key: "total_return_pct"))
-                    MetricView(label: "年化收益", value: RecordText.value(summary?["annualized_return_pct"], key: "annualized_return_pct"))
-                    MetricView(label: "最大回撤", value: RecordText.value(summary?["max_drawdown_pct"], key: "max_drawdown_pct"))
-                    MetricView(label: "Sharpe", value: summary?["sharpe"]?.displayText ?? "—")
-                    MetricView(label: "Sortino", value: summary?["sortino"]?.displayText ?? "—")
-                    MetricView(label: "Calmar", value: summary?["calmar"]?.displayText ?? "—")
-                    MetricView(label: "年化波动", value: RecordText.value(summary?["annualized_volatility_pct"], key: "annualized_volatility_pct"))
-                    MetricView(label: "Beta", value: summary?["beta"]?.displayText ?? "—")
-                    MetricView(label: "95% VaR（日）", value: RecordText.value(summary?["var_95_pct"], key: "var_95_pct"))
-                    MetricView(label: "95% CVaR（日）", value: RecordText.value(summary?["cvar_95_pct"], key: "cvar_95_pct"))
-                    MetricView(label: "年化 Alpha", value: RecordText.value(summary?["alpha_annualized_pct"], key: "alpha_annualized_pct"))
-                    MetricView(label: "信息比率", value: summary?["information_ratio"]?.displayText ?? "—")
-                }
-                if !points.isEmpty {
-                    Text("策略与基准归一化净值").font(.headline)
-                    Chart {
-                        ForEach(points) { point in
-                            if let strategy = point.strategy { LineMark(x: .value("日期", point.date), y: .value("净值", strategy), series: .value("序列", "策略")).foregroundStyle(.blue) }
-                            if let benchmark = point.benchmark { LineMark(x: .value("日期", point.date), y: .value("净值", benchmark), series: .value("序列", "基准")).foregroundStyle(.purple) }
-                        }
-                    }.frame(height: 240)
-                }
-                if !drawdownPoints.isEmpty {
-                    Text("策略回撤曲线").font(.headline)
-                    Chart {
-                        ForEach(drawdownPoints) { point in
-                            if let strategy = point.strategy { AreaMark(x: .value("日期", point.date), y: .value("回撤", strategy)).foregroundStyle(FWColors.down.opacity(0.6)) }
-                        }
-                    }.frame(height: 180)
-                }
-                HStack(alignment: .top, spacing: FWSpacing.xl) {
-                    VStack(alignment: .leading, spacing: FWSpacing.lg) { Text("月度收益").font(.headline)
-                        RecordTable(columns: [RecordColumn(key: "month", title: "月份"), RecordColumn(key: "return_pct", title: "收益率")], rows: report["monthly"]?.arrayValue ?? []) }
-                    VStack(alignment: .leading, spacing: FWSpacing.lg) { Text("主要回撤区间").font(.headline)
-                        RecordTable(columns: [RecordColumn(key: "peak_day", title: "峰值日"), RecordColumn(key: "trough_day", title: "谷底日"),
-                            RecordColumn(key: "recovery_day", title: "恢复日"), RecordColumn(key: "depth_pct", title: "深度")], rows: report["drawdowns"]?.arrayValue ?? []) }
-                }
-                DisclosureGroup("交易统计与指标口径") {
-                    HStack(alignment: .top, spacing: FWSpacing.xxxl) { RecordInspector(value: report["trades"]); RecordInspector(value: report["unavailable"]) }.padding(.top, FWSpacing.md)
-                }
-                DisclosureGroup("每日绩效") { RecordTable(columns: [RecordColumn(key: "date", title: "交易日"), RecordColumn(key: "equity", title: "资产"),
-                    RecordColumn(key: "return_pct", title: "日收益"), RecordColumn(key: "drawdown_pct", title: "回撤"), RecordColumn(key: "exposure_pct", title: "暴露")], rows: report["series"]?.arrayValue ?? []) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
 struct SensitivityView: View {
     @ObservedObject var model: AppModel
-    let run: JSONValue
+    let run: BacktestRunDTO
     @State private var holding = "1,3,5"
     @State private var position = "5,10"
     @State private var slippage = "5,10"
-    @State private var study: JSONValue?
+    @State private var study: SensitivityDTO?
     @State private var busy = false
     @State private var error: String?
     @State private var status: String?
 
     var scenarioRows: [JSONValue] {
-        study?["scenarios"]?.arrayValue?.map { row in
-            var fields = row.objectValue ?? [:]
-            for (key, value) in row["stats"]?.objectValue ?? [:] { fields[key] = value }
+        study?.scenarios.map { row in
+            var fields = row.stats
+            fields["index"] = .number(Double(row.index?.int ?? 0))
+            fields["return_pct"] = .number(row.returnPct?.double ?? 0)
+            fields["drawdown_pct"] = .number(row.drawdownPct?.double ?? 0)
+            fields["pnl"] = .number(row.pnl?.double ?? 0)
+            fields["change"] = .text(row.change ?? "")
+            fields["unavailable"] = .text(row.unavailable ?? "")
             return .object(fields)
         } ?? []
     }
@@ -894,7 +827,7 @@ struct SensitivityView: View {
                     FWField("滑点 bp") { TextField("5,10", text: $slippage).textFieldStyle(GlassTextFieldStyle()) }
                 }
                 HStack(spacing: FWSpacing.sm) { Button("运行并保存检验") { Task { await start() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
-                    Button("复跑当前检验") { Task { await verify() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(study?["id"]?.stringValue == nil || busy)
+                    Button("复跑当前检验") { Task { await verify() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(study?.id == nil || busy)
                     if busy { ProgressView().controlSize(.small) } }
                 if let status { StatusMessage(text: status) }
                 if let error { ErrorBanner(text: error) }
@@ -903,7 +836,6 @@ struct SensitivityView: View {
                     RecordTable(columns: [RecordColumn(key: "index", title: "情景", width: 56), RecordColumn(key: "return_pct", title: "累计收益"),
                         RecordColumn(key: "drawdown_pct", title: "最大回撤"), RecordColumn(key: "pnl", title: "净盈亏"),
                         RecordColumn(key: "change", title: "参数变化"), RecordColumn(key: "unavailable", title: "说明")], rows: scenarioRows)
-                    DisclosureGroup("检验完整结果") { RecordInspector(value: study, excluded: ["scenarios"]) }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -919,17 +851,17 @@ struct SensitivityView: View {
         do {
             let body = JSONValue.object(["variant": .text("top"), "period": .text("full"), "compare_coverage": .boolean(false),
                 "levels": .object(["hold_sessions": .array(try levels(holding)), "position_pct": .array(try levels(position)), "slippage_bps": .array(try levels(slippage))])])
-            study = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/sensitivity", method: "POST", body: body, account: model.activeAccountID, timeout: 150)
+            study = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/sensitivity", method: "POST", body: body, timeout: 150)
             status = "敏感性检验已保存。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
     func verify() async {
-        guard let id = study?["id"]?.stringValue else { return }
+        guard let id = study?.id else { return }
         busy = true; error = nil
         do {
-            let result = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/sensitivity/\(id)/verify", method: "POST", body: .object([:]), account: model.activeAccountID, timeout: 150)
-            status = result["verified"]?.boolValue == true ? "检验复跑结果一致。" : "检验复跑结果与归档存在差异。"
+            let result: VerifyAckDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/sensitivity/\(id)/verify", method: "POST", body: .object([:]), timeout: 150)
+            status = result.verified == true ? "检验复跑结果一致。" : "检验复跑结果与归档存在差异。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
@@ -937,7 +869,7 @@ struct SensitivityView: View {
 
 struct RobustnessView: View {
     @ObservedObject var model: AppModel
-    let run: JSONValue
+    let run: BacktestRunDTO
     @State private var firstFactor = "hold_sessions"
     @State private var secondFactor = ""
     @State private var firstValues = "2,5,10"
@@ -947,7 +879,7 @@ struct RobustnessView: View {
     @State private var objective = "sharpe"
     @State private var minTrades = "5"
     @State private var tail = ""
-    @State private var report: JSONValue?
+    @State private var report: RobustnessDTO?
     @State private var busy = false
     @State private var error: String?
     @State private var status: String?
@@ -1001,21 +933,21 @@ struct RobustnessView: View {
         }
     }
 
-    func renderReport(_ report: JSONValue) -> some View {
+    func renderReport(_ report: RobustnessDTO) -> some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            Text("最优组合：\(label(for: report["selected"]?["change"])) · 训练期 \(dateRange(report["training"])) · 验证期 \(dateRange(report["testing"]))")
+            Text("最优组合：\(label(for: report.selected?.change)) · 训练期 \(dateRange(report.training)) · 验证期 \(dateRange(report.testing))")
                 .font(.callout).foregroundStyle(.secondary)
             HStack {
-                MetricView(label: "训练目标分", value: report["selected"]?["score"]?.displayText ?? "—")
-                MetricView(label: "验证收益", value: RecordText.value(report["test_stats"]?["return_pct"], key: "return_pct"))
-                MetricView(label: "验证回撤", value: RecordText.value(report["test_stats"]?["drawdown_pct"], key: "drawdown_pct"))
-                MetricView(label: "验证盈亏", value: RecordText.value(report["test_stats"]?["pnl"], key: "pnl"))
+                MetricView(label: "训练目标分", value: report.selected?.score?.double.map { String(format: "%g", $0) } ?? "—")
+                MetricView(label: "验证收益", value: report.testStats?.returnPct?.double.map { String(format: "%.2f%%", $0) } ?? "—")
+                MetricView(label: "验证回撤", value: report.testStats?.drawdownPct?.double.map { String(format: "%.2f%%", $0) } ?? "—")
+                MetricView(label: "验证盈亏", value: report.testStats?.pnl?.double.map { String(format: "%.2f", $0) } ?? "—")
             }
-            if let check = report["truncated_check"] {
-                Text("截断最后 \(check["tail_sessions"]?.displayText ?? "—") 日复跑：收益率 \(RecordText.value(check["truncated_return_pct"], key: "truncated_return_pct"))，差异 \(RecordText.value(check["return_delta_pct"], key: "return_delta_pct"))")
+            if let check = report.truncatedCheck {
+                Text("截断最后 \(check.tailSessions?.int ?? 0) 日复跑：收益率 \(check.truncatedReturnPct?.double.map { String(format: "%.2f%%", $0) } ?? "—")，差异 \(check.returnDeltaPct?.double.map { String(format: "%.2f%%", $0) } ?? "—")")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            if let grid = report["grid"]?.arrayValue, !grid.isEmpty {
+            if !report.grid.isEmpty {
                 Text("网格结果").font(.headline)
                 RecordTable(columns: [
                     RecordColumn(key: "change", title: "参数组合"),
@@ -1024,30 +956,30 @@ struct RobustnessView: View {
                     RecordColumn(key: "return_pct", title: "收益率"),
                     RecordColumn(key: "drawdown_pct", title: "最大回撤"),
                     RecordColumn(key: "closed", title: "交易数"),
-                ], rows: gridRows(grid, report))
+                ], rows: gridRows(report.grid))
                 heatmap(report)
             }
         }
     }
 
-    func gridRows(_ grid: [JSONValue], _ report: JSONValue) -> [JSONValue] {
+    func gridRows(_ grid: [RobustnessGridRowDTO]) -> [JSONValue] {
         grid.map { row in
             var fields: [String: JSONValue] = [:]
-            fields["change"] = .text(label(for: row["change"]))
-            fields["score"] = row["score"] ?? .text("—")
-            fields["closed"] = row["closed"] ?? .number(0)
-            for (key, value) in row["stats"]?.objectValue ?? [:] { fields[key] = value }
+            fields["change"] = .text(label(for: row.change))
+            fields["score"] = row.score?.double.map { .number($0) } ?? .text("—")
+            fields["closed"] = .number(Double(row.closed?.int ?? 0))
+            for (key, value) in row.stats { fields[key] = value }
             return .object(fields)
         }
     }
 
-    func heatmap(_ report: JSONValue) -> some View {
-        let keys = report["grid"]?.arrayValue?.first?["change"]?.objectValue?.keys.map { $0 } ?? []
-        guard keys.count == 2, let grid = report["grid"]?.arrayValue else { return AnyView(EmptyView()) }
+    func heatmap(_ report: RobustnessDTO) -> some View {
+        let keys = report.grid.first?.change?.keys.map { $0 } ?? []
+        guard keys.count == 2, !report.grid.isEmpty else { return AnyView(EmptyView()) }
         let a = keys[0], b = keys[1]
-        let aValues = Set(grid.compactMap { $0["change"]?[a]?.doubleValue }).sorted()
-        let bValues = Set(grid.compactMap { $0["change"]?[b]?.doubleValue }).sorted()
-        let max = grid.compactMap { $0["score"]?.doubleValue }.max() ?? 1
+        let aValues = Set(report.grid.compactMap { $0.change?[a] }).sorted()
+        let bValues = Set(report.grid.compactMap { $0.change?[b] }).sorted()
+        let max = report.grid.compactMap { $0.score?.double }.max() ?? 1
         return AnyView(VStack(alignment: .leading, spacing: FWSpacing.sm) {
             Text("\(factors[a] ?? a) × \(factors[b] ?? b) 热力图").font(.headline)
             HStack(spacing: FWSpacing.xxs) {
@@ -1058,9 +990,9 @@ struct RobustnessView: View {
                 HStack(spacing: FWSpacing.xxs) {
                     Text(String(format: "%g", bv)).font(.caption).frame(width: 60, alignment: .trailing)
                     ForEach(aValues, id: \.self) { av in
-                        let row = grid.first { $0["change"]?[a]?.doubleValue == av && $0["change"]?[b]?.doubleValue == bv }
-                        let score = row?["score"]?.doubleValue ?? 0
-                        let selected = row?["index"]?.intValue == report["selected"]?["index"]?.intValue
+                        let row = report.grid.first { $0.change?[a] == av && $0.change?[b] == bv }
+                        let score = row?.score?.double ?? 0
+                        let selected = row?.index?.int == report.selected?.index?.int
                         Text(String(format: "%.2f", score))
                             .font(.caption2)
                             .frame(width: 48, height: 28)
@@ -1078,14 +1010,14 @@ struct RobustnessView: View {
         return .green.opacity(0.2 + ratio * 0.6)
     }
 
-    func label(for change: JSONValue?) -> String {
-        guard let object = change?.objectValue, !object.isEmpty else { return "原参数" }
-        return object.map { "\(factors[$0] ?? $0): \(String(format: "%g", $1.doubleValue ?? 0))" }.joined(separator: " · ")
+    func label(for change: [String: Double]?) -> String {
+        guard let object = change, !object.isEmpty else { return "原参数" }
+        return object.map { "\(factors[$0] ?? $0): \(String(format: "%g", $1))" }.joined(separator: " · ")
     }
 
-    func dateRange(_ value: JSONValue?) -> String {
-        guard let object = value?.objectValue else { return "—" }
-        return "\(object["start"]?.stringValue ?? "—") 至 \(object["end"]?.stringValue ?? "—") (\(object["sessions"]?.intValue ?? 0) 日)"
+    func dateRange(_ value: DateRangeDTO?) -> String {
+        guard let object = value else { return "—" }
+        return "\(object.start ?? "—") 至 \(object.end ?? "—") (\(object.sessions?.int ?? 0) 日)"
     }
 
     func values(_ text: String) throws -> [JSONValue] {
@@ -1106,7 +1038,7 @@ struct RobustnessView: View {
                 "min_trades": .number(Double(minTrades) ?? 5),
             ]
             if let tailValue = Double(tail), tailValue > 0 { body["truncated_tail_sessions"] = .number(tailValue) }
-            report = try await model.api.request("/api/research/portfolio-backtests/\(run["id"]?.stringValue ?? "")/robustness", method: "POST", body: .object(body), account: model.activeAccountID, timeout: 180)
+            report = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/robustness", method: "POST", body: .object(body), timeout: 180)
             status = "稳健性实验完成。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
@@ -1116,29 +1048,28 @@ struct RobustnessView: View {
 
 struct QuantToolsView: View {
     @ObservedObject var model: AppModel
-    let run: JSONValue
+    let run: BacktestRunDTO
     @State private var variant = "top"
     @State private var predLen = "5"
-    @State private var riskResult: JSONValue?
-    @State private var forecastResult: JSONValue?
+    @State private var riskResult: RiskMetricsDTO?
+    @State private var forecastResult: ForecastDTO?
     @State private var busy = false
     @State private var error: String?
     @State private var status: String?
 
     let captions = ["all": "原规则 · 所有确认信号", "top": "集中度限制 · 同日只取第一", "walk": "滚动样本外"]
 
-    var variants: [JSONValue] { run["variants"]?.arrayValue ?? [] }
-    var selectedVariant: JSONValue? { variants.first { $0["id"]?.stringValue == variant } }
+    var selectedVariant: BacktestVariantDTO? { run.variants.first { $0.id == variant } }
 
     var body: some View {
         GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "量化工具", subtitle: "quant-trading-math 风险分析 · Kronos K 线预测")
                 FWSegmentedControl(
-                    options: variants.map { item in
+                    options: run.variants.map { item in
                         FWSegmentedOption(
-                            value: item["id"]?.stringValue ?? "",
-                            label: captions[item["id"]?.stringValue ?? ""] ?? (item["id"]?.stringValue ?? "")
+                            value: item.id,
+                            label: captions[item.id] ?? item.id
                         )
                     },
                     selection: $variant
@@ -1165,26 +1096,34 @@ struct QuantToolsView: View {
 
                 if let risk = riskResult {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                        SectionHeader(title: "风险摘要", subtitle: risk["source"]?.stringValue ?? "quant-trading-math")
+                        SectionHeader(title: "风险摘要", subtitle: risk.source ?? "quant-trading-math")
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
-                            MetricView(label: "Sharpe", value: risk["sharpe"]?.displayText ?? "—")
-                            MetricView(label: "年化 Sharpe", value: risk["annualized_sharpe"]?.displayText ?? "—")
-                            MetricView(label: "年化波动率", value: RecordText.value(risk["volatility_annualized"], key: "volatility_annualized"))
-                            MetricView(label: "最大回撤", value: RecordText.value(risk["max_drawdown"], key: "max_drawdown"))
-                            MetricView(label: "95% VaR", value: RecordText.value(risk["var"], key: "var"))
-                            MetricView(label: "95% ES", value: RecordText.value(risk["expected_shortfall"], key: "expected_shortfall"))
-                            MetricView(label: "Kelly 比例", value: risk["kelly_fraction"]?.displayText ?? "—")
-                            MetricView(label: "样本数", value: risk["sample_count"]?.displayText ?? "—")
+                            MetricView(label: "Sharpe", value: risk.sharpe?.double.map { String(format: "%.2f", $0) } ?? "—")
+                            MetricView(label: "年化 Sharpe", value: risk.annualizedSharpe?.double.map { String(format: "%.2f", $0) } ?? "—")
+                            MetricView(label: "年化波动率", value: risk.volatilityAnnualized?.double.map { String(format: "%.2f%%", $0) } ?? "—")
+                            MetricView(label: "最大回撤", value: risk.maxDrawdown?.double.map { String(format: "%.2f%%", $0) } ?? "—")
+                            MetricView(label: "95% VaR", value: risk.varPct?.double.map { String(format: "%.2f%%", $0) } ?? "—")
+                            MetricView(label: "95% ES", value: risk.expectedShortfall?.double.map { String(format: "%.2f%%", $0) } ?? "—")
+                            MetricView(label: "Kelly 比例", value: risk.kellyFraction?.double.map { String(format: "%.2f", $0) } ?? "—")
+                            MetricView(label: "样本数", value: risk.sampleCount?.int.map(String.init) ?? "—")
                         }
                     }
                 }
 
-                if let forecast = forecastResult, let rows = forecast["forecast"]?.arrayValue {
+                if let forecast = forecastResult, !forecast.forecast.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                        SectionHeader(title: "Kronos 预测", subtitle: "未来 \(rows.count) 根 K 线")
+                        SectionHeader(title: "Kronos 预测", subtitle: "未来 \(forecast.forecast.count) 根 K 线")
                         RecordTable(columns: [RecordColumn(key: "time", title: "时间"),
                             RecordColumn(key: "open", title: "开盘"), RecordColumn(key: "high", title: "最高"),
-                            RecordColumn(key: "low", title: "最低"), RecordColumn(key: "close", title: "收盘")], rows: rows)
+                            RecordColumn(key: "low", title: "最低"), RecordColumn(key: "close", title: "收盘")], rows: forecast.forecast.map { row in
+                                .object([
+                                    "time": .text(row.time),
+                                    "open": .number(row.open?.double ?? 0),
+                                    "high": .number(row.high?.double ?? 0),
+                                    "low": .number(row.low?.double ?? 0),
+                                    "close": .number(row.close?.double ?? 0),
+                                ])
+                            })
                     }
                 }
             }
@@ -1192,7 +1131,7 @@ struct QuantToolsView: View {
     }
 
     func dailyReturns() -> [Double]? {
-        guard let daily = selectedVariant?["daily"]?.arrayValue, daily.count > 1 else { return nil }
+        guard let daily = selectedVariant?.daily, daily.count > 1 else { return nil }
         var returns: [Double] = []
         for index in 1..<daily.count {
             guard let previous = daily[index - 1]["equity"]?.doubleValue, previous > 0,
@@ -1212,14 +1151,14 @@ struct QuantToolsView: View {
         busy = true; error = nil; status = nil
         do {
             let body = JSONValue.object(["returns": .array(returns.map(JSONValue.number)), "periods_per_year": .number(252)])
-            riskResult = try await model.api.request("/api/research/quant/qtmath-risk", method: "POST", body: body, account: model.activeAccountID, timeout: 30)
+            riskResult = try await model.api.requestCodable("/api/research/quant/qtmath-risk", method: "POST", body: body, timeout: 30)
             status = "风险分析完成。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
 
     func forecastKronos() async {
-        guard let daily = selectedVariant?["daily"]?.arrayValue, daily.count > 2 else {
+        guard let daily = selectedVariant?.daily, daily.count > 2 else {
             error = "日收益序列过短，无法预测。"; return
         }
         let steps = max(1, min(30, Int(predLen) ?? 5))
@@ -1232,7 +1171,7 @@ struct QuantToolsView: View {
         busy = true; error = nil; status = nil
         do {
             let body = JSONValue.object(["bars": .array(bars), "pred_len": .number(Double(steps))])
-            forecastResult = try await model.api.request("/api/research/quant/kronos-forecast", method: "POST", body: body, account: model.activeAccountID, timeout: 300)
+            forecastResult = try await model.api.requestCodable("/api/research/quant/kronos-forecast", method: "POST", body: body, timeout: 300)
             status = "Kronos 预测完成。"
         } catch { self.error = error.fireWatchMessage }
         busy = false

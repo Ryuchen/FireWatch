@@ -508,3 +508,21 @@ struct TrackingTask: Identifiable, Equatable {
 
     var status: String { lastRun?.status ?? (enabled ? "等待运行" : "已暂停") }
 }
+
+extension OrderBookLevel: Codable {}
+
+extension Quote: Codable {
+    enum CodingKeys: String, CodingKey {
+        case symbol, name, price, source, stale, open, high, low, volume, pe, pb, bid, ask
+        case changePct = "change_pct"
+        case currency = "quote_currency"
+        case asOf = "as_of"
+        case previousClose = "previous_close"
+        case turnoverAmount = "turnover_amount"
+        case marketCap = "market_cap"
+        case floatCap = "float_cap"
+        case turnoverPct = "turnover_pct"
+        case amplitudePct = "amplitude_pct"
+        case relativeVolume = "relative_volume"
+    }
+}

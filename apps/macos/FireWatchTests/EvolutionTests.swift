@@ -8,7 +8,7 @@ final class EvolutionTests: XCTestCase {
         XCTAssertEqual(displayCodeUpper("SZ000001"), "000001.SZ")
         let merged = mergeCapsuleItems(existing: [StockCapsuleItem(symbol: "sh600037", name: "歌华有线")], incoming: [StockCapsuleItem(symbol: "SH600037", name: "歌华有线"), StockCapsuleItem(symbol: "sz000001", name: "平安银行")])
         XCTAssertEqual(merged.count, 2)
-        let campaign = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"symbols":["sh600037"],"names":{"sh600037":"歌华有线"}}"#.utf8))
+        let campaign = try? JSONDecoder().decode(CampaignDetailBodyDTO.self, from: Data(#"{"symbols":["sh600037"],"names":{"sh600037":"歌华有线"}}"#.utf8))
         XCTAssertEqual(evoUniverseCapsules(campaign: campaign).first?.label, "歌华有线 · 600037.SH")
     }
 
@@ -32,15 +32,15 @@ final class EvolutionTests: XCTestCase {
     }
 
     func testUniverseNamesUsesResolvedChineseNames() {
-        let campaign = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"symbols":["sh600519","sz000001"],"names":{"sh600519":"贵州茅台","sz000001":"平安银行"}}"#.utf8))
+        let campaign = try? JSONDecoder().decode(CampaignDetailBodyDTO.self, from: Data(#"{"symbols":["sh600519","sz000001"],"names":{"sh600519":"贵州茅台","sz000001":"平安银行"}}"#.utf8))
         XCTAssertEqual(evoUniverseNames(campaign: campaign), "贵州茅台、平安银行")
         XCTAssertEqual(evoUniverseNames(campaign: nil), "—")
     }
 
     func testGateSummaryShowsErrorReasonAndPassCount() {
-        let ok = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"status":"done","gate":{"passed":true,"checks":[{"passed":true}]}}"#.utf8))
+        let ok = try? JSONDecoder().decode(HypothesisRunDTO.self, from: Data(#"{"status":"done","gate":{"passed":true,"checks":[{"passed":true}]}}"#.utf8))
         XCTAssertEqual(evoGateSummary(ok), "通过 1/1 项硬门控")
-        let bad = try? JSONDecoder().decode(JSONValue.self, from: Data(#"{"status":"error","metrics":{"error":"行情待补齐"}}"#.utf8))
+        let bad = try? JSONDecoder().decode(HypothesisRunDTO.self, from: Data(#"{"status":"error","metrics":{"error":"行情待补齐"}}"#.utf8))
         XCTAssertEqual(evoGateSummary(bad), "验证异常：行情待补齐")
     }
 

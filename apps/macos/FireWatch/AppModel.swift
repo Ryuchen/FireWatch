@@ -40,7 +40,23 @@ final class AppModel: ObservableObject {
     @Published private(set) var userID: String?
     @Published private(set) var userName = ""
 
-    private(set) var api: APIClient
+    private final class APIBox {
+        var api: APIClient
+        init(_ api: APIClient) { self.api = api }
+    }
+
+    private let apiBox: APIBox
+    var api: APIClient {
+        get { apiBox.api }
+        set { apiBox.api = newValue }
+    }
+    let marketStore: MarketStore
+    let paperStore: PaperStore
+    let backtestStore: BacktestStore
+    let trackingStore: TrackingStore
+    let researchDataStore: ResearchDataStore
+    let settingsStore: SettingsStore
+    let evolutionStore: EvolutionStore
     private let clientID: String
     private(set) var backendLauncher: BackendLauncher?
     private var tickTask: URLSessionWebSocketTask?
@@ -60,7 +76,15 @@ final class AppModel: ObservableObject {
         let fallback = "http://127.0.0.1:\(environment["FIREWATCH_PORT"] ?? "8765")"
         let url = URL(string: environment["FIREWATCH_URL"] ?? fallback) ?? URL(string: "http://127.0.0.1:8765")!
         self.clientID = clientID.lowercased()
-        api = APIClient(baseURL: url, clientID: self.clientID)
+        let box = APIBox(APIClient(baseURL: url, clientID: self.clientID))
+        apiBox = box
+        marketStore = MarketStore(apiProvider: { box.api })
+        paperStore = PaperStore(apiProvider: { box.api })
+        backtestStore = BacktestStore(apiProvider: { box.api })
+        trackingStore = TrackingStore(apiProvider: { box.api })
+        researchDataStore = ResearchDataStore(apiProvider: { box.api })
+        settingsStore = SettingsStore(apiProvider: { box.api })
+        evolutionStore = EvolutionStore(apiProvider: { box.api })
     }
 
     func start() async {
@@ -255,6 +279,16 @@ final class AppModel: ObservableObject {
         researchAccountID = nil
         restoreResearch()
         startTicks()
+    }
+
+    func authenticateIdentity(action: String, username: String, password: String, broker: String) async throws {
+        _ = try await api.request("/api/identity/\(action)", method: "POST",
+                                  body: .object(["username": .text(username), "password": .text(password), "broker": .text(broker)]))
+    }
+
+    func logoutIdentity() async throws {
+        _ = try await api.request("/api/identity/logout", method: "POST", body: .object([:]))
+        await logout()
     }
 
     func startTicks() {

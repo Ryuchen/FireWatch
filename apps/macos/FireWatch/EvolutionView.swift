@@ -96,19 +96,19 @@ func evoFormatPct(_ value: Double?) -> String {
     return String(format: "%.2f%%", value)
 }
 
-func evoGateSummary(_ run: JSONValue?) -> String {
+func evoGateSummary(_ run: HypothesisRunDTO?) -> String {
     guard let run else { return "等待验证" }
-    let status = run["status"]?.stringValue ?? ""
+    let status = run.status ?? ""
     if status == "running" { return "等待验证" }
-    let gate = run["gate"]
+    let gate = run.gate
     if status == "error" || gate == nil {
-        let reasons = run["metrics"]?["error"]?.stringValue ?? gate?["reasons"]?.arrayValue?.first?.stringValue ?? "验证未完成"
+        let reasons = run.metrics?.error ?? gate?.reasons?.first ?? "验证未完成"
         return status == "error" ? "验证异常：" + reasons : reasons
     }
-    let checks = gate?["checks"]?.arrayValue ?? []
-    let passedCount = checks.filter { $0["passed"]?.boolValue == true }.count
-    if gate?["passed"]?.boolValue == true { return "通过 \(passedCount)/\(checks.count) 项硬门控" }
-    let firstReason = gate?["reasons"]?.arrayValue?.first?.stringValue ?? "未达门控"
+    let checks = gate?.checks ?? []
+    let passedCount = checks.filter { $0.passed == true }.count
+    if gate?.passed == true { return "通过 \(passedCount)/\(checks.count) 项硬门控" }
+    let firstReason = gate?.reasons?.first ?? "未达门控"
     return "通过 \(passedCount)/\(checks.count) · " + firstReason
 }
 
@@ -117,20 +117,20 @@ func evoCampaignRatio(done: Int, max maxValue: Int) -> Double {
     return Swift.min(1.0, Swift.max(0.0, Double(done) / Double(maxValue)))
 }
 
-func evoUniverseNames(campaign: JSONValue?) -> String {
-    let symbols = campaign?["symbols"]?.arrayValue?.compactMap { $0.stringValue } ?? []
-    let names = campaign?["names"]?.objectValue ?? [:]
-    let labels = symbols.map { names[$0]?.stringValue ?? $0 }
+func evoUniverseNames(campaign: CampaignDetailBodyDTO?) -> String {
+    let symbols = campaign?.symbols ?? []
+    let names = campaign?.names ?? [:]
+    let labels = symbols.map { names[$0] ?? $0 }
     guard !labels.isEmpty else { return "—" }
     let head = labels.prefix(8).joined(separator: "、")
     return labels.count > 8 ? "\(head) 等 \(labels.count) 只" : head
 }
 
-func evoUniverseCapsules(campaign: JSONValue?) -> [(symbol: String, label: String)] {
-    let symbols = campaign?["symbols"]?.arrayValue?.compactMap { $0.stringValue } ?? []
-    let names = campaign?["names"]?.objectValue ?? [:]
+func evoUniverseCapsules(campaign: CampaignDetailBodyDTO?) -> [(symbol: String, label: String)] {
+    let symbols = campaign?.symbols ?? []
+    let names = campaign?.names ?? [:]
     return symbols.map { sym in
-        let name = names[sym]?.stringValue ?? sym
+        let name = names[sym] ?? sym
         let code = displayCodeUpper(sym)
         return (sym, name == code ? code : "\(name) · \(code)")
     }
@@ -169,20 +169,14 @@ func evoSpecChips(_ spec: JSONValue?) -> [String] {
 
 struct EvolutionView: View {
     @ObservedObject var model: AppModel
-    @State private var overview: JSONValue?
-    @State private var detail: JSONValue?
-    @State private var selectedID: String?
+    @EnvironmentObject var evolutionStore: EvolutionStore
     @State private var showCreate = false
     @State private var showGate = false
-    @State private var loadingOverview = false
-    @State private var busy = false
-    @State private var notice = ""
-    @State private var errorText = ""
     @State private var gateDefaults: [String: Double] = EvolutionView.defaultGateValues
 
     @State private var goalText = "在样本外与稳健性约束下改进模拟盘收益回撤表现"
     @State private var selectedStocks: [StockCapsuleItem] = []
-    @State private var fullTraces: [String: JSONValue] = [:]
+    @State private var fullTraces: [String: TraceDetailDTO] = [:]
     @State private var openTraceIDs: Set<String> = []
     @State private var startText = ""
     @State private var endText = ""
@@ -205,13 +199,12 @@ struct EvolutionView: View {
         ("shadow_min_return_pct", "留出影子窗最低收益%"),
     ]
 
-    private var campaigns: [JSONValue] { overview?["campaigns"]?.arrayValue ?? [] }
-    private var roles: [JSONValue] {
-        detail?["roles"]?.arrayValue ?? overview?["roles"]?.arrayValue ?? []
-    }
-    private var hypotheses: [JSONValue] { detail?["hypotheses"]?.arrayValue ?? [] }
-    private var memories: [JSONValue] { detail?["memories"]?.arrayValue ?? [] }
-    private var selectedCampaign: JSONValue? { detail?["campaign"] }
+    private var campaigns: [CampaignDTO] { evolutionStore.overview?.campaigns ?? [] }
+    private var roles: [RoleDTO] { evolutionStore.overview?.roles ?? [] }
+    private var hypotheses: [HypothesisDTO] { evolutionStore.detail?.hypotheses ?? [] }
+    private var memories: [MemoryDTO] { evolutionStore.detail?.memories ?? [] }
+    private var selectedCampaign: CampaignDetailBodyDTO? { evolutionStore.detail?.campaign }
+    private var summaryCounts: SummaryCountsDTO? { evolutionStore.detail?.summaryCounts }
 
     var body: some View {
         FWPage(
@@ -219,14 +212,14 @@ struct EvolutionView: View {
             subtitle: "假设生成 → 红队审查 → 样本外与稳健性硬门控 → 模拟盘晋级 → 归因记忆回流",
             trailing: {
                 HStack(spacing: 12) {
-                    Button { Task { await loadOverview() } } label: {
+                    Button { Task { await evolutionStore.loadOverview() } } label: {
                         HStack(spacing: 6) {
                             FWIcon("lucide-rotate-ccw", size: 14)
                             Text("刷新")
                         }
                     }
                     .buttonStyle(FWSecondaryButtonStyle())
-                    .disabled(loadingOverview)
+                    .disabled(evolutionStore.loading)
                     Button { Task { await openCreate() } } label: {
                         HStack(spacing: 6) {
                             FWIcon("lucide-plus", size: 14)
@@ -238,9 +231,9 @@ struct EvolutionView: View {
             },
             bar: { EmptyView() },
             content: {
-                if !errorText.isEmpty { ErrorBanner(text: errorText) { Task { await loadOverview() } } }
-                if !notice.isEmpty {
-                    Text(notice).font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                if let error = evolutionStore.error { ErrorBanner(text: error) { Task { await evolutionStore.loadOverview() } } }
+                if let status = evolutionStore.status {
+                    Text(status).font(.system(size: 12)).foregroundStyle(FWColors.muted)
                 }
                 kpiGrid
                 HStack(alignment: .top, spacing: 16) {
@@ -251,7 +244,7 @@ struct EvolutionView: View {
                     .frame(width: 300, alignment: .topLeading)
                     VStack(alignment: .leading, spacing: 16) {
                         if showCreate { createPanel }
-                        if detail != nil { detailContent }
+                        if evolutionStore.detail != nil { detailContent }
                         else if !showCreate {
                             EvoPanel {
                                 Text(campaigns.isEmpty ? "还没有进化计划。点击「新建进化」设定研究目标与股票池。" : "从左侧选择一个进化计划查看详情。")
@@ -264,20 +257,30 @@ struct EvolutionView: View {
                 }
             }
         )
-        .task { await loadOverview() }
-        .task { await pollLoop() }
+        .task {
+            await evolutionStore.loadOverview()
+            if let first = evolutionStore.overview?.campaigns.first {
+                await evolutionStore.selectCampaign(id: first.id)
+            }
+            evolutionStore.startPolling(campaignID: evolutionStore.selectedCampaignID ?? "")
+        }
+        .onDisappear { evolutionStore.stopPolling() }
         .onChange(of: model.activeAccountID) { _, _ in
-            Task { selectedID = nil; detail = nil; await loadOverview() }
+            Task {
+                await evolutionStore.loadOverview()
+                if let first = evolutionStore.overview?.campaigns.first {
+                    await evolutionStore.selectCampaign(id: first.id)
+                }
+            }
         }
     }
 
     private var kpiGrid: some View {
-        let counts = detail?["summary_counts"]
-        let total = counts?["total"]?.intValue
-        let passed = counts?["gate_passed"]?.intValue
-        let deployed = counts?["deployed"]?.intValue
-        let champ = hypotheses.first { $0["is_champion"]?.boolValue == true }
-        let score = champ?["run"]?["gate"]?["score"]?.doubleValue
+        let total = summaryCounts?.total?.int
+        let passed = summaryCounts?.gatePassed?.int
+        let deployed = summaryCounts?.deployed?.int
+        let champ = hypotheses.first { $0.isChampion == true }
+        let score = champ?.run?.gate?.score?.double
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 16), count: 4), spacing: 16) {
             EvoSummaryCard(icon: "lucide-git-branch", title: "假设总数",
                            value: total.map(String.init) ?? "—", note: "跨代累计候选")
@@ -291,7 +294,7 @@ struct EvolutionView: View {
     }
 
     private var rolesPanel: some View {
-        let configured = roles.allSatisfy { $0["effective_mode"]?.stringValue == "react_ai" } && !roles.isEmpty
+        let configured = roles.allSatisfy { $0.effectiveMode == "react_ai" } && !roles.isEmpty
         return EvoPanel {
             HStack {
                 Text("智能体角色").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
@@ -304,32 +307,31 @@ struct EvolutionView: View {
                 .font(.system(size: 12)).foregroundStyle(configured ? FWColors.downText : FWColors.warningText)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(roles.indices, id: \.self) { index in
-                    roleCard(roles[index])
+                ForEach(roles) { role in
+                    roleCard(role)
                 }
             }
         }
     }
 
-    private func roleCard(_ role: JSONValue) -> some View {
-        let id = role["id"]?.stringValue ?? ""
-        let mode = role["effective_mode"]?.stringValue ?? ""
+    private func roleCard(_ role: RoleDTO) -> some View {
+        let mode = role.effectiveMode ?? ""
         let mm = evoModeMeta(mode)
-        let effort = role["reasoning_effort"]?.stringValue ?? ""
+        let effort = role.reasoningEffort ?? ""
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(role["name"]?.stringValue ?? id).font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink)
+                Text(role.name ?? role.id).font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink)
                 Spacer(minLength: 0)
                 EvoBadge(text: mm.label, tone: mm.tone)
             }
-            Text(role["description"]?.stringValue ?? "")
+            Text(role.description ?? "")
                 .font(.system(size: 12)).foregroundStyle(FWColors.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Text("推理强度").font(.system(size: 12)).foregroundStyle(FWColors.muted)
                 Spacer(minLength: 0)
                 EvoRoleEffortPicker(effort: effort.isEmpty ? "high" : effort) { newEffort in
-                    Task { await saveRole(id, effort: newEffort) }
+                    Task { await evolutionStore.saveRole(roleID: role.id, useModel: true, reasoningEffort: newEffort) }
                 }
             }
         }
@@ -351,32 +353,30 @@ struct EvolutionView: View {
                 Text("还没有进化计划。").font(.system(size: 12)).foregroundStyle(FWColors.muted).padding(.vertical, 8)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(campaigns.indices, id: \.self) { index in
-                        let item = campaigns[index]
-                        let cid = item["id"]?.stringValue ?? ""
-                        let st = item["status"]?.stringValue ?? ""
+                    ForEach(campaigns) { item in
+                        let st = item.status ?? ""
                         let meta = evoCampaignStatusMeta(st)
-                        let done = item["completed_generations"]?.intValue ?? 0
-                        let maxG = item["config"]?["max_generations"]?.intValue ?? 0
-                        Button { Task { await selectCampaign(cid) } } label: {
+                        let done = item.completedGenerations?.int ?? 0
+                        let maxG = item.config?.maxGenerations?.int ?? 0
+                        Button { Task { await evolutionStore.selectCampaign(id: item.id) } } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(alignment: .top, spacing: 8) {
-                                    Text(item["goal"]?.stringValue ?? "").font(.system(size: 13, weight: .medium))
+                                    Text(item.goal ?? "").font(.system(size: 13, weight: .medium))
                                         .foregroundStyle(FWColors.ink).multilineTextAlignment(.leading)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 0)
                                     EvoBadge(text: meta.label, tone: meta.tone)
                                 }
-                                Text("第 \(done)/\(maxG) 代 · \(item["start"]?.stringValue ?? "") → \(item["end"]?.stringValue ?? "")")
+                                Text("第 \(done)/\(maxG) 代 · \(item.start ?? "") → \(item.end ?? "")")
                                     .font(.system(size: 11)).foregroundStyle(FWColors.quiet)
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(selectedID == cid ? FWColors.accentDim : Color.clear,
+                            .background(evolutionStore.selectedCampaignID == item.id ? FWColors.accentDim : Color.clear,
                                         in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous)
-                                .stroke(selectedID == cid ? FWColors.accent : FWColors.border, lineWidth: 1))
+                                .stroke(evolutionStore.selectedCampaignID == item.id ? FWColors.accent : FWColors.border, lineWidth: 1))
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -397,7 +397,7 @@ struct EvolutionView: View {
             formField("研究目标") { TextField("研究目标", text: $goalText).textFieldStyle(.roundedBorder) }
             formField("股票名称（可多选，胶囊展示）") {
                 VStack(alignment: .leading, spacing: 8) {
-                    StockCapsulePicker(items: $selectedStocks, client: model.api, account: model.activeAccountID, placeholder: "输入股票名称搜索或回车添加")
+                    StockCapsulePicker(items: $selectedStocks, apiProvider: { model.api }, placeholder: "输入股票名称搜索或回车添加")
                     HStack {
                         Button("使用当前自选 A 股") { useWatchlistSymbols() }
                             .buttonStyle(FWSecondaryButtonStyle())
@@ -429,8 +429,8 @@ struct EvolutionView: View {
             .font(.system(size: 12)).foregroundStyle(FWColors.ink)
 
             HStack {
-                Button(busy ? "创建中…" : "创建并开始进化") { Task { await submitCampaign() } }
-                    .buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
+                Button(evolutionStore.busy ? "创建中…" : "创建并开始进化") { Task { await submitCampaign() } }
+                    .buttonStyle(FWPrimaryButtonStyle()).disabled(evolutionStore.busy)
                 Spacer()
             }
         }
@@ -453,18 +453,17 @@ struct EvolutionView: View {
 
     private var detailContent: some View {
         let campaign = selectedCampaign
-        let status = campaign?["status"]?.stringValue ?? ""
+        let status = campaign?.status ?? ""
         let meta = evoCampaignStatusMeta(status)
-        let done = campaign?["completed_generations"]?.intValue ?? 0
-        let maxG = campaign?["config"]?["max_generations"]?.intValue ?? 1
-        let counts = detail?["summary_counts"]
+        let done = campaign?.completedGenerations?.int ?? 0
+        let maxG = campaign?.config?["max_generations"]?.intValue ?? 1
         return Group {
             EvoPanel {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(campaign?["goal"]?.stringValue ?? "").font(.system(size: 15, weight: .semibold))
+                        Text(campaign?.goal ?? "").font(.system(size: 15, weight: .semibold))
                             .foregroundStyle(FWColors.ink).fixedSize(horizontal: false, vertical: true)
-                        Text("区间 \(campaign?["start"]?.stringValue ?? "") → \(campaign?["end"]?.stringValue ?? "") · 已完成 \(done)/\(maxG) 代 · \(evoStageLabel(campaign?["stage"]?.stringValue ?? ""))")
+                        Text("区间 \(campaign?.start ?? "") → \(campaign?.end ?? "") · 已完成 \(done)/\(maxG) 代 · \(evoStageLabel(campaign?.stage ?? ""))")
                             .font(.system(size: 12)).foregroundStyle(FWColors.muted)
                         Text("股票池（胶囊）").font(.system(size: 11)).foregroundStyle(FWColors.muted)
                         FWFlowLayout(spacing: 6) {
@@ -478,8 +477,8 @@ struct EvolutionView: View {
                     Spacer(minLength: 0)
                     HStack(spacing: 8) {
                         EvoBadge(text: meta.label, tone: meta.tone)
-                        EvoBadge(text: campaign?["config"]?["auto_deploy"]?.boolValue == true ? "自动晋级模拟" : "人工确认晋级",
-                                 tone: campaign?["config"]?["auto_deploy"]?.boolValue == true ? "accent" : "muted")
+                        EvoBadge(text: campaign?.config?["auto_deploy"]?.boolValue == true ? "自动晋级模拟" : "人工确认晋级",
+                                 tone: campaign?.config?["auto_deploy"]?.boolValue == true ? "accent" : "muted")
                     }
                 }
                 GeometryReader { geo in
@@ -498,7 +497,7 @@ struct EvolutionView: View {
                         .buttonStyle(FWSecondaryButtonStyle()).disabled(!running)
                     Button("同步模拟盘复盘") { Task { await syncPaper() } }
                         .buttonStyle(FWSecondaryButtonStyle())
-                        .disabled((counts?["deployed"]?.intValue ?? 0) == 0)
+                        .disabled((summaryCounts?.deployed?.int ?? 0) == 0)
                     Spacer()
                     Button("删除计划") { confirmDelete = true }
                         .buttonStyle(FWSecondaryButtonStyle())
@@ -509,7 +508,7 @@ struct EvolutionView: View {
                             Text("仅删除假设与回测台账，已发布的策略版本与已部署的模拟策略会保留。")
                         }
                 }
-                if let summary = campaign?["summary"]?.stringValue, !summary.isEmpty {
+                if let summary = campaign?.summary, !summary.isEmpty {
                     Text(summary).font(.system(size: 12)).foregroundStyle(FWColors.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -523,10 +522,9 @@ struct EvolutionView: View {
                         Text("AI 方向与风险取向").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        ForEach(cioTraces.indices, id: \.self) { i in
-                            let t = cioTraces[i]
-                            if let brief = t["final"]?["focus_brief"]?.stringValue, !brief.isEmpty {
-                                Text("G\(t["generation"]?.intValue ?? 1) 方向：\(brief)")
+                        ForEach(cioTraces) { t in
+                            if let brief = t.final?.focusBrief, !brief.isEmpty {
+                                Text("G\(t.generation?.int ?? 1) 方向：\(brief)")
                                     .font(.system(size: 12)).foregroundStyle(FWColors.ink)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -562,8 +560,7 @@ struct EvolutionView: View {
             HStack {
                 Text("假设血统树").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
                 Spacer()
-                let counts = detail?["summary_counts"]
-                Text("红队否决 \(counts?["critic_rejected"]?.intValue ?? 0) · 异常 \(counts?["failed"]?.intValue ?? 0)")
+                Text("红队否决 \(summaryCounts?.criticRejected?.int ?? 0) · 异常 \(summaryCounts?.failed?.int ?? 0)")
                     .font(.system(size: 12)).foregroundStyle(FWColors.quiet)
             }
             if hypotheses.isEmpty {
@@ -575,10 +572,9 @@ struct EvolutionView: View {
                             ForEach(generations, id: \.generation) { group in
                                 VStack(alignment: .leading, spacing: 8) {
                                     Text("第 \(group.generation) 代").font(.system(size: 12, weight: .semibold)).foregroundStyle(FWColors.muted)
-                                    ForEach(group.items.indices, id: \.self) { index in
-                                        let hyp = group.items[index]
+                                    ForEach(group.items) { hyp in
                                         hypothesisCard(hyp, proxy: proxy)
-                                            .id(hyp["id"]?.stringValue ?? "")
+                                            .id(hyp.id)
                                     }
                                 }
                                 .padding(10)
@@ -595,28 +591,26 @@ struct EvolutionView: View {
         }
     }
 
-    private var generations: [(generation: Int, items: [JSONValue])] {
-        let grouped = Dictionary(grouping: hypotheses) { $0["generation"]?.intValue ?? 1 }
+    private var generations: [(generation: Int, items: [HypothesisDTO])] {
+        let grouped = Dictionary(grouping: hypotheses) { $0.generation?.int ?? 1 }
         return grouped.keys.sorted().map { gen in
-            let items = (grouped[gen] ?? []).sorted { ($0["seq"]?.intValue ?? 0) < ($1["seq"]?.intValue ?? 0) }
+            let items = (grouped[gen] ?? []).sorted { ($0.seq?.int ?? 0) < ($1.seq?.int ?? 0) }
             return (generation: gen, items: items)
         }
     }
 
-    private func hypothesisCard(_ hyp: JSONValue, proxy: ScrollViewProxy) -> some View {
-        let hid = hyp["id"]?.stringValue ?? ""
-        let status = hyp["status"]?.stringValue ?? ""
-        let psID = hyp["paper_strategy_id"]?.stringValue
+    private func hypothesisCard(_ hyp: HypothesisDTO, proxy: ScrollViewProxy) -> some View {
+        let status = hyp.status ?? ""
+        let psID = hyp.paperStrategyId
         let st = evoHypothesisStatusMeta(status: status, paperStrategyID: psID)
-        let gen = hyp["generation"]?.intValue ?? 1
-        let seq = hyp["seq"]?.intValue ?? 1
-        let isChamp = hyp["is_champion"]?.boolValue ?? false
-        let parentID = hyp["parent_id"]?.stringValue
-        let parent = parentID.flatMap { pid in hypotheses.first { $0["id"]?.stringValue == pid } }
-        let run = hyp["run"]
-        let oosStats = run?["metrics"]?["oos"]?["stats"]
-        let shadowStats = run?["metrics"]?["shadow"]?["stats"]
-        let sellCount = oosStats?["sells"]?.intValue.map(String.init) ?? "—"
+        let gen = hyp.generation?.int ?? 1
+        let seq = hyp.seq?.int ?? 1
+        let isChamp = hyp.isChampion ?? false
+        let parent = hyp.parentId.flatMap { pid in hypotheses.first { $0.id == pid } }
+        let run = hyp.run
+        let oosStats = run?.metrics?.oos
+        let shadowStats = run?.metrics?.shadow
+        let sellCount = oosStats?.sells?.int.map(String.init) ?? "—"
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
@@ -625,9 +619,9 @@ struct EvolutionView: View {
                 EvoBadge(text: st.label, tone: st.tone)
             }
             if isChamp { EvoBadge(text: "当前冠军", tone: "accent") }
-            if let parent, let parentGen = parent["generation"]?.intValue, let parentSeq = parent["seq"]?.intValue {
+            if let parent, let parentGen = parent.generation?.int, let parentSeq = parent.seq?.int {
                 Button {
-                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(parent["id"]?.stringValue ?? "", anchor: .leading) }
+                    withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(parent.id, anchor: .leading) }
                 } label: {
                     Text("父代 G\(parentGen) · #\(parentSeq) · \(generatorLabel(hyp))")
                         .font(.system(size: 11)).foregroundStyle(FWColors.accentText)
@@ -637,45 +631,45 @@ struct EvolutionView: View {
             } else {
                 Text("根假设 · \(generatorLabel(hyp))").font(.system(size: 11)).foregroundStyle(FWColors.quiet)
             }
-            Text(hyp["thesis"]?.stringValue ?? "").font(.system(size: 12)).foregroundStyle(FWColors.ink)
+            Text(hyp.thesis ?? "").font(.system(size: 12)).foregroundStyle(FWColors.ink)
                 .fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 4)], alignment: .leading, spacing: 4) {
-                ForEach(evoSpecChips(hyp["spec"]), id: \.self) { chip in
+                ForEach(evoSpecChips(hyp.spec), id: \.self) { chip in
                     Text(chip).font(.system(size: 11)).monospacedDigit().foregroundStyle(FWColors.muted)
                         .lineLimit(1)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
                 }
             }
-            if let critic = hyp["critic"], critic["verdict"]?.stringValue == "reject" {
-                Text("红队否决：" + (critic["veto_reasons"]?.arrayValue?.compactMap { $0.stringValue }.joined(separator: "；") ?? ""))
+            if let critic = hyp.critic, critic.verdict == "reject" {
+                Text("红队否决：" + (critic.vetoReasons?.joined(separator: "；") ?? ""))
                     .font(.system(size: 11)).foregroundStyle(FWColors.warningText).fixedSize(horizontal: false, vertical: true)
             }
             if let stats = oosStats {
-                Text("样本外 \(evoFormatPct(stats["return_pct"]?.doubleValue)) · 回撤 \(evoFormatPct(stats["drawdown_pct"]?.doubleValue)) · 平仓 \(sellCount) 笔 · 留出 \(evoFormatPct(shadowStats?["return_pct"]?.doubleValue))")
+                Text("样本外 \(evoFormatPct(stats.returnPct?.double)) · 回撤 \(evoFormatPct(stats.drawdownPct?.double)) · 平仓 \(sellCount) 笔 · 留出 \(evoFormatPct(shadowStats?.returnPct?.double))")
                     .font(.system(size: 11).monospacedDigit()).foregroundStyle(FWColors.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let run {
                 Text(evoGateSummary(run))
-                    .font(.system(size: 11)).foregroundStyle(run["status"]?.stringValue == "error" ? FWColors.upText : FWColors.quiet)
+                    .font(.system(size: 11)).foregroundStyle(run.status == "error" ? FWColors.upText : FWColors.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            let hTraces = allTraces.filter { $0["hypothesis_id"]?.stringValue == hid }
+            let hTraces = allTraces.filter { $0.hypothesisId == hyp.id }
             if !hTraces.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("ReAct 轨迹").font(.system(size: 11, weight: .medium)).foregroundStyle(FWColors.quiet)
-                    ForEach(hTraces.indices, id: \.self) { idx in traceRowView(hTraces[idx]) }
+                    ForEach(hTraces) { t in traceRowView(t) }
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
-                if hyp["backtest_run_id"]?.stringValue != nil {
+                if hyp.backtestRunId != nil {
                     Button("查看回测") { model.selected = .portfolio }
                         .buttonStyle(FWSecondaryButtonStyle())
                 }
                 if status == "gate_passed" && psID == nil {
-                    Button("确认晋级模拟盘") { Task { await promote(hypID: hid) } }
-                        .buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
+                    Button("确认晋级模拟盘") { Task { await promote(hypID: hyp.id) } }
+                        .buttonStyle(FWPrimaryButtonStyle()).disabled(evolutionStore.busy)
                 }
                 if psID != nil {
                     Button("去模拟盘查看") { model.selected = .paper }
@@ -691,16 +685,16 @@ struct EvolutionView: View {
             .stroke(isChamp ? FWColors.accent : FWColors.border, lineWidth: 1))
     }
 
-    private var allTraces: [JSONValue] { detail?["traces"]?.arrayValue ?? [] }
-    private var cioTraces: [JSONValue] { allTraces.filter { $0["role"]?.stringValue == "cio" } }
+    private var allTraces: [TraceDTO] { evolutionStore.detail?.traces ?? [] }
+    private var cioTraces: [TraceDTO] { allTraces.filter { $0.role == "cio" } }
 
-    private func traceRowView(_ t: JSONValue) -> some View {
-        let tid = t["id"]?.stringValue ?? ""
+    private func traceRowView(_ t: TraceDTO) -> some View {
+        let tid = t.id
         let isOpen = openTraceIDs.contains(tid)
-        let isError = t["status"]?.stringValue == "error"
-        let role = t["role"]?.stringValue ?? ""
-        let steps = t["steps"]?.intValue ?? 0
-        let tools = t["tool_calls"]?.intValue ?? 0
+        let isError = t.status == "error"
+        let role = t.role ?? ""
+        let steps = t.steps?.int ?? 0
+        let tools = t.toolCalls?.int ?? 0
         return VStack(alignment: .leading, spacing: 6) {
             Button {
                 if isOpen { openTraceIDs.remove(tid) }
@@ -723,11 +717,11 @@ struct EvolutionView: View {
             if isOpen {
                 VStack(alignment: .leading, spacing: 6) {
                     if let full = fullTraces[tid] {
-                        if let err = full["error"]?.stringValue, !err.isEmpty {
+                        if let err = full.error, !err.isEmpty {
                             Text(err).font(.system(size: 11)).foregroundStyle(FWColors.upText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        ForEach(Array((full["trace"]?.arrayValue ?? []).enumerated()), id: \.offset) { _, step in
+                        ForEach(full.trace) { step in
                             traceStepView(step)
                         }
                     } else {
@@ -740,21 +734,21 @@ struct EvolutionView: View {
         }
     }
 
-    private func traceStepView(_ step: JSONValue) -> some View {
+    private func traceStepView(_ step: TraceStepDTO) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            let kind = step["kind"]?.stringValue ?? ""
-            let action = step["action"]?.stringValue ?? ""
-            Text("步骤 \(step["step"]?.intValue ?? 0) · \(evoTraceKindLabel(kind))\(action.isEmpty ? "" : " " + action)")
+            let kind = step.kind ?? ""
+            let action = step.action ?? ""
+            Text("步骤 \(step.step?.int ?? 0) · \(evoTraceKindLabel(kind))\(action.isEmpty ? "" : " " + action)")
                 .font(.system(size: 11, weight: .semibold)).foregroundStyle(FWColors.ink)
-            if let thought = step["thought"]?.stringValue, !thought.isEmpty {
+            if let thought = step.thought, !thought.isEmpty {
                 Text("思考：" + thought).font(.system(size: 11)).foregroundStyle(FWColors.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let obs = step["observation_preview"]?.stringValue, !obs.isEmpty {
+            if let obs = step.observationPreview, !obs.isEmpty {
                 Text("观察：" + String(obs.prefix(360))).font(.system(size: 10)).foregroundStyle(FWColors.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if let err = step["error"]?.stringValue, !err.isEmpty {
+            if let err = step.error, !err.isEmpty {
                 Text("错误：" + err).font(.system(size: 11)).foregroundStyle(FWColors.upText)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -765,39 +759,36 @@ struct EvolutionView: View {
     }
 
     private func loadFullTrace(_ tid: String) async {
-        guard let selectedID, !tid.isEmpty else { return }
-        do {
-            let value = try await model.api.request("/api/evolution/campaigns/\(selectedID)/traces/\(tid)",
-                                                    account: model.activeAccountID, timeout: 20)
-            fullTraces[tid] = value
-        } catch {
-            errorText = (error as? APIError)?.message ?? error.fireWatchMessage
+        guard let selectedID = evolutionStore.selectedCampaignID, !tid.isEmpty else { return }
+        await evolutionStore.loadTrace(campaignID: selectedID, traceID: tid)
+        if let loaded = evolutionStore.traceDetail {
+            fullTraces[tid] = loaded
         }
     }
 
-    private func generatorLabel(_ hyp: JSONValue) -> String {
-        if hyp["generator"]?.stringValue == "react_ai" { return "AI · ReAct" }
-        if hyp["generator"]?.stringValue == "model" { return "模型生成" }
+    private func generatorLabel(_ hyp: HypothesisDTO) -> String {
+        if hyp.generator == "react_ai" { return "AI · ReAct" }
+        if hyp.generator == "model" { return "模型生成" }
         return "历史代码记录"
     }
 
-    private func memoryCard(_ m: JSONValue) -> some View {
-        let outcome = m["outcome"]?.stringValue ?? ""
+    private func memoryCard(_ m: MemoryDTO) -> some View {
+        let outcome = m.outcome ?? ""
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text(evoFailureModeLabel(m["failure_mode"]?.stringValue ?? ""))
+                Text(evoFailureModeLabel(m.failureMode ?? ""))
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(FWColors.ink)
                 Spacer(minLength: 0)
                 EvoBadge(text: outcome == "success" ? "成功记忆" : "避坑记忆", tone: outcome == "success" ? "down" : "warning")
             }
-            Text(m["summary"]?.stringValue ?? "").font(.system(size: 12)).foregroundStyle(FWColors.ink)
+            Text(m.summary ?? "").font(.system(size: 12)).foregroundStyle(FWColors.ink)
                 .fixedSize(horizontal: false, vertical: true)
-            if let note = m["note"]?.stringValue, !note.isEmpty {
+            if let note = m.note, !note.isEmpty {
                 Text("分析师补充：" + note).font(.system(size: 12)).foregroundStyle(FWColors.accentText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            let confidence = Int(((m["confidence"]?.doubleValue ?? 0) * 100).rounded())
-            Text("置信度 \(confidence)% · 样本 \(m["sample_count"]?.intValue ?? 1)")
+            let confidence = Int(((m.confidence?.double ?? 0) * 100).rounded())
+            Text("置信度 \(confidence)% · 样本 \(m.sampleCount?.int ?? 1)")
                 .font(.system(size: 11)).foregroundStyle(FWColors.quiet)
         }
         .padding(.horizontal, 12)
@@ -811,7 +802,7 @@ struct EvolutionView: View {
 
     private func openCreate() async {
         showCreate = true
-        if overview == nil { await loadOverview() }
+        if evolutionStore.overview == nil { await evolutionStore.loadOverview() }
         if gateTexts.isEmpty {
             for (key, value) in gateDefaults { gateTexts[key] = String(format: "%g", value) }
         }
@@ -822,258 +813,63 @@ struct EvolutionView: View {
             .filter { $0.symbol.hasPrefix("sh") || $0.symbol.hasPrefix("sz") || $0.symbol.hasPrefix("bj") }
             .map { StockCapsuleItem(symbol: $0.symbol, name: $0.name.isEmpty ? $0.symbol : $0.name) }
         if items.isEmpty {
-            notice = "当前账户自选没有可用的 A 股标的，请手动搜索名称。"
+            evolutionStore.status = "当前账户自选没有可用的 A 股标的，请手动搜索名称。"
         } else {
             selectedStocks = mergeCapsuleItems(existing: selectedStocks, incoming: items)
         }
     }
 
-    private func loadOverview() async {
-        guard !loadingOverview else { return }
-        loadingOverview = true
-        errorText = ""
-        do {
-            let value = try await model.api.request("/api/evolution/overview", account: model.activeAccountID, timeout: 30)
-            overview = value
-            if let gateObj = value["defaults"]?["gate"]?.objectValue, gateTexts.isEmpty {
-                for (key, val) in gateObj { gateDefaults[key] = val.doubleValue }
-            }
-            let list = value["campaigns"]?.arrayValue ?? []
-            if selectedID == nil || !list.contains(where: { $0["id"]?.stringValue == selectedID }) {
-                selectedID = list.first?["id"]?.stringValue
-            }
-            if let selectedID {
-                detail = try await model.api.request("/api/evolution/campaigns/\(selectedID)", account: model.activeAccountID, timeout: 30)
-            } else {
-                detail = nil
-            }
-        } catch {
-            errorText = (error as? APIError)?.message ?? error.fireWatchMessage
-        }
-        loadingOverview = false
-    }
-
-    private func loadDetailQuiet() async {
-        guard let selectedID else { return }
-        if let value = try? await model.api.request("/api/evolution/campaigns/\(selectedID)", account: model.activeAccountID, timeout: 20) {
-            detail = value
-        }
-    }
-
-    private func selectCampaign(_ cid: String) async {
-        selectedID = cid
-        detail = nil
-        await loadDetailQuiet()
-    }
-
-    private func saveRole(_ role: String, effort: String) async {
-        errorText = ""
-        do {
-            let body: JSONValue = .object(["use_model": .boolean(true), "reasoning_effort": .text(effort)])
-            _ = try await model.api.request("/api/evolution/roles/\(role)", method: "PUT", body: body,
-                                            account: model.activeAccountID, timeout: 30)
-            await loadOverview()
-            notice = "角色推理强度已保存。"
-        } catch { errorText = (error as? APIError)?.message ?? error.fireWatchMessage }
-    }
-
     private func submitCampaign() async {
-        guard !busy else { return }
-        busy = true
-        errorText = ""
-        defer { busy = false }
-        do {
-            let parts = selectedStocks.map(\.symbol)
-            guard !parts.isEmpty else { throw APIError.http(status: 422, detail: "请至少添加一个股票名称胶囊，或点击「使用当前自选」。") }
-            guard let maxG = Int(maxGenText), let perG = Int(perGenText) else {
-                throw APIError.http(status: 422, detail: "代数与候选数须为整数。")
+        guard !evolutionStore.busy else { return }
+        let parts = selectedStocks.map(\.symbol)
+        guard !parts.isEmpty else {
+            evolutionStore.error = "请至少添加一个股票名称胶囊，或点击「使用当前自选」。"
+            return
+        }
+        guard let maxG = Int(maxGenText), let perG = Int(perGenText) else {
+            evolutionStore.error = "代数与候选数须为整数。"
+            return
+        }
+        var gateObj: [String: JSONValue] = [:]
+        for (key, _) in Self.gateFields {
+            let text = gateBinding(key).wrappedValue
+            guard let num = Double(text) else {
+                evolutionStore.error = "门控参数 \(key) 须为数字。"
+                return
             }
-            var gateObj: [String: JSONValue] = [:]
-            for (key, _) in Self.gateFields {
-                let text = gateBinding(key).wrappedValue
-                guard let num = Double(text) else {
-                    throw APIError.http(status: 422, detail: "门控参数 \(key) 须为数字。")
-                }
-                gateObj[key] = .number(key == "min_oos_trades" ? Double(Int(num)) : num)
-            }
-            let config: JSONValue = .object([
-                "max_generations": .number(Double(maxG)), "per_generation": .number(Double(perG)),
-                "training_sessions": .number(50), "shadow_sessions": .number(15),
-                "auto_deploy": .boolean(autoDeploy), "gate": .object(gateObj),
-            ])
-            var payload: [String: JSONValue] = [
-                "goal": .text(goalText), "symbols": .array(parts.map { .text($0) }),
-                "config": config, "auto_start": .boolean(true),
-            ]
-            if !startText.isEmpty && !endText.isEmpty {
-                payload["start"] = .text(startText)
-                payload["end"] = .text(endText)
-            }
-            let value = try await model.api.request("/api/evolution/campaigns", method: "POST", body: .object(payload),
-                                                    account: model.activeAccountID, timeout: 60)
-            detail = value
-            selectedID = value["campaign"]?["id"]?.stringValue
-            showCreate = false
-            notice = "进化计划已创建并开始运行。"
-            await loadOverview()
-        } catch { errorText = (error as? APIError)?.message ?? error.fireWatchMessage }
+            gateObj[key] = .number(key == "min_oos_trades" ? Double(Int(num)) : num)
+        }
+        let config: JSONValue = .object([
+            "max_generations": .number(Double(maxG)), "per_generation": .number(Double(perG)),
+            "training_sessions": .number(50), "shadow_sessions": .number(15),
+            "auto_deploy": .boolean(autoDeploy), "gate": .object(gateObj),
+        ])
+        await evolutionStore.submitCampaign(goal: goalText, symbols: parts, config: config, autoStart: true, start: startText, end: endText)
+        showCreate = false
     }
 
     private func startSelected() async {
-        guard let selectedID else { return }
-        errorText = ""
-        do {
-            _ = try await model.api.request("/api/evolution/campaigns/\(selectedID)/start", method: "POST",
-                                            body: .object(["wait": .boolean(false)]), account: model.activeAccountID, timeout: 30)
-            notice = "已启动进化，可随时暂停。"
-            await loadDetailQuiet()
-        } catch { errorText = (error as? APIError)?.message ?? error.fireWatchMessage }
+        guard let selectedID = evolutionStore.selectedCampaignID else { return }
+        await evolutionStore.startCampaign(campaignID: selectedID, wait: false)
     }
 
     private func pauseSelected() async {
-        guard let selectedID else { return }
-        do {
-            _ = try await model.api.request("/api/evolution/campaigns/\(selectedID)/pause", method: "POST",
-                                            body: .object([:]), account: model.activeAccountID, timeout: 30)
-            notice = "已请求在当前候选完成后暂停。"
-            await loadDetailQuiet()
-        } catch { errorText = (error as? APIError)?.message ?? error.fireWatchMessage }
+        guard let selectedID = evolutionStore.selectedCampaignID else { return }
+        await evolutionStore.pauseCampaign(campaignID: selectedID)
     }
 
     private func promote(hypID: String) async {
-        guard let selectedID, !busy else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            let value = try await model.api.request("/api/evolution/campaigns/\(selectedID)/promote", method: "POST",
-                                                    body: .object(["hypothesis_id": .text(hypID)]),
-                                                    account: model.activeAccountID, timeout: 60)
-            notice = "候选策略已发布版本并部署到模拟策略列表（模拟盘交易）。"
-            if let d = value["detail"] { detail = d }
-            await loadOverview()
-        } catch { errorText = (error as? APIError)?.message ?? error.fireWatchMessage }
+        guard let selectedID = evolutionStore.selectedCampaignID else { return }
+        await evolutionStore.promote(hypothesisID: hypID, campaignID: selectedID)
     }
 
     private func deleteSelected() async {
-        guard let selectedID else { return }
-        do {
-            _ = try await model.api.request("/api/evolution/campaigns/\(selectedID)", method: "DELETE",
-                                            account: model.activeAccountID, timeout: 30)
-            self.selectedID = nil
-            detail = nil
-            notice = "进化实验记录已删除（已发布的策略版本与已部署的模拟策略保留）。"
-            await loadOverview()
-        } catch { errorText = (error as? APIError)?.message ?? error.fireWatchMessage }
+        guard let selectedID = evolutionStore.selectedCampaignID else { return }
+        await evolutionStore.deleteCampaign(campaignID: selectedID)
     }
 
     private func syncPaper() async {
-        guard let selectedID else { return }
-        do {
-            let value = try await model.api.request("/api/evolution/campaigns/\(selectedID)/sync-paper", method: "POST",
-                                                    body: .object([:]), account: model.activeAccountID, timeout: 60)
-            notice = "已同步模拟盘前向复盘，新增 \(value["memories_added"]?.intValue ?? 0) 条经验记忆卡。"
-            if let d = value["detail"] { detail = d }
-        } catch { errorText = (error as? APIError)?.message ?? error.fireWatchMessage }
-    }
-
-    private func pollLoop() async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(3))
-            if Task.isCancelled { return }
-            let status = detail?["campaign"]?["status"]?.stringValue ?? ""
-            if status == "running" || status == "pause_requested" {
-                await loadDetailQuiet()
-                if let listValue = try? await model.api.request("/api/evolution/overview", account: model.activeAccountID, timeout: 15) {
-                    let updatedList = listValue["campaigns"]?.arrayValue ?? []
-                    overview = .object(["campaigns": .array(updatedList), "roles": overview?["roles"] ?? .array([])])
-                }
-            }
-        }
-    }
-}
-
-private struct EvoPanel<Content: View>: View {
-    let content: Content
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-    }
-}
-
-private struct EvoSummaryCard: View {
-    let icon: String
-    let title: String
-    let value: String
-    let note: String
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text(title).font(.system(size: 12)).foregroundStyle(FWColors.muted)
-                Spacer(minLength: 0)
-                FWIcon(icon, size: 16).foregroundStyle(FWColors.accent)
-            }
-            .frame(height: 16)
-            Text(value).font(.system(size: 24, weight: .semibold)).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1)
-            Text(note).font(.system(size: 12)).foregroundStyle(FWColors.quiet).lineLimit(1)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-    }
-}
-
-private struct EvoBadge: View {
-    let text: String
-    var tone: String = "muted"
-
-    private var color: Color {
-        switch tone {
-        case "accent": FWColors.accent
-        case "down": FWColors.down
-        case "warning": FWColors.warning
-        case "up": FWColors.up
-        default: FWColors.muted
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Circle().fill(color).frame(width: 5, height: 5)
-            Text(text).font(.system(size: 11, weight: .medium)).lineLimit(1)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill, style: .continuous))
-        .foregroundStyle(color)
-    }
-}
-
-
-private struct EvoRoleEffortPicker: View {
-    @State private var selection: String
-    let onChange: (String) -> Void
-
-    init(effort: String, onChange: @escaping (String) -> Void) {
-        _selection = State(initialValue: effort)
-        self.onChange = onChange
-    }
-
-    var body: some View {
-        FWDropdown(
-            selection: $selection,
-            options: [
-                FWDropdownOption(value: "", label: "默认强度"),
-                FWDropdownOption(value: "low", label: "low"),
-                FWDropdownOption(value: "medium", label: "medium"),
-                FWDropdownOption(value: "high", label: "high"),
-            ],
-            minWidth: 108
-        )
-        .onChange(of: selection) { _, value in onChange(value) }
+        guard let selectedID = evolutionStore.selectedCampaignID else { return }
+        await evolutionStore.syncPaper(campaignID: selectedID)
     }
 }

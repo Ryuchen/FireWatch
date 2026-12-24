@@ -43,6 +43,26 @@ actor APIClient {
 
     func request(_ path: String, method: String = "GET", body: JSONValue? = nil,
                  account: String? = nil, timeout: TimeInterval = 30) async throws -> JSONValue {
+        let data = try await execute(path, method: method, body: body, account: account, timeout: timeout)
+        do {
+            return try JSONDecoder().decode(JSONValue.self, from: data)
+        } catch {
+            throw APIError.invalidResponse
+        }
+    }
+
+    func requestCodable<T: Decodable>(_ path: String, method: String = "GET", body: JSONValue? = nil,
+                                       account: String? = nil, timeout: TimeInterval = 30) async throws -> T {
+        let data = try await execute(path, method: method, body: body, account: account, timeout: timeout)
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            throw APIError.invalidResponse
+        }
+    }
+
+    private func execute(_ path: String, method: String, body: JSONValue?,
+                         account: String?, timeout: TimeInterval) async throws -> Data {
         guard let relative = URL(string: path, relativeTo: baseURL)?.absoluteURL,
               var components = URLComponents(url: relative, resolvingAgainstBaseURL: false) else {
             throw APIError.invalidResponse
@@ -67,8 +87,7 @@ actor APIClient {
                 let detail = (try? JSONDecoder().decode(JSONValue.self, from: data))?["detail"]?.errorMessage
                 throw APIError.http(status: http.statusCode, detail: detail)
             }
-            if data.isEmpty { return .null }
-            return try JSONDecoder().decode(JSONValue.self, from: data)
+            return data
         } catch let error as APIError {
             throw error
         } catch is DecodingError {

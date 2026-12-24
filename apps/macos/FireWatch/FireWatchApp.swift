@@ -9,6 +9,13 @@ struct FireWatchApp: App {
     var body: some Scene {
         WindowGroup("吹哨人 · FireWatch") {
             RootView(model: model)
+                .environmentObject(model.marketStore)
+                .environmentObject(model.paperStore)
+                .environmentObject(model.backtestStore)
+                .environmentObject(model.trackingStore)
+                .environmentObject(model.researchDataStore)
+                .environmentObject(model.settingsStore)
+                .environmentObject(model.evolutionStore)
                 .preferredColorScheme(FWTheme.colorScheme(themeMode))
                 .frame(minWidth: 1080, minHeight: 720)
                 .task { await model.bootstrapBackend(); await model.start() }

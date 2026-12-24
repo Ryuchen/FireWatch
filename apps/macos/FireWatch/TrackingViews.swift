@@ -1,5 +1,20 @@
 import SwiftUI
 
+extension TrackingScheduleDTO {
+    var frequencyLabel: String {
+        if frequency == "weekdays" { return "工作日" }
+        let week = ["周一", "周二", "周三", "周四", "周五"]
+        if let weekday = weekday?.int, (0..<week.count).contains(weekday) {
+            return "每\(week[weekday])"
+        }
+        return "每周"
+    }
+}
+
+extension TrackingTaskDTO {
+    var status: String { lastRun?.status ?? (enabled ? "等待运行" : "已暂停") }
+}
+
 struct TrackingStatusBadge: View {
     let status: String
 
@@ -30,15 +45,15 @@ struct TrackingStatusBadge: View {
 }
 
 struct TrackingRunRow: View {
-    let run: TrackingRun
+    let run: TrackingRunDTO
     let onResult: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: FWSpacing.md) {
             VStack(alignment: .leading, spacing: FWSpacing.xs) {
                 HStack(spacing: FWSpacing.sm) {
-                    Text("\(run.triggerLabel) · \(run.dueAt ?? "—")").font(.headline)
-                    TrackingStatusBadge(status: run.status)
+                    Text("\(run.trigger ?? "—") · \(run.dueAt ?? "—")").font(.headline)
+                    TrackingStatusBadge(status: run.status ?? "—")
                 }
                 let parts = [run.startedAt.map { "开始 \($0)" },
                              run.finishedAt.map { "结束 \($0)" },
@@ -59,14 +74,15 @@ struct TrackingRunRow: View {
 
 struct TrackingHistoryView: View {
     @ObservedObject var model: AppModel
-    let task: TrackingTask
+    @EnvironmentObject var trackingStore: TrackingStore
+    let task: TrackingTaskDTO
     @Binding var isPresented: Bool
-    @State private var runs: [TrackingRun] = []
-    @State private var before: Int?
-    @State private var loading = true
-    @State private var error: String?
-    @State private var selectedResult: JSONValue?
-    @State private var selectedRun: TrackingRun?
+    @State private var selectedRun: TrackingRunDTO?
+
+    var runs: [TrackingRunDTO] { trackingStore.runs }
+    var before: Int? { trackingStore.runsBefore }
+    var loading: Bool { trackingStore.loading }
+    var error: String? { trackingStore.error }
 
     var body: some View {
         NavigationStack {
@@ -100,58 +116,29 @@ struct TrackingHistoryView: View {
         }
         .frame(minWidth: 620, minHeight: 420)
         .task { await load(reset: true) }
-        .sheet(item: Binding(get: { selectedResult.map { TrackingResultHolder(result: $0, run: selectedRun!) } },
-                             set: { if $0 == nil { selectedResult = nil; selectedRun = nil } })) { holder in
-            TrackingResultSheet(result: holder.result, run: holder.run)
+        .sheet(item: $selectedRun) { run in
+            TrackingResultSheet(result: trackingStore.runResult, run: run)
         }
     }
 
     func load(reset: Bool) async {
-        loading = true; error = nil
-        do {
-            let value = try await model.api.request("/api/tracking/tasks/\(task.id)/runs",
-                                                    account: model.activeAccountID)
-            let rows = (value["runs"]?.arrayValue ?? []).compactMap(TrackingRun.init(value:))
-            runs = rows
-            before = value["before"]?.intValue
-        } catch { self.error = error.fireWatchMessage }
-        loading = false
+        await trackingStore.loadRuns(taskID: task.id, before: reset ? nil : before, account: model.activeAccountID)
     }
 
     func loadOlder() async {
         guard let before else { return }
-        loading = true; error = nil
-        do {
-            let value = try await model.api.request("/api/tracking/tasks/\(task.id)/runs?before=\(before)",
-                                                    account: model.activeAccountID)
-            let rows = (value["runs"]?.arrayValue ?? []).compactMap(TrackingRun.init(value:))
-            let merged = (runs + rows).sorted { $0.id > $1.id }
-            var seen = Set<Int>()
-            runs = merged.filter { seen.insert($0.id).inserted }
-            self.before = value["before"]?.intValue
-        } catch { self.error = error.fireWatchMessage }
-        loading = false
+        await trackingStore.loadRuns(taskID: task.id, before: before, account: model.activeAccountID)
     }
 
-    func openResult(_ run: TrackingRun) async {
-        do {
-            let value = try await model.api.request("/api/tracking/tasks/\(task.id)/runs/\(run.id)",
-                                                    account: model.activeAccountID)
-            selectedRun = run
-            selectedResult = value["result"]
-        } catch { self.error = error.fireWatchMessage }
+    func openResult(_ run: TrackingRunDTO) async {
+        selectedRun = run
+        await trackingStore.loadRunResult(taskID: task.id, runID: run.id, account: model.activeAccountID)
     }
-}
-
-struct TrackingResultHolder: Identifiable {
-    let id = UUID()
-    let result: JSONValue
-    let run: TrackingRun
 }
 
 struct TrackingResultSheet: View {
-    let result: JSONValue
-    let run: TrackingRun
+    let result: TrackingResultBodyDTO?
+    let run: TrackingRunDTO
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -159,29 +146,29 @@ struct TrackingResultSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: FWSpacing.xl) {
                     HStack {
-                        TrackingStatusBadge(status: run.status)
+                        TrackingStatusBadge(status: run.status ?? "—")
                         Text("运行 #\(run.id)").font(.caption).foregroundStyle(.secondary)
                         Spacer()
                     }
-                    if let artifact = result["artifact"] {
+                    if let artifact = result?.artifact {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                SectionHeader(title: "选股快照", subtitle: artifact["trading_date"]?.stringValue)
-                                if let rows = artifact["rows"]?.arrayValue, !rows.isEmpty {
+                                SectionHeader(title: "选股快照", subtitle: artifact.tradingDate)
+                                if !artifact.rows.isEmpty {
                                     RecordTable(columns: [RecordColumn(key: "symbol", title: "证券代码", width: 100),
                                                           RecordColumn(key: "name", title: "名称", width: 120),
                                                           RecordColumn(key: "close", title: "收盘"),
-                                                          RecordColumn(key: "change_pct", title: "涨跌幅")], rows: rows)
+                                                          RecordColumn(key: "change_pct", title: "涨跌幅")], rows: jsonRows(artifact.rows))
                                 }
                                 HStack {
-                                    MetricView(label: "候选", value: artifact["eligible"]?.displayText ?? "—")
-                                    MetricView(label: "总数", value: artifact["total"]?.displayText ?? "—")
-                                    MetricView(label: "资料来源", value: artifact["provider"]?.stringValue ?? "—")
+                                    MetricView(label: "候选", value: artifact.eligible?.value.map { String($0) } ?? "—")
+                                    MetricView(label: "总数", value: artifact.total?.value.map { String($0) } ?? "—")
+                                    MetricView(label: "资料来源", value: artifact.provider ?? "—")
                                 }
                             }
                         }
                     }
-                    if let report = result["report"]?.stringValue, !report.isEmpty {
+                    if let report = result?.report, !report.isEmpty {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "跟踪报告")
@@ -192,7 +179,15 @@ struct TrackingResultSheet: View {
                     GlassPanel {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "完整字段")
-                            RecordInspector(value: result)
+                            RecordInspector(value: .object([
+                                "状态": .text(run.status ?? "—"),
+                                "触发方式": .text(run.trigger ?? "—"),
+                                "应运行时间": .text(run.dueAt ?? "—"),
+                                "开始时间": .text(run.startedAt ?? "—"),
+                                "结束时间": .text(run.finishedAt ?? "—"),
+                                "日线日期": .text(run.tradingDate ?? "—"),
+                                "错误": .text(run.error ?? "无"),
+                            ]))
                         }
                     }
                 }
@@ -206,7 +201,7 @@ struct TrackingResultSheet: View {
 }
 
 struct TrackingTaskCard: View {
-    let task: TrackingTask
+    let task: TrackingTaskDTO
     let busy: Bool
     let onToggle: () -> Void
     let onRun: () -> Void
@@ -219,7 +214,7 @@ struct TrackingTaskCard: View {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
                         Text(task.title).font(.headline)
-                        Text("\(task.symbols.count) 只 · \(task.frequencyLabel) \(task.schedule.time)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(task.symbols.count) 只 · \(task.schedule.frequencyLabel) \(task.schedule.time)").font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     TrackingStatusBadge(status: task.status)
@@ -229,13 +224,13 @@ struct TrackingTaskCard: View {
                 } else {
                     Text("已暂停").font(.caption).foregroundStyle(.secondary)
                 }
-                if !task.question.isEmpty {
-                    Text(task.question).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                if let question = task.question, !question.isEmpty {
+                    Text(question).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                 }
                 HStack(spacing: FWSpacing.sm) {
                     Button("立即运行", systemImage: "play.fill", action: onRun)
                         .buttonStyle(FWSecondaryButtonStyle())
-                        .disabled(busy || ["queued", "running"].contains(task.lastRun?.status))
+                        .disabled(busy || ["queued", "running"].contains(task.lastRun?.status ?? ""))
                     Button(task.enabled ? "暂停" : "恢复", systemImage: task.enabled ? "pause.fill" : "play",
                            action: onToggle)
                         .buttonStyle(FWSecondaryButtonStyle())
@@ -256,7 +251,8 @@ struct TrackingTaskCard: View {
 
 struct TrackingEditSheet: View {
     @ObservedObject var model: AppModel
-    let task: TrackingTask
+    @EnvironmentObject var trackingStore: TrackingStore
+    let task: TrackingTaskDTO
     @Binding var isPresented: Bool
     @State private var frequency: String
     @State private var time: String
@@ -264,13 +260,13 @@ struct TrackingEditSheet: View {
     @State private var saving = false
     @State private var error: String?
 
-    init(model: AppModel, task: TrackingTask, isPresented: Binding<Bool>) {
+    init(model: AppModel, task: TrackingTaskDTO, isPresented: Binding<Bool>) {
         self.model = model
         self.task = task
         self._isPresented = isPresented
         self._frequency = State(initialValue: task.schedule.frequency)
         self._time = State(initialValue: task.schedule.time)
-        self._weekday = State(initialValue: task.schedule.weekday ?? 4)
+        self._weekday = State(initialValue: task.schedule.weekday?.int ?? 4)
     }
 
     var body: some View {
@@ -318,26 +314,24 @@ struct TrackingEditSheet: View {
 
     func save() async {
         saving = true; error = nil
-        let body = JSONValue.object(["frequency": .text(frequency), "time": .text(time),
-                                     "weekday": .number(Double(weekday))])
-        do {
-            _ = try await model.api.request("/api/tracking/tasks/\(task.id)", method: "PATCH", body: body,
-                                            account: model.activeAccountID)
-            isPresented = false
-        } catch { self.error = error.fireWatchMessage }
+        await trackingStore.saveTask(id: task.id, frequency: frequency, time: time, weekday: weekday, account: model.activeAccountID)
+        if let error = trackingStore.error { self.error = error }
+        else { isPresented = false }
         saving = false
     }
 }
 
 struct TrackingView: View {
     @ObservedObject var model: AppModel
-    @State private var tasks: [TrackingTask] = []
-    @State private var loading = true
+    @EnvironmentObject var trackingStore: TrackingStore
     @State private var busy = false
-    @State private var error: String?
-    @State private var status: String?
-    @State private var editing: TrackingTask?
-    @State private var history: TrackingTask?
+    @State private var editing: TrackingTaskDTO?
+    @State private var history: TrackingTaskDTO?
+
+    var tasks: [TrackingTaskDTO] { trackingStore.tasks }
+    var loading: Bool { trackingStore.loading }
+    var error: String? { trackingStore.error }
+    var status: String? { trackingStore.status }
 
     var body: some View {
         FWPage(
@@ -384,34 +378,19 @@ struct TrackingView: View {
     }
 
     func load() async {
-        loading = true; error = nil
-        do {
-            let value = try await model.api.request("/api/tracking/tasks", account: model.activeAccountID)
-            tasks = value.arrayValue?.compactMap(TrackingTask.init(value:)) ?? []
-        } catch { self.error = error.fireWatchMessage }
-        loading = false
+        await trackingStore.loadTasks(account: model.activeAccountID)
     }
 
-    func toggle(_ task: TrackingTask) async {
-        busy = true; error = nil; status = nil
-        let body = JSONValue.object(["enabled": .boolean(!task.enabled)])
-        do {
-            _ = try await model.api.request("/api/tracking/tasks/\(task.id)", method: "PATCH", body: body,
-                                            account: model.activeAccountID)
-            status = task.enabled ? "已暂停跟踪" : "已恢复跟踪"
-            await load()
-        } catch { self.error = error.fireWatchMessage }
+    func toggle(_ task: TrackingTaskDTO) async {
+        busy = true
+        await trackingStore.toggleTask(id: task.id, enabled: !task.enabled, account: model.activeAccountID)
+        trackingStore.status = task.enabled ? "已暂停跟踪" : "已恢复跟踪"
         busy = false
     }
 
-    func run(_ task: TrackingTask) async {
-        busy = true; error = nil; status = nil
-        do {
-            _ = try await model.api.request("/api/tracking/tasks/\(task.id)/runs", method: "POST",
-                                            body: .object([:]), account: model.activeAccountID)
-            status = "已提交运行"
-            await load()
-        } catch { self.error = error.fireWatchMessage }
+    func run(_ task: TrackingTaskDTO) async {
+        busy = true
+        await trackingStore.runTask(id: task.id, account: model.activeAccountID)
         busy = false
     }
 }

@@ -45,26 +45,26 @@ struct SettingsView: View {
 
 struct ModelSettingsView: View {
     @ObservedObject var model: AppModel
-    @State private var providers: [JSONValue] = []
-    @State private var active = ""
+    @EnvironmentObject var settingsStore: SettingsStore
     @State private var provider = "ollama"
     @State private var baseURL = ""
     @State private var modelID = ""
     @State private var label = ""
     @State private var key = ""
     @State private var clearKey = false
-    @State private var hasKey = false
-    @State private var requiresKey = false
     @State private var models: [String] = []
-    @State private var loading = true
-    @State private var busy = false
+
+    private var providers: [ModelProviderDTO] { settingsStore.modelSettings?.providers ?? [] }
+    private var active: String { settingsStore.modelSettings?.active ?? "ollama" }
+    private var loading: Bool { settingsStore.loading }
+    private var busy: Bool { settingsStore.busy }
     @State private var error: String?
     @State private var status: String?
 
-    var current: JSONValue? { providers.first { $0["id"]?.stringValue == provider } }
+    private var current: ModelProviderDTO? { providers.first { $0.id == provider } }
 
     private var activeProviderName: String {
-        current?["name"]?.stringValue ?? current?["id"]?.stringValue ?? provider
+        current?.name ?? current?.id ?? provider
     }
 
     var body: some View {
@@ -94,10 +94,7 @@ struct ModelSettingsView: View {
                                         }
                                     ),
                                     options: providers.map {
-                                        FWDropdownOption(
-                                            value: $0["id"]?.stringValue ?? "",
-                                            label: $0["name"]?.stringValue ?? $0["id"]?.stringValue ?? ""
-                                        )
+                                        FWDropdownOption(value: $0.id, label: $0.name ?? $0.id)
                                     },
                                     minWidth: 240
                                 )
@@ -168,57 +165,45 @@ struct ModelSettingsView: View {
         .task { await load() }
     }
 
+    private var hasKey: Bool { current?.hasKey ?? false }
+    private var requiresKey: Bool { current?.requiresKey ?? false }
+
     func load() async {
-        loading = true; error = nil
-        do {
-            let value = try await model.api.request("/api/model-settings")
-            providers = value["providers"]?.arrayValue ?? []; active = value["active"]?.stringValue ?? "ollama"
-            provider = providers.contains { $0["id"]?.stringValue == active } ? active : providers.first?["id"]?.stringValue ?? "ollama"
-            selectProvider()
-        } catch { self.error = error.fireWatchMessage }
-        loading = false
+        await settingsStore.loadModelSettings()
+        provider = providers.contains { $0.id == active } ? active : providers.first?.id ?? "ollama"
+        selectProvider()
     }
     func selectProvider() {
-        baseURL = current?["saved_url"]?.stringValue ?? current?["base_url"]?.stringValue ?? ""
-        modelID = current?["model"]?.stringValue ?? ""; label = current?["label"]?.stringValue ?? ""
-        hasKey = current?["has_key"]?.boolValue ?? false; requiresKey = current?["requires_key"]?.boolValue ?? false
+        baseURL = current?.savedUrl ?? current?.baseUrl ?? ""
+        modelID = current?.model ?? ""; label = current?.label ?? ""
         key = ""; clearKey = false; models = []
     }
-    func draftBody() -> JSONValue {
-        var fields: [String: JSONValue] = ["provider": .text(provider), "base_url": .text(baseURL.trimmingCharacters(in: .whitespacesAndNewlines)),
-            "model": .text(modelID.trimmingCharacters(in: .whitespacesAndNewlines)), "api_key": .text(key), "clear_key": .boolean(clearKey)]
-        if provider.hasPrefix("custom") { fields["label"] = .text(label) }
-        return .object(fields)
-    }
     func discover() async {
-        busy = true; error = nil; status = nil
-        do {
-            let value = try await model.api.request("/api/model-settings/models", method: "POST", body: draftBody())
-            models = value["models"]?.arrayValue?.compactMap(\.stringValue) ?? []
-            if models.count == 1 { modelID = models[0] }
-            status = models.isEmpty ? "服务商未返回模型，可手动填写模型 ID。" : "已取得 \(models.count) 个模型。"
-        } catch { self.error = error.fireWatchMessage }
-        busy = false
+        models = await settingsStore.discoverModels(provider: provider, baseURL: baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
+            model: modelID.trimmingCharacters(in: .whitespacesAndNewlines), apiKey: key.isEmpty ? nil : key, clearKey: clearKey,
+            label: provider.hasPrefix("custom") ? label : nil)
+        if models.count == 1 { modelID = models[0] }
+        status = models.isEmpty ? "服务商未返回模型，可手动填写模型 ID。" : "已取得 \(models.count) 个模型。"
     }
     func save() async {
-        busy = true; error = nil; status = nil
-        do {
-            let value = try await model.api.request("/api/model-settings", method: "PUT", body: draftBody())
-            providers = value["providers"]?.arrayValue ?? []; active = value["active"]?.stringValue ?? provider
-            provider = active; selectProvider(); status = "模型设置已保存，研究请求将使用当前连接。"
-        } catch { self.error = error.fireWatchMessage }
-        busy = false
+        await settingsStore.saveModel(provider: provider, baseURL: baseURL.trimmingCharacters(in: .whitespacesAndNewlines),
+            model: modelID.trimmingCharacters(in: .whitespacesAndNewlines), apiKey: key.isEmpty ? nil : key, clearKey: clearKey,
+            label: provider.hasPrefix("custom") ? label : nil)
+        provider = active; selectProvider(); status = "模型设置已保存，研究请求将使用当前连接。"
     }
 }
 
 struct AgentSettingsView: View {
     @ObservedObject var model: AppModel
-    @State private var revision = 0
+    @EnvironmentObject var settingsStore: SettingsStore
     @State private var name = "FireWatch Agent"
     @State private var prompt: [String: [String: String]] = [:]
-    @State private var blocks: [JSONValue] = []
-    @State private var loading = true
-    @State private var busy = false
+
+    private var agentPrompt: AgentPromptDTO? { settingsStore.agentPrompt }
+    private var blocks: [AgentPromptBlockDTO] { agentPrompt?.blocks ?? [] }
+    private var revision: Int { agentPrompt?.revision?.int ?? 0 }
+    private var loading: Bool { settingsStore.loading }
+    private var busy: Bool { settingsStore.busy }
     @State private var error: String?
     @State private var status: String?
 
@@ -271,20 +256,20 @@ struct AgentSettingsView: View {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "BROKE 提示词段落", subtitle: "共 \(blocks.count) 个模块")
-                        ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
-                            let group = block["id"]?.stringValue ?? ""
-                            let fields = block["fields"]?.arrayValue ?? []
+                        ForEach(blocks) { block in
+                            let group = block.id
+                            let fields = block.fields
                             DisclosureGroup {
                                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                                    ForEach(Array(fields.enumerated()), id: \.offset) { _, field in
-                                        let key = field["id"]?.stringValue ?? ""
+                                    ForEach(fields) { field in
+                                        let key = field.id
                                         let binding = Binding<String>(
                                             get: { prompt[group]?[key] ?? "" },
                                             set: { prompt[group, default: [:]][key] = $0 }
                                         )
                                         VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                             HStack {
-                                                Text(field["label"]?.stringValue ?? key)
+                                                Text(field.label ?? key)
                                                     .font(FWTypography.bodySemibold)
                                                     .foregroundStyle(FWColors.ink)
                                                 Spacer()
@@ -308,12 +293,12 @@ struct AgentSettingsView: View {
                                 .padding(.top, FWSpacing.md)
                             } label: {
                                 HStack(spacing: FWSpacing.sm) {
-                                    Text(block["letter"]?.stringValue ?? "")
+                                    Text(block.letter ?? "")
                                         .font(FWTypography.bodySemibold)
                                         .foregroundStyle(FWColors.accent)
                                         .frame(width: 24, height: 24)
                                         .background(FWColors.accentDim, in: RoundedRectangle(cornerRadius: FWRadius.pill))
-                                    Text(block["label"]?.stringValue ?? "")
+                                    Text(block.label ?? "")
                                         .font(FWTypography.bodySemibold)
                                         .foregroundStyle(FWColors.ink)
                                 }
@@ -345,47 +330,31 @@ struct AgentSettingsView: View {
     }
 
     var valid: Bool { !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && prompt.values.allSatisfy { $0.values.allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && $0.count <= 520 } } }
-    func apply(_ value: JSONValue) {
-        revision = value["revision"]?.intValue ?? 0; name = value["name"]?.stringValue ?? "FireWatch Agent"; blocks = value["blocks"]?.arrayValue ?? []
-        prompt = value["prompt"]?.objectValue?.mapValues { $0.objectValue?.compactMapValues(\.stringValue) ?? [:] } ?? [:]
+    func apply(_ dto: AgentPromptDTO) {
+        name = dto.name ?? "FireWatch Agent"; prompt = dto.prompt
     }
     func load() async {
-        loading = true; error = nil
-        do { apply(try await model.api.request("/api/agent/prompt")) } catch { self.error = error.fireWatchMessage }
-        loading = false
+        await settingsStore.loadAgentPrompt()
+        if let dto = agentPrompt { apply(dto) }
     }
     func save() async {
-        busy = true; error = nil
-        do {
-            let value = JSONValue.object(prompt.mapValues { .object($0.mapValues(JSONValue.text)) })
-            apply(try await model.api.request("/api/agent/prompt", method: "PUT", body: .object(["revision": .number(Double(revision)), "name": .text(name), "prompt": value])))
-            status = "Agent 已保存为 V\(revision)。"
-        } catch { self.error = error.fireWatchMessage }
-        busy = false
+        await settingsStore.saveAgentPrompt(revision: revision, name: name, prompt: prompt)
+        status = "Agent 已保存为 V\(revision)。"
     }
     func restoreDefault() async {
-        guard let value = try? await model.api.request("/api/agent/prompt"), let defaults = value["default"]?.objectValue else { return }
-        prompt = defaults.mapValues { $0.objectValue?.compactMapValues(\.stringValue) ?? [:] }
+        guard let defaults = agentPrompt?.defaultPrompt else { return }
+        prompt = defaults
         status = "已载入默认内容，点击保存后生效。"
     }
     func importFile() {
         let panel = NSOpenPanel(); panel.allowedContentTypes = [.json, UTType(filenameExtension: "md") ?? .plainText]
         guard panel.runModal() == .OK, let url = panel.url, let document = try? String(contentsOf: url, encoding: .utf8) else { return }
-        Task {
-            busy = true; error = nil
-            do {
-                let value = try await model.api.request("/api/agent/prompt/import", method: "POST", body: .object(["document": .text(document)]))
-                name = value["name"]?.stringValue ?? name
-                prompt = value["prompt"]?.objectValue?.mapValues { $0.objectValue?.compactMapValues(\.stringValue) ?? [:] } ?? [:]
-                status = "文件已校验，点击保存后生效。"
-            } catch { self.error = error.fireWatchMessage }
-            busy = false
-        }
+        Task { await settingsStore.importAgentPrompt(document: document) }
     }
     func exportFile() {
         Task {
             do {
-                let value = try await model.api.request("/api/agent/Agent.json")
+                let value: JSONValue = try await model.api.requestCodable("/api/agent/Agent.json")
                 let data = try JSONEncoder().encode(value)
                 let panel = NSSavePanel(); panel.nameFieldStringValue = "Agent.json"; panel.allowedContentTypes = [.json]
                 guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -397,7 +366,7 @@ struct AgentSettingsView: View {
 
 struct AccountSettingsView: View {
     @ObservedObject var model: AppModel
-    @State private var chain: JSONValue?
+    @EnvironmentObject var settingsStore: SettingsStore
     @State private var buy = "2.5"
     @State private var sell = "2.5"
     @State private var minimum = "5.00"
@@ -409,6 +378,8 @@ struct AccountSettingsView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var status: String?
+
+    private var brokerInfo: BrokerInfoDTO? { settingsStore.brokerInfo }
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
@@ -516,43 +487,37 @@ struct AccountSettingsView: View {
     func load() async {
         name = model.account.name; broker = model.account.broker; error = nil
         guard model.userID != nil else { return }
-        do {
-            chain = try await model.api.request("/api/paper/chain", account: model.activeAccountID)
-            let broker = chain?["broker"]
-            buy = broker?["buy_bps"]?.displayText ?? "2.5"; sell = broker?["sell_bps"]?.displayText ?? "2.5"
-            if let cents = broker?["minimum"]?.intValue { minimum = String(format: "%.2f", Double(cents) / 100) }
-        } catch { self.error = error.fireWatchMessage }
+        await settingsStore.loadBroker(accountID: model.activeAccountID)
+        if let info = brokerInfo {
+            buy = info.buyBps?.double.map { String(format: "%.2f", $0) } ?? "2.5"
+            sell = info.sellBps?.double.map { String(format: "%.2f", $0) } ?? "2.5"
+            if let cents = info.minimum?.int { minimum = String(format: "%.2f", Double(cents) / 100) }
+        }
     }
     func saveFees() async {
         guard let buy = Double(buy), let sell = Double(sell), let minimum = Money.cents(from: minimum) else { return }
         busy = true; error = nil
-        do {
-            _ = try await model.api.request("/api/identity/accounts/\(model.activeAccountID)/fees", method: "PUT",
-                body: .object(["buy_bps": .number(buy), "sell_bps": .number(sell), "minimum": .number(Double(minimum))]), account: model.activeAccountID)
-            status = "模拟费率已保存，后续登录账户成交将按此计算。"
-        } catch { self.error = error.fireWatchMessage }
+        await settingsStore.saveFees(accountID: model.activeAccountID, buyBps: buy, sellBps: sell, minimumCents: minimum)
+        status = "模拟费率已保存，后续登录账户成交将按此计算。"
         busy = false
     }
     func saveAccount() async {
         busy = true; error = nil
-        do {
-            _ = try await model.api.request("/api/identity/accounts/\(model.activeAccountID)", method: "PUT",
-                body: .object(["name": .text(name), "broker": .text(broker)]), account: model.activeAccountID)
-            await model.refreshSession(); status = "账户资料已保存。"
-        } catch { self.error = error.fireWatchMessage }
+        await settingsStore.saveAccount(accountID: model.activeAccountID, name: name, broker: broker)
+        await model.refreshSession(); status = "账户资料已保存。"
         busy = false
     }
     func authenticate(_ action: String) async {
         busy = true; error = nil; password = password.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            _ = try await model.api.request("/api/identity/\(action)", method: "POST", body: .object(["username": .text(username), "password": .text(password), "broker": .text(broker)]))
+            try await model.authenticateIdentity(action: action, username: username, password: password, broker: broker)
             await model.refreshSession(); await load(); password = ""; status = action == "login" ? "登录成功。" : "本机账户已创建。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
     func logout() async {
         busy = true
-        do { _ = try await model.api.request("/api/identity/logout", method: "POST", body: .object([:])); await model.logout(); status = "已退出登录。" }
+        do { try await model.logoutIdentity(); status = "已退出登录。" }
         catch { self.error = error.fireWatchMessage }
         busy = false
     }
@@ -560,10 +525,10 @@ struct AccountSettingsView: View {
 
 struct DataSourcesSettingsView: View {
     @ObservedObject var model: AppModel
-    @State private var catalog: JSONValue?
+    @State private var catalog: CatalogDTO?
     @State private var error: String?
 
-    private var sources: [JSONValue] { catalog?["source_profiles"]?.arrayValue ?? [] }
+    private var sources: [SourceProfileDTO] { catalog?.sourceProfiles ?? [] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
@@ -576,18 +541,18 @@ struct DataSourcesSettingsView: View {
                         LoadingBlock(rows: 3)
                     } else {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
-                            ForEach(Array(sources.enumerated()), id: \.offset) { _, source in
-                                let mode = source["mode"]?.stringValue ?? ""
+                            ForEach(sources) { source in
+                                let mode = source.mode ?? ""
                                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                     HStack(alignment: .top, spacing: FWSpacing.sm) {
-                                        Text(source["name"]?.stringValue ?? "")
+                                        Text(source.name ?? "")
                                             .font(FWTypography.cardTitle)
                                             .foregroundStyle(FWColors.ink)
                                             .fixedSize(horizontal: false, vertical: true)
                                         Spacer(minLength: FWSpacing.xs)
                                         if !mode.isEmpty { Badge(text: mode, tone: FWColors.accent) }
                                     }
-                                    Text(source["coverage"]?.stringValue ?? "")
+                                    Text(source.coverage ?? "")
                                         .font(FWTypography.caption)
                                         .foregroundStyle(FWColors.muted)
                                         .fixedSize(horizontal: false, vertical: true)
@@ -623,7 +588,7 @@ struct DataSourcesSettingsView: View {
     }
 
     func load() async {
-        do { catalog = try await model.api.request("/api/research-catalog") } catch { self.error = error.fireWatchMessage }
+        do { catalog = try await model.api.requestCodable("/api/research-catalog") } catch { self.error = error.fireWatchMessage }
     }
 }
 

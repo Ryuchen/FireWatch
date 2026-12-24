@@ -38,7 +38,7 @@ struct PortfolioOptimizationView: View {
     @State private var scenariosText = ""
     @State private var loading = false
     @State private var status = ""
-    @State private var result: JSONValue?
+    @State private var result: OptimizationDTO?
 
     private var client: APIClient { model.api }
 
@@ -63,7 +63,7 @@ struct PortfolioOptimizationView: View {
 
                         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                             FWField("标的名称（2–40 个，可多选）") {
-                                StockCapsulePicker(items: $selectedStocks, client: model.api, account: model.activeAccountID, placeholder: "输入名称搜索加入资产胶囊")
+                                StockCapsulePicker(items: $selectedStocks, apiProvider: { model.api }, placeholder: "输入名称搜索加入资产胶囊")
                             }
                             FWField("优化方法") {
                                 FWDropdown(
@@ -144,22 +144,21 @@ struct PortfolioOptimizationView: View {
     }
 
     @ViewBuilder
-    private func resultsContent(_ result: JSONValue) -> some View {
-        let metrics = result["metrics"]
-        let weights = result["weights"]
+    private func resultsContent(_ result: OptimizationDTO) -> some View {
+        let metrics = result.metrics
         GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 SectionHeader(title: "组合指标")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
-                    MetricCard(label: "预期年化收益", value: percentText(metrics?["expected_return"]))
-                    MetricCard(label: "年化波动率", value: percentText(metrics?["volatility"]))
-                    MetricCard(label: "夏普比率", value: doubleText(metrics?["sharpe"]))
-                    MetricCard(label: "最大单资产权重", value: percentText(metrics?["max_weight"]))
-                    MetricCard(label: "分散化比率", value: doubleText(metrics?["diversification_ratio"]))
-                    MetricCard(label: "有效押注数", value: doubleText(metrics?["effective_bets"], digits: 1))
+                    MetricCard(label: "预期年化收益", value: percentText(metrics?.expectedReturn?.double))
+                    MetricCard(label: "年化波动率", value: percentText(metrics?.volatility?.double))
+                    MetricCard(label: "夏普比率", value: doubleText(metrics?.sharpe?.double))
+                    MetricCard(label: "最大单资产权重", value: percentText(metrics?.maxWeight?.double))
+                    MetricCard(label: "分散化比率", value: doubleText(metrics?.diversificationRatio?.double))
+                    MetricCard(label: "有效押注数", value: doubleText(metrics?.effectiveBets?.double, digits: 1))
                 }
-                if let vc = metrics?["var_cvar"] {
-                    Text("95% VaR（日/年化）：\(percentText(vc["var_daily"])) / \(percentText(vc["var_annualized"]))    CVaR：\(percentText(vc["cvar_daily"])) / \(percentText(vc["cvar_annualized"]))")
+                if let vc = metrics?.varCvar {
+                    Text("95% VaR（日/年化）：\(percentText(vc.varDaily?.double)) / \(percentText(vc.varAnnualized?.double))    CVaR：\(percentText(vc.cvarDaily?.double)) / \(percentText(vc.cvarAnnualized?.double))")
                         .font(FWTypography.caption).foregroundStyle(FWColors.muted)
                 }
             }
@@ -168,43 +167,41 @@ struct PortfolioOptimizationView: View {
         GlassPanel {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 SectionHeader(title: "配置权重")
-                ForEach(sortedWeights(weights), id: \.symbol) { item in
+                ForEach(sortedWeights(result.weights), id: \.symbol) { item in
                     HStack(spacing: FWSpacing.md) {
-                        Text(result["names"]?[item.symbol]?.stringValue ?? item.symbol).frame(width: 112, alignment: .leading).font(FWTypography.body)
+                        Text(result.names[item.symbol] ?? item.symbol).frame(width: 112, alignment: .leading).font(FWTypography.body)
                         GeometryReader { geo in
                             ZStack(alignment: .leading) {
                                 RoundedRectangle(cornerRadius: FWRadius.pill).fill(FWColors.track.opacity(0.5))
                                 RoundedRectangle(cornerRadius: FWRadius.pill).fill(FWColors.accent)
-                                    .frame(width: max(geo.size.width * CGFloat(item.value / (sortedWeights(weights).first?.value ?? 1)), 2))
+                                    .frame(width: max(geo.size.width * CGFloat(item.value / (sortedWeights(result.weights).first?.value ?? 1)), 2))
                             }
                         }
                         .frame(height: 10)
-                        Text(percentText(.number(item.value))).frame(width: 60, alignment: .trailing).font(FWTypography.body.monospacedDigit())
+                        Text(percentText(item.value)).frame(width: 60, alignment: .trailing).font(FWTypography.body.monospacedDigit())
                     }
                 }
             }
         }
 
-        if let rebalance = result["rebalance"], rebalance != .null {
+        if let rebalance = result.rebalance {
             GlassPanel {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "调仓清单", subtitle: rebalanceSubtitle(rebalance))
-                    let orders = rebalance["orders"]?.arrayValue ?? []
-                    if orders.isEmpty {
+                    if rebalance.orders.isEmpty {
                         Text("当前配置与目标权重接近，无需调仓").font(FWTypography.body).foregroundStyle(FWColors.muted)
                     } else {
-                        ForEach(orders.indices, id: \.self) { idx in
-                            let row = orders[idx]
+                        ForEach(rebalance.orders) { row in
                             HStack(spacing: FWSpacing.lg) {
-                                Text(row["symbol"]?.stringValue ?? "").frame(width: 80, alignment: .leading)
-                                Text(percentText(row["current_weight"])) .frame(width: 60, alignment: .trailing)
-                                Text(percentText(row["target_weight"])) .frame(width: 60, alignment: .trailing)
-                                Text(directionLabel(row["direction"]?.stringValue ?? ""))
+                                Text(row.symbol).frame(width: 80, alignment: .leading)
+                                Text(percentText(row.currentWeight?.value)) .frame(width: 60, alignment: .trailing)
+                                Text(percentText(row.targetWeight?.value)) .frame(width: 60, alignment: .trailing)
+                                Text(directionLabel(row.direction ?? ""))
                                     .frame(width: 40, alignment: .leading)
-                                    .foregroundStyle(row["direction"]?.stringValue == "buy" ? FWColors.down : FWColors.up)
+                                    .foregroundStyle(row.direction == "buy" ? FWColors.down : FWColors.up)
                                 Spacer()
-                                Text(moneyText(row["trade_value"])) .frame(width: 100, alignment: .trailing)
-                                Text("费 \(moneyText(row["estimated_fee"]))") .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                Text(moneyText(row.tradeValue?.value.map { Double($0) })) .frame(width: 100, alignment: .trailing)
+                                Text("费 \(moneyText(row.estimatedFee?.value.map { Double($0) }))") .font(FWTypography.caption).foregroundStyle(FWColors.muted)
                             }
                             Divider().opacity(0.4)
                         }
@@ -213,18 +210,17 @@ struct PortfolioOptimizationView: View {
             }
         }
 
-        if let stress = result["stress"]?.arrayValue, !stress.isEmpty {
+        if !result.stress.isEmpty {
             GlassPanel {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "压力测试")
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
-                        ForEach(stress.indices, id: \.self) { idx in
-                            let item = stress[idx]
+                        ForEach(result.stress) { item in
                             VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                Text(item["name"]?.stringValue ?? "情景").font(FWTypography.bodySemibold)
-                                Text(percentText(item["portfolio_return"]))
+                                Text(item.name).font(FWTypography.bodySemibold)
+                                Text(percentText(item.portfolioReturn?.value))
                                     .font(FWTypography.metricValue)
-                                    .foregroundStyle((item["portfolio_return"]?.doubleValue ?? 0) >= 0 ? FWColors.down : FWColors.up)
+                                    .foregroundStyle((item.portfolioReturn?.value ?? 0) >= 0 ? FWColors.down : FWColors.up)
                             }
                             .padding(FWSpacing.md)
                             .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
@@ -257,9 +253,9 @@ struct PortfolioOptimizationView: View {
                 if let sc = try parseJSONArray(scenariosText) {
                     body["scenarios"] = sc
                 }
-                let response = try await client.request("/api/research/portfolio-optimization/optimize", method: "POST", body: .object(body), timeout: 120)
+                let response: OptimizationDTO = try await client.requestCodable("/api/research/portfolio-optimization/optimize", method: "POST", body: .object(body), timeout: 120)
                 result = response
-                status = "样本 \(response["sample_start"]?.stringValue ?? "—") 至 \(response["sample_end"]?.stringValue ?? "—") · 共 \(response["sample_sessions"]?.intValue ?? 0) 个交易日"
+                status = "样本 \(response.sampleStart ?? "—") 至 \(response.sampleEnd ?? "—") · 共 \(response.sampleSessions?.int ?? 0) 个交易日"
             } catch {
                 status = "计算失败：\(error.localizedDescription)"
             }
@@ -281,13 +277,12 @@ struct PortfolioOptimizationView: View {
         return try JSONDecoder().decode(JSONValue.self, from: data)
     }
 
-    private func sortedWeights(_ weights: JSONValue?) -> [(symbol: String, value: Double)] {
-        guard let obj = weights?.objectValue else { return [] }
-        return obj.map { ($0.key, $0.value.doubleValue ?? 0) }.sorted { $0.1 > $1.1 }
+    private func sortedWeights(_ weights: [String: Double]) -> [(symbol: String, value: Double)] {
+        weights.map { ($0.key, $0.value) }.sorted { $0.1 > $1.1 }
     }
 
-    private func rebalanceSubtitle(_ rb: JSONValue) -> String {
-        "组合市值 \(moneyText(rb["portfolio_value"])) · 换手金额 \(moneyText(rb["total_trade_value"])) · 估算佣金 \(moneyText(rb["estimated_total_fee"]))"
+    private func rebalanceSubtitle(_ rb: RebalanceDTO) -> String {
+        "组合市值 \(moneyText(rb.portfolioValue?.value.map { Double($0) })) · 换手金额 \(moneyText(rb.totalTradeValue?.value.map { Double($0) })) · 估算佣金 \(moneyText(rb.estimatedTotalFee?.value.map { Double($0) }))"
     }
 
     private func directionLabel(_ raw: String) -> String {
@@ -298,18 +293,18 @@ struct PortfolioOptimizationView: View {
         }
     }
 
-    private func percentText(_ value: JSONValue?) -> String {
-        guard let d = value?.doubleValue else { return "—" }
+    private func percentText(_ value: Double?) -> String {
+        guard let d = value else { return "—" }
         return String(format: "%.2f%%", d * 100)
     }
 
-    private func doubleText(_ value: JSONValue?, digits: Int = 2) -> String {
-        guard let d = value?.doubleValue else { return "—" }
+    private func doubleText(_ value: Double?, digits: Int = 2) -> String {
+        guard let d = value else { return "—" }
         return String(format: "%.\(digits)f", d)
     }
 
-    private func moneyText(_ value: JSONValue?) -> String {
-        guard let d = value?.doubleValue else { return "—" }
+    private func moneyText(_ value: Double?) -> String {
+        guard let d = value else { return "—" }
         return "¥\(String(format: "%.2f", d))"
     }
 }
