@@ -313,11 +313,6 @@ private struct FWTableSortArrows: View {
 /// semibold muted text and 0.24 tracking, 8x12 padded data rows separated by 1px borders
 /// (last row borderless), full-row hover in `FWColors.hover`, and three-state header
 /// sorting replicating apps/web/src/table-sort.js.
-private struct FWTableContainerWidthKey: PreferenceKey {
-    static let defaultValue: CGFloat = 0
-    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
-}
-
 struct FWDataTable<Row: Identifiable>: View {
     let columns: [FWTableColumn<Row>]
     let rows: [Row]
@@ -393,14 +388,7 @@ struct FWDataTable<Row: Identifiable>: View {
         .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous).stroke(FWColors.border, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-        .background {
-            GeometryReader { proxy in
-                Color.clear.preference(key: FWTableContainerWidthKey.self, value: proxy.size.width)
-            }
-        }
-        .onPreferenceChange(FWTableContainerWidthKey.self) { value in
-            if value > 0, abs(value - containerWidth) > 0.5 { containerWidth = value }
-        }
+        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { containerWidth = $0 }
     }
 
     private var tableBody: some View {
@@ -423,6 +411,7 @@ struct FWDataTable<Row: Identifiable>: View {
                 headerCell(column, width: resolvedWidths[index])
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(FWColors.inset)
         .overlay(alignment: .bottom) { Rectangle().fill(FWColors.border).frame(height: 1) }
     }
@@ -510,6 +499,7 @@ struct FWDataTable<Row: Identifiable>: View {
                 dataRow(row, isLast: index == displayedRows.count - 1)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
@@ -520,6 +510,7 @@ struct FWDataTable<Row: Identifiable>: View {
                 cellView(column, row: row, width: resolvedWidths[index])
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(hovered ? FWColors.hover : Color.clear)
         .contentShape(Rectangle())
         .onHover { inside in hoveredRowID = inside ? row.id : nil }
