@@ -9,17 +9,20 @@ import {researchHeaders} from './identity.js';
 import {
   ASSET_CLASSES, upperCode, groupWatchByIndustry, groupWatchBySector, sortRows, sortBoards,
   formatFuturesChange, formatCryptoPrice, formatCommodityPrice, sourcesComparisonRows,
-  linkageSpreadText, breadthRatio, assetListColumns,
+  linkageSpreadText, breadthRatio, assetListColumns, degradedText,
 } from './multi-asset-view.js';
+
+const STOCK_PANEL_IDS = Object.freeze(['observatory-breadth', 'observatory-watch-groups', 'observatory-boards', 'observatory-members']);
 
 const pageSize = 50;
 
-async function request(path, {params, body} = {}) {
+async function request(path, {params, body, signal} = {}) {
+  const timeout = AbortSignal.timeout(12000);
   const response = await fetch('/api/market/' + path + (params ? '?' + new URLSearchParams(params) : ''), {
     method: body ? 'POST' : 'GET',
     headers: {...researchHeaders(), ...(body ? {'Content-Type': 'application/json'} : {})},
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(12000),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(data?.detail?.message || data?.detail || '市场观测数据暂不可用，请稍后重试。');
@@ -71,6 +74,7 @@ export function createObservatory({account, preferredName, openStock}) {
   let futuresScope = 'main';
   let overviewData = null, enrichData = null, boardRows = [], memberData = null;
   let overviewLoad, enrichLoad, boardLoad, memberLoad, assetLoad, detailLoad;
+  let overviewLoadedAt = 0, enrichSignature = '';
   const watchCells = new Map();
 
   function showError(target, message, retry) {
@@ -82,32 +86,41 @@ export function createObservatory({account, preferredName, openStock}) {
   }
 
   function syncAssetSegments() {
+    const isStocks = assetClass === 'stocks';
     for (const control of $('asset-class-segments').children) {
       control.setAttribute('aria-pressed', String(control.dataset.asset === assetClass));
     }
-    $('workspace-market').hidden = assetClass !== 'stocks';
-    $('overview-observation').hidden = assetClass !== 'stocks';
+    $('workspace-market').hidden = !isStocks;
+    $('overview-observation').hidden = !isStocks;
+    for (const id of STOCK_PANEL_IDS) {
+      $(id).hidden = !isStocks;
+    }
     for (const item of ASSET_CLASSES) {
+      if (item.id === 'stocks') continue;
       $('asset-list-' + item.id).hidden = item.id !== assetClass;
     }
   }
 
   async function loadOverview() {
     overviewLoad?.abort();
-    overviewLoad = new AbortController();
-    const target = $('observatory-breadth');
-    target.replaceChildren(el('p', 'market-empty', '正在读取全市场宽度与板块排行…'));
+    const controller = overviewLoad = new AbortController();
+    const target = $('observatory-breadth-body');
+    target.replaceChildren(el('p', 'market-empty', '正在读取全市场宽度…'));
     try {
-      overviewData = await request('observatory/overview', {params: {market: 'CN'}});
+      const data = await request('observatory/overview', {params: {market: 'CN'}, signal: controller.signal});
+      if (controller.signal.aborted) return;
+      overviewData = data;
+      overviewLoadedAt = Date.now();
       renderBreadth();
       renderBoards();
     } catch (error) {
+      if (error?.name === 'AbortError') return;
       showError(target, error.message, loadOverview);
     }
   }
 
   function renderBreadth() {
-    const target = $('observatory-breadth');
+    const target = $('observatory-breadth-body');
     const breadth = overviewData?.breadth;
     if (!breadth) {
       target.replaceChildren(el('p', 'market-empty', overviewData?.warnings?.join('；') || '全市场宽度暂未取得。'));
@@ -142,7 +155,7 @@ export function createObservatory({account, preferredName, openStock}) {
       buckets.append(item);
     }
     const meta = el('p', 'market-caption');
-    meta.textContent = `数据时点 ${overviewData.as_of?.slice(0, 16).replace('T', ' ')} UTC · 来源 ${overviewData.source}`
+    meta.textContent = `数据时点 ${overviewData.as_of?.slice(0, 16).replace('T', ' ')} UTC · 来源 ${overviewData.source === 'MarketDataFacade' ? '多源聚合' : overviewData.source}`
       + (overviewData.stale ? ' · 展示上一次成功快照' : '');
     const warnings = el('p', 'observatory-warning');
     warnings.textContent = overviewData.warnings?.length ? '注意：' + overviewData.warnings.join('；') : '';
@@ -151,25 +164,29 @@ export function createObservatory({account, preferredName, openStock}) {
 
   async function loadWatchGroups() {
     enrichLoad?.abort();
-    enrichLoad = new AbortController();
-    const target = $('observatory-watch-groups');
-    const stocks = account().stocks;
+    const controller = enrichLoad = new AbortController();
+    const target = $('observatory-watch-groups-body');
+    const stocks = account()?.stocks ?? [];
     if (!stocks.length) {
       target.replaceChildren(el('p', 'market-empty', '当前账户暂无自选股，可在「股票池」中添加。'));
       return;
     }
-    target.replaceChildren(el('p', 'market-empty', '正在补全自选行情与行业归属…'));
+    target.replaceChildren(el('p', 'market-empty', '正在补全自选行情…'));
     try {
-      enrichData = await request('observatory/watchlist-enrich', {body: {symbols: stocks.map(({symbol}) => symbol)}});
+      const data = await request('observatory/watchlist-enrich', {body: {symbols: stocks.map(({symbol}) => symbol)}, signal: controller.signal});
+      if (controller.signal.aborted) return;
+      enrichData = data;
+      enrichSignature = (account()?.stocks ?? []).map(({symbol}) => symbol).join(',');
       renderWatchGroups();
     } catch (error) {
+      if (error?.name === 'AbortError') return;
       showError(target, error.message, loadWatchGroups);
     }
   }
 
   function renderWatchGroups() {
-    const target = $('observatory-watch-groups');
-    const stocks = account().stocks.map((stock) => ({...stock, quote: enrichData?.quotes?.[stock.symbol]}));
+    const target = $('observatory-watch-groups-body');
+    const stocks = (account()?.stocks ?? []).map((stock) => ({...stock, quote: enrichData?.quotes?.[stock.symbol]}));
     const groups = watchMode === 'industry'
       ? groupWatchByIndustry(stocks, enrichData?.industries)
       : groupWatchBySector(stocks);
@@ -221,7 +238,7 @@ export function createObservatory({account, preferredName, openStock}) {
   }
 
   function renderBoards() {
-    const target = $('observatory-boards');
+    const target = $('observatory-boards-body');
     const rows = boardKind === 'industry' ? overviewData?.industries ?? [] : overviewData?.concepts ?? [];
     if (!rows.length) {
       target.replaceChildren(el('p', 'market-empty', overviewData?.warnings?.join('；') || '板块排行暂未取得。'));
@@ -275,19 +292,22 @@ export function createObservatory({account, preferredName, openStock}) {
 
   async function loadBoardMembers(board) {
     memberLoad?.abort();
-    memberLoad = new AbortController();
-    const target = $('observatory-members');
+    const controller = memberLoad = new AbortController();
+    const target = $('observatory-members-body');
     target.replaceChildren(el('p', 'market-empty', `正在读取「${board.name}」成分股行情…`));
     try {
-      memberData = await request('observatory/board-members', {params: {board: board.canonical_board_id || board.board_id, offset: 0, limit: 100}});
+      const data = await request('observatory/board-members', {params: {board: board.canonical_board_id || board.board_id, offset: 0, limit: 100}, signal: controller.signal});
+      if (controller.signal.aborted) return;
+      memberData = data;
       renderMembers(board);
     } catch (error) {
+      if (error?.name === 'AbortError') return;
       showError(target, error.message, () => loadBoardMembers(board));
     }
   }
 
   function renderMembers(board) {
-    const target = $('observatory-members');
+    const target = $('observatory-members-body');
     const rows = memberData?.rows ?? [];
     if (!rows.length) {
       target.replaceChildren(el('p', 'market-empty', `「${board.name}」暂无成分股行情。`));
@@ -325,73 +345,91 @@ export function createObservatory({account, preferredName, openStock}) {
 
   async function loadAssetList() {
     assetLoad?.abort();
-    assetLoad = new AbortController();
-    const target = $('asset-list-' + assetClass);
+    const controller = assetLoad = new AbortController();
+    const cls = assetClass;
+    const category = cls === 'futures' ? futuresScope : assetCategory;
+    const offset = assetOffset;
+    const target = $('asset-list-' + cls + '-body');
     target.replaceChildren(el('p', 'market-empty', '正在读取资产列表…'));
     try {
       const data = await request('assets/list', {params: {
-        asset_class: assetClass, category: assetClass === 'futures' ? futuresScope : assetCategory, sort: 'change_pct', direction: 'desc',
-        offset: assetOffset, limit: pageSize,
-      }});
-      renderAssetList(data);
+        asset_class: cls, category, sort: 'change_pct', direction: 'desc',
+        offset, limit: pageSize,
+      }, signal: controller.signal});
+      if (controller.signal.aborted || cls !== assetClass) return;
+      renderAssetList(data, cls);
     } catch (error) {
+      if (error?.name === 'AbortError') return;
       showError(target, error.message, loadAssetList);
     }
   }
 
-  function renderAssetList(data) {
-    const target = $('asset-list-' + assetClass);
+  function renderAssetList(data, cls = assetClass) {
+    const target = $('asset-list-' + cls + '-body');
     const rows = data.rows ?? [];
     if (!rows.length) {
       target.replaceChildren(el('p', 'market-empty', '当前筛选条件下暂无资产。'));
       return;
     }
-    const columns = assetListColumns(assetClass);
-    const grid = tableShell(assetClass + ' 资产列表', columns.map(({key, label}) => ({key, label})));
+    const columns = assetListColumns(cls);
+    const grid = tableShell(cls + ' 资产列表', columns.map(({key, label}) => ({key, label})));
     for (const row of rows) {
       const tr = el('tr');
       tr.tabIndex = 0;
       const nameCell = el('th');
       nameCell.scope = 'row';
-      nameCell.append(button(row.name, 'observatory-stock-link', null, () => openAssetDetail(row.symbol, assetClass)));
+      nameCell.append(button(row.name || row.symbol, 'observatory-stock-link', null, () => openAssetDetail(row.symbol, cls)));
       const cells = columns.slice(1).map(({key}) => {
         const cell = el('td', 'market-number');
         if (key === 'change_pct') cell.append(signedCell(row[key]));
         else if (key === 'symbol') cell.textContent = upperCode(row[key]);
-        else if (key === 'price') cell.textContent = assetClass === 'crypto' ? formatCryptoPrice(row)
-          : assetClass === 'commodity' ? formatCommodityPrice(row) : price(row[key]);
-        else if (key === 'volume' || key === 'open_interest') cell.textContent = row[key] == null ? '—' : row[key].toLocaleString('zh-CN');
-        else cell.textContent = row[key] == null ? '—' : String(row[key]);
+        else if (key === 'price') cell.textContent = cls === 'crypto' ? formatCryptoPrice(row)
+          : cls === 'commodity' ? formatCommodityPrice(row) : price(row[key]);
+        else if (key === 'volume' || key === 'open_interest') cell.textContent = Number.isFinite(row[key]) ? Math.round(row[key]).toLocaleString('zh-CN') : '—';
+        else if (key === 'turnover_amount' || key === 'main_inflow') cell.textContent = quantity(row[key]);
+        else if (key === 'turnover_pct') cell.textContent = Number.isFinite(row[key]) ? row[key].toFixed(2) + '%' : '—';
+        else if (key === 'high' || key === 'low' || key === 'previous_close') {
+          cell.textContent = Number.isFinite(row[key]) ? row[key].toLocaleString('zh-CN', {maximumFractionDigits: cls === 'crypto' ? 4 : 2}) : '—';
+        } else cell.textContent = row[key] == null || row[key] === '' ? '—' : String(row[key]);
         return cell;
       });
       tr.append(nameCell, ...cells);
-      tr.addEventListener('click', () => openAssetDetail(row.symbol, assetClass));
-      tr.addEventListener('keydown', (event) => { if (event.key === 'Enter') openAssetDetail(row.symbol, assetClass); });
+      tr.addEventListener('click', () => openAssetDetail(row.symbol, cls));
+      tr.addEventListener('keydown', (event) => { if (event.key === 'Enter') openAssetDetail(row.symbol, cls); });
       grid.body.append(tr);
     }
     const meta = el('p', 'market-caption');
-    meta.textContent = `共 ${data.total} 条 · 本页 ${rows.length} 条 · 数据时点 ${data.as_of?.slice(0, 16).replace('T', ' ')} UTC`
-      + (data.partial ? ' · 部分数据源降级' : '');
+    meta.textContent = `共 ${data.total ?? rows.length} 条 · 本页 ${rows.length} 条 · 数据时点 ${data.as_of?.slice(0, 16).replace('T', ' ')} UTC`
+      + (data.partial ? ' · 部分数据降级' : '');
+    target.replaceChildren();
+    target.append(grid.scroll, meta);
+    if (data.note || data.degraded?.length) {
+      const note = el('p', data.note ? 'market-caption' : 'observatory-warning');
+      note.textContent = [data.note, data.degraded?.length ? '降级源：' + degradedText(data.degraded) : ''].filter(Boolean).join('；');
+      target.append(note);
+    }
     const pager = el('div', 'observatory-pager');
     const prev = button('上一页', 'button', null, () => { assetOffset = Math.max(0, assetOffset - pageSize); loadAssetList(); });
     const next = button('下一页', 'button', null, () => { assetOffset += pageSize; loadAssetList(); });
     prev.disabled = assetOffset === 0;
-    next.disabled = assetOffset + pageSize >= data.total;
+    next.disabled = assetOffset + pageSize >= (data.total ?? 0);
     pager.append(prev, next);
-    target.replaceChildren(grid.scroll, meta, pager);
+    target.append(pager);
   }
 
   async function openAssetDetail(symbol, assetClass) {
     detailLoad?.abort();
-    detailLoad = new AbortController();
+    const controller = detailLoad = new AbortController();
     const dialog = $('asset-detail-dialog');
     const body = $('asset-detail-body');
     body.replaceChildren(el('p', 'market-empty', '正在读取资产详情…'));
     if (!dialog.open) dialog.showModal();
     try {
-      const detail = await request('assets/detail', {params: {symbol, asset_class: assetClass}});
+      const detail = await request('assets/detail', {params: {symbol, asset_class: assetClass}, signal: controller.signal});
+      if (controller.signal.aborted || !dialog.open) return;
       renderAssetDetail(detail);
     } catch (error) {
+      if (error?.name === 'AbortError') return;
       body.replaceChildren(el('p', 'observatory-error-text', error.message));
     }
   }
@@ -423,8 +461,12 @@ export function createObservatory({account, preferredName, openStock}) {
     body.replaceChildren();
     const quote = detail.quote ?? {};
     const head = el('div', 'observatory-detail-head');
+    const classLabel = ASSET_CLASSES.find((item) => item.id === detail.asset_class)?.label || detail.asset_class;
+    const unitText = detail.asset_class === 'crypto'
+      ? `计价 ${quote.quote_currency || detail.currency || 'USDT'}`
+      : (detail.unit_label ? `${detail.currency || ''} ${detail.unit_label}`.trim() : (detail.currency || ''));
     head.append(el('h3', '', detail.name), el('p', 'market-caption',
-      `${upperCode(detail.symbol)} · ${detail.asset_class.toUpperCase()} · ${detail.currency}${detail.unit_label ? ' · ' + detail.unit_label : ''}`));
+      `${upperCode(detail.symbol)} · ${classLabel}${unitText ? ' · ' + unitText : ''}`));
     const metrics = el('dl', 'observatory-detail-metrics');
     const fields = [
       ['最新价', price(quote.price)], ['涨跌幅', percent(quote.change_pct)],
@@ -485,7 +527,7 @@ export function createObservatory({account, preferredName, openStock}) {
         const priceCell = el('td', 'market-number', leg.available ? price(leg.price) : '不可用');
         const changeCell = el('td');
         changeCell.append(signedCell(leg.change_pct));
-        const unit = el('td', '', leg.unit_label ?? '—');
+        const unit = el('td', '', leg.unit_label || (leg.currency === 'CNY' ? '元' : leg.currency) || '—');
         row.append(nameCell, priceCell, changeCell, unit);
         grid.body.append(row);
       }
@@ -494,14 +536,15 @@ export function createObservatory({account, preferredName, openStock}) {
         el('p', 'market-caption', detail.link_note ?? ''));
     }
     if (detail.partial || detail.degraded?.length) {
-      body.append(el('p', 'observatory-warning', '部分数据源降级：' + (detail.degraded.join('、') || '详情不完整')));
+      body.append(el('p', 'observatory-warning', '部分数据源降级：' + (degradedText(detail.degraded) || '详情不完整')));
     }
   }
 
   function refresh() {
     syncAssetSegments();
-    loadOverview();
-    loadWatchGroups();
+    const signature = (account()?.stocks ?? []).map(({symbol}) => symbol).join(',');
+    if (!overviewData || Date.now() - overviewLoadedAt > 30000) loadOverview();
+    if (!enrichData || signature !== enrichSignature) loadWatchGroups();
     if (assetClass !== 'stocks') loadAssetList();
   }
 

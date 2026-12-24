@@ -528,10 +528,18 @@ struct AssetListTabView: View {
     let categories: [(String, String)]
     let tabLabel: String
     @EnvironmentObject var marketStore: MarketStore
-    @State private var category = "all"
+    @State private var category: String
     @State private var offset = 0
     @State private var sortKey = "change_pct"
     private let pageSize = 50
+
+    init(model: AppModel, assetClass: String, categories: [(String, String)], tabLabel: String) {
+        self.model = model
+        self.assetClass = assetClass
+        self.categories = categories
+        self.tabLabel = tabLabel
+        _category = State(initialValue: categories.first?.0 ?? "all")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.md) {
@@ -544,6 +552,9 @@ struct AssetListTabView: View {
                 Button("刷新") { Task { await load() } }
                     .buttonStyle(FWSecondaryButtonStyle())
                     .controlSize(.small)
+                if assetClass == "futures" {
+                    Text("涨跌幅口径：较昨结算").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                }
                 Text("共 \(marketStore.assetListTotal) 条 · 第 \(offset / pageSize + 1) 页")
                     .font(FWTypography.caption).foregroundStyle(FWColors.muted)
             }
@@ -581,22 +592,37 @@ struct AssetListTabView: View {
     }
 
     var columns: [FWTableColumn<AssetListRowDTO>] {
-        [.entity("name", "证券", width: .flex(min: 160), sortType: .text, { $0.name ?? $0.symbol }, { AssetFormat.displayCode($0.symbol) })]
-            + [
-                FWTableColumn.number("price", "最新价", width: .flex(min: 90), sortType: .number,
-                                     { row in row.price.map { String(format: "%.2f", $0) } ?? "—" }),
-                FWTableColumn.signed("changePct", "涨跌幅", width: .flex(min: 90), sortType: .number,
-                                     { row in Money.percent(row.changePct) }, sign: { $0.changePct }),
+        let base: [FWTableColumn<AssetListRowDTO>] = [
+            .entity("name", assetClass == "futures" ? "合约" : "证券", width: .flex(min: 160), sortType: .text, { $0.name ?? $0.symbol }, { AssetFormat.displayCode($0.symbol) }),
+            FWTableColumn.number("price", "最新价", width: .flex(min: 90), sortType: .number,
+                                 { row in row.price.map { String(format: self.assetClass == "etf" ? "%.3f" : "%.2f", $0) } ?? "—" }),
+            FWTableColumn.signed("changePct", "涨跌幅", width: .flex(min: 90), sortType: .number,
+                                 { row in Money.percent(row.changePct) }, sign: { $0.changePct }),
+        ]
+        if assetClass == "futures" {
+            return base + [
+                FWTableColumn.number("volume", "成交量(手)", width: .flex(min: 100), sortType: .number,
+                                     { row in row.volume.map { Int64($0).formatted() } ?? "—" }),
+                FWTableColumn.number("openInterest", "持仓量", width: .flex(min: 100), sortType: .number,
+                                     { row in row.openInterest.map { Int64($0).formatted() } ?? "—" }),
+                FWTableColumn.number("prevSettle", "昨结算", width: .flex(min: 90), sortType: .number,
+                                     { row in row.prevSettle.map { String(format: "%.2f", $0) } ?? "—" }),
                 FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number,
                                      { row in Quantity.format(row.turnoverAmount) }),
-                FWTableColumn.number("turnoverPct", "换手率", width: .flex(min: 80), sortType: .number,
-                                     { row in row.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—" }),
-                FWTableColumn.signed("mainInflow", "主力净流入", width: .flex(min: 90), sortType: .number,
-                                     { row in row.mainInflow.map { Quantity.format($0) } ?? "—" }, sign: { $0.mainInflow }),
-                FWTableColumn(id: "actions", title: "操作", width: .fixed(112), alignment: .leading) { row in
-                    AnyView(watchlistButton(for: row))
-                },
             ]
+        }
+        return base + [
+            FWTableColumn.text("categoryLabel", "分类", width: .flex(min: 100), sortType: .text, { $0.categoryLabel ?? "—" }),
+            FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number,
+                                 { row in Quantity.format(row.turnoverAmount) }),
+            FWTableColumn.number("turnoverPct", "换手率", width: .flex(min: 80), sortType: .number,
+                                 { row in row.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—" }),
+            FWTableColumn.signed("mainInflow", "主力净流入", width: .flex(min: 100), sortType: .number,
+                                 { row in row.mainInflow.map { Quantity.format($0) } ?? "—" }, sign: { $0.mainInflow }),
+            FWTableColumn(id: "actions", title: "操作", width: .fixed(96), alignment: .leading) { row in
+                AnyView(watchlistButton(for: row))
+            },
+        ]
     }
 
     @ViewBuilder

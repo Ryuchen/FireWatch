@@ -125,5 +125,22 @@ class AssetRouteTests(unittest.TestCase):
         self.assertIsNone(summarize_crypto_sources(rows)[0]["median_price"])
 
 
+class CatalogCoverageTests(unittest.TestCase):
+    def test_intl_and_crypto_catalog_entries_parse_and_have_valid_upstream_codes(self):
+        from firewatch_assets import INTL_FUTURES_CATALOG, CRYPTO_CATALOG, parse_asset_ref
+        for item in INTL_FUTURES_CATALOG:
+            ref = parse_asset_ref(f"FUT:{item['key']}")
+            self.assertEqual(ref.meta["sina"], item["sina"])
+            self.assertTrue(str(item["sina"]).startswith("hf_"))
+            self.assertTrue(item["unit"])
+        self.assertEqual(next(i for i in INTL_FUTURES_CATALOG if i["key"] == "HF_PL")["sina"], "hf_XPT")
+        for item in CRYPTO_CATALOG:
+            ref = parse_asset_ref(f"CRYPTO:{item['base']}")
+            self.assertEqual(ref.asset_class, "crypto")
+            self.assertTrue(item.get("coingecko"))
+        self.assertGreaterEqual(len(INTL_FUTURES_CATALOG), 20)
+        self.assertGreaterEqual(len(CRYPTO_CATALOG), 35)
+
+
 if __name__ == "__main__":
     unittest.main()

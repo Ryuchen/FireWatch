@@ -24,7 +24,7 @@ from firewatch_breaker import CircuitOpenError, breaker_for
 from firewatch_config import provider_priority
 from firewatch_regional import REGIONAL_MARKETS
 from firewatch_retry import with_retry
-from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes
+from firewatch_sources import CN, HK, cnkey, exchange_timezone, market_for, fetch_quotes, tencent_code
 
 SINA_QUOTE = "https://hq.sinajs.cn/list="
 SINA_REFERER = "https://finance.sina.com.cn/"
@@ -97,7 +97,7 @@ PROVIDERS = {
     # ratios per report period) is parsed in firewatch_financial_series.sina_series.
     "sina": ProviderSpec("sina", "新浪财经", "公开接口", False, False, 4.0, 8, (
         CAPS["quote"](frozenset({"CN", "HK"})), CAPS["bars"](frozenset({"CN"}), "full"),
-        CAPS["constituents"](frozenset({"CN"}), "recent"),
+        CAPS["intraday"](frozenset({"CN"})), CAPS["constituents"](frozenset({"CN"}), "recent"),
         CAPS["fundamentals"](frozenset({"CN"})),)),
     # Baostock serves sh/sz daily bars over its own TCP protocol (firewatch_baostock speaks
     # the wire format without pandas); anonymous login, share-count volumes, native qfq.
@@ -161,7 +161,7 @@ CHAIN = {
     ("bars", "JP"): ("tencent", "yahoo", "yfinance", "fred"),
     ("bars", "KR"): ("tencent", "yahoo", "yfinance", "fred"),
     ("bars", "SG"): ("tencent", "yahoo", "yfinance", "fred"),
-    ("intraday", "CN"): ("tencent", "eastmoney"),
+    ("intraday", "CN"): ("tencent", "sina", "eastmoney"),
     ("intraday", "HK"): ("tencent", "yahoo"),
     # US intraday: tencent's LINE_URL is the _get primary; minute_fallback walks [1:], so
     # a yahoo-only chain meant m15/m30/m60 always came back empty.
@@ -669,7 +669,89 @@ QUOTE_CHANNELS = {"tencent": fetch_quotes, "sina": sina_quotes, "eastmoney": eas
 BAR_CHANNELS = {"eastmoney": eastmoney_bars, "sina": sina_bars, "yahoo": yahoo_bars,
                 "baostock": baostock_bars, "apilot": apilot_bars, "akshare": akshare_bars,
                 "yfinance": yfinance_bars, "coingecko": coingecko_bars, "fred": fred_bars}
-INTRADAY_CHANNELS = {"eastmoney": eastmoney_intraday, "yahoo": yahoo_minutes}
+SINA_MINUTE_URL = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketData.getKLineData"
+TENCENT_MKLINE_URL = "https://ifzq.gtimg.cn/appstock/app/kline/mkline"
+
+
+def parse_tencent_m1_intraday(payload, symbol, cutoff):
+    """Latest-session 1-minute closes from Tencent mkline m1 (ifzq.gtimg.cn host)."""
+    code = tencent_code(symbol)
+    node = ((payload.get("data") or {}).get(code) or {}) if code else {}
+    zone = exchange_timezone(symbol)
+    by_time = {}
+    for raw in node.get("m1") or []:
+        if len(raw) < 6:
+            continue
+        try:
+            at = datetime.strptime(str(raw[0]), "%Y%m%d%H%M").replace(tzinfo=zone)
+            close = float(raw[2])
+            volume = float(raw[5]) * (100 if cnkey(symbol) else 1)
+        except (TypeError, ValueError):
+            continue
+        if close <= 0 or not isfinite(volume) or volume < 0 or at > cutoff:
+            continue
+        by_time[at] = dict(time=at.isoformat(timespec="minutes"), close=close, volume=volume)
+    if not by_time:
+        return [], number(node.get("prec")), None
+    latest_date = max(at.date() for at in by_time)
+    day_rows = [by_time[at] for at in sorted(by_time) if at.date() == latest_date]
+    prev_closes = [by_time[at]["close"] for at in sorted(by_time) if at.date() < latest_date]
+    previous = number(node.get("prec")) or (prev_closes[-1] if prev_closes else None)
+    url = f"{TENCENT_MKLINE_URL}?param={code},m1,,320"
+    return day_rows, previous, url
+
+
+async def tencent_m1_intraday(client, symbol, cutoff):
+    code = tencent_code(symbol)
+    if not code or not cnkey(symbol):
+        return [], None, None
+    response = await call(client, "tencent", TENCENT_MKLINE_URL, params={"param": f"{code},m1,,320"})
+    rows, previous, url = parse_tencent_m1_intraday(response.json(), symbol, cutoff)
+    return rows, previous, url
+
+
+def parse_sina_intraday(text, symbol, cutoff):
+    """Latest-session 1-minute closes with VWAP avg_price from Sina scale=1 bars."""
+    payload = json_loads(text) or []
+    zone = exchange_timezone(symbol)
+    by_time = {}
+    raw_by_time = {}
+    for row in payload:
+        try:
+            at = datetime.fromisoformat(str(row["day"])).replace(tzinfo=zone)
+            close = float(row["close"])
+            volume = float(row["volume"])
+            amount = float(row.get("amount") or 0)
+        except (KeyError, TypeError, ValueError):
+            continue
+        if close <= 0 or not isfinite(volume) or volume < 0 or at > cutoff:
+            continue
+        item = dict(time=at.isoformat(timespec="minutes"), close=close, volume=volume)
+        if amount > 0 and volume > 0:
+            item["avg_price"] = amount / volume
+        by_time[at] = item
+        raw_by_time[at] = close
+    if not by_time:
+        return [], None, None
+    latest_date = max(at.date() for at in by_time)
+    day_rows = [by_time[at] for at in sorted(by_time) if at.date() == latest_date]
+    prev_closes = [raw_by_time[at] for at in sorted(raw_by_time) if at.date() < latest_date]
+    previous = prev_closes[-1] if prev_closes else None
+    return day_rows, previous, SINA_MINUTE_URL + f"?symbol={symbol}&scale=1"
+
+
+async def sina_intraday(client, symbol, cutoff):
+    if not cnkey(symbol):
+        return [], None, None
+    response = await call(client, "sina", SINA_MINUTE_URL,
+                          params={"symbol": symbol, "scale": 1, "ma": "no", "datalen": 480},
+                          headers={"Referer": "https://finance.sina.com.cn"})
+    rows, previous, url = parse_sina_intraday(response.text, symbol, cutoff)
+    return rows, previous, url
+
+
+INTRADAY_CHANNELS = {"tencent": tencent_m1_intraday, "sina": sina_intraday,
+                     "eastmoney": eastmoney_intraday, "yahoo": yahoo_minutes}
 
 
 FINANCIAL_CHANNELS = {}

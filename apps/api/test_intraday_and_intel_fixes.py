@@ -101,3 +101,52 @@ class MultiAssetNormalizeAndOrgIdTests(unittest.TestCase):
         result = asyncio.run(run())
         self.assertEqual(len(result["items"]), 1)
         self.assertIn("2026-08-01", result["items"][0]["date"])
+
+
+class IntradayFallbackChannelTests(unittest.TestCase):
+    def test_tencent_m1_parser_keeps_latest_session_and_prev_close(self):
+        from firewatch_data import parse_tencent_m1_intraday
+        payload = {"data": {"sz002815": {
+            "prec": "14.98",
+            "m1": [
+                ["202612231459", "14.9", "14.95", "14.96", "14.9", "100", {}, ""],
+                ["202612240930", "15.1", "15.19", "15.2", "15.1", "2633", {}, ""],
+                ["202612240931", "15.2", "15.12", "15.2", "15.1", "17787", {}, ""],
+            ],
+        }}}
+        rows, previous, url = parse_tencent_m1_intraday(payload, "sz002815", datetime(2026, 12, 24, 15, tzinfo=CN))
+        self.assertEqual(len(rows), 2)
+        self.assertTrue(all(r["time"].startswith("2026-12-24T") for r in rows))
+        self.assertEqual(rows[0]["volume"], 263300.0)
+        self.assertEqual(previous, 14.98)
+        self.assertIn("m1", url)
+
+    def test_sina_intraday_parser_computes_vwap_and_prev_session_close(self):
+        from firewatch_data import parse_sina_intraday
+        import json
+        text = json.dumps([
+            {"day": "2026-12-23 15:00:00", "close": "14.97", "volume": "1000", "amount": "14970"},
+            {"day": "2026-12-24 09:30:00", "close": "15.2", "volume": "2000", "amount": "30200"},
+        ])
+        rows, previous, _ = parse_sina_intraday(text, "sz002815", datetime(2026, 12, 24, 15, tzinfo=CN))
+        self.assertEqual(len(rows), 1)
+        self.assertAlmostEqual(previous, 14.97)
+        self.assertAlmostEqual(rows[0]["avg_price"], 30200.0 / 2000.0)
+
+    def test_minute_fallback_walks_tencent_m1_then_sina(self):
+        from unittest.mock import AsyncMock, patch
+        from firewatch_data import INTRADAY_CHANNELS, chain_for
+        self.assertEqual(chain_for("intraday", "CN"), ("tencent", "sina", "eastmoney"))
+        sina_rows = [{"time": "2026-12-24T09:30+08:00", "close": 15.2, "volume": 2000}]
+        with patch.dict(INTRADAY_CHANNELS, {
+            "tencent": AsyncMock(return_value=([], None, None)),
+            "sina": AsyncMock(return_value=(sina_rows, 14.98, "https://sina.example")),
+            "eastmoney": AsyncMock(return_value=([], None, None)),
+        }):
+            async def run():
+                research = MarketResearch(None)
+                return await research.minute_fallback("sz002815", datetime(2026, 12, 24, 15, tzinfo=CN))
+            rows, basis, url, previous = asyncio.run(run())
+        self.assertEqual(rows, sina_rows)
+        self.assertEqual(previous, 14.98)
+        self.assertEqual(basis, "raw")

@@ -1,9 +1,12 @@
 /* Multi-asset observatory workspace styles. Reuses theme tokens and the
    market-table geometry; all selectors are referenced from template-overview.js
    or observatory-view.js at runtime. */
-.asset-class-bar { display: flex; justify-content: center; }
+.asset-class-bar { display: flex; justify-content: center; min-width: 0; }
 .asset-class-segments {
   display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 100%;
   gap: 4px;
   padding: 4px;
   border-radius: var(--control-radius);
@@ -11,6 +14,7 @@
 }
 .asset-class-segments button {
   min-height: 36px;
+  white-space: nowrap;
   padding-inline: var(--space-4);
   border: 1px solid transparent;
   border-radius: var(--control-radius);
@@ -44,7 +48,7 @@
   gap: 8px;
   margin: 12px 0;
 }
-.observatory-breadth-stats div { background: var(--inset); border-radius: var(--control-radius); padding: 8px; }
+.observatory-breadth-stats div { background: transparent; padding: 0; }
 .observatory-breadth-stats dt { color: var(--muted); font-size: var(--text-micro); }
 .observatory-breadth-stats dd { margin: 4px 0 0; font-size: var(--text-body-sm); overflow-wrap: anywhere; }
 .observatory-breadth-buckets { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; margin: 0 0 8px; padding: 0; }

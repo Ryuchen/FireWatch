@@ -84,7 +84,7 @@ export function sourcesComparisonRows(detail) {
     available: Boolean(source.available),
     price: Number.isFinite(source.price) ? source.price.toLocaleString('zh-CN', {maximumFractionDigits: 4}) : '—',
     deviation: Number.isFinite(source.deviation_pct) ? `${source.deviation_pct > 0 ? '+' : ''}${source.deviation_pct.toFixed(2)}%` : '—',
-    reason: source.available ? '' : (source.reason || '该数据源暂不可用'),
+    reason: source.available ? '' : (REASON_LABELS[source.reason] || source.reason || '该数据源暂不可用'),
   }));
 }
 
@@ -118,4 +118,29 @@ export function assetListColumns(assetClass) {
     commodity: [{key: 'high', label: '最高'}, {key: 'low', label: '最低'}, {key: 'previous_close', label: '昨收'}, {key: 'unit_label', label: '单位'}],
   };
   return [...base, ...(extra[assetClass] ?? [])];
+}
+
+export const ETF_CATEGORY_KEYS = Object.freeze(['all', 'broad', 'industry', 'cross_border', 'commodity', 'bond', 'money']);
+
+const REASON_LABELS = Object.freeze({
+  CircuitOpenError: '熔断保护中', RemoteProtocolError: '连接中断', TimeoutError: '请求超时',
+  HTTPStatusError: '接口拒绝访问', UnsupportedCapability: '不支持该数据',
+});
+
+const ADAPTER_LABELS = Object.freeze({
+  tencent: '腾讯财经', eastmoney: '东方财富', sina: '新浪财经', sina_futures: '新浪期货',
+  local_compute: '本地计算', yahoo: 'Yahoo Finance', binance: '币安', coingecko: 'CoinGecko',
+});
+
+export function degradedText(degraded) {
+  if (!Array.isArray(degraded) || !degraded.length) return '';
+  return degraded.map((entry) => {
+    if (typeof entry === 'string') return entry;
+    if (entry && typeof entry === 'object') {
+      const name = ADAPTER_LABELS[entry.adapter] || entry.adapter || '数据源';
+      const reason = REASON_LABELS[entry.reason] || entry.reason;
+      return reason ? `${name}（${reason}）` : String(name);
+    }
+    return String(entry);
+  }).filter(Boolean).join('、');
 }
