@@ -1044,6 +1044,14 @@ struct StockDetailView: View {
         }
         await marketStore.loadStockDetail(symbol: symbol, account: model.activeAccountID)
         loadingBars = false
+        Task { await refreshAnnotationsFromServer() }
+    }
+
+    private func refreshAnnotationsFromServer() async {
+        let remote = await AnnotationStore.shared.pullAnnotations(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
+        if !remote.isEmpty, remote != annotations {
+            annotations = remote
+        }
     }
 }
 
