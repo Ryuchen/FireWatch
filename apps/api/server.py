@@ -51,6 +51,7 @@ from firewatch_symbol_names import router as symbol_names_router
 from firewatch_warehouse import WarehouseStore, WarehouseSync
 from firewatch_universe import sector_catalog
 from firewatch_workspace_docs import WorkspaceDocsStore, router as workspace_docs_router
+from firewatch_observatory import router as observatory_router
 
 WORKBENCH = Path(__file__).resolve().parents[1] / "web" / "dist"
 
@@ -264,6 +265,7 @@ app.include_router(portfolio_router)
 app.include_router(evolution_router)
 app.include_router(portfolio_optimization_router)
 app.include_router(workspace_docs_router)
+app.include_router(observatory_router)
 
 
 @app.get("/health")

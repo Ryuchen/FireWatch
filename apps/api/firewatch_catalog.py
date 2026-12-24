@@ -523,6 +523,72 @@ class CatalogStore:
         return {"name": first["name"], "as_of": str(observed.date()), "observed_at": observed.isoformat(),
                 "symbols": [row["symbol"] for row in rows]}
 
+    def industry_membership(self, symbols, kind="hy"):
+        """Map each symbol to its active board of the given kind (one primary industry per stock)."""
+        result = {}
+        ordered = list(dict.fromkeys(symbols))
+        for start in range(0, len(ordered), 500):
+            part = ordered[start:start + 500]
+            marks = ",".join("?" for _ in part)
+            rows = self.db.execute(
+                f"SELECT m.symbol, b.id AS board_id, b.name FROM catalog_members m "
+                f"JOIN catalog_boards b ON b.id=m.board "
+                f"WHERE b.active=1 AND b.kind=? AND m.symbol IN ({marks}) ORDER BY b.id",
+                (kind, *part)).fetchall()
+            for row in rows:
+                result.setdefault(row["symbol"], {"board_id": row["board_id"], "name": row["name"]})
+        return result
+
+    def board_members_page(self, board_id, offset, limit):
+        """Return (board metadata dict or None, member count, page rows) for any active board kind."""
+        board = self.db.execute(
+            "SELECT id, name, kind, market FROM catalog_boards WHERE id=? AND active=1", (board_id,)).fetchone()
+        if board is None:
+            return None, 0, []
+        total = self.db.execute("SELECT COUNT(*) FROM catalog_members WHERE board=?", (board_id,)).fetchone()[0]
+        rows = self.db.execute(
+            "SELECT m.symbol, s.name FROM catalog_members m JOIN catalog_securities s ON s.symbol=m.symbol "
+            "WHERE m.board=? ORDER BY m.symbol LIMIT ? OFFSET ?", (board_id, limit, offset)).fetchall()
+        return dict(board), total, [dict(row) for row in rows]
+
+    def board_ids_by_name(self, names, kind=None):
+        """Map board display names to canonical local board ids (prefer matching kind, then hy, then gn)."""
+        ordered = list(dict.fromkeys(n for n in names if isinstance(n, str) and n))
+        if not ordered:
+            return {}
+        priority = ("hy", "hy2", "gn", "dy")
+        result = {}
+        for start in range(0, len(ordered), 500):
+            part = ordered[start:start + 500]
+            marks = ",".join("?" for _ in part)
+            rows = self.db.execute(
+                f"SELECT id, name, kind FROM catalog_boards WHERE market='CN' AND active=1 AND name IN ({marks})",
+                tuple(part)).fetchall()
+            best = {}
+            for row in rows:
+                k_rank = 0 if (kind and row["kind"] == kind) else (1 if row["kind"] in priority else 2)
+                current = best.get(row["name"])
+                if current is None or (k_rank, priority.index(row["kind"]) if row["kind"] in priority else 9, row["id"]) < current[0]:
+                    best[row["name"]] = ((k_rank, priority.index(row["kind"]) if row["kind"] in priority else 9, row["id"]), row["id"])
+            for name, (_, board_id) in best.items():
+                result[name] = board_id
+        return result
+
+    def active_boards(self, kind, limit=200):
+        """Return active CN boards of a kind as [{id, name, kind}] for local compute fallbacks."""
+        rows = self.db.execute(
+            "SELECT id, name, kind FROM catalog_boards WHERE market='CN' AND active=1 AND kind=? "
+            "ORDER BY name LIMIT ?", (kind, min(max(limit, 1), 2000))).fetchall()
+        return [dict(r) for r in rows]
+
+    def local_etf_securities(self, limit=2000):
+        """Return locally catalogued mainland exchange-traded funds ({symbol, name})."""
+        rows = self.db.execute(
+            "SELECT symbol, name FROM catalog_securities WHERE market='CN' AND "
+            "(symbol LIKE 'sh5%' OR symbol LIKE 'sz15%' OR symbol LIKE 'sz16%') "
+            "ORDER BY symbol LIMIT ?", (min(max(limit, 1), 20000),)).fetchall()
+        return [dict(r) for r in rows]
+
     def securities(self, market, board, query, offset, limit, tag="", concept="", *, sort="", direction="asc"):
         try:
             exact = catalog_symbol(query) if query else ""
