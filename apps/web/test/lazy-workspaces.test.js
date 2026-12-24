@@ -58,20 +58,16 @@ async function installDom() {
     clear: () => store.clear(),
   };
   document.body.innerHTML = bodyHtml;
-  const main = document.getElementById('main');
-  for (const name of ['overview', 'station-briefs', 'portfolio-backtest', 'detail', 'stocks', 'research', 'mind', 'paper', 'skill-library', 'portfolio-optimization', 'settings', 'tracking', 'data-sources', 'evolution']) {
-    const mod = await import(`../src/template-${name}.js`);
-    const key = Object.keys(mod)[0];
-    main.insertAdjacentHTML('beforeend', mod[key]);
-  }
-  const dialogs = await import('../src/template-global-dialogs.js');
-  document.body.insertAdjacentHTML('beforeend', Object.values(dialogs)[0]);
+  await import('../src/template-mount.js');
 }
 
 test('lazy workspace loads once, is idempotent, shows a Chinese retry banner on failure and recovers on retry', async () => {
   await installDom();
   const navigation = await import('../src/navigation.js');
-  navigation.workspaceModules.evolutionDeps = {};
+  navigation.workspaceModules.evolutionDeps = {
+    getAccount: () => 'acct-test', accountStocks: () => [], isVisible: () => true,
+    openBacktest: () => {}, openPaper: () => {},
+  };
 
   const first = navigation.ensureLazyView('evolution');
   await assert.rejects(first, /workspace module failed to load/);
@@ -83,12 +79,10 @@ test('lazy workspace loads once, is idempotent, shows a Chinese retry banner on 
 
   evolutionFails = false;
   retryButton.click();
-  await new Promise(resolve => setImmediate(resolve));
-  await new Promise(resolve => setImmediate(resolve));
+  await navigation.ensureLazyView('evolution');
   assert.equal(document.querySelector('#evolution-view .lazy-error-banner'), null, 'banner should clear after successful retry');
 
   const second = navigation.ensureLazyView('evolution');
   const third = navigation.ensureLazyView('evolution');
   assert.equal(second, third, 'repeat navigation must reuse the cached instance');
-  process.exit(0);
 });

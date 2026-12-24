@@ -6,7 +6,8 @@ import {displayTicker, evidenceChannels, evidenceUrl, normalizeTicker, channelNa
 import {runTime} from './research-state.js';
 import {stockNode, runNode} from './mind-state.js';
 import {reportSource} from './report-format.js';
-import {providerLabel} from './data-sources.js';
+import {providerLabel} from './data-sources-view-model.js';
+import {renderIcons} from './icons.js';
 import {chanLayerNames} from './chart-chan.js';
 import {slidingSelection} from './research-controls.js';
 import {$, el, icon, button, empty} from './dom.js';
@@ -363,7 +364,7 @@ export function renderConversation({follow = followingLatest, resultId} = {}) {
     }
   }
   syncLatest();
-  import('./icons.js').then(({renderIcons}) => renderIcons());
+  renderIcons();
   updateRunChrome();
 }
 

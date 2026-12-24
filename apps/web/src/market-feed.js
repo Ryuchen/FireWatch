@@ -89,7 +89,9 @@ export function connectFeeds() {
     setRetries(retries + 1);
     updateMarket();
     workspaceModules.stationBrief.updateSignals();
-    setTickRetry(setTimeout(connectFeeds, Math.min(2 ** retries, 25) * 1000));
+    const retryTimer = setTimeout(connectFeeds, Math.min(2 ** retries, 25) * 1000);
+    retryTimer?.unref?.();
+    setTickRetry(retryTimer);
   });
 }
 

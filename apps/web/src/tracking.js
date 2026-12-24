@@ -291,6 +291,7 @@ export function createTracking({getAccount, isVisible, renderIcons, openResult})
   });
   $('tracking-more').addEventListener('click', () => loadHistory(true));
   panel.addEventListener('toggle', () => { if (panel.open) refresh(); });
-  setInterval(() => { if (isVisible() && panel.open && !document.hidden) refresh(); }, 3500);
+  const pollTimer = setInterval(() => { if (isVisible() && panel.open && !document.hidden) refresh(); }, 3500);
+  pollTimer?.unref?.();
   return {refresh, setSource};
 }

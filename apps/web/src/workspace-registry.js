@@ -19,6 +19,7 @@ import {runNode, stockNode} from './mind-state.js';
 import {displayTicker, sectorNames} from './state.js';
 import {inMarket, selectedMarket, setMarket} from './market-scope.js';
 import {$} from './dom.js';
+import {renderIcons} from './icons.js';
 import {workspace, account, quotes, watchQuotes, catalog, skills, persist, notify, preferredName, scopeAccount, setComposerAccountId} from './workspace-state.js';
 import * as navigation from './navigation.js';
 import * as conversation from './research-conversation.js';
@@ -34,7 +35,7 @@ export function createWorkspaceRegistry() {
   });
 
   const tracking = createTracking({getAccount: () => workspace.active, isVisible: () => navigation.activeView === 'tracking',
-    renderIcons: () => import('./icons.js').then(({renderIcons}) => renderIcons()),
+    renderIcons,
     openResult(owner, {task, run: taskRun, result}) {
       if (owner !== workspace.active) return;
       const threadId = 'tracking-' + task.id;
@@ -57,7 +58,7 @@ export function createWorkspaceRegistry() {
     },
   });
 
-  const paper = createPaper({account, quotes, quotesEnabled: () => workspace.sources.quotes, preferredName, renderIcons: () => import('./icons.js').then(({renderIcons}) => renderIcons()),
+  const paper = createPaper({account, quotes, quotesEnabled: () => workspace.sources.quotes, preferredName, renderIcons,
     resubscribe: () => { if (['paper', 'detail', 'overview'].includes(navigation.activeView)) navigation.subscribe(); },
     openStock: navigation.openStockDetail,
     openStrategy: (strategy, plan) => paperStrategies.refresh(strategy, plan),
@@ -117,7 +118,7 @@ export function createWorkspaceRegistry() {
   });
 
   const candidates = createCandidateScreen({quotes, subscribe: navigation.subscribe, research: conversation.researchStock, openStock: navigation.openStockDetail,
-    account, localData: navigation.localPoolData, preferredName, addStock: navigation.addStock, editStock: navigation.openStockForm, removeStock: navigation.removeStock, renderIcons: () => import('./icons.js').then(({renderIcons}) => renderIcons()),
+    account, localData: navigation.localPoolData, preferredName, addStock: navigation.addStock, editStock: navigation.openStockForm, removeStock: navigation.removeStock, renderIcons,
     retryLocal: () => navigation.requestRecommendations(true), enabled: () => workspace.sources.quotes,
     canScreen: () => selectedMarket === 'CN' && skills.get('firewatcher-stock-screening')?.workflows?.length});
 
@@ -130,7 +131,7 @@ export function createWorkspaceRegistry() {
     },
   });
 
-  const stockDetail = createStockDetail({workspace, account, quotes, catalog, preferredName, renderIcons: () => import('./icons.js').then(({renderIcons}) => renderIcons()),
+  const stockDetail = createStockDetail({workspace, account, quotes, catalog, preferredName, renderIcons,
     openReport: (runId) => navigation.chooseView('research', {runId, focus: true}), openMind: conversation.openMindStock, openResearch: conversation.researchStock,
     openChanResearch: (context) => conversation.researchStock(context.symbol, context),
     openTrade: (symbol, side) => paper.openFill(symbol, null, side, {fromStock: true}), paperPosition: paper.position,
@@ -146,7 +147,7 @@ export function createWorkspaceRegistry() {
     changed() { conversation.renderScope(); navigation.subscribe(); },
     addBacktestGroup(group) {
       navigation.chooseView('portfolio', {focus: true});
-      navigation.ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.addGroup(group));
+      navigation.ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.addGroup(group)).catch(() => {});
     },
     research(group) {
       if (!group?.stocks.length) return;
@@ -163,7 +164,7 @@ export function createWorkspaceRegistry() {
     createStrategy(source, plan) {
       setMarket('CN');
       navigation.chooseView('portfolio', {focus: true});
-      navigation.ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.fromResearch(source, plan));
+      navigation.ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.fromResearch(source, plan)).catch(() => {});
     },
     reviewReport({id, title, text, symbols, rows}) {
       conversation.preparePageDraft({kind: rows ? 'ranked' : 'report', title, text, symbols, rows, sourceNode: runNode(id),
@@ -185,7 +186,7 @@ export function createWorkspaceRegistry() {
 
   const paperStrategies = createPaperStrategy({account, openStock: navigation.openStockDetail,
     openPaper() { setMarket('CN'); navigation.chooseView('paper', {focus: true}); },
-    openSource(id) { navigation.chooseView('portfolio', {focus: true}); navigation.ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.openSaved(id)); },
+    openSource(id) { navigation.chooseView('portfolio', {focus: true}); navigation.ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.openSaved(id)).catch(() => {}); },
     openFill: fillId => navigation.chooseView('paper', {fillId, focus: true}),
     onFill: () => paper.refresh(),
   });
@@ -195,7 +196,7 @@ export function createWorkspaceRegistry() {
     marketOverview, stockDetail, marketCatalog, researchSpace, paperStrategies,
     // Dependency bundles for the lazy modules, consumed by lazy-workspaces.js.
     mindDeps: {account, threads: () => workspace.threads, reportFiles: () => workspace.reportFiles,
-      catalog, persist, renderIcons: () => import('./icons.js').then(({renderIcons}) => renderIcons()), showEvidence: conversation.renderLedger,
+      catalog, persist, renderIcons, showEvidence: conversation.renderLedger,
       openConversation: conversation.openConversation,
       openRun: ({turn}) => navigation.chooseView('research', {runId: turn.id, focus: true}),
       startResearch(symbol) {
@@ -227,7 +228,7 @@ export function createWorkspaceRegistry() {
       getAccount: () => workspace.active,
       accountStocks: () => account()?.stocks ?? [],
       isVisible: () => navigation.activeView === 'evolution',
-      openBacktest(runId) { navigation.chooseView('portfolio', {focus: true}); navigation.ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.openSaved(runId)); },
+      openBacktest(runId) { navigation.chooseView('portfolio', {focus: true}); navigation.ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.openSaved(runId)).catch(() => {}); },
       openPaper() { setMarket('CN'); navigation.chooseView('paper', {focus: true}); },
     },
     // Extra names the research-run module reaches through workspaceModules.

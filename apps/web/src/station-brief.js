@@ -518,12 +518,13 @@ export function createStationBrief({workspace, account, preferredName, openStock
 
   selector.addEventListener('change', () => openSaved(selector.value));
   more.addEventListener('click', () => loadHistory(true));
-  setInterval(() => {
+  const historyTimer = setInterval(() => {
     if (document.hidden) return;
     const plansVisible = !$('station-briefs').hidden;
     if (plansVisible || !$('overview-view').hidden) void loadHistory();
     if (plansVisible) void schedule.refresh();
   }, 15000);
+  historyTimer?.unref?.();
   return {
     refresh,
     enter() {

@@ -9,7 +9,8 @@ import {displayTicker, sectorNames, watchSectorLabels, watchlistLimit} from './s
 import {indexNames} from './market-state.js';
 import {replaceSelectOptions} from './select-control.js';
 import {$, el, icon, button, option, empty} from './dom.js';
-import {providerLabel} from './data-sources.js';
+import {providerLabel} from './data-sources-view-model.js';
+import {renderIcons} from './icons.js';
 import {removeChartAnnotations} from './chart-annotations.js';
 import {removeAccountData} from './paper.js';
 import {identity, identityRequest, researchHeaders} from './identity.js';
@@ -199,7 +200,7 @@ export function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, b
     workspaceModules.researchSpace.refresh(runId);
     if (focus) $('research-space-title').focus();
   } else if (view === 'mind') {
-    ensureLazyView('mind').then((mindMap) => mindMap.refresh(nodeId, fallbackNode));
+    ensureLazyView('mind').then((mindMap) => mindMap.refresh(nodeId, fallbackNode)).catch(() => {});
     if (focus && !nodeId) $('mind-title').focus();
   } else if (view === 'paper') {
     workspaceModules.paper.refresh();
@@ -213,12 +214,12 @@ export function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, b
     ensureLazyView('portfolio').then((portfolioBacktest) => {
       portfolioBacktest.refresh();
       if (focus) $('portfolio-title').focus();
-    });
+    }).catch(() => {});
   } else if (view === 'allocation') {
     ensureLazyView('portfolio-optimization').then((portfolioOptimization) => {
       portfolioOptimization.refresh();
       if (focus) $('po-title').focus();
-    });
+    }).catch(() => {});
   } else if (view === 'settings') {
     workspaceModules.modelSettings.refresh();
     workspaceModules.agentWorkbench.loadEditor();
@@ -231,12 +232,12 @@ export function chooseView(view, {runId, nodeId, fallbackNode, symbol, fillId, b
     ensureLazyView('data-sources').then((dataSources) => {
       dataSources.refresh();
       if (focus) $('data-sources-title').focus();
-    });
+    }).catch(() => {});
   } else if (view === 'evolution') {
     ensureLazyView('evolution').then((evolution) => {
       evolution.refresh();
       if (focus) $('evolution-title').focus();
-    });
+    }).catch(() => {});
   } else if (view === 'skills') {
     workspaceModules.agentWorkbench.refreshSkills();
     if (focus) $('skill-library-title').focus();
@@ -255,49 +256,43 @@ const lazyLoaders = {
   'data-sources': () => import('./data-sources.js').then(({createDataSources}) => createDataSources({})),
 };
 const lazyInstances = new Map();
-const lazyFailures = new Map();
+const lazyInFlight = new Map();
+const lazyHostIds = {mind: 'mind-view', portfolio: 'portfolio-backtest-view',
+  'portfolio-optimization': 'portfolio-optimization-view', evolution: 'evolution-view', 'data-sources': 'data-sources-view'};
 
 export function ensureLazyView(view) {
   if (lazyInstances.has(view)) return lazyInstances.get(view);
-  if (lazyFailures.has(view)) {
-    lazyFailures.delete(view);
+  if (lazyInFlight.has(view)) return lazyInFlight.get(view);
+  const fail = () => {
+    lazyInFlight.delete(view);
     showLazyError(view);
-  }
-  const fail = (error) => {
-    lazyFailures.set(view, true);
-    showLazyError(view);
-    return Promise.reject(new Error('workspace module failed to load'));
+    throw new Error('workspace module failed to load');
   };
   let loaderResult;
-  try { loaderResult = lazyLoaders[view](); } catch (error) { return fail(error); }
-  const promise = loaderResult.then((instance) => {
-    lazyInstances.set(view, instance);
+  try { loaderResult = lazyLoaders[view](); } catch { fail(); return lazyInFlight.get(view); }
+  const promise = Promise.resolve(loaderResult).then((instance) => {
+    lazyInFlight.delete(view);
+    lazyInstances.set(view, promise);
+    $(lazyHostIds[view])?.querySelector('.lazy-error-banner')?.remove();
     workspaceModules[view === 'mind' ? 'mindMap' : view === 'portfolio' ? 'portfolioBacktest' : view === 'portfolio-optimization' ? 'portfolioOptimization' : view === 'evolution' ? 'evolution' : 'dataSources'] = instance;
     return instance;
   }).catch(fail);
-  lazyInstances.set(view, promise);
+  lazyInFlight.set(view, promise);
   return promise;
 }
 
 function showLazyError(view) {
-  const host = $(view === 'mind' ? 'mind-view' : view === 'portfolio' ? 'portfolio-backtest-view'
-    : view === 'portfolio-optimization' ? 'portfolio-optimization-view' : view === 'evolution' ? 'evolution-view' : 'data-sources-view');
-  let banner = host.querySelector('.lazy-error-banner');
-  if (!banner) {
-    banner = el('div', 'lazy-error-banner');
-    banner.append(el('p', '', '该工作区模块加载失败。'), button('重试', 'button', 'rotate-ccw', () => {
-      lazyFailures.delete(view);
-      ensureLazyView(view).then((instance) => {
-        banner.remove();
-        instance.refresh();
-      }).catch(() => {});
-    }));
-    host.prepend(banner);
-  }
+  const host = $(lazyHostIds[view]);
+  if (!host || host.querySelector('.lazy-error-banner')) return;
+  const banner = el('div', 'lazy-error-banner');
+  banner.append(el('p', '', '该工作区模块加载失败。'), button('重试', 'button', 'rotate-ccw', () => {
+    ensureLazyView(view).then((instance) => instance.refresh()).catch(() => {});
+  }));
+  host.prepend(banner);
 }
 
 export function refreshLazy(view) {
-  return ensureLazyView(view).then((instance) => instance.refresh());
+  return ensureLazyView(view).then((instance) => instance.refresh()).catch(() => {});
 }
 
 export function renderWorkspace() {
@@ -312,9 +307,9 @@ export function renderWorkspace() {
   else if (activeView === 'detail') workspaceModules.stockDetail.show(workspaceModules.stockDetail.current());
   else if (activeView === 'research') workspaceModules.researchSpace.refresh();
   else if (activeView === 'tracking') workspaceModules.tracking.refresh();
-  else if (activeView === 'mind') ensureLazyView('mind').then((mindMap) => mindMap.refresh());
+  else if (activeView === 'mind') ensureLazyView('mind').then((mindMap) => mindMap.refresh()).catch(() => {});
   else if (activeView === 'paper') { workspaceModules.paper.refresh(); workspaceModules.paperStrategies.refresh(); }
-  else if (activeView === 'portfolio') ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.refresh());
+  else if (activeView === 'portfolio') ensureLazyView('portfolio').then((portfolioBacktest) => portfolioBacktest.refresh()).catch(() => {});
   renderPool();
 }
 
@@ -374,7 +369,7 @@ export function renderThreads() {
     li.append(entry);
     list.append(li);
   }
-  import('./icons.js').then(({renderIcons}) => renderIcons());
+  renderIcons();
 }
 
 export function setPool(view, sector = 'all') {
@@ -533,7 +528,7 @@ export function setPaused(paused) {
   toggle.title = label;
   toggle.setAttribute('aria-label', label);
   toggle.replaceChildren(icon(paused ? 'play' : 'pause'));
-  import('./icons.js').then(({renderIcons}) => renderIcons());
+  renderIcons();
   scene?.pause(paused || motionPreference.matches || activeView !== 'overview');
 }
 
