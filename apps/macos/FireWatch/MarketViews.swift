@@ -567,10 +567,10 @@ struct StockDetailView: View {
                     options: StockDetailTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
                     selection: $tab
                 )
-                .frame(maxWidth: 560, alignment: .leading)
+                .frame(maxWidth: 720, alignment: .leading)
             },
             content: {
-                if let error { ErrorBanner(text: error) { Task { await load() } } }
+                if let error { ErrorBanner(text: error) { Task { await reloadChart() } } }
                 switch tab {
                 case .trend: trendTab
                 case .funds: fundsTab
@@ -582,12 +582,33 @@ struct StockDetailView: View {
                 }
             }
         )
-        .task(id: "\(tab)-\(period)-\(adjustment)-\(symbol)") {
+        .task(id: symbol) {
             model.focus(on: symbol)
-            await load()
+            await marketStore.loadStockDetail(symbol: symbol, account: model.activeAccountID)
+            if isMainlandSymbol(symbol) {
+                async let reportsTask: Void = marketStore.loadIntelReports(symbol: symbol)
+                async let dividendsTask: Void = marketStore.loadIntelDividends(symbol: symbol)
+                async let businessTask: Void = marketStore.loadIntelBusiness(symbol: symbol)
+                _ = await (reportsTask, dividendsTask, businessTask)
+            }
+            await refreshAnnotationsFromServer()
+        }
+        .task(id: "\(symbol)-\(tab.rawValue)-\(period)-\(adjustment)") {
+            guard tab == .trend else { return }
+            loadingBars = true
+            error = nil
+            if period == "day" || period == "week" || period == "month" {
+                do {
+                    bars = try await model.bars(for: symbol, period: period, adjustment: adjustment)
+                } catch {
+                    self.error = (error as? APIError)?.message ?? error.localizedDescription
+                }
+            }
+            loadingBars = false
+            await marketStore.loadIntraday(symbol: symbol, period: period)
             if period == "line" {
                 while !Task.isCancelled {
-                    try? await Task.sleep(for: .seconds(15))
+                    do { try await Task.sleep(for: .seconds(15)) } catch { break }
                     if Task.isCancelled { break }
                     await marketStore.loadIntraday(symbol: symbol, period: "line", silent: true)
                 }
@@ -658,7 +679,7 @@ struct StockDetailView: View {
                                 prevClose: marketStore.intradayPrevClose,
                                 loading: marketStore.intradayLoading,
                                 error: marketStore.intradayError
-                            ) { Task { await loadIntraday() } }
+                            ) { Task { await marketStore.loadIntraday(symbol: symbol, period: period) } }
                         } else if loadingBars {
                             LoadingBlock(rows: 6).frame(maxWidth: .infinity, minHeight: 360)
                         } else if bars.isEmpty {
@@ -867,9 +888,9 @@ struct StockDetailView: View {
         ChartAnnotationListView(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
     }
 
-    func load() async {
-        error = nil; factorError = nil; loadingBars = true
-        annotations = AnnotationStore.shared.annotations(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
+    func reloadChart() async {
+        loadingBars = true
+        error = nil
         if period == "day" || period == "week" || period == "month" {
             do {
                 bars = try await model.bars(for: symbol, period: period, adjustment: adjustment)
@@ -877,21 +898,7 @@ struct StockDetailView: View {
                 self.error = (error as? APIError)?.message ?? error.localizedDescription
             }
         }
-        await marketStore.loadStockDetail(symbol: symbol, account: model.activeAccountID)
-        await loadIntraday()
-        if isMainlandSymbol(symbol) {
-            async let reportsTask: Void = marketStore.loadIntelReports(symbol: symbol)
-            async let dividendsTask: Void = marketStore.loadIntelDividends(symbol: symbol)
-            async let businessTask: Void = marketStore.loadIntelBusiness(symbol: symbol)
-            _ = await reportsTask
-            _ = await dividendsTask
-            _ = await businessTask
-        }
         loadingBars = false
-        Task { await refreshAnnotationsFromServer() }
-    }
-
-    func loadIntraday() async {
         await marketStore.loadIntraday(symbol: symbol, period: period)
     }
 

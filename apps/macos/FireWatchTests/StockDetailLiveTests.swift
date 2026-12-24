@@ -104,4 +104,14 @@ final class StockDetailLiveTests: XCTestCase {
         XCTAssertEqual(dividends.items.first?.cashPer10?.double, 5.0)
         XCTAssertNil(dividends.items.first?.bonusRatio?.double)
     }
+
+    func testEmptyStockDetailModelDecodesAndAcceptsPartialUpdates() throws {
+        var detail = MarketStore.emptyStockDetail()
+        XCTAssertEqual(detail.news.count, 0)
+        detail.news = []
+        detail.financials = []
+        detail.disclosures = []
+        detail.fundamentals = []
+        detail.flow = []
+    }
 }

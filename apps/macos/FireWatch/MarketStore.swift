@@ -8,6 +8,7 @@ final class MarketStore: ObservableObject {
     @Published var stockPool: [CatalogSecurityDTO] = []
     @Published var stockPoolTotal = 0
     @Published var stockDetail: StockDetailDTO?
+    @Published var stockDetailSymbol: String?
     @Published var factors: [String: JSONValue] = [:]
     @Published var detailSectionErrors: [String: String] = [:]
     @Published var intelReports: [IntelReportItemDTO] = []
@@ -117,38 +118,60 @@ final class MarketStore: ObservableObject {
         }
     }
 
+    nonisolated static func emptyStockDetail() -> StockDetailDTO {
+        let raw = #"{"fundamentals":[],"profile":null,"financials":[],"flow":[],"holders":{"counts":[],"institutional_history":[],"positions":[],"float_positions":[],"events":[]},"news":[],"disclosures":[]}"#
+        return try! JSONDecoder().decode(StockDetailDTO.self, from: Data(raw.utf8))
+    }
+
+    private func captureSection<T>(_ key: String, _ work: @escaping () async throws -> T) async -> (value: T?, message: String?) {
+        do {
+            return (try await work(), nil)
+        } catch {
+            return (nil, (error as? APIError)?.message ?? error.localizedDescription)
+        }
+    }
+
     func loadStockDetail(symbol: String, account: String) async {
-        loading = true; error = nil
+        if stockDetail == nil || stockDetailSymbol != symbol {
+            stockDetail = Self.emptyStockDetail()
+            stockDetailSymbol = symbol
+            disclosureFinancials = []
+        }
+        loading = true
+        error = nil
         detailSectionErrors = [:]
-        async let fundamentalsTask: FundamentalsDTO? = try? apiProvider().requestCodable("/api/market/fundamentals/\(symbol)", account: account)
-        async let factorsTask = try? apiProvider().request("/api/market/factors/\(symbol)", account: account)
-        async let profileTask: CompanyProfileDTO? = try? apiProvider().requestCodable("/api/market/company/profile?symbol=\(symbol)", account: account)
-        async let financialsTask: FinancialsDTO? = try? apiProvider().requestCodable("/api/market/company/financials?symbol=\(symbol)", account: account)
-        async let flowTask: FlowDTO? = try? apiProvider().requestCodable("/api/market/company/flow?symbol=\(symbol)", account: account)
-        async let holdersTask: HolderCountsDTO? = try? apiProvider().requestCodable("/api/market/company/holders?symbol=\(symbol)", account: account)
-        async let newsTask: NewsDTO? = try? apiProvider().requestCodable("/api/market/company/news?symbol=\(symbol)", account: account)
-        async let disclosuresTask: DisclosuresDTO? = try? apiProvider().requestCodable("/api/market/disclosures?symbol=\(symbol)", account: account)
-        let fundamentals = await fundamentalsTask
-        let factorsRaw = await factorsTask
-        let profile = await profileTask
-        let financials = await financialsTask
-        let flow = await flowTask
-        let holders = await holdersTask
-        let news = await newsTask
-        let disclosures = await disclosuresTask
-        if let fundamentals { stockDetail?.fundamentals = fundamentals.rows } else { detailSectionErrors["fundamentals"] = "财务指标加载失败" }
-        if let factorsRaw { factors = factorsRaw["factors"]?.objectValue ?? [:] } else { detailSectionErrors["factors"] = "技术指标加载失败" }
-        if let profile { stockDetail?.profile = profile } else { detailSectionErrors["profile"] = "公司资料加载失败" }
-        if let financials { stockDetail?.financials = financials.items } else { detailSectionErrors["financials"] = "财务数据加载失败" }
-        if let flow { stockDetail?.flow = flow.items } else { detailSectionErrors["flow"] = "资金流向加载失败" }
-        if let holders { stockDetail?.holders = holders } else { detailSectionErrors["holders"] = "股东数据加载失败" }
-        if let news { stockDetail?.news = news.items } else { detailSectionErrors["news"] = "新闻加载失败" }
-        if let disclosures { stockDetail?.disclosures = disclosures.items; disclosureFinancials = disclosures.financials } else { detailSectionErrors["disclosures"] = "公告加载失败" }
+        async let fundamentalsR = captureSection("fundamentals") { try await self.apiProvider().requestCodable("/api/market/fundamentals/\(symbol)", account: account) as FundamentalsDTO }
+        async let factorsR = captureSection("factors") { try await self.apiProvider().request("/api/market/factors/\(symbol)", account: account) }
+        async let profileR = captureSection("profile") { try await self.apiProvider().requestCodable("/api/market/company/profile?symbol=\(symbol)", account: account) as CompanyProfileDTO }
+        async let financialsR = captureSection("financials") { try await self.apiProvider().requestCodable("/api/market/company/financials?symbol=\(symbol)", account: account) as FinancialsDTO }
+        async let flowR = captureSection("flow") { try await self.apiProvider().requestCodable("/api/market/company/flow?symbol=\(symbol)", account: account) as FlowDTO }
+        async let holdersR = captureSection("holders") { try await self.apiProvider().requestCodable("/api/market/company/holders?symbol=\(symbol)", account: account) as HolderCountsDTO }
+        async let newsR = captureSection("news") { try await self.apiProvider().requestCodable("/api/market/company/news?symbol=\(symbol)", account: account) as NewsDTO }
+        async let disclosuresR = captureSection("disclosures") { try await self.apiProvider().requestCodable("/api/market/disclosures?symbol=\(symbol)", account: account) as DisclosuresDTO }
+        let rFund = await fundamentalsR
+        let rFac = await factorsR
+        let rProf = await profileR
+        let rFin = await financialsR
+        let rFlow = await flowR
+        let rHold = await holdersR
+        let rNews = await newsR
+        let rDisc = await disclosuresR
+        guard stockDetailSymbol == symbol else { return }
+        if stockDetail == nil { stockDetail = Self.emptyStockDetail() }
+        if let v = rFund.value { stockDetail?.fundamentals = v.rows; detailSectionErrors["fundamentals"] = nil } else { detailSectionErrors["fundamentals"] = rFund.message }
+        if let v = rFac.value { factors = v["factors"]?.objectValue ?? [:]; detailSectionErrors["factors"] = nil } else { detailSectionErrors["factors"] = rFac.message }
+        if let v = rProf.value { stockDetail?.profile = v; detailSectionErrors["profile"] = nil } else { detailSectionErrors["profile"] = rProf.message }
+        if let v = rFin.value { stockDetail?.financials = v.items; detailSectionErrors["financials"] = nil } else { detailSectionErrors["financials"] = rFin.message }
+        if let v = rFlow.value { stockDetail?.flow = v.items; detailSectionErrors["flow"] = nil } else { detailSectionErrors["flow"] = rFlow.message }
+        if let v = rHold.value { stockDetail?.holders = v; detailSectionErrors["holders"] = nil } else { detailSectionErrors["holders"] = rHold.message }
+        if let v = rNews.value { stockDetail?.news = v.items; detailSectionErrors["news"] = nil } else { detailSectionErrors["news"] = rNews.message }
+        if let v = rDisc.value { stockDetail?.disclosures = v.items; disclosureFinancials = v.financials; detailSectionErrors["disclosures"] = nil } else { detailSectionErrors["disclosures"] = rDisc.message }
         await enrichStockDetailQuote(symbol: symbol)
         loading = false
     }
 
     func loadStockSection(_ section: String, symbol: String, account: String, reportDate: String? = nil) async {
+        if stockDetail == nil { stockDetail = Self.emptyStockDetail() }
         switch section {
         case "profile":
             do {
@@ -213,7 +236,8 @@ final class MarketStore: ObservableObject {
             intradaySource = dto.source
             intradayError = nil
         } catch {
-            intradayError = (error as? APIError)?.message ?? error.localizedDescription
+            let message = (error as? APIError)?.message ?? error.localizedDescription
+            if !silent || intradayPoints.isEmpty { intradayError = message }
         }
         if !silent { intradayLoading = false }
     }
