@@ -29,7 +29,7 @@ Every market number carries its symbol, market, trading day, timestamp, currency
 
 ## Foundation modules (tier-0)
 
-Five backend modules form the dependency-guarded foundation. `scripts/dependency_guard.py` runs in CI and enforces: no import cycles (including function-level), tier-0 purity (a tier-0 module may import only stdlib, httpx, and the other tier-0 modules), a module docstring everywhere, and no test imports in production.
+Five backend modules form the dependency-guarded foundation. `scripts/dependency_guard.py` runs in CI and enforces: no import cycles (including function-level), tier-0 purity (a tier-0 module may import only stdlib, httpx, and the other tier-0 modules), a module docstring everywhere, and no test imports in production. Discovery is recursive (`rglob`) so future subpackages are checked using dotted module names and package-relative imports; `vendor/`, `.venv`, caches, hidden directories and `test_*.py` are excluded.
 
 | Module | Role |
 | --- | --- |
@@ -52,12 +52,13 @@ Everything above tier-0 imports down, never up; the domain modules (data, catalo
 
 ## Web workbench structure
 
-`apps/web/src` — 70 ES modules, no framework:
+`apps/web` — vanilla ES modules, no framework (`src` has ~98 `.js` files):
 
-- **State layer**: `state.js` (base constants + ticker/market helpers) plus the four workspace state modules `market-state.js` / `research-state.js` / `paper-state.js` / `mind-state.js`; import directions are pinned by `state-boundary.test.js`.
-- **Leaf primitives**: `dom.js` (`$`/`el`/`icon`/`button`/`option`/`empty`), `format.js` (`money`/`clamp`), `quote-format.js` (pure quote→display transforms) — each pinned by a boundary test (export surface, leaf purity, no-redefinition rule).
-- **Workspace modules**: top-level factories (`market-workspace`, `paper`, `portfolio-backtest`, `paper-strategy`, `station-brief`, `research-space`, `market-catalog`, `agent-workbench`, `mind-map`, `candidate-screen`, `data-sources`, `tracking`, `model-settings`, `account-reference`, …) instantiated by the `main.js` orchestrator (~2280 LOC); their dependency-injection contracts are pinned by `workspace-boundary.test.js`.
-- **Tests**: 32 files under `apps/web/test` (node --test + happy-dom wire tests + fast-check property tests).
+- **Shell & templates**: `index.html` is a ~203-line shell (~17KB built, ~4.5KB gzip) holding startup skeleton/inline boot styles, sidebar frame, an empty `<main id="main">` with `.workspace-toolbar` + `#storage-alert`, and the entry script. `template-mount.js` synchronously mounts per-workspace HTML strings from `src/template-*.js` into `#main` and global dialogs into `#workspace-shell` before bootstrap runs; global dialogs are also idempotently available to `entry.js` before its bindings so the login gate never touches missing nodes.
+- **Entry & composition**: `entry.js` handles session/identity login and guest entry, then dynamic-imports `main.js` (3-line shell delegating to `bootstrap.js`). `bootstrap.js` creates the domain workspace factories via `workspace-registry.js` and binds navigation, shell events and lazy loaders; `navigation.js` plus focused modules (`research-conversation.js`, `research-run.js`, `research-scope.js`, `market-feed.js`, `pool-view.js`, `shell-events.js`, `account-management.js`, `workspace-state.js`) replace the former ~2280-line `main.js`.
+- **Lazy workspaces**: `mind`, `portfolio` (backtest), `portfolio-optimization`, `evolution` and `data-sources` factories load via dynamic `import()` on first navigation. `ensureLazyView` caches in-flight and resolved promises (never rejected ones), so concurrent calls deduplicate and a failure shows a Chinese retry banner whose retry reloads cleanly; `three` (`scene.js`) stays lazily mounted via `scene`/`sceneLoad` setters. `providerLabel` static imports point directly to `data-sources-view-model.js` so `data-sources` splits cleanly.
+- **State & boundary layer**: `state.js` plus `market-state.js` / `research-state.js` / `paper-state.js` / `mind-state.js`, pinned by `state-boundary.test.js`; `dom.js` and `format.js` remain leaf primitives (`dom-boundary.test.js` / `format-boundary.test.js`); DI contracts pinned by `workspace-boundary.test.js` and boot/lazy contracts by `boot.test.js` / `lazy-workspaces.test.js` / `entry-boot.test.js`.
+- **Tests**: 35 files under `apps/web/test` (node --test + happy-dom wire tests + fast-check property tests).
 - **Presentation**: `page-frame.css` and `select.css` unify the Linear/Vercel-style restrained shell and enhanced native `<select>` (`base-select`) triggers/pickers; `liquid-glass.css` and `startup.css` plus critical inline startup CSS provide materials and pre-bundle skeletons. MiSans loads asynchronously, and startup failures retain structure with a retry action.
 
 ## Flutter client structure
@@ -74,20 +75,27 @@ The Flutter clients share `apps/flutter/lib` across Web, macOS, Windows and Linu
 
 ## Native macOS structure
 
-`apps/macos` contains both a Swift Package (`swift test`) and an Xcode app project. `AppModel` owns the selected market/account, native quote and research WebSockets, local watchlists and account-scoped research history; `APIClient` is the single HTTP boundary and normalizes actionable Chinese errors. SwiftUI views call the same FastAPI provider, research, paper, backtest, evolution and risk contracts as the Web workbench rather than reimplementing financial rules. `DesignTokens.swift` maps the shared 4px, radius and semantic color vocabulary to native views, `FWIcon` renders Lucide vectors, and `FWDropdown` (`FWDropdown.swift`) reproduces the Web `base-select` trigger and picker panel.
+`apps/macos` contains both a Swift Package (`swift test`) and an Xcode app project. `AppModel` coordinates session/identity, selected market/account, quote and research WebSockets, backend bootstrap and account-scoped local research history; it owns seven domain stores (`MarketStore`, `PaperStore`, `BacktestStore`, `ResearchDataStore`, `SettingsStore`, `TrackingStore`, `EvolutionStore`) injected via `.environmentObject` in `FireWatchApp`. Store and session methods perform networking through `APIClient` (`requestCodable` decodes typed `Codable` DTOs in `DTOs.swift` with flexible numeric helpers) — SwiftUI view files make **zero direct `api.request` calls** and focus on layout, binding and pure display formatting. Each store takes an `apiProvider` closure reading `AppModel`'s current `APIClient`, so replacing `api` after embedded-backend switch or client-id change automatically reroutes store requests.
+
+`DesignTokens.swift` maps the shared 4px, radius and semantic color vocabulary to native views, `FWIcon` renders Lucide vectors, and `FWDropdown` (`FWDropdown.swift`) reproduces the Web `base-select` trigger and picker panel. Larger card/detail surfaces are factored into subview files such as `StockDetailPanels.swift`, `EvolutionPanels.swift` and `PaperStrategyPanels.swift`.
 
 Backend bootstrap (`AppModel.bootstrapBackend`) prefers an explicit `FIREWATCH_URL`, then reuses an API already healthy on `127.0.0.1:8765`, then launches the bundled `BackendLauncher` (embedded `PythonRuntime` + `backend` from `Contents/Resources`) on a free loopback port. When launched from a self-contained package, persistent SQLite and model settings live under `~/Library/Application Support/FireWatch/data/`; packaged native UI state (`UserDefaults`) stays on this Mac.
 
 Native research history and mind notes are stored per account in `UserDefaults`; private local databases and model credentials stay in the backend's gitignored locations (or Application Support for self-contained bundles). Local watchlists persist across app restarts, while registered accounts use the identity API and a `user:<id>` client header. All order-related controls are explicitly simulated and cannot place real broker orders.
 
-## Storage
+## Storage, schema migrations & lifecycle
+
+Default data root is `FIREWATCH_DATA_DIR` (call-time reader in `firewatch_config.py`), falling back to `<repo>/data`. Explicit per-file env overrides take precedence; `:memory:` keeps ephemeral test mode.
 
 | Path | Contents | Tracking |
 | --- | --- | --- |
-| `data/tracking.sqlite3` | accounts, watchlists, simulated fills | gitignored; `FIREWATCH_TRACKING_DB` (`:memory:` for tests) |
-| `data/market.sqlite3` | warehouse bars | gitignored; `FIREWATCH_MARKET_DB` |
+| `data/tracking.sqlite3` | accounts, watchlists, simulated fills, evolution, identity | gitignored; `FIREWATCH_TRACKING_DB` (`:memory:` for tests) |
+| `data/market.sqlite3` | warehouse bars (own independent schema) | gitignored; `FIREWATCH_MARKET_DB`, default next to tracking DB |
 | `data/model-settings.json` | LLM settings | gitignored; `FIREWATCH_MODEL_CONFIG` |
 | `research-index/reports.json` | publication metadata bundle | committed; cron-refreshed |
+
+- **Migrations**: `firewatch_migrations.py` applies ordered `Migration(version, name, apply)` steps inside `BEGIN IMMEDIATE` transactions with rollback on failure. It records `schema_migrations` and syncs `PRAGMA user_version`. Stores still create the baseline schema idempotently (`CREATE TABLE IF NOT EXISTS`); `server.py` lifespan records that baseline as version 1 after store construction and applies any newer versions. Self-contained `BackendLauncher` passes explicit DB/config paths under `~/Library/Application Support/FireWatch/data`.
+- **Supervisor & health**: `firewatch_supervisor.py` runs 8 background `daemon` loops (`market`, `tracking-worker`, `station`, `paper-strategies`, `catalog-sync`, `market-regional`, `feed-bus`, `warehouse-sync`) and optional `report-index` as a `oneshot`. Unexpected daemon exits restart with exponential backoff (0.5s→30s); the consecutive-failure counter resets after 60s of stable running and trips `failed` after 5 retries. Cancellation always propagates and `stop()` runs before `warehouse.close()`/`store.close()`. `/health` always returns HTTP 200 with legacy fields (`subscribers`, `provider_errors`, `interval_seconds`), `ok` set to supervisor daemon health, and a `background` task-status array. On shutdown `app.state.identity` is cleared so stale callers never touch a closed SQLite connection.
 
 ## CI & release pipeline
 
