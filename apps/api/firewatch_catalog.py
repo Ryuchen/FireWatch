@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from math import isfinite
 from time import monotonic
-from typing import Literal
+from typing import Any, Literal
 import json
 import logging
 import re
@@ -722,12 +722,12 @@ def local_mutation(request):
         raise HTTPException(403, "仅接受本地工作台的证券目录请求")
 
 
-@router.get("/status")
+@router.get("/status", response_model=dict[str, Any])
 def catalog_status(request: Request):
     return request.app.state.catalog_sync.status()
 
 
-@router.get("/candidates")
+@router.get("/candidates", response_model=dict[str, Any])
 async def catalog_candidates(request: Request, market: str, kind: str, sector: str = "all"):
     sync = request.app.state.catalog_sync
     key = (market, kind, sector)
@@ -742,7 +742,7 @@ async def catalog_candidates(request: Request, market: str, kind: str, sector: s
     return data
 
 
-@router.get("/boards")
+@router.get("/boards", response_model=dict[str, Any])
 def catalog_boards(request: Request, market: str = "", kind: str = "", q: str = Query("", max_length=80),
                           offset: int = Query(0, ge=0, le=MAX_ROWS), limit: int = Query(30, ge=1, le=60),
                           as_of: date | None = None, session_start: date | None = None,
@@ -759,13 +759,13 @@ def catalog_boards(request: Request, market: str = "", kind: str = "", q: str = 
     return request.app.state.catalog_sync.store.boards(market, kind, q.strip(), offset, limit, as_of, sort=sort, direction=direction)
 
 
-@router.get("/boards/{board}/members")
+@router.get("/boards/{board}/members", response_model=dict[str, Any])
 def catalog_concept_members(request: Request, board: str, limit: int = Query(100, ge=1, le=100), as_of: date | None = None):
     require_closed_date(as_of)
     return request.app.state.catalog_sync.store.concept_members(board, limit, as_of)
 
 
-@router.get("/securities")
+@router.get("/securities", response_model=dict[str, Any])
 def catalog_securities(request: Request, market: str = "", board: str = Query("", max_length=80),
                               concept: str = Query("", max_length=80), tag: str = Query("", max_length=48),
                               q: str = Query("", max_length=80),
@@ -775,7 +775,7 @@ def catalog_securities(request: Request, market: str = "", board: str = Query(""
         market, board, q.strip(), offset, limit, tag, concept.strip(), sort=sort, direction=direction)
 
 
-@router.get("/securities/{symbol}")
+@router.get("/securities/{symbol}", response_model=dict[str, Any])
 def catalog_security(request: Request, symbol: str):
     try:
         row = request.app.state.catalog_sync.store.get_security(catalog_symbol(symbol))
@@ -786,7 +786,7 @@ def catalog_security(request: Request, symbol: str):
     return row
 
 
-@router.post("/sync", status_code=202)
+@router.post("/sync", status_code=202, response_model=dict[str, Any])
 async def catalog_sync(request: Request):
     local_mutation(request)
     await body_for(request, "同步请求")
@@ -797,7 +797,7 @@ async def catalog_sync(request: Request):
     return sync.status()
 
 
-@router.post("/lookup")
+@router.post("/lookup", response_model=dict[str, Any])
 async def catalog_lookup(request: Request):
     local_mutation(request)
     payload = await body_for(request, "证券查询")

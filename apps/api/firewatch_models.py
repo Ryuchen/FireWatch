@@ -1,4 +1,5 @@
 """Local model preferences and streaming provider adapters."""
+from typing import Any
 
 from dataclasses import dataclass
 import json
@@ -257,12 +258,12 @@ async def stream_model(client, config, instructions, content, *, ranked_review=F
     raise ValueError("model stream ended before completion")
 
 
-@router.get("")
+@router.get("", response_model=dict[str, Any])
 def get_settings(request: Request):
     return local_settings(request).public()
 
 
-@router.put("")
+@router.put("", response_model=dict[str, Any])
 async def save_settings(request: Request):
     settings = local_settings(request)
     try:
@@ -274,7 +275,7 @@ async def save_settings(request: Request):
     return settings.public()
 
 
-@router.put("/active/{provider}")
+@router.put("/active/{provider}", response_model=dict[str, Any])
 def activate_connection(provider: str, request: Request):
     settings = local_settings(request)
     if provider not in PRESETS and provider not in settings.profiles:
@@ -289,7 +290,7 @@ def activate_connection(provider: str, request: Request):
     return settings.public()
 
 
-@router.post("/models")
+@router.post("/models", response_model=dict[str, Any])
 async def discover_models(request: Request):
     settings = local_settings(request)
     try:

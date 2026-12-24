@@ -269,3 +269,14 @@ class PlanExecutionResponse(FireWatchResponseModel):
     cash_before: int
     cash_after: int
     orders: list[dict[str, Any]] = []
+
+
+class WorkspaceDocsListResponse(FireWatchResponseModel):
+    documents: list[dict[str, Any]] = []
+
+
+class WorkspaceDocResponse(FireWatchResponseModel):
+    key: str
+    value: Any = None
+    revision: int
+    updated_at: str | None = None

@@ -1,4 +1,5 @@
 """Local users, revocable browser sessions and user-owned brokerage accounts."""
+from typing import Any
 
 import hashlib
 import hmac
@@ -238,7 +239,7 @@ def session(request: Request, response: Response):
     return identity.workspace(user) if user else {"user": None, "accounts": []}
 
 
-@router.get("/accounts/{account}/reference")
+@router.get("/accounts/{account}/reference", response_model=dict[str, Any])
 def account_reference(request: Request, response: Response, account: str):
     user = require_user(request)["id"]
     identity = request.app.state.identity

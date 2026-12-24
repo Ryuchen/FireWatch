@@ -1,4 +1,5 @@
 """Portfolio optimization, rebalancing, risk metrics and stress testing for multi-asset allocation."""
+from typing import Any
 
 from collections import OrderedDict
 from datetime import datetime, timedelta
@@ -485,14 +486,14 @@ def _weights_for_method(method, mu, cov, symbols, body):
     raise ValueError(f"不支持的优化方法 · {method}")
 
 
-@router.get("/models")
+@router.get("/models", response_model=dict[str, Any])
 async def list_models():
     def _fw_sync_route_body():
         return {"models": MODEL_CATALOG, "presets": ASSET_CLASS_PRESETS}
     return await run_in_threadpool(_fw_sync_route_body)
 
 
-@router.post("/optimize")
+@router.post("/optimize", response_model=dict[str, Any])
 async def optimize_portfolio(request: Request):
     body = await body_for(request, "组合优化请求", max_bytes=2 * 1024 * 1024)
     try:
@@ -566,7 +567,7 @@ async def optimize_portfolio(request: Request):
         raise HTTPException(status_code=502, detail=f"组合优化计算失败：{exc}") from exc
 
 
-@router.post("/rebalance")
+@router.post("/rebalance", response_model=dict[str, Any])
 async def rebalance_endpoint(request: Request):
     body = await body_for(request, "组合再平衡请求")
     def _fw_db_work():
@@ -590,7 +591,7 @@ async def rebalance_endpoint(request: Request):
     return await run_in_threadpool(_fw_db_work)
 
 
-@router.post("/stress")
+@router.post("/stress", response_model=dict[str, Any])
 async def stress_endpoint(request: Request):
     body = await body_for(request, "组合压力测试请求")
     def _fw_db_work():

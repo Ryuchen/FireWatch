@@ -1,4 +1,5 @@
 """Read-only quotes, chart series, and issuer disclosures for the market workspace."""
+from typing import Any
 
 import asyncio
 from collections import OrderedDict
@@ -530,7 +531,7 @@ def local_chart_origin(request: Request, response: Response):
         response.headers["Vary"] = "Origin"
 
 
-@router.get("/series", dependencies=[Depends(local_chart_origin)])
+@router.get("/series", dependencies=[Depends(local_chart_origin)], response_model=dict[str, Any])
 async def series(request: Request, symbol: str, period: str = "day", adjustment: str = "qfq",
                  provider: str | None = None):
     key = ticker(symbol)
@@ -561,7 +562,7 @@ async def series(request: Request, symbol: str, period: str = "day", adjustment:
             "stale": source == "warehouse", "rows": rows, "qc_violations": qc}
 
 
-@router.get("/factors/{symbol}", dependencies=[Depends(local_chart_origin)])
+@router.get("/factors/{symbol}", dependencies=[Depends(local_chart_origin)], response_model=dict[str, Any])
 async def factors_route(request: Request, symbol: str):
     """Expose the shared point-in-time factor snapshot with its market evidence."""
     result = await series(request, symbol, "day", "qfq")
@@ -571,7 +572,7 @@ async def factors_route(request: Request, symbol: str):
             "factors": factor_snapshot(rows) if rows else {}}
 
 
-@router.get("/warehouse")
+@router.get("/warehouse", response_model=dict[str, Any])
 def warehouse(request: Request):
     """What the local store holds and which feeds are healthy."""
     store = getattr(request.app.state, "warehouse", None)
@@ -580,7 +581,7 @@ def warehouse(request: Request):
     return store.summary()
 
 
-@router.get("/feeds")
+@router.get("/feeds", response_model=dict[str, Any])
 def feeds(request: Request):
     """Channel agreement for the watch list: which secondary source was compared, and how far apart."""
     bus = getattr(request.app.state, "feed_bus", None)
@@ -617,13 +618,13 @@ def _provider_spec(spec):
     }
 
 
-@router.get("/providers")
+@router.get("/providers", response_model=dict[str, Any])
 def providers():
     """Installed market data providers and their declared capabilities."""
     return {"providers": [_provider_spec(spec) for spec in PROVIDERS.values()]}
 
 
-@router.get("/fundamentals/{symbol}", dependencies=[Depends(local_chart_origin)])
+@router.get("/fundamentals/{symbol}", dependencies=[Depends(local_chart_origin)], response_model=dict[str, Any])
 async def fundamentals_route(request: Request, symbol: str):
     """Quarterly figures as numbers for mainland listings; other markets answer with an empty series."""
     key = ticker(symbol)
@@ -632,7 +633,7 @@ async def fundamentals_route(request: Request, symbol: str):
     return await financial_data(request.app.state.market_research, key, now())
 
 
-@router.get("/pool/{kind}")
+@router.get("/pool/{kind}", response_model=dict[str, Any])
 async def pool_route(request: Request, kind: str):
     """涨停池 / 跌停池.  An empty board means the feed gave no rows, not that nothing moved."""
     if kind not in POOL_KINDS:
@@ -644,7 +645,7 @@ async def pool_route(request: Request, kind: str):
     return {"kind": kind, **result}
 
 
-@router.get("/calendar/{market}")
+@router.get("/calendar/{market}", response_model=dict[str, Any])
 async def calendar_route(request: Request, market: str, start: str, end: str):
     """Trading days read from the local warehouse: a day with a bar is a day the market traded."""
     def _body():
@@ -690,7 +691,7 @@ def note_health(request, provider, ok, message=None):
         pass
 
 
-@router.get("/constituents/{index}")
+@router.get("/constituents/{index}", response_model=dict[str, Any])
 async def constituents_route(request: Request, index: str):
     """指数成分。Only the indices a free official source publishes are answered; the rest say so."""
     key = index_key(index)
@@ -713,7 +714,7 @@ async def constituents_route(request: Request, index: str):
     return {"index": key, **result}
 
 
-@router.get("/disclosures")
+@router.get("/disclosures", response_model=dict[str, Any])
 async def disclosures(request: Request, symbol: str):
     key = ticker(symbol)
     provider = {"HK": "hkex", "US": "edgar"}.get(market_for(key), "cninfo")
@@ -729,7 +730,7 @@ async def disclosures(request: Request, symbol: str):
     return {"symbol": key, **result}
 
 
-@router.get("/company/{section}")
+@router.get("/company/{section}", response_model=dict[str, Any])
 async def company_section(request: Request, section: str, symbol: str):
     key = ticker(symbol)
     if section not in SECTIONS or key in INDEX_SYMBOLS:

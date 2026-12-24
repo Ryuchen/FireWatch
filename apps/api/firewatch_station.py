@@ -1,4 +1,5 @@
 """Dated market briefs with account-scoped paper valuation and navigable evidence."""
+from typing import Any
 
 import asyncio
 from collections import defaultdict
@@ -334,7 +335,7 @@ async def run_station(state):
         await asyncio.sleep(15)
 
 
-@router.post("/briefs")
+@router.post("/briefs", response_model=dict[str, Any])
 async def generate_brief(request: Request, account: str):
     body = await body_for(request, "观测台报告设置")
     client = local_client(request, account, "观测台")
@@ -367,7 +368,7 @@ async def generate_brief(request: Request, account: str):
     return {"id": state.station_history.save_report(client, account, report), **report}
 
 
-@router.get("/briefs")
+@router.get("/briefs", response_model=dict[str, Any])
 def brief_history(request: Request, account: str, before: int | None = None, market: str | None = None):
     client = local_client(request, account, "观测台")
     if before is not None and not 0 < before < 2 ** 63:
@@ -375,7 +376,7 @@ def brief_history(request: Request, account: str, before: int | None = None, mar
     return request.app.state.station_history.list_reports(client, account, before, market)
 
 
-@router.get("/briefs/{report_id}")
+@router.get("/briefs/{report_id}", response_model=dict[str, Any])
 def brief_detail(request: Request, account: str, report_id: int):
     client = local_client(request, account, "观测台")
     report = request.app.state.station_history.report(client, account, report_id) if 0 < report_id < 2 ** 63 else None
@@ -384,13 +385,13 @@ def brief_detail(request: Request, account: str, report_id: int):
     return report
 
 
-@router.get("/schedule")
+@router.get("/schedule", response_model=dict[str, Any])
 def read_schedule(request: Request, account: str):
     client = local_client(request, account, "观测台")
     return request.app.state.station_history.schedule(client, account, now())
 
 
-@router.put("/schedule")
+@router.put("/schedule", response_model=dict[str, Any])
 async def update_schedule(request: Request, account: str):
     body = await body_for(request, "观测台定时设置")
     def _fw_db_work():
@@ -409,7 +410,7 @@ async def update_schedule(request: Request, account: str):
     return await run_in_threadpool(_fw_db_work)
 
 
-@router.put("/schedule/scope")
+@router.put("/schedule/scope", response_model=dict[str, Any])
 async def update_scheduled_scope(request: Request, account: str):
     body = await body_for(request, "观测台定时范围")
     def _fw_db_work():

@@ -15,6 +15,7 @@ from starlette.concurrency import run_in_threadpool
 
 from firewatch_accounts import account_exists
 from firewatch_http import LOCAL_ORIGIN, body_for
+from firewatch_schemas import OkResponse, WorkspaceDocResponse, WorkspaceDocsListResponse
 
 router = APIRouter(prefix="/api/workspace-docs")
 DOC_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,160}$")
@@ -113,20 +114,20 @@ def _owner(request, account):
     raise HTTPException(400, "工作区空间标识无效")
 
 
-@router.get("")
+@router.get("", response_model=WorkspaceDocsListResponse)
 def list_documents(request: Request, account: str = "default"):
     owner = _owner(request, account)
     return {"documents": request.app.state.workspace_docs.list(owner, account)}
 
 
-@router.get("/{doc_key}")
+@router.get("/{doc_key}", response_model=WorkspaceDocResponse)
 def get_document(request: Request, doc_key: str, account: str = "default"):
     _check_key(doc_key)
     owner = _owner(request, account)
     return request.app.state.workspace_docs.get(owner, account, doc_key)
 
 
-@router.put("/{doc_key}")
+@router.put("/{doc_key}", response_model=WorkspaceDocResponse)
 async def put_document(request: Request, doc_key: str, account: str = "default"):
     _check_key(doc_key)
     owner = _owner(request, account)
@@ -137,7 +138,7 @@ async def put_document(request: Request, doc_key: str, account: str = "default")
     return await run_in_threadpool(store.put, owner, account, doc_key, body["value"])
 
 
-@router.delete("/{doc_key}")
+@router.delete("/{doc_key}", response_model=OkResponse)
 def delete_document(request: Request, doc_key: str, account: str = "default"):
     _check_key(doc_key)
     owner = _owner(request, account)

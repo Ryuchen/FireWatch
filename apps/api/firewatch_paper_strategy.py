@@ -1,4 +1,5 @@
 """Forward simulation from a frozen portfolio strategy and verified opening quotes."""
+from typing import Any
 
 import asyncio
 from datetime import datetime, time, timedelta
@@ -774,14 +775,14 @@ def list_strategies(request: Request, account: str):
     return store.list(client, account)
 
 
-@router.get("/controls")
+@router.get("/controls", response_model=dict[str, Any])
 def account_control_status(request: Request, account: str, before: int | None = None):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
     return account_controls.status(store.db, client, account, now_cn(), before)
 
 
-@router.post("/controls")
+@router.post("/controls", response_model=dict[str, Any])
 async def change_account_control(request: Request, account: str):
     body = await body_for(request, "模拟策略风控")
     def _fw_db_work():
@@ -791,7 +792,7 @@ async def change_account_control(request: Request, account: str):
     return await run_in_threadpool(_fw_db_work)
 
 
-@router.post("")
+@router.post("", response_model=dict[str, Any])
 async def deploy(request: Request, account: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
@@ -812,7 +813,7 @@ def list_plans(request: Request, account: str, strategy_id: str):
     return store.plans(strategy_id, now_cn())
 
 
-@router.get("/{strategy_id}/orders")
+@router.get("/{strategy_id}/orders", response_model=dict[str, Any])
 def list_orders(request: Request, account: str, strategy_id: str, state: str = "", symbol: str = "",
                       offset: int = 0, sort: str = "day", direction: str = "desc",
                       through: int | None = None, as_of: str | None = None):
@@ -822,7 +823,7 @@ def list_orders(request: Request, account: str, strategy_id: str, state: str = "
     return journal.order_page(store.db, strategy_id, now_cn(), state, symbol, offset, sort, direction, through, as_of)
 
 
-@router.get("/{strategy_id}/plans/{plan_id}/orders/{order_id}/events")
+@router.get("/{strategy_id}/plans/{plan_id}/orders/{order_id}/events", response_model=dict[str, Any])
 def order_events(request: Request, account: str, strategy_id: str, plan_id: str, order_id: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
@@ -830,7 +831,7 @@ def order_events(request: Request, account: str, strategy_id: str, plan_id: str,
     return journal.trail(store.db, store.plan(strategy_id, plan_id), order_id, now_cn())
 
 
-@router.post("/{strategy_id}/plans/{plan_id}/orders/{order_id}/cancel")
+@router.post("/{strategy_id}/plans/{plan_id}/orders/{order_id}/cancel", response_model=dict[str, Any])
 async def cancel_order(request: Request, account: str, strategy_id: str, plan_id: str, order_id: str):
     body = await body_for(request, "模拟策略撤单")
     def _fw_db_work():
@@ -841,7 +842,7 @@ async def cancel_order(request: Request, account: str, strategy_id: str, plan_id
     return await run_in_threadpool(_fw_db_work)
 
 
-@router.get("/{strategy_id}/performance")
+@router.get("/{strategy_id}/performance", response_model=dict[str, Any])
 def performance(request: Request, account: str, strategy_id: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
@@ -867,7 +868,7 @@ def get_plan(request: Request, account: str, strategy_id: str, plan_id: str):
     return store.plan_data(store.plan(strategy_id, plan_id), now_cn())
 
 
-@router.post("/{strategy_id}/plans")
+@router.post("/{strategy_id}/plans", response_model=dict[str, Any])
 async def prepare(request: Request, account: str, strategy_id: str):
     ctx = account_context(request, account, "模拟策略")
     store, client = request.app.state.paper_strategies, ctx.client
