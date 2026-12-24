@@ -178,6 +178,21 @@ class EastmoneyAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(rows[1]["up_count"])
         self.assertIsNone(rows[1]["main_inflow"])
 
+    async def test_etf_pagination_offset_across_pages_exact(self):
+        items = [{"f12": f"510{i:03d}", "f13": 1, "f14": f"ETF{i}", "f2": 4.0 + i, "f3": 10.0 - i * 0.1,
+                  "f6": 1000000.0 * (100 - i)} for i in range(10)]
+
+        async def handler(request):
+            pn = int(request.url.params.get("pn", 1))
+            pz = int(request.url.params.get("pz", 200))
+            page_items = items[(pn - 1) * pz: pn * pz]
+            return httpx.Response(200, json={"data": {"total": len(items), "diff": page_items}})
+
+        result = await self.adapter.fetch_asset_list(self.ctx(handler), "etf", category="all",
+                                                    sort="-change_pct", offset=3, limit=4)
+        self.assertEqual(result["total"], 10)
+        self.assertEqual([r["symbol"] for r in result["rows"]], ["sh510003", "sh510004", "sh510005", "sh510006"])
+
     def test_etf_classification_rules(self):
         self.assertEqual(classify_etf_category("华夏现金添益")[0], "money")
         self.assertEqual(classify_etf_category("国泰上证5年期国债ETF")[0], "bond")

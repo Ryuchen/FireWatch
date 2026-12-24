@@ -312,8 +312,8 @@ class MarketDataFacade:
             try:
                 async with asyncio.timeout(adapter.default_timeout or 8.0):
                     result = await adapter.fetch_asset_list(
-                        ctx, AssetClass.FUTURES, category="contracts", market="CN", sort=sort,
-                        offset=offset, limit=limit,
+                        ctx, AssetClass.FUTURES, category="contracts", market="CN",
+                        sort=f"{'-' if direction == 'desc' else ''}{sort}", offset=offset, limit=limit,
                     )
                 if not isinstance(result, dict) or not isinstance(result.get("rows"), list):
                     raise ValueError("Malformed futures contracts payload")
@@ -374,8 +374,8 @@ class MarketDataFacade:
             try:
                 async with asyncio.timeout(adapter.default_timeout or 8.0):
                     result = await adapter.fetch_asset_list(
-                        ctx, AssetClass.ETF, category=category, market="CN", sort=sort,
-                        offset=offset, limit=limit,
+                        ctx, AssetClass.ETF, category=category, market="CN",
+                        sort=f"{'-' if direction == 'desc' else ''}{sort}", offset=offset, limit=limit,
                     )
                 if not isinstance(result, dict) or not isinstance(result.get("rows"), list):
                     raise ValueError("Malformed ETF list")

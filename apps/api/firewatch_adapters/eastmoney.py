@@ -4,7 +4,7 @@ import re
 from datetime import datetime, timezone
 
 from firewatch_adapters.ports import MarketDataAdapter, UnsupportedCapability
-from firewatch_data import EM_FIELDS, EM_LIST, EM_REFERER, EM_UA, EM_UT, em_secid, parse_em_quotes
+from firewatch_data import EM_FIELDS, EM_KLINE, EM_LIST, EM_REFERER, EM_UA, EM_UT, em_secid, parse_em_quotes
 from firewatch_pool import POOL_DPT, POOL_REFERER, POOL_UA, POOL_URLS, POOL_UT, parse_pool
 
 CLIST_URL = "https://push2.eastmoney.com/api/qt/clist/get"
@@ -14,7 +14,7 @@ FUT_FIELDS = "f12,f13,f14,f2,f3,f4,f5,f6,f15,f16,f17,f18,f108,f124"
 BOARD_FS = {"hy": "m:90+t:2", "gn": "m:90+t:3"}
 BOARD_FIELDS = "f12,f13,f14,f2,f3,f4,f5,f6,f15,f16,f17,f18,f62,f104,f105,f128,f136,f140"
 ETF_FS = "b:MK0021"
-ETF_FIELDS = "f12,f13,f14,f2,f3,f4,f5,f6,f15,f16,f17,f18,f62,f124"
+ETF_FIELDS = "f12,f13,f14,f2,f3,f4,f5,f6,f8,f15,f16,f17,f18,f62,f124"
 FUT_CACHE_TTL = 10.0
 ETF_CACHE_TTL = 20.0
 
@@ -77,7 +77,7 @@ class EastmoneyAdapter(MarketDataAdapter):
     burst = 3
     default_timeout = 8.0
     asset_classes = frozenset({"equity", "index", "etf", "futures"})
-    capabilities = frozenset({"quotes", "board_rank", "asset_list", "limit_pool"})
+    capabilities = frozenset({"quotes", "bars", "board_rank", "asset_list", "limit_pool"})
 
     def __init__(self):
         self._fut_cache = None
@@ -180,34 +180,104 @@ class EastmoneyAdapter(MarketDataAdapter):
         return rows[:limit]
 
     async def fetch_asset_list(self, ctx, asset_class, category="all", market="CN", sort="", offset=0, limit=50):
+        if asset_class == "futures":
+            return await self._futures_contract_list(ctx, sort, offset, limit)
         if asset_class != "etf":
             raise UnsupportedCapability(self.id, "asset_list")
         import time
         now = time.monotonic()
+        sort_key = sort.lstrip("-") or "change_pct"
+        descending = not sort.startswith("-") if sort else True
+        fid_map = {"change_pct": "f3", "turnover_amount": "f6", "price": "f2", "main_inflow": "f62"}
+        fid = fid_map.get(sort_key, "f3")
+        po = 0 if not descending else 1
         if category == "all":
-            page_size = min(200, max(limit, 20))
-            page = offset // page_size + 1
-            payload = await self._clist(ctx, {"pn": page, "pz": page_size, "po": 1, "np": 1, "fltt": 2, "invt": 2,
-                                              "fid": "f3", "fs": ETF_FS, "fields": ETF_FIELDS})
-            data = payload.get("data") or {}
-            rows = [self._etf_row(item) for item in data.get("diff") or []]
-            return {"rows": rows[offset:offset + limit], "total": int(_to_float(data.get("total")) or len(rows))}
+            needed = max(offset + limit, limit, 20)
+            collected, total = [], 0
+            page_size = 200
+            for page in range(1, (needed // page_size) + 3):
+                payload = await self._clist(ctx, {"pn": page, "pz": page_size, "po": po, "np": 1, "fltt": 2,
+                                                  "invt": 2, "fid": fid, "fs": ETF_FS, "fields": ETF_FIELDS})
+                data = payload.get("data") or {}
+                diff = data.get("diff") or []
+                collected.extend(self._etf_row(item) for item in diff)
+                total = int(_to_float(data.get("total")) or len(collected))
+                if not diff or len(diff) < page_size or len(collected) >= needed:
+                    break
+            return {"rows": collected[offset:offset + limit], "total": total}
         if self._etf_cache is None or now - self._etf_cache_at >= ETF_CACHE_TTL:
             collected = []
-            for page in range(1, 6):
+            for page in range(1, 9):
                 payload = await self._clist(ctx, {"pn": page, "pz": 200, "po": 1, "np": 1, "fltt": 2, "invt": 2,
                                                   "fid": "f3", "fs": ETF_FS, "fields": ETF_FIELDS})
                 diff = (payload.get("data") or {}).get("diff") or []
                 collected.extend(self._etf_row(item) for item in diff)
-                if len(diff) < 200:
+                total = int(_to_float((payload.get("data") or {}).get("total")) or len(collected))
+                if len(diff) < 200 or len(collected) >= total:
                     break
             self._etf_cache = collected
             self._etf_cache_at = now
         rows = [r for r in self._etf_cache if r["category"] == category]
-        sort_key = sort.lstrip("-") or "change_pct"
-        descending = not sort.startswith("-")
-        rows.sort(key=lambda r: (r.get(sort_key) is None, -(r.get(sort_key) or 0) if descending else (r.get(sort_key) or 0)))
+        rows.sort(key=lambda r: (r.get(sort_key) is None,
+                                 -(r.get(sort_key) or 0) if descending else (r.get(sort_key) or 0)))
         return {"rows": rows[offset:offset + limit], "total": len(rows)}
+
+    async def _futures_contract_list(self, ctx, sort, offset, limit):
+        sort_key = sort.lstrip("-") or "turnover_amount"
+        descending = not sort.startswith("-") if sort else True
+        fid_map = {"change_pct": "f3", "turnover_amount": "f6", "volume": "f5", "price": "f2"}
+        fid = fid_map.get(sort_key, "f6")
+        po = 0 if not descending else 1
+        needed = max(offset + limit, limit, 20)
+        collected, total = [], 0
+        for page in range(1, (needed // 200) + 3):
+            payload = await self._clist(ctx, {"pn": page, "pz": 200, "po": po, "np": 1, "fltt": 2, "invt": 2,
+                                              "fid": fid, "fs": FUT_FS, "fields": FUT_FIELDS})
+            data = payload.get("data") or {}
+            diff = data.get("diff") or []
+            collected.extend(diff)
+            total = int(_to_float(data.get("total")) or len(collected))
+            if not diff or len(diff) < 200 or len(collected) >= needed:
+                break
+        rows = []
+        for item in collected:
+            f12 = str(item.get("f12") or "")
+            if f12.endswith("m") and not any(ch.isdigit() for ch in f12):
+                continue
+            rows.append(self._futures_contract_row(item))
+        has_more = len(collected) >= min(total, needed) and len(collected) < total
+        est_total = total if total <= needed else max(len(rows), offset + len(rows[offset:offset + limit]) + (1 if has_more else 0))
+        if len(collected) <= offset:
+            return {"rows": [], "total": len(rows)}
+        return {"rows": rows[offset:offset + limit], "total": est_total}
+
+    @staticmethod
+    def _futures_contract_row(item):
+        from firewatch_assets import domestic_futures_ref
+        code = str(item.get("f12") or "")
+        try:
+            ref = domestic_futures_ref(code)
+            canonical = ref.symbol
+            name = item.get("f14") or ref.name
+            unit_label = ref.unit_label or None
+            instrument = ref.instrument
+        except ValueError:
+            canonical = f"FUT:{code.upper()}"
+            name = item.get("f14") or code
+            unit_label = None
+            instrument = code
+        price = _to_float(item.get("f2"))
+        change_amount = _to_float(item.get("f4"))
+        prev_settle = round(price - change_amount, 6) if price is not None and change_amount is not None else None
+        return {
+            "symbol": canonical, "name": name, "price": price, "change_pct": _to_float(item.get("f3")),
+            "previous_close": prev_settle, "prev_settle": prev_settle, "prev_close": _to_float(item.get("f18")),
+            "change_basis": "prev_settle", "volume": _to_float(item.get("f5")),
+            "turnover_amount": _to_float(item.get("f6")), "open_interest": _to_float(item.get("f108")),
+            "open": _to_float(item.get("f17")), "high": _to_float(item.get("f15")), "low": _to_float(item.get("f16")),
+            "unit_label": unit_label, "currency": "CNY", "quote_currency": "CNY", "asset_class": "futures",
+            "source": "eastmoney", "as_of": _unix_to_iso(item.get("f124")), "instrument": instrument,
+        }
 
     @staticmethod
     def _etf_row(item):
@@ -219,12 +289,52 @@ class EastmoneyAdapter(MarketDataAdapter):
             "symbol": symbol, "name": item.get("f14"), "category": category, "category_label": label,
             "price": _to_float(item.get("f2")), "change_pct": _to_float(item.get("f3")),
             "change_amount": _to_float(item.get("f4")), "volume": _to_float(item.get("f5")),
-            "turnover_amount": _to_float(item.get("f6")), "high": _to_float(item.get("f15")),
-            "low": _to_float(item.get("f16")), "open": _to_float(item.get("f17")),
+            "turnover_amount": _to_float(item.get("f6")), "turnover_pct": _to_float(item.get("f8")),
+            "high": _to_float(item.get("f15")), "low": _to_float(item.get("f16")), "open": _to_float(item.get("f17")),
             "previous_close": _to_float(item.get("f18")), "main_inflow": _to_float(item.get("f62")),
             "currency": "CNY", "asset_class": "etf", "source": "eastmoney",
             "as_of": _unix_to_iso(item.get("f124")), "instrument": symbol,
         }
+
+    async def fetch_bars(self, ctx, ref, period="day", adjustment="raw"):
+        if ref.asset_class != "futures" or ref.market != "CN":
+            raise UnsupportedCapability(self.id, "bars")
+        klt_map = {"day": 101, "1d": 101, "week": 102, "month": 103, "m5": 5, "5m": 5,
+                   "m15": 15, "15m": 15, "m30": 30, "30m": 30, "m60": 60, "60m": 60, "1h": 60}
+        klt = klt_map.get(period)
+        if klt is None:
+            raise ValueError(f"Unsupported futures bar period: {period}")
+        fut_rows = await self._fetch_futures_rows(ctx)
+        code_key = (ref.meta.get("product", "") + "m").lower() if ref.meta.get("is_main") else ref.meta.get("em_code", "").lower()
+        match = next((r for r in fut_rows if str(r.get("f12") or "").lower() == code_key), None)
+        if match is None or not match.get("f13"):
+            raise ValueError("Futures contract not found in Eastmoney list")
+        secid = f"{match['f13']}.{match['f12']}"
+        payload = await ctx.runtime.get_json(
+            ctx.client, EM_KLINE, adapter=self, timeout=self.default_timeout,
+            headers={"Referer": EM_REFERER, "User-Agent": EM_UA, "Accept": "application/json"},
+            params={"secid": secid, "klt": klt, "fqt": 0, "beg": 0, "end": datetime.now().strftime("%Y%m%d"),
+                    "limit": 3000, "fields1": "f1,f2,f3,f4,f5,f6", "fields2": "f51,f52,f53,f54,f55,f56,f57,f58"},
+        )
+        bars = []
+        for line in ((payload.get("data") or {}).get("klines") or []):
+            parts = str(line).split(",")
+            if len(parts) < 6:
+                continue
+            try:
+                opening, close, high, low = (float(parts[i]) for i in (1, 2, 3, 4))
+                vol = float(parts[5])
+            except ValueError:
+                continue
+            if min(opening, close, low, high) <= 0:
+                continue
+            is_day = len(parts[0]) == 10
+            bars.append({"time": parts[0][:10] if is_day else parts[0][:16].replace(" ", "T"),
+                         "open": opening, "high": high, "low": low, "close": close, "volume": vol})
+        if not bars:
+            raise ValueError("Empty Eastmoney futures klines")
+        return {"rows": bars[-500:], "basis": "raw", "adjustment": "raw", "currency": "CNY",
+                "source": self.id, "source_url": EM_KLINE}
 
     async def fetch_limit_pool(self, ctx, kind, cutoff=None):
         if kind not in POOL_URLS:
