@@ -162,4 +162,26 @@ final class MarketObservatoryTests: XCTestCase {
         XCTAssertEqual(dto.industries?.first?.upCount, 389.0)
         XCTAssertEqual(dto.industries?.first?.memberCount, 543.0)
     }
+
+    func testAssetListRowDecodesSnakeCaseFieldsNonNil() throws {
+        let etfJSON = """
+        {"symbol":"sz159930","name":"能源ETF","category":"industry","category_label":"行业主题",
+         "price":1.72,"change_pct":-1.6,"turnover_amount":56086611.0,"turnover_pct":7.3,"unit_label":"元",
+         "previous_close":1.748,"asset_class":"etf"}
+        """.data(using: .utf8)!
+        let row = try JSONDecoder().decode(AssetListRowDTO.self, from: etfJSON)
+        XCTAssertEqual(row.categoryLabel, "行业主题")
+        XCTAssertEqual(row.turnoverAmount ?? 0, 56086611.0, accuracy: 0.01)
+        XCTAssertEqual(row.turnoverPct ?? 0, 7.3, accuracy: 0.001)
+        XCTAssertEqual(row.previousClose ?? 0, 1.748, accuracy: 0.001)
+
+        let futJSON = """
+        {"symbol":"FUT:AG0","name":"白银连续","price":10136.0,"previous_close":9853.0,"open_interest":276154.0,
+         "volume":975846.0,"change_pct":2.87,"change_basis":"prev_settle","unit_label":"元/千克"}
+        """.data(using: .utf8)!
+        let fut = try JSONDecoder().decode(AssetListRowDTO.self, from: futJSON)
+        XCTAssertEqual(fut.openInterest ?? 0, 276154.0, accuracy: 0.01)
+        XCTAssertEqual(fut.changeBasis, "prev_settle")
+        XCTAssertEqual(fut.unitLabel, "元/千克")
+    }
 }
