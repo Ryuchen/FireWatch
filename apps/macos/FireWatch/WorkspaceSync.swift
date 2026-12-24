@@ -16,8 +16,9 @@ final class WorkspaceSyncCoordinator {
 
     private let request: WorkspaceRequest
     private let defaults: UserDefaults
-    var pendingUploads: Set<String> = []
+    private(set) var pendingUploads: Set<String> = []
     private var uploadTasks: [String: Task<Void, Never>] = [:]
+    private var uploadTokens: [String: UUID] = [:]
 
     var onRemoteApplied: ((String, JSONValue) -> Void)?
 
@@ -26,8 +27,10 @@ final class WorkspaceSyncCoordinator {
         self.defaults = defaults
     }
 
-    func isPending(_ key: String) -> Bool {
-        pendingUploads.contains(key)
+    private func compositeKey(_ key: String, _ account: String) -> String { "\(account)|\(key)" }
+
+    func isPending(_ key: String, account: String) -> Bool {
+        pendingUploads.contains(compositeKey(key, account))
     }
 
     func pullAndMigrate(account: String) async {
@@ -39,7 +42,7 @@ final class WorkspaceSyncCoordinator {
     }
 
     private func pullDoc(key: String, account: String) async {
-        guard !pendingUploads.contains(key) else { return }
+        guard !isPending(key, account: account) else { return }
         do {
             let response = try await request("/api/workspace-docs/\(key)", "GET", nil, account)
             let revision = response["revision"]?.intValue ?? 0
@@ -90,40 +93,55 @@ final class WorkspaceSyncCoordinator {
     private func cacheKey(for key: String) -> String { key }
 
     func scheduleUpload(key: String, value: JSONValue, account: String) async {
-        pendingUploads.insert(key)
-        uploadTasks[key]?.cancel()
+        let ck = compositeKey(key, account)
+        let token = UUID()
+        pendingUploads.insert(ck)
+        uploadTokens[ck] = token
+        uploadTasks[ck]?.cancel()
         let task = Task { [weak self] in
             guard let self else { return }
             try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled else { return }
-            await self.performUpload(key: key, value: value, account: account, attempt: 1)
+            guard !Task.isCancelled, self.uploadTokens[ck] == token else { return }
+            await self.performUpload(key: key, value: value, account: account, attempt: 1, token: token)
         }
-        uploadTasks[key] = task
+        uploadTasks[ck] = task
     }
 
-    func performUpload(key: String, value: JSONValue, account: String, attempt: Int) async {
+    func performUpload(key: String, value: JSONValue, account: String, attempt: Int, token: UUID) async {
+        let ck = compositeKey(key, account)
         do {
             let body = JSONValue.object(["value": value])
             _ = try await request("/api/workspace-docs/\(key)", "PUT", body, account)
-            pendingUploads.remove(key)
+            guard uploadTokens[ck] == token else { return }
+            pendingUploads.remove(ck)
+            uploadTokens.removeValue(forKey: ck)
         } catch {
             if attempt == 1 {
                 try? await Task.sleep(for: .seconds(2))
-                guard !Task.isCancelled else { return }
-                await performUpload(key: key, value: value, account: account, attempt: 2)
-            } else {
-                pendingUploads.remove(key)
+                guard !Task.isCancelled, uploadTokens[ck] == token else { return }
+                await performUpload(key: key, value: value, account: account, attempt: 2, token: token)
+            } else if uploadTokens[ck] == token {
+                pendingUploads.remove(ck)
+                uploadTokens.removeValue(forKey: ck)
             }
         }
     }
 
-    func pullAnnotation(account: String, symbol: String, period: String, adjustment: String) async throws -> [ChartAnnotation] {
+    func pullAnnotation(account: String, symbol: String, period: String, adjustment: String) async throws -> [ChartAnnotation]? {
         let key = Self.annotationDocKey(account: account, symbol: symbol, period: period, adjustment: adjustment)
         let response = try await request("/api/workspace-docs/\(key)", "GET", nil, account)
+        let revision = response["revision"]?.intValue ?? 0
         let value = response["value"] ?? .null
-        guard value != .null else { return [] }
-        let data = try JSONEncoder().encode(value)
-        return (try? JSONDecoder().decode([ChartAnnotation].self, from: data)) ?? []
+        if revision > 0, value != .null {
+            let data = try JSONEncoder().encode(value)
+            return (try? JSONDecoder().decode([ChartAnnotation].self, from: data)) ?? []
+        }
+        let cached = AnnotationStore.shared.annotations(account: account, symbol: symbol, period: period, adjustment: adjustment)
+        if !cached.isEmpty, !isPending(key, account: account),
+           let data = try? JSONEncoder().encode(cached), let localValue = try? JSONDecoder().decode(JSONValue.self, from: data) {
+            await scheduleUpload(key: key, value: localValue, account: account)
+        }
+        return nil
     }
 
     func scheduleAnnotationUpload(account: String, symbol: String, period: String, adjustment: String, annotations: [ChartAnnotation]) async {

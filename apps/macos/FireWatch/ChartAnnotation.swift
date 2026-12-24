@@ -37,22 +37,22 @@ final class AnnotationStore: @unchecked Sendable {
     private let defaults = UserDefaults.standard
     private let prefix = "firewatch.chart-annotations.v1:"
     var onLocalChange: ((String, String, String, String, [ChartAnnotation]) -> Void)?
-    private var remoteLoader: ((String, String, String, String) async throws -> [ChartAnnotation])?
+    private var remoteLoader: ((String, String, String, String) async throws -> [ChartAnnotation]?)?
 
-    func attachRemoteLoader(_ loader: @escaping (String, String, String, String) async throws -> [ChartAnnotation]) {
+    func attachRemoteLoader(_ loader: @escaping (String, String, String, String) async throws -> [ChartAnnotation]?) {
         remoteLoader = loader
     }
 
     func pullAnnotations(account: String, symbol: String, period: String, adjustment: String) async -> [ChartAnnotation] {
-        guard let remoteLoader else { return [] }
+        guard let remoteLoader else { return annotations(account: account, symbol: symbol, period: period, adjustment: adjustment) }
         do {
-            let remote = try await remoteLoader(account, symbol, period, adjustment)
-            if !remote.isEmpty {
+            if let remote = try await remoteLoader(account, symbol, period, adjustment) {
                 save(remote, account: account, symbol: symbol, period: period, adjustment: adjustment, syncRemote: false)
+                return remote
             }
-            return remote
+            return annotations(account: account, symbol: symbol, period: period, adjustment: adjustment)
         } catch {
-            return []
+            return annotations(account: account, symbol: symbol, period: period, adjustment: adjustment)
         }
     }
 

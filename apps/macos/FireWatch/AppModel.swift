@@ -110,8 +110,8 @@ final class AppModel: ObservableObject {
         AnnotationStore.shared.attachRemoteLoader { [weak self] account, symbol, period, adjustment in
             guard let self else { return [] }
             let docKey = WorkspaceSyncCoordinator.annotationDocKey(account: account, symbol: symbol, period: period, adjustment: adjustment)
-            guard !self.workspaceSync.isPending(docKey) else { return [] }
-            return (try? await self.workspaceSync.pullAnnotation(account: account, symbol: symbol, period: period, adjustment: adjustment)) ?? []
+            guard !self.workspaceSync.isPending(docKey, account: account) else { return nil }
+            return try? await self.workspaceSync.pullAnnotation(account: account, symbol: symbol, period: period, adjustment: adjustment)
         }
     }
 
@@ -177,9 +177,22 @@ final class AppModel: ObservableObject {
         authMode = .login
     }
 
+    static var isDebugBuild: Bool {
+        #if DEBUG
+        return true
+        #else
+        return false
+        #endif
+    }
+
+    static func shouldProbeLoopbackDevBackend(environment: [String: String], debugBuild: Bool = isDebugBuild) -> Bool {
+        environment["FIREWATCH_URL"] == nil && debugBuild
+    }
+
     func bootstrapBackend() async {
-        if ProcessInfo.processInfo.environment["FIREWATCH_URL"] != nil { return }
-        if (try? await api.request("/health")) != nil { return }
+        let environment = ProcessInfo.processInfo.environment
+        if environment["FIREWATCH_URL"] != nil { return }
+        if Self.shouldProbeLoopbackDevBackend(environment: environment), (try? await api.request("/health")) != nil { return }
         let launcher = BackendLauncher()
         if let url = await launcher.start() {
             backendLauncher = launcher

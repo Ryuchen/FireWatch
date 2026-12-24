@@ -5,9 +5,11 @@ import XCTest
 final class WorkspaceSyncTests: XCTestCase {
     private var suiteDefaults: UserDefaults!
     private var suiteID: String!
+    private var standardResearchBackup: [AnyHashable: Any]?
 
     override func setUp() {
         super.setUp()
+        standardResearchBackup = UserDefaults.standard.dictionary(forKey: "native-research-history")
         suiteID = "workspace-sync-test-\(UUID().uuidString)"
         suiteDefaults = UserDefaults(suiteName: suiteID)
         suiteDefaults.removePersistentDomain(forName: suiteID)
@@ -15,7 +17,12 @@ final class WorkspaceSyncTests: XCTestCase {
 
     override func tearDown() {
         suiteDefaults.removePersistentDomain(forName: suiteID)
-        UserDefaults.standard.removeObject(forKey: "native-research-history")
+        if let backup = standardResearchBackup {
+            UserDefaults.standard.set(backup, forKey: "native-research-history")
+        } else {
+            UserDefaults.standard.removeObject(forKey: "native-research-history")
+        }
+        standardResearchBackup = nil
         super.tearDown()
     }
 
@@ -96,7 +103,7 @@ final class WorkspaceSyncTests: XCTestCase {
     func testUploadFailureKeepsLocalCacheAndRetriesOnce() async throws {
         suiteDefaults.set(Data("[1,2,3]".utf8), forKey: "native-local-watchlist")
         let failingSync = WorkspaceSyncCoordinator(request: { _, _, _, _ in throw APIError.offline }, defaults: suiteDefaults)
-        await failingSync.performUpload(key: "watchlist", value: .array([.number(1)]), account: "default", attempt: 2)
+        await failingSync.performUpload(key: "watchlist", value: .array([.number(1)]), account: "default", attempt: 2, token: UUID())
         XCTAssertTrue(failingSync.pendingUploads.isEmpty)
         XCTAssertNotNil(suiteDefaults.data(forKey: "native-local-watchlist"))
 
@@ -146,5 +153,39 @@ final class WorkspaceSyncTests: XCTestCase {
         await sync.pullAndMigrate(account: "acct-1")
 
         XCTAssertFalse(appliedKeys.contains("native-research-history"))
+    }
+
+    func testCancelledDebounceForOneAccountDoesNotBlockOtherAccountPull() async throws {
+        let sync = WorkspaceSyncCoordinator(request: { _, _, _, _ in
+            .object(["key": .text("native-research-history"), "value": .null, "revision": .number(0)])
+        }, defaults: suiteDefaults)
+
+        await sync.scheduleUpload(key: "native-research-history", value: .array([]), account: "acct-A")
+        await sync.scheduleUpload(key: "native-research-history", value: .array([]), account: "acct-B")
+
+        try? await Task.sleep(for: .milliseconds(600))
+        XCTAssertFalse(sync.isPending("native-research-history", account: "acct-A"))
+        XCTAssertFalse(sync.isPending("native-research-history", account: "acct-B"))
+    }
+
+    func testBootstrapLoopbackProbeOnlyInDebugWithoutExplicitURL() {
+        XCTAssertTrue(AppModel.shouldProbeLoopbackDevBackend(environment: [:], debugBuild: true))
+        XCTAssertFalse(AppModel.shouldProbeLoopbackDevBackend(environment: [:], debugBuild: false))
+        XCTAssertFalse(AppModel.shouldProbeLoopbackDevBackend(environment: ["FIREWATCH_URL": "http://127.0.0.1:8765"], debugBuild: true))
+    }
+
+    func testAnnotationRemoteEmptyVsMissingSemantics() async throws {
+        let presentEmpty = WorkspaceSyncCoordinator(request: { _, _, _, _ in
+            .object(["key": .text("k"), "value": .array([]), "revision": .number(2)])
+        }, defaults: suiteDefaults)
+        let remote = try await presentEmpty.pullAnnotation(account: "default", symbol: "sh600519", period: "day", adjustment: "qfq")
+        XCTAssertEqual(remote, [])
+
+        let missing = WorkspaceSyncCoordinator(request: { _, method, _, _ in
+            XCTAssertEqual(method, "GET")
+            return .object(["key": .text("k"), "value": .null, "revision": .number(0)])
+        }, defaults: suiteDefaults)
+        let absent = try await missing.pullAnnotation(account: "acct-test", symbol: "sh600519", period: "day", adjustment: "qfq")
+        XCTAssertNil(absent)
     }
 }
