@@ -339,10 +339,11 @@ struct FWDataTable<Row: Identifiable>: View {
         self.onRowTap = onRowTap
         self.initialSortKey = initialSortKey
         self.onSortChange = onSortChange
+        let initialAscending = initialSortKey.flatMap { key in
+            columns.first(where: { $0.id == key })?.sortType?.firstAscending
+        } ?? true
         _sortKey = State(initialValue: initialSortKey)
-        _sortAscending = State(initialValue: sortKey.map { key in
-            columns.first(where: { $0.id == key })?.sortType?.firstAscending ?? true
-        } ?? true)
+        _sortAscending = State(initialValue: initialAscending)
     }
 
     private var specs: [FWTableColumnSpec] {
