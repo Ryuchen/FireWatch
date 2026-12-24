@@ -672,7 +672,7 @@ struct StockDetailView: View {
             HStack(alignment: .top, spacing: FWSpacing.lg) {
                 GlassPanel {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        SectionHeader(title: periodTitle, subtitle: marketStore.intradaySource ?? "")
+                        SectionHeader(title: periodTitle, subtitle: friendlySeriesSourceLabel(marketStore.intradaySource) ?? "")
                         if period == "line" || period == "line5" {
                             IntradayChart(
                                 points: marketStore.intradayPoints,
@@ -705,7 +705,7 @@ struct StockDetailView: View {
                             }
                         }
                     }
-                    .frame(width: 270)
+                    .frame(width: 300)
                     if let quote = stockQuote {
                         GlassPanel {
                             VStack(alignment: .leading, spacing: FWSpacing.sm) {
@@ -714,7 +714,7 @@ struct StockDetailView: View {
                                 MetricView(label: "换手率", value: quote.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—")
                             }
                         }
-                        .frame(width: 270)
+                        .frame(width: 300)
                     }
                 }
             }
@@ -916,6 +916,15 @@ struct StudyPoint: Identifiable {
     var id: String { time }
 }
 
+private struct IndexedStudyValue: Identifiable {
+    let id: Int
+    let value: Double
+}
+
+private func indexedNonNilValues(_ values: [Double?], limit: Int) -> [IndexedStudyValue] {
+    values.prefix(limit).enumerated().compactMap { idx, val in val.map { IndexedStudyValue(id: idx, value: $0) } }
+}
+
 struct CandlestickChart: View {
     let bars: [Bar]
     let priceStudy: [StudyLine]
@@ -926,59 +935,90 @@ struct CandlestickChart: View {
         let maxPrice = bars.map(\.high).max() ?? 0
         let padding = (maxPrice - minPrice) * 0.04
         let maxVolume = bars.map(\.volume).max() ?? 0
+        let ticks = IntradayParsing.chartTickIndices(count: bars.count, desired: 6)
 
         VStack(spacing: FWSpacing.sm) {
             Chart {
-                ForEach(bars) { bar in
+                ForEach(bars.indices, id: \.self) { idx in
+                    let bar = bars[idx]
                     let up = bar.close >= bar.open
                     let color = up ? FWColors.up : FWColors.down
-                    RuleMark(x: .value("日期", bar.time), yStart: .value("最低", bar.low), yEnd: .value("最高", bar.high))
+                    RuleMark(x: .value("索引", idx), yStart: .value("最低", bar.low), yEnd: .value("最高", bar.high))
                         .foregroundStyle(color)
                         .lineStyle(StrokeStyle(lineWidth: 1))
-                    RectangleMark(x: .value("日期", bar.time), yStart: .value("开盘", bar.open), yEnd: .value("收盘", bar.close), width: .fixed(6))
+                    RectangleMark(x: .value("索引", idx), yStart: .value("开盘", bar.open), yEnd: .value("收盘", bar.close), width: .fixed(5))
                         .foregroundStyle(color)
                 }
                 ForEach(priceStudy) { line in
-                    ForEach(line.points(bars: bars)) { point in
-                        LineMark(x: .value("日期", point.time), y: .value(line.label, point.value))
+                    ForEach(indexedNonNilValues(line.values, limit: bars.count)) { point in
+                        LineMark(x: .value("索引", point.id), y: .value(line.label, point.value))
                             .foregroundStyle(by: .value("指标", line.label))
-                            .lineStyle(StrokeStyle(lineWidth: 1.5))
+                            .lineStyle(StrokeStyle(lineWidth: 1.4))
                     }
                 }
             }
             .chartYScale(domain: (minPrice - padding)...(maxPrice + padding))
-            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 6)) }
+            .chartXAxis {
+                AxisMarks(values: ticks) { value in
+                    AxisGridLine().foregroundStyle(FWColors.border.opacity(0.3))
+                    AxisTick().foregroundStyle(FWColors.muted)
+                    AxisValueLabel {
+                        let idx = value.as(Int.self) ?? -1
+                        if bars.indices.contains(idx) {
+                            Text(shortBarDate(bars[idx].time)).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
+                    AxisGridLine().foregroundStyle(FWColors.border.opacity(0.22))
+                    AxisValueLabel {
+                        if let d = value.as(Double.self) {
+                            Text(String(format: "%.2f", d)).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                        }
+                    }
+                }
+            }
             .chartLegend(position: .top, alignment: .trailing)
             .frame(minHeight: 240)
 
             HStack(spacing: 0) {
                 if lowerStudy.lines.isEmpty {
-                    Chart(bars) { bar in
-                        let up = bar.close >= bar.open
-                        BarMark(x: .value("日期", bar.time), y: .value("成交量", bar.volume), width: .fixed(5))
-                            .foregroundStyle(up ? FWColors.up.opacity(0.7) : FWColors.down.opacity(0.7))
+                    Chart {
+                        ForEach(bars.indices, id: \.self) { idx in
+                            let bar = bars[idx]
+                            let up = bar.close >= bar.open
+                            BarMark(x: .value("索引", idx), y: .value("成交量", bar.volume), width: .fixed(4))
+                                .foregroundStyle(up ? FWColors.up.opacity(0.7) : FWColors.down.opacity(0.7))
+                        }
                     }
-                    .chartYScale(domain: 0...(maxVolume * 1.1))
+                    .chartYScale(domain: 0...(max(maxVolume, 1) * 1.1))
                 } else {
                     lowerChart
                 }
             }
             .chartXAxis(.hidden)
+            .chartYAxis(.hidden)
             .frame(height: 72)
         }
+    }
+
+    func shortBarDate(_ time: String) -> String {
+        time.count >= 10 ? String(time.dropFirst(5).prefix(5)) : time
     }
 
     var lowerChart: some View {
         Chart {
             if let barsLine = lowerStudy.bars {
-                ForEach(barsLine.points(bars: bars)) { point in
-                    BarMark(x: .value("日期", point.time), y: .value(barsLine.label, point.value), width: .fixed(4))
+                ForEach(indexedNonNilValues(barsLine.values, limit: bars.count)) { point in
+                    BarMark(x: .value("索引", point.id), y: .value(barsLine.label, point.value), width: .fixed(3))
                         .foregroundStyle(point.value >= 0 ? FWColors.up.opacity(0.8) : FWColors.down.opacity(0.8))
                 }
             }
             ForEach(lowerStudy.lines) { line in
-                ForEach(line.points(bars: bars)) { point in
-                    LineMark(x: .value("日期", point.time), y: .value(line.label, point.value))
+                ForEach(indexedNonNilValues(line.values, limit: bars.count)) { point in
+                    LineMark(x: .value("索引", point.id), y: .value(line.label, point.value))
                         .foregroundStyle(by: .value("指标", line.label))
                         .lineStyle(StrokeStyle(lineWidth: 1.25))
                 }
@@ -1018,26 +1058,26 @@ struct OrderBookRowView: View {
     var askLevel: OrderBookLevel? { ask.indices.contains(index) ? ask[index] : nil }
 
     var body: some View {
-        HStack(spacing: FWSpacing.md) {
-            Text("\(index + 1)").font(.callout).foregroundStyle(.secondary).frame(width: 40, alignment: .center)
+        HStack(spacing: 4) {
+            Text("\(index + 1)").font(.system(size: 11.5)).foregroundStyle(.secondary).frame(width: 26, alignment: .center)
             Text(formatPrice(bidLevel?.price))
-                .font(.callout.monospacedDigit())
+                .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(FWColors.upText)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text(Quantity.format(bidLevel?.size))
-                .font(.callout.monospacedDigit())
+                .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text(formatPrice(askLevel?.price))
-                .font(.callout.monospacedDigit())
+                .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(FWColors.downText)
                 .frame(maxWidth: .infinity, alignment: .trailing)
             Text(Quantity.format(askLevel?.size))
-                .font(.callout.monospacedDigit())
+                .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(.primary)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.horizontal, FWSpacing.md)
+        .padding(.horizontal, FWSpacing.xs)
         .padding(.vertical, FWSpacing.xs)
         .background(index % 2 == 0 ? Color.clear : Color(nsColor: .quaternaryLabelColor).opacity(0.12))
     }
@@ -1058,14 +1098,14 @@ struct OrderBookView: View {
 
     var body: some View {
         VStack(spacing: FWSpacing.sm) {
-            HStack(spacing: FWSpacing.md) {
-                Text("档位").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 40, alignment: .center)
+            HStack(spacing: 4) {
+                Text("档位").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 26, alignment: .center)
                 Text("买价").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
                 Text("买量").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
                 Text("卖价").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
                 Text("卖量").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, FWSpacing.md)
+            .padding(.horizontal, FWSpacing.xs)
             ForEach(rows, id: \.self) { index in
                 OrderBookRowView(index: index, bid: bid, ask: ask)
             }

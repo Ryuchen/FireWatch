@@ -114,4 +114,37 @@ final class StockDetailLiveTests: XCTestCase {
         detail.fundamentals = []
         detail.flow = []
     }
+
+    func testIntradayAxisFormattingAndTickSampling() {
+        XCTAssertEqual(IntradayParsing.volumeAxisLabel(150_000_000), "1.5亿")
+        XCTAssertEqual(IntradayParsing.volumeAxisLabel(32_000_000), "3200万")
+        XCTAssertEqual(IntradayParsing.volumeAxisLabel(5_200), "5200")
+        let ticks = IntradayParsing.chartTickIndices(count: 242, desired: 5)
+        XCTAssertEqual(ticks.count, 5)
+        XCTAssertEqual(ticks.first, 0)
+        XCTAssertEqual(ticks.last, 241)
+        XCTAssertEqual(ticks, ticks.sorted())
+        XCTAssertEqual(friendlySeriesSourceLabel("https://ifzq.gtimg.cn/appstock/app/kline/mkline?param=x"), "腾讯财经")
+        XCTAssertEqual(friendlySeriesSourceLabel("sina_futures"), "新浪财经")
+        XCTAssertNil(friendlySeriesSourceLabel(nil))
+    }
+
+    func testCompanyProfileDTODecodesEnvelopeAndBarePayload() throws {
+        let wrapped = """
+        {"symbol":"sh688676","profile":{"name":"海南金盘智能科技股份有限公司","short_name":"金盘科技",
+         "exchange":"上海证券交易所","industry":"制造业-电气机械和器材制造业","founded":"1997-06-03","listed":"2021-03-09",
+         "chair":"李志远","employees":2286.0}}
+        """.data(using: .utf8)!
+        let p = try JSONDecoder().decode(CompanyProfileDTO.self, from: wrapped)
+        XCTAssertEqual(p.exchange, "上海证券交易所")
+        XCTAssertEqual(p.chair, "李志远")
+        XCTAssertEqual(p.employees?.value, 2286)
+
+        let bare = """
+        {"name":"贵州茅台","exchange":"上海证券交易所","industry":"白酒","employees":"15000"}
+        """.data(using: .utf8)!
+        let b = try JSONDecoder().decode(CompanyProfileDTO.self, from: bare)
+        XCTAssertEqual(b.name, "贵州茅台")
+        XCTAssertEqual(b.employees?.value, 15000)
+    }
 }

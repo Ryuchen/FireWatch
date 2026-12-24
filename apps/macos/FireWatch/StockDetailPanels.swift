@@ -18,9 +18,9 @@ struct FinancialsSection: View {
                         MetricView(label: "净利润同比", value: Money.percent(latest.profitYoy?.value))
                         MetricView(label: "扣非归母净利润", value: Quantity.format(latest.adjustedProfit?.value))
                         MetricView(label: "基本每股收益", value: latest.eps?.value.map { String(format: "%.2f", $0) } ?? "—")
-                        MetricView(label: "净资产收益率", value: Money.percent(latest.roe?.value))
-                        MetricView(label: "毛利率", value: Money.percent(latest.grossMargin?.value))
-                        MetricView(label: "资产负债率", value: Money.percent(latest.debtRatio?.value))
+                        MetricView(label: "净资产收益率", value: latest.roe?.value.map { String(format: "%.2f%%", $0) } ?? "—")
+                        MetricView(label: "毛利率", value: latest.grossMargin?.value.map { String(format: "%.2f%%", $0) } ?? "—")
+                        MetricView(label: "资产负债率", value: latest.debtRatio?.value.map { String(format: "%.2f%%", $0) } ?? "—")
                         MetricView(label: "每股经营现金流", value: latest.cashPerShare?.value.map { String(format: "%.2f", $0) } ?? "—")
                     }
                     if items.count > 1 {
@@ -53,9 +53,9 @@ struct FinancialsTable: View {
 
     private var columns: [FWTableColumn<FinancialItemDTO>] {
         [
-            FWTableColumn.text("date", "报告期末", width: .fixed(100)) { $0.date },
-            FWTableColumn.text("kind", "报告", width: .fixed(80)) { $0.kind ?? "—" },
-            FWTableColumn.text("published", "披露日期", width: .fixed(100)) { $0.published ?? "—" },
+            FWTableColumn.text("date", "报告期末", width: .fixed(120)) { $0.date },
+            FWTableColumn.text("kind", "报告", width: .fixed(112)) { $0.kind ?? "—" },
+            FWTableColumn.text("published", "披露日期", width: .fixed(120)) { $0.published ?? "—" },
             FWTableColumn.number("revenue", "营业收入", width: .flex(min: 120)) { Quantity.format($0.revenue?.value) },
             FWTableColumn.number("profit", "净利润", width: .flex(min: 120)) { Quantity.format($0.profit?.value) }
         ]
