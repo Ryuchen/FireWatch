@@ -30,7 +30,10 @@ from firewatch_strategy_definitions import ENTRY_DAYS, RULES, StrategyDefinition
 from firewatch_symbol_names import names_for_symbols, resolve_tokens
 from firewatch_strategy_risk import budget_fit_lots, has_exposure_limit, sized_entry
 from firewatch_http import body_for
-from firewatch_tracking import local_client
+from firewatch_schemas import (DefinitionsCatalogResponse, PortfolioRunDetailResponse, PortfolioRunSummaryResponse,
+                               SensitivityArchivedResponse, SensitivitySummaryResponse, SensitivityTraceResponse,
+                               SensitivityVerifyResponse, StrategyDefinitionResponse)
+from firewatch_tracking import account_context, local_client
 
 router = APIRouter(prefix="/api/research/portfolio-backtests")
 BENCHMARK = "sz399107"
@@ -966,25 +969,30 @@ class PortfolioRuns:
 
 
 def account_runs(request, account):
-    return request.app.state.portfolio_runs, local_client(request, account, "组合回测")
+    """Deprecated compatibility shim; prefer account_context(request, account, "组合回测")."""
+    ctx = account_context(request, account, "组合回测")
+    return request.app.state.portfolio_runs, ctx.client
 
 
-@router.get("")
+@router.get("", response_model=list[PortfolioRunSummaryResponse])
 async def list_runs(request: Request, account: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     return store.list(client, account)
 
 
-@router.get("/definitions")
+@router.get("/definitions", response_model=DefinitionsCatalogResponse)
 async def list_definitions(request: Request, account: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     return {"defaults": strategy_spec({}), "versions": store.definitions.list(client, account),
             "templates": strategy_catalog(), "factor_catalog": FACTOR_CATALOG}
 
 
-@router.post("/definitions")
+@router.post("/definitions", response_model=StrategyDefinitionResponse)
 async def publish_definition(request: Request, account: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     body = await body_for(request, "策略版本")
     try:
         return store.definitions.publish(client, account, body, symbols_for)
@@ -992,9 +1000,10 @@ async def publish_definition(request: Request, account: str):
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.post("")
+@router.post("", response_model=PortfolioRunDetailResponse)
 async def create_run(request: Request, account: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     body = await body_for(request, "历史行情与回测设置", max_bytes=8 * 1024 * 1024)
     state = request.app.state
     try:
@@ -1025,9 +1034,10 @@ async def create_run(request: Request, account: str):
     return attach_performance(history, store.save(client, account, history, result))
 
 
-@router.post("/{run_id}/compare-version")
+@router.post("/{run_id}/compare-version", response_model=PortfolioRunDetailResponse)
 async def compare_version(request: Request, account: str, run_id: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     body = await body_for(request, "快照版本对比")
     row = store.get(client, account, run_id)
     history = json.loads(decompress(row["input"]))
@@ -1049,18 +1059,20 @@ async def compare_version(request: Request, account: str, run_id: str):
     return attach_performance(history, store.save(client, account, history, result))
 
 
-@router.get("/{run_id}")
+@router.get("/{run_id}", response_model=PortfolioRunDetailResponse)
 async def get_run(request: Request, account: str, run_id: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     row = store.get(client, account, run_id)
     history = json.loads(decompress(row["input"]))
     result = json.loads(decompress(row["result"]))
     return attach_performance(history, result)
 
 
-@router.get("/{run_id}/sensitivity")
+@router.get("/{run_id}/sensitivity", response_model=list[SensitivitySummaryResponse])
 async def list_studies(request: Request, account: str, run_id: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     store.require_run(client, account, run_id)
     rows = store.db.execute("SELECT id, created, config FROM portfolio_sensitivity WHERE run=? ORDER BY created DESC",
                             (run_id,))
@@ -1068,7 +1080,8 @@ async def list_studies(request: Request, account: str, run_id: str):
 
 
 async def run_study(request, account, run_id, body, *, trace_index=None):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     row = store.get(client, account, run_id)
 
     def compute():
@@ -1086,21 +1099,23 @@ async def run_study(request, account, run_id, body, *, trace_index=None):
     return result
 
 
-@router.post("/{run_id}/sensitivity")
+@router.post("/{run_id}/sensitivity", response_model=SensitivityArchivedResponse)
 async def create_study(request: Request, account: str, run_id: str):
     body = await body_for(request, "参数与成本检验")
     report, _ = await run_study(request, account, run_id, body)
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     return store.save_study(client, account, report)
 
 
-@router.get("/{run_id}/sensitivity/{study_id}")
+@router.get("/{run_id}/sensitivity/{study_id}", response_model=SensitivityArchivedResponse)
 async def get_study(request: Request, account: str, run_id: str, study_id: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     return store.study(client, account, run_id, study_id)
 
 
-@router.post("/{run_id}/sensitivity/{study_id}/verify")
+@router.post("/{run_id}/sensitivity/{study_id}/verify", response_model=SensitivityVerifyResponse)
 async def verify_study(request: Request, account: str, run_id: str, study_id: str):
     archived = await get_study(request, account, run_id, study_id)
     if archived["version"] != SENSITIVITY_VERSION:
@@ -1110,7 +1125,7 @@ async def verify_study(request: Request, account: str, run_id: str, study_id: st
             "input_hash": report["input_hash"]}
 
 
-@router.post("/{run_id}/sensitivity/{study_id}/trace/{index}")
+@router.post("/{run_id}/sensitivity/{study_id}/trace/{index}", response_model=SensitivityTraceResponse)
 async def study_trace(request: Request, account: str, run_id: str, study_id: str, index: int):
     archived = await get_study(request, account, run_id, study_id)
     if archived["version"] != SENSITIVITY_VERSION:
@@ -1124,9 +1139,10 @@ async def study_trace(request: Request, account: str, run_id: str, study_id: str
     return trace
 
 
-@router.post("/{run_id}/verify")
+@router.post("/{run_id}/verify", response_model=SensitivityVerifyResponse)
 async def verify_run(request: Request, account: str, run_id: str):
-    store, client = account_runs(request, account)
+    ctx = account_context(request, account, "组合回测")
+    store, client = request.app.state.portfolio_runs, ctx.client
     row = store.get(client, account, run_id)
     previous = json.loads(decompress(row["result"]))
     if previous["engine"] not in (SINGLE_SAMPLE_ENGINE, GROUPED_ENGINE, HISTORICAL_GROUP_ENGINE):

@@ -31,7 +31,9 @@ from firewatch_station_history import CLOSE
 from firewatch_strategy_performance import performance_report
 from firewatch_strategy_risk import EXPOSURES, budget_fit_lots, has_exposure_limit, matched_entry, sized_entry
 from firewatch_http import body_for
-from firewatch_tracking import local_client
+from firewatch_schemas import (PlanExecutionResponse, PlanStatusResponse, StrategyPlanResponse,
+                               StrategyPublicResponse)
+from firewatch_tracking import account_context, local_client
 
 router = APIRouter(prefix="/api/paper/strategies")
 OPEN = time(9, 30)
@@ -760,31 +762,37 @@ async def run_paper_strategies(state):
 
 
 def service(request, account):
-    return request.app.state.paper_strategies, local_client(request, account, "模拟策略")
+    """Deprecated compatibility shim; prefer account_context(request, account, "模拟策略")."""
+    ctx = account_context(request, account, "模拟策略")
+    return request.app.state.paper_strategies, ctx.client
 
 
-@router.get("")
+@router.get("", response_model=list[StrategyPublicResponse])
 async def list_strategies(request: Request, account: str):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     return store.list(client, account)
 
 
 @router.get("/controls")
 async def account_control_status(request: Request, account: str, before: int | None = None):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     return account_controls.status(store.db, client, account, now_cn(), before)
 
 
 @router.post("/controls")
 async def change_account_control(request: Request, account: str):
     body = await body_for(request, "模拟策略风控")
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     return account_controls.apply_control(store.db, client, account, body, now_cn)
 
 
 @router.post("")
 async def deploy(request: Request, account: str):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     body = await body_for(request, "模拟策略设置")
     run = body.get("run")
     if not isinstance(run, str) or not 1 <= len(run) <= 64:
@@ -794,9 +802,10 @@ async def deploy(request: Request, account: str):
                         json.loads(decompress(row["result"])), body.get("variant"))
 
 
-@router.get("/{strategy_id}/plans")
+@router.get("/{strategy_id}/plans", response_model=list[StrategyPlanResponse])
 async def list_plans(request: Request, account: str, strategy_id: str):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
     return store.plans(strategy_id, now_cn())
 
@@ -805,14 +814,16 @@ async def list_plans(request: Request, account: str, strategy_id: str):
 async def list_orders(request: Request, account: str, strategy_id: str, state: str = "", symbol: str = "",
                       offset: int = 0, sort: str = "day", direction: str = "desc",
                       through: int | None = None, as_of: str | None = None):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
     return journal.order_page(store.db, strategy_id, now_cn(), state, symbol, offset, sort, direction, through, as_of)
 
 
 @router.get("/{strategy_id}/plans/{plan_id}/orders/{order_id}/events")
 async def order_events(request: Request, account: str, strategy_id: str, plan_id: str, order_id: str):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
     return journal.trail(store.db, store.plan(strategy_id, plan_id), order_id, now_cn())
 
@@ -820,37 +831,42 @@ async def order_events(request: Request, account: str, strategy_id: str, plan_id
 @router.post("/{strategy_id}/plans/{plan_id}/orders/{order_id}/cancel")
 async def cancel_order(request: Request, account: str, strategy_id: str, plan_id: str, order_id: str):
     body = await body_for(request, "模拟策略撤单")
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
     return store.cancel_order(strategy_id, plan_id, order_id, body.get("revision"), body.get("reason", ""))
 
 
 @router.get("/{strategy_id}/performance")
 async def performance(request: Request, account: str, strategy_id: str):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     strategy = store.owned(client, account, strategy_id)
     state = request.app.state
     calendar = state.station_history.calendar
     return performance_report(store.db, strategy, state.warehouse, calendar, last_closed_session(calendar, now_cn()))
 
 
-@router.get("/{strategy_id}/plan-status")
+@router.get("/{strategy_id}/plan-status", response_model=PlanStatusResponse | None)
 async def regeneration_status(request: Request, account: str, strategy_id: str):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
     return store.job_data(store.job(strategy_id), now_cn())
 
 
-@router.get("/{strategy_id}/plans/{plan_id}")
+@router.get("/{strategy_id}/plans/{plan_id}", response_model=StrategyPlanResponse)
 async def get_plan(request: Request, account: str, strategy_id: str, plan_id: str):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     store.owned(client, account, strategy_id)
     return store.plan_data(store.plan(strategy_id, plan_id), now_cn())
 
 
 @router.post("/{strategy_id}/plans")
 async def prepare(request: Request, account: str, strategy_id: str):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     await body_for(request, "模拟策略计划")
     strategy = store.owned(client, account, strategy_id)
     state = request.app.state
@@ -918,7 +934,8 @@ async def holding_closes(state, symbols, day):
 
 
 async def match_open(request, account, strategy_id, plan_id, *, preview):
-    store, client = service(request, account)
+    ctx = account_context(request, account, "模拟策略")
+    store, client = request.app.state.paper_strategies, ctx.client
     body = await body_for(request, "开盘模拟委托")
     strategy = store.owned(client, account, strategy_id)
     plan = store.plan(strategy_id, plan_id)
@@ -959,11 +976,11 @@ async def match_open(request, account, strategy_id, plan_id, *, preview):
                          preview=preview, references=references, matching=matching)
 
 
-@router.post("/{strategy_id}/plans/{plan_id}/preview")
+@router.post("/{strategy_id}/plans/{plan_id}/preview", response_model=PlanExecutionResponse)
 async def preview(request: Request, account: str, strategy_id: str, plan_id: str):
     return await match_open(request, account, strategy_id, plan_id, preview=True)
 
 
-@router.post("/{strategy_id}/plans/{plan_id}/execute")
+@router.post("/{strategy_id}/plans/{plan_id}/execute", response_model=StrategyPlanResponse)
 async def execute(request: Request, account: str, strategy_id: str, plan_id: str):
     return await match_open(request, account, strategy_id, plan_id, preview=False)

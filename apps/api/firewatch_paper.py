@@ -8,6 +8,9 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Request
 
 from firewatch_paper_liquidity import crosses_limit, opposite_level
+from firewatch_schemas import (PaperChainStateResponse, PaperClosuresPageResponse, PaperFillResponse,
+                               PaperFillsPageResponse, PaperSnapshotResponse, PaperTransfersPageResponse,
+                               PaperWalletSnapshotResponse, OkResponse)
 from firewatch_sources import INDEX_SYMBOLS, MARKETS, MARKET_TIMEZONES, market_currency, normalize
 from firewatch_http import body_for
 from firewatch_accounts import brokerage_fee_rule_for_user, delete_brokerage_account, user_account_count
@@ -458,18 +461,18 @@ class PaperStore:
         return self.snapshot(client, account)
 
 
-@router.get("")
+@router.get("", response_model=PaperSnapshotResponse)
 async def snapshot(request: Request, account: str):
     return request.app.state.paper.snapshot(local_client(request, account, "模拟盘"), account)
 
 
-@router.get("/wallet")
+@router.get("/wallet", response_model=PaperWalletSnapshotResponse)
 async def wallet_snapshot(request: Request, account: str, before: int | None = None):
     client = local_client(request, account, "钱包")
     return request.app.state.paper.wallet_snapshot(client, before)
 
 
-@router.post("/wallet")
+@router.post("/wallet", response_model=PaperWalletSnapshotResponse)
 async def wallet_transfer(request: Request, account: str):
     body = await body_for(request, "钱包划转")
     client = local_client(request, account, "钱包")
@@ -479,7 +482,7 @@ async def wallet_transfer(request: Request, account: str):
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.get("/chain")
+@router.get("/chain", response_model=PaperChainStateResponse)
 async def chain(request: Request, account: str):
     """One read for the whole simulated chain: binding, wallet, broker rules, cash, positions, fills."""
     client = local_client(request, account, "资金链路")
@@ -510,7 +513,7 @@ def ledger_sort(columns, order, before, direction, through, offset):
     return columns[order], direction.upper(), through, offset
 
 
-@router.get("/fills")
+@router.get("/fills", response_model=PaperFillsPageResponse)
 async def history(request: Request, account: str, before: int | None = None, currency: str | None = None,
                   symbol: str | None = None, side: str | None = None, first: int | None = None, last: int | None = None,
                   order: str | None = None, direction: str | None = None, through: int | None = None, offset: int = 0):
@@ -521,7 +524,7 @@ async def history(request: Request, account: str, before: int | None = None, cur
     return request.app.state.paper.history(client, account, before, currency, filter_symbol(symbol), side, first, last, sort=sort)
 
 
-@router.get("/closures")
+@router.get("/closures", response_model=PaperClosuresPageResponse)
 async def closures(request: Request, account: str, currency: str, symbol: str | None = None, before: int | None = None,
                    order: str | None = None, direction: str | None = None, through: int | None = None, offset: int = 0):
     client = local_client(request, account, "模拟盘")
@@ -531,7 +534,7 @@ async def closures(request: Request, account: str, currency: str, symbol: str | 
     return request.app.state.paper.closures(client, account, currency, filter_symbol(symbol), before, sort=sort)
 
 
-@router.get("/fills/{fill_id}")
+@router.get("/fills/{fill_id}", response_model=PaperFillResponse)
 async def fill_record(request: Request, account: str, fill_id: int):
     client = local_client(request, account, "模拟盘")
     if not 0 < fill_id < 2 ** 63:
@@ -542,7 +545,7 @@ async def fill_record(request: Request, account: str, fill_id: int):
     return row
 
 
-@router.post("/fund")
+@router.post("/fund", response_model=PaperSnapshotResponse)
 async def fund(request: Request, account: str):
     body = await body_for(request, "模拟资金设置")
     client = local_client(request, account, "模拟盘")
@@ -556,7 +559,7 @@ async def fund(request: Request, account: str):
     return request.app.state.paper.fund(client, account, currency, initial)
 
 
-@router.get("/transfers")
+@router.get("/transfers", response_model=PaperTransfersPageResponse)
 async def transfers(request: Request, account: str, currency: str, before: int | None = None,
                     order: str | None = None, direction: str | None = None, through: int | None = None, offset: int = 0):
     client = local_client(request, account, "资金流水")
@@ -564,7 +567,7 @@ async def transfers(request: Request, account: str, currency: str, before: int |
     return request.app.state.paper.transfers(client, account, currency, before, sort=sort)
 
 
-@router.post("/transfers")
+@router.post("/transfers", response_model=PaperSnapshotResponse)
 async def transfer(request: Request, account: str):
     body = await body_for(request, "资金划转")
     client = local_client(request, account, "资金划转")
@@ -574,7 +577,7 @@ async def transfer(request: Request, account: str):
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.post("/fills")
+@router.post("/fills", response_model=PaperSnapshotResponse)
 async def fill(request: Request, account: str):
     body = await body_for(request, "模拟成交设置")
     client = local_client(request, account, "模拟盘")
@@ -584,7 +587,7 @@ async def fill(request: Request, account: str):
         raise HTTPException(422, str(exc)) from exc
 
 
-@router.delete("/account")
+@router.delete("/account", response_model=OkResponse)
 async def remove_account(request: Request, account: str):
     await body_for(request, "账户设置")
     client = local_client(request, account, "账户")
