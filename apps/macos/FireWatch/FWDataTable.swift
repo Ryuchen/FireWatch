@@ -313,12 +313,18 @@ private struct FWTableSortArrows: View {
 /// semibold muted text and 0.24 tracking, 8x12 padded data rows separated by 1px borders
 /// (last row borderless), full-row hover in `FWColors.hover`, and three-state header
 /// sorting replicating apps/web/src/table-sort.js.
+private struct FWTableContainerWidthKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
+
 struct FWDataTable<Row: Identifiable>: View {
     let columns: [FWTableColumn<Row>]
     let rows: [Row]
     var emptyText: String = "暂无数据"
     var loading: Bool = false
     var maxHeight: CGFloat? = nil
+    var expandsVertically: Bool = false
     var onRowTap: ((Row) -> Void)? = nil
     var initialSortKey: String? = nil
     var onSortChange: ((String?, Bool) -> Void)? = nil
@@ -326,16 +332,17 @@ struct FWDataTable<Row: Identifiable>: View {
     @State private var sortKey: String?
     @State private var sortAscending: Bool
     @State private var hoveredRowID: Row.ID?
-    @State private var containerWidth: CGFloat = 900
+    @State private var containerWidth: CGFloat = 0
 
     init(columns: [FWTableColumn<Row>], rows: [Row], emptyText: String = "暂无数据", loading: Bool = false,
-         maxHeight: CGFloat? = nil, onRowTap: ((Row) -> Void)? = nil, initialSortKey: String? = nil,
-         onSortChange: ((String?, Bool) -> Void)? = nil) {
+         maxHeight: CGFloat? = nil, expandsVertically: Bool = false, onRowTap: ((Row) -> Void)? = nil,
+         initialSortKey: String? = nil, onSortChange: ((String?, Bool) -> Void)? = nil) {
         self.columns = columns
         self.rows = rows
         self.emptyText = emptyText
         self.loading = loading
         self.maxHeight = maxHeight
+        self.expandsVertically = expandsVertically
         self.onRowTap = onRowTap
         self.initialSortKey = initialSortKey
         self.onSortChange = onSortChange
@@ -373,23 +380,31 @@ struct FWDataTable<Row: Identifiable>: View {
     }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if needsHorizontalScroll {
                 ScrollView(.horizontal, showsIndicators: true) {
-                    tableBody.frame(width: tableContentWidth)
+                    tableBody.frame(width: tableContentWidth, alignment: .leading)
                 }
             } else {
-                tableBody.frame(width: max(0, containerWidth))
+                tableBody
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: expandsVertically ? .infinity : nil, alignment: .topLeading)
         .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous).stroke(FWColors.border, lineWidth: 1))
         .clipShape(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-        .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { containerWidth = $0 }
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: FWTableContainerWidthKey.self, value: proxy.size.width)
+            }
+        }
+        .onPreferenceChange(FWTableContainerWidthKey.self) { value in
+            if value > 0, abs(value - containerWidth) > 0.5 { containerWidth = value }
+        }
     }
 
     private var tableBody: some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             headerRow
             if loading && rows.isEmpty {
                 skeletonRows
@@ -399,6 +414,7 @@ struct FWDataTable<Row: Identifiable>: View {
                 rowsList
             }
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     private var headerRow: some View {
@@ -476,7 +492,10 @@ struct FWDataTable<Row: Identifiable>: View {
 
     private var rowsList: some View {
         Group {
-            if let maxHeight {
+            if expandsVertically {
+                ScrollView(.vertical, showsIndicators: true) { rowsStack }
+                    .frame(maxHeight: .infinity)
+            } else if let maxHeight {
                 ScrollView(.vertical, showsIndicators: true) { rowsStack }
                     .frame(maxHeight: maxHeight)
             } else {

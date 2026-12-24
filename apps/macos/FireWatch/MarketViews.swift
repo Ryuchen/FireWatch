@@ -569,6 +569,7 @@ struct StockPoolView: View {
             rows: Array(filteredRows.prefix(64)),
             emptyText: stocks.isEmpty ? "没有符合条件的数据" : "没有符合条件的股票",
             loading: loading,
+            expandsVertically: true,
             onRowTap: { row in model.detailSymbol = row.stock.symbol },
             initialSortKey: sortMetric.rawValue,
             onSortChange: { key, ascending in
