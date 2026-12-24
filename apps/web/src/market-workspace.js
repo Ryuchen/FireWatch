@@ -2,7 +2,7 @@ import {makeSortable, setSortValues} from './table-sort.js';
 import {mountMarketSegments} from './market-segments.js';
 import {selectedMarket, inMarket, marketRows, marketCurrency, marketName, runSymbols} from './market-scope.js';
 import {displayTicker, marketFor, markets, sectorNames} from './state.js';
-import {providerLabel} from './data-sources.js';
+import {providerLabel} from './data-sources-view-model.js';
 import {createMarketChart} from './market-chart.js';
 import {indices, indexNames, marketBreadth, marketStamp, number, percent, price, quantity, relatedStockReports, sign} from './market-state.js';
 import {accountPnl} from './paper-state.js';

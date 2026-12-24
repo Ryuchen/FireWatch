@@ -1,8 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
 
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const templateDir = new URL('../src/', import.meta.url);
+const templateSources = readdirSync(templateDir)
+  .filter((name) => name.startsWith('template-') && name.endsWith('.js'))
+  .map((name) => readFileSync(new URL(name, templateDir), 'utf8'));
+const allMarkup = [html, ...templateSources].join('\n');
 
 test('sidebar exposes tracking and data-sources views with registered icons', () => {
   const iconsSource = readFileSync(new URL('../src/icons.js', import.meta.url), 'utf8');
@@ -13,53 +18,53 @@ test('sidebar exposes tracking and data-sources views with registered icons', ()
 });
 
 test('tracking page hosts the shared tracking panel and controls exactly once outside research view', () => {
-  const mainTag = html.split('<main id="main"')[1].split('</main>')[0];
-  const trackStart = mainTag.indexOf('id="tracking-view"');
-  const trackEnd = mainTag.indexOf('id="data-sources-view"');
-  assert.ok(trackStart > 0 && trackEnd > trackStart);
-  const researchSection = mainTag.split('id="research-view"')[1].split('id="mind-view"')[0];
-  assert.ok(!researchSection.includes('id="tracking-panel"'));
+  const trackingTemplate = templateSources.find((source) => source.includes('id="tracking-view"'));
+  assert.ok(trackingTemplate, 'tracking-view template missing');
+  const researchTemplate = templateSources.find((source) => source.includes('id="research-view"'));
+  assert.ok(researchTemplate, 'research-view template missing');
+  assert.ok(!researchTemplate.includes('id="tracking-panel"'));
 
-  const trackSlice = mainTag.slice(trackStart, trackEnd);
-  assert.match(trackSlice, /<details class="tracking-panel" id="tracking-panel" open>/);
+  assert.match(trackingTemplate, /<details class="tracking-panel" id="tracking-panel" open>/);
   for (const id of ['tracking-count', 'tracking-feedback', 'tracking-tasks', 'tracking-history', 'tracking-runs', 'tracking-more', 'tracking-go-research', 'tracking-page-refresh']) {
-    const count = (mainTag.match(new RegExp(`id="${id}"`, 'g')) || []).length;
-    assert.equal(count, 1, `${id} should appear once in main`);
+    const count = (allMarkup.match(new RegExp(`id="${id}"`, 'g')) || []).length;
+    assert.equal(count, 1, `${id} should appear once across index.html and templates`);
   }
 });
 
 test('data sources page hosts snapshot controls and settings no longer duplicates them', () => {
-  assert.ok(html.includes('id="data-sources-view"'));
-  assert.ok(!html.includes('id="pref-data-sources-title"'));
-  assert.ok(!html.includes('data-settings-jump="data-sources-title"'));
+  assert.ok(allMarkup.includes('id="data-sources-view"'));
+  assert.ok(!allMarkup.includes('id="pref-data-sources-title"'));
+  assert.ok(!allMarkup.includes('data-settings-jump="data-sources-title"'));
   for (const id of ['data-sources-title', 'data-sources-refresh', 'data-source-providers', 'data-source-coverage', 'data-source-channels', 'data-source-gaps']) {
-    const count = (html.match(new RegExp(`id="${id}"`, 'g')) || []).length;
+    const count = (allMarkup.match(new RegExp(`id="${id}"`, 'g')) || []).length;
     assert.equal(count, 1, `${id} should appear once`);
   }
 });
 
-test('main.js wires visibility, refresh and tracking polling for the new views', () => {
-  const mainJs = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.ok(mainJs.includes("$('tracking-view').hidden = view !== 'tracking'"));
-  assert.ok(mainJs.includes("$('data-sources-view').hidden = view !== 'data-sources'"));
-  assert.ok(mainJs.includes("isVisible: () => activeView === 'tracking'"));
-  assert.ok(mainJs.includes("if (activeView === 'data-sources') dataSources.refresh()"));
-  assert.ok(mainJs.includes("chooseView('research', {focus: true})"));
+test('navigation wires visibility, refresh and tracking polling for the new views', () => {
+  const navigationJs = readFileSync(new URL('../src/navigation.js', import.meta.url), 'utf8');
+  assert.ok(navigationJs.includes("$('tracking-view').hidden = view !== 'tracking'"));
+  assert.ok(navigationJs.includes("$('data-sources-view').hidden = view !== 'data-sources'"));
+  const registryJs = readFileSync(new URL('../src/workspace-registry.js', import.meta.url), 'utf8');
+  assert.ok(registryJs.includes("isVisible: () => navigation.activeView === 'tracking'"));
+  assert.ok(navigationJs.includes('dataSources.refresh()'));
+  const shellEventsJs = readFileSync(new URL('../src/shell-events.js', import.meta.url), 'utf8');
+  assert.ok(shellEventsJs.includes("chooseView('research', {focus: true})"));
 });
 
-test('index.html has no duplicate element IDs', () => {
-  const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(new Set(ids).size, ids.length, 'duplicate element IDs found in index.html');
+test('index.html and workspace templates have no duplicate element IDs', () => {
+  const ids = [...allMarkup.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(ids).size, ids.length, 'duplicate element IDs found across index.html and templates');
 });
 
-test('evolution lab view is exposed once in sidebar and wired in main.js', () => {
+test('evolution lab view is exposed once in sidebar and wired in navigation', () => {
   const navMatch = html.match(/data-view="evolution"[^>]*title="进化实验室"/);
   assert.ok(navMatch, 'evolution nav entry missing');
-  assert.equal((html.match(/id="evolution-view"/g) || []).length, 1);
+  assert.equal((allMarkup.match(/id="evolution-view"/g) || []).length, 1);
   for (const id of ['evolution-title', 'evolution-new', 'evolution-refresh', 'evolution-form', 'evolution-detail', 'evolution-roles']) {
-    assert.equal((html.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, `${id} must appear once`);
+    assert.equal((allMarkup.match(new RegExp(`id="${id}"`, 'g')) || []).length, 1, `${id} must appear once`);
   }
-  const mainJs = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.ok(mainJs.includes("$('evolution-view').hidden = view !== 'evolution'"));
-  assert.ok(mainJs.includes('evolution.refresh()'));
+  const navigationJs = readFileSync(new URL('../src/navigation.js', import.meta.url), 'utf8');
+  assert.ok(navigationJs.includes("$('evolution-view').hidden = view !== 'evolution'"));
+  assert.ok(navigationJs.includes('evolution.refresh()'));
 });

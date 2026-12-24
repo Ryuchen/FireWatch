@@ -1,4 +1,4 @@
-import {providerLabel} from './data-sources.js';
+import {providerLabel} from './data-sources-view-model.js';
 import {makeSortable, setSortValues} from './table-sort.js';
 import {number, percent, quantity, sign} from './market-state.js';
 import { $ } from './dom.js';
