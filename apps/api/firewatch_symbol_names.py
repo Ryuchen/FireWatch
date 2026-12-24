@@ -10,6 +10,7 @@ import sqlite3
 
 from fastapi import APIRouter, HTTPException, Request
 
+from firewatch_catalog import cn_directory_rows
 from firewatch_http import body_for
 from firewatch_sources import INDEX_SYMBOLS, normalize
 from firewatch_tracking import local_client
@@ -46,7 +47,7 @@ def _directory(db):
     code_to_name = {}
     name_to_codes = {}
     try:
-        rows = db.execute("SELECT symbol, name FROM catalog_securities WHERE market='CN'").fetchall()
+        rows = cn_directory_rows(db)
     except sqlite3.OperationalError:
         rows = []
     for row in rows:

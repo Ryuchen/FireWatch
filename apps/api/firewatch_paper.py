@@ -7,12 +7,28 @@ from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Request
 
-from firewatch_paper_liquidity import crosses_limit, opposite_level
 from firewatch_sources import INDEX_SYMBOLS, MARKETS, MARKET_TIMEZONES, market_currency, normalize
 from firewatch_http import body_for
-from firewatch_tracking import local_client
+from firewatch_accounts import brokerage_fee_rule_for_user, delete_brokerage_account, user_account_count
+from firewatch_tracking import delete_tracking_tasks, local_client
 
 router = APIRouter(prefix="/api/paper")
+
+
+def fill_exists(db, client, account, request):
+    return db.execute("SELECT id FROM paper_fills WHERE client=? AND account=? AND request=?",
+                      (client, account, request)).fetchone()
+
+
+def held_cny_symbols(db, client, account):
+    return {row[0] for row in db.execute(
+        "SELECT symbol FROM paper_positions WHERE client=? AND account=? AND currency='CNY'", (client, account))}
+
+
+def cny_fills_since(db, client, account, min_id):
+    return db.execute("""SELECT id,request,anchor,symbol,side,quantity,price,amount,fee,realized,filled_at
+        FROM paper_fills WHERE client=? AND account=? AND currency='CNY' AND id>=? ORDER BY id""",
+                       (client, account, min_id))
 CURRENCY_TIMEZONES = {currency: MARKET_TIMEZONES[market] for market, (_, currency) in MARKETS.items()}
 CURRENCIES = tuple(CURRENCY_TIMEZONES)
 PAGE = 30
@@ -82,8 +98,13 @@ def trade_fields(body, market, *, opening_quote=None, book_ioc=False):
         quote = opening_quote if opening_quote is not None else market.quote_at(symbol, source)
         quoted = quote.get("open" if opening_quote is not None else "price") if quote else None
         if book_ioc and quote:
-            quoted, size = opposite_level(quote, side)
-            if qty > size or not crosses_limit(quoted, Decimal(str(quote["open"])), side):
+            levels = quote.get("ask" if side == "buy" else "bid")
+            level = levels[0] if isinstance(levels, list) and levels else None
+            if not isinstance(level, dict):
+                raise ValueError("对手一档缺少可核对的盘口价量")
+            quoted, size = Decimal(str(level["price"])), int(level["size"])
+            if qty > size or not (quoted <= Decimal(str(quote["open"])) if side == "buy"
+                                  else quoted >= Decimal(str(quote["open"]))):
                 raise ValueError("模拟成交超出开盘限价或对手一档股数")
         if (not quote or quote.get("quote_currency", quote.get("currency", currency)) != currency
                 or quoted is None or Decimal(str(quoted)) != price
@@ -157,8 +178,8 @@ class PaperStore:
                 f"SELECT coalesce(max(id),0) FROM {table} WHERE client=? AND account=?", (client, account),
             ).fetchone()[0]
         rows = self.db.execute(
-            f"""SELECT * FROM ({source}) WHERE {id_key} <= ?
-                ORDER BY {order} {direction} NULLS LAST, {id_key} DESC LIMIT ? OFFSET ?""",
+            f"SELECT * FROM ({source}) WHERE {id_key} <= ? "
+            f"ORDER BY {order} {direction} NULLS LAST, {id_key} DESC LIMIT ? OFFSET ?",
             (*params, through, PAGE + 1, offset),
         ).fetchall()
         return {item_key: [dict(row) for row in rows[:PAGE]],
@@ -173,6 +194,8 @@ class PaperStore:
         return self._ledger_page(source, (client, account, currency, currency, symbol, symbol, side, side,
                                           first, first, last, last), "fills", "id", "paper_fills",
                                  client, account, before, sort)
+
+
 
     def closures(self, client, account, currency, symbol, before, *, sort=None):
         # A completed cycle starts at a flat position and ends at the next flat position.
@@ -376,8 +399,7 @@ class PaperStore:
     def trade_fee(self, client, account, side, amount, guest_fee, *, check_amount=True):
         if not client.startswith("user:"):
             return guest_fee
-        rule = self.db.execute("SELECT buy_bps,sell_bps,minimum FROM brokerage_accounts WHERE id=? AND user=?",
-                               (account, client[5:])).fetchone()
+        rule = brokerage_fee_rule_for_user(self.db, account, client[5:])
         if not rule:
             raise HTTPException(404, "找不到该证券账户")
         rate = Decimal(str(rule[side + "_bps"]))
@@ -576,10 +598,10 @@ async def remove_account(request: Request, account: str):
     with db:
         db.execute("BEGIN IMMEDIATE")
         if client.startswith("user:"):
-            if db.execute("SELECT count(*) FROM brokerage_accounts WHERE user=?", (client[5:],)).fetchone()[0] <= 1:
+            if user_account_count(db, client[5:]) <= 1:
                 raise HTTPException(409, "请至少保留一个证券账户")
-            db.execute("DELETE FROM brokerage_accounts WHERE id=? AND user=?", (account,client[5:]))
-        db.execute("DELETE FROM tracking_tasks WHERE client=? AND account=?", (client, account))
+            delete_brokerage_account(db, account, client[5:])
+        delete_tracking_tasks(db, client, account)
         db.execute("DELETE FROM paper_wallets WHERE client=? AND account=?", (client, account))
         request.app.state.station_history.delete_account(client, account)
         request.app.state.portfolio_runs.delete_account(client, account)

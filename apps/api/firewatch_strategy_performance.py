@@ -5,7 +5,9 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from firewatch_paper import cents, sold_basis
+from firewatch_paper import cny_fills_since, cents, sold_basis
+from firewatch_paper_orders import cancelled_order_ids
+
 from firewatch_paper_liquidity import BOOK_IOC
 from firewatch_portfolio import checked_prices, first_adjustment_change
 from firewatch_sources import CN
@@ -13,15 +15,15 @@ from firewatch_station_history import CLOSE
 
 
 def strategy_receipts(db, strategy, cutoff):
+    from firewatch_paper_plans import plan_ids_with_execution_before, plans_for_performance
     orders, later = {}, set()
     cancelled = defaultdict(set)
-    for row in db.execute("""SELECT e.plan,e.order_id FROM paper_strategy_order_events e JOIN paper_strategy_plans p
-            ON p.id=e.plan WHERE p.strategy=? AND p.execution_day<=? AND e.state='cancelled'""", (strategy["id"], cutoff)):
+    plan_ids = plan_ids_with_execution_before(db, strategy["id"], cutoff)
+    for row in cancelled_order_ids(db, plan_ids):
         cancelled[row["plan"]].add(row["order_id"])
     counts = {"filled": 0, "blocked": 0, "cancelled": sum(map(len, cancelled.values())),
               "unconfirmed": 0, "awaiting_close": 0, "fees": 0}
-    plans = db.execute("SELECT id,signal_day,execution_day,payload,outcome FROM paper_strategy_plans "
-                       "WHERE strategy=? ORDER BY execution_day", (strategy["id"],))
+    plans = plans_for_performance(db, strategy["id"])
     for plan in plans:
         day = plan["execution_day"]
         if plan["outcome"] is None:
@@ -67,9 +69,7 @@ def reconcile(db, strategy, calendar, cutoff):
     holdings, rounds, issues = {}, [], []
     if not orders:
         return rounds, counts, issues
-    ledger = db.execute("""SELECT id,request,anchor,symbol,side,quantity,price,amount,fee,realized,filled_at
-        FROM paper_fills WHERE client=? AND account=? AND currency='CNY' AND id>=? ORDER BY id""",
-                        (strategy["client"], strategy["account"], min(orders)))
+    ledger = cny_fills_since(db, strategy["client"], strategy["account"], min(orders))
     for fill in ledger:
         fill_id, symbol = fill["id"], fill["symbol"]
         if fill_id in later:

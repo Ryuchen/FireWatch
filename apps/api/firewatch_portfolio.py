@@ -26,7 +26,7 @@ from firewatch_sensitivity import (VERSION as SENSITIVITY_VERSION, attribute, ex
                                    original_levels, scenario_rules, scenarios)
 from firewatch_sources import CN, INDEX_SYMBOLS, normalize
 from firewatch_station_history import CLOSE
-from firewatch_strategy_definitions import ENTRY_DAYS, RULES, StrategyDefinitions, strategy_spec
+from firewatch_strategy_definitions import ENTRY_DAYS, RULES, StrategyDefinitions, delete_definitions, strategy_spec
 from firewatch_symbol_names import names_for_symbols, resolve_tokens
 from firewatch_strategy_risk import budget_fit_lots, has_exposure_limit, sized_entry
 from firewatch_http import body_for
@@ -936,7 +936,7 @@ class PortfolioRuns:
         self.db.execute("DELETE FROM portfolio_sensitivity WHERE run IN "
                         "(SELECT id FROM portfolio_runs WHERE client=? AND account=?)", (client, account))
         self.db.execute("DELETE FROM portfolio_runs WHERE client=? AND account=?", (client, account))
-        self.db.execute("DELETE FROM strategy_definitions WHERE client=? AND account=?", (client, account))
+        delete_definitions(self.db, client, account)
 
     def require_run(self, client, account, run_id):
         if not self.db.execute("SELECT 1 FROM portfolio_runs WHERE client=? AND account=? AND id=?",

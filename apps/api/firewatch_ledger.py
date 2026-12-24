@@ -7,12 +7,20 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, Request
-from firewatch_accounts import require_user
+from firewatch_accounts import brokerage_fee_rule, require_user, user_account_ids
 from firewatch_http import body_for
 from firewatch_paper import cents, money, sold_basis
 from firewatch_sources import INDEX_SYMBOLS, MARKETS, market_currency, normalize
 
 router = APIRouter(prefix="/api/ledger")
+
+
+def insert_audit(db, account, result_json):
+    return db.execute("INSERT INTO ledger_audits(account,result) VALUES(?,?)", (account, result_json))
+
+
+def audit_history(db, account, limit):
+    return db.execute("SELECT result FROM ledger_audits WHERE account=? ORDER BY id DESC LIMIT ?", (account, limit))
 STAMP_RATE = Decimal("0.0005")  # Sell-side stamp duty: 0.05% of trade value for stocks; ETFs exempt in secondary market.
 ETF_PREFIXES = ("sh51", "sh56", "sh58", "sz15", "sz16")
 CASH_KINDS = {"deposit", "withdraw", "dividend", "dividend_tax", "interest"}
@@ -131,7 +139,7 @@ class LedgerStore:
             db.execute("ALTER TABLE ledger_fee_rules ADD COLUMN cny_buy_schedule INTEGER NOT NULL DEFAULT 0")
 
     def fee_rule(self, account):
-        row = self.db.execute("SELECT buy_bps,sell_bps,minimum FROM brokerage_accounts WHERE id=?", (account,)).fetchone()
+        row = brokerage_fee_rule(self.db, account)
         if not row:
             raise HTTPException(404, "找不到该证券账户")
         transfer = self.db.execute("SELECT transfer_fee_cents,cny_buy_schedule FROM ledger_fee_rules WHERE account=?",
@@ -293,13 +301,15 @@ class LedgerStore:
                 "transfer_fee_cents": rule.transfer_fee_cents, "cny_buy_schedule": rule.cny_buy_schedule}
 
     def merged_snapshot(self, user, currency):
-        rows = [dict(row) for row in self.db.execute("""SELECT id,request,order_id,source,currency,symbol,side,
+        account_ids = user_account_ids(self.db, user)
+        placeholders = ",".join("?" for _ in account_ids)
+        rows = [dict(row) for row in self.db.execute(f"""SELECT id,request,order_id,source,currency,symbol,side,
             quantity,CAST(price AS TEXT) AS price,amount,commission,stamp,transfer,min_topup,fee,realized,filled_at,note
-            FROM ledger_fills WHERE account IN (SELECT id FROM brokerage_accounts WHERE user=?)
-            AND currency=? ORDER BY filled_at""", (user, currency))]
-        cash = [dict(row) for row in self.db.execute("""SELECT id,request,kind,currency,delta,balance,created_at,source
-            FROM ledger_cash WHERE account IN (SELECT id FROM brokerage_accounts WHERE user=?)
-            AND currency=? ORDER BY created_at""", (user, currency))]
+            FROM ledger_fills WHERE account IN ({placeholders})
+            AND currency=? ORDER BY filled_at""", (*account_ids, currency))]
+        cash = [dict(row) for row in self.db.execute(f"""SELECT id,request,kind,currency,delta,balance,created_at,source
+            FROM ledger_cash WHERE account IN ({placeholders})
+            AND currency=? ORDER BY created_at""", (*account_ids, currency))]
         total_cash = sum(c["delta"] for c in cash) + sum(
             -(f["amount"] + f["fee"]) if f["side"] == "buy" else f["amount"] - f["fee"] for f in rows)
         realized = sum(f["realized"] or 0 for f in rows)

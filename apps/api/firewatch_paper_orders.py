@@ -30,8 +30,40 @@ def cancel_instruction(db, plan, order, stamp, reason, *, control_id=None):
 
 
 def revise_plan(db, plan, payload):
+    from firewatch_paper_plans import update_plan_payload
     payload["revision"] = payload.get("revision", 0) + 1
-    db.execute("UPDATE paper_strategy_plans SET payload=? WHERE id=?", (json.dumps(payload, ensure_ascii=False), plan))
+    update_plan_payload(db, plan, json.dumps(payload, ensure_ascii=False))
+
+
+def latest_event(db, plan_id, order_id):
+    return db.execute("""SELECT state,data FROM paper_strategy_order_events
+        WHERE plan=? AND order_id=? ORDER BY seq DESC LIMIT 1""", (plan_id, order_id)).fetchone()
+
+
+def order_events_for_plans(db, plan_ids, day, symbol, side):
+    if not plan_ids:
+        return []
+    placeholders = ",".join("?" for _ in plan_ids)
+    return db.execute(f"""SELECT json_extract(data,'$.book.snapshot_at') AS snapshot_at,
+        json_extract(data,'$.quantity') AS quantity FROM paper_strategy_order_events
+        WHERE plan IN ({placeholders}) AND symbol=? AND side=?
+        AND state IN ('partial','filled','unfilled')""", (*plan_ids, symbol, side))
+
+
+def cancelled_order_ids(db, plan_ids):
+    if not plan_ids:
+        return []
+    placeholders = ",".join("?" for _ in plan_ids)
+    return db.execute(f"SELECT plan,order_id FROM paper_strategy_order_events WHERE plan IN ({placeholders}) "
+                      "AND state='cancelled'", tuple(plan_ids))
+
+
+def max_seq_for_plans(db, plan_ids):
+    if not plan_ids:
+        return 0
+    placeholders = ",".join("?" for _ in plan_ids)
+    return db.execute(f"SELECT COALESCE(MAX(seq),0) FROM paper_strategy_order_events WHERE plan IN ({placeholders})",
+                      tuple(plan_ids)).fetchone()[0]
 
 
 def record_receipts(db, plan, outcomes, at):
@@ -52,12 +84,13 @@ def initialize(db):
             WHERE state='cancelled';
     """)
     # Older plans have original instructions and final receipts, but no timestamp for their creation.
+    from firewatch_paper_plans import legacy_plans_with_orders
     with db:
         db.execute("BEGIN IMMEDIATE")
-        legacy = db.execute("""SELECT id,payload,outcome,executed_at FROM paper_strategy_plans p
-            WHERE json_array_length(payload,'$.orders')>0 AND NOT EXISTS
-            (SELECT 1 FROM paper_strategy_order_events e WHERE e.plan=p.id)""")
+        legacy = legacy_plans_with_orders(db)
         for row in legacy:
+            if db.execute("SELECT 1 FROM paper_strategy_order_events WHERE plan=? LIMIT 1", (row["id"],)).fetchone():
+                continue
             for order in json.loads(row["payload"])["orders"]:
                 append_event(db, row["id"], order, "pending", None)
             if row["outcome"] is not None:
@@ -123,24 +156,32 @@ def order_page(db, strategy, at, state, ticker, offset, sort, direction, through
     with db:
         db.execute("BEGIN")
         if through is None:
-            through = db.execute("""SELECT COALESCE(MAX(e.seq),0) FROM paper_strategy_plans p
-                JOIN paper_strategy_order_events e ON e.plan=p.id WHERE p.strategy=?""", (strategy,)).fetchone()[0]
+            from firewatch_paper_plans import plan_ids_for_strategy
+            through = max_seq_for_plans(db, plan_ids_for_strategy(db, strategy))
         # Pin both the event cursor and the expiry clock for stable page boundaries.
-        filters = ["p.strategy=?", "e.seq<=?", """NOT EXISTS (SELECT 1 FROM paper_strategy_order_events n
+        from firewatch_paper_plans import plan_execution_days, plan_ids_for_strategy
+        plan_ids = plan_ids_for_strategy(db, strategy)
+        exec_days = plan_execution_days(db, strategy)
+        filters = [f"e.plan IN ({','.join('?' for _ in plan_ids)})", "e.seq<=?",
+                   """NOT EXISTS (SELECT 1 FROM paper_strategy_order_events n
             WHERE n.plan=e.plan AND n.order_id=e.order_id AND n.seq>e.seq AND n.seq<=?)"""]
-        args = [str(last_expired), strategy, through, through]
+        args = [*plan_ids, through, through]
         if symbol:
             filters.append("e.symbol=?")
             args.append(symbol)
-        query = """SELECT e.*,p.execution_day,p.signal_day,CASE WHEN e.state='pending' AND p.execution_day<=?
-            THEN 'expired' ELSE e.state END AS display_state FROM paper_strategy_order_events e
-            JOIN paper_strategy_plans p ON p.id=e.plan WHERE """ + " AND ".join(filters)
-        query = "SELECT * FROM (" + query + ")"
+        query = "SELECT e.* FROM paper_strategy_order_events e WHERE " + " AND ".join(filters)
+        rows = [dict(row) for row in db.execute(query, (*args,)).fetchall()]
+        for row in rows:
+            execution_day = exec_days.get(row["plan"], "")
+            row["execution_day"] = execution_day
+            row["display_state"] = "expired" if row["state"] == "pending" and execution_day <= str(last_expired) else row["state"]
         if state:
-            query += " WHERE display_state=?"
-            args.append(state)
-        query += f" ORDER BY {SORT[sort]} {direction}, execution_day DESC, seq DESC LIMIT ? OFFSET ?"
-        rows = db.execute(query, (*args, PAGE + 1, offset)).fetchall()
+            rows = [row for row in rows if row["display_state"] == state]
+        sort_key = {"day": lambda r: r["execution_day"], "symbol": lambda r: r["symbol"][2:].lower(),
+                    "side": lambda r: r["side"], "state": lambda r: r["display_state"]}[sort]
+        rows.sort(key=lambda r: (r["execution_day"], -r["seq"]), reverse=True)
+        rows.sort(key=sort_key, reverse=direction == "desc")
+        rows = rows[offset:offset + PAGE + 1]
     items = []
     for row in rows[:PAGE]:
         data = json.loads(row["data"])
