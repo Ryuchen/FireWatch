@@ -4,7 +4,6 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from math import isfinite
 
-
 BOOK_IOC = "book_ioc"
 
 

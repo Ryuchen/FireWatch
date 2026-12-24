@@ -22,6 +22,10 @@ from firewatch_http import LOCAL_ORIGIN, body_for
 from firewatch_retry import with_retry
 
 router = APIRouter(prefix="/api/catalog")
+
+
+def cn_directory_rows(db):
+    return db.execute("SELECT symbol, name FROM catalog_securities WHERE market='CN'").fetchall()
 log = logging.getLogger(__name__)
 CENTER = "https://stockapp.finance.qq.com/mstats/"
 RANK = "https://proxy.finance.qq.com/cgi/cgi-bin/rank/"

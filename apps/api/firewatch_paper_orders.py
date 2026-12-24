@@ -30,8 +30,26 @@ def cancel_instruction(db, plan, order, stamp, reason, *, control_id=None):
 
 
 def revise_plan(db, plan, payload):
+    from firewatch_paper_plans import update_plan_payload
     payload["revision"] = payload.get("revision", 0) + 1
-    db.execute("UPDATE paper_strategy_plans SET payload=? WHERE id=?", (json.dumps(payload, ensure_ascii=False), plan))
+    update_plan_payload(db, plan, json.dumps(payload, ensure_ascii=False))
+
+
+def latest_event(db, plan_id, order_id):
+    return db.execute("""SELECT state,data FROM paper_strategy_order_events
+        WHERE plan=? AND order_id=? ORDER BY seq DESC LIMIT 1""", (plan_id, order_id)).fetchone()
+
+
+
+
+def cancelled_order_ids(db, plan_ids):
+    if not plan_ids:
+        return []
+    placeholders = ",".join("?" for _ in plan_ids)
+    return db.execute(f"SELECT plan,order_id FROM paper_strategy_order_events WHERE plan IN ({placeholders}) "
+                      "AND state='cancelled'", tuple(plan_ids))
+
+
 
 
 def record_receipts(db, plan, outcomes, at):
@@ -52,12 +70,13 @@ def initialize(db):
             WHERE state='cancelled';
     """)
     # Older plans have original instructions and final receipts, but no timestamp for their creation.
+    from firewatch_paper_plans import legacy_plans_with_orders
     with db:
         db.execute("BEGIN IMMEDIATE")
-        legacy = db.execute("""SELECT id,payload,outcome,executed_at FROM paper_strategy_plans p
-            WHERE json_array_length(payload,'$.orders')>0 AND NOT EXISTS
-            (SELECT 1 FROM paper_strategy_order_events e WHERE e.plan=p.id)""")
+        legacy = legacy_plans_with_orders(db)
         for row in legacy:
+            if db.execute("SELECT 1 FROM paper_strategy_order_events WHERE plan=? LIMIT 1", (row["id"],)).fetchone():
+                continue
             for order in json.loads(row["payload"])["orders"]:
                 append_event(db, row["id"], order, "pending", None)
             if row["outcome"] is not None:

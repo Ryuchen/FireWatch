@@ -11,7 +11,8 @@ import httpx
 from fastapi import APIRouter, Request
 from firewatch_accounts import require_user
 from firewatch_chat import closing_time
-from firewatch_ledger import is_etf
+from firewatch_ledger import audit_history, insert_audit, is_etf
+from firewatch_paper_plans import executed_plans_for_day
 from firewatch_paper import cents
 from firewatch_paper_orders import reviewed_orders
 from firewatch_sources import CN, cnkey, exchange_timezone
@@ -194,9 +195,7 @@ def turnover_by_currency(snapshot, at):
 
 
 def compare_orders(db, user, account, day, fills):
-    rows = db.execute("""SELECT p.id,p.payload FROM paper_strategy_plans p
-        JOIN paper_strategies s ON s.id=p.strategy WHERE s.client=? AND s.account=? AND p.execution_day=?
-        AND p.signal_day < p.execution_day ORDER BY p.id""", ("user:" + user, account, day))
+    rows = executed_plans_for_day(db, "user:" + user, account, day)
     plan = {"planned_buys": []}
     found = False
     for row in rows:
@@ -308,7 +307,7 @@ async def run_eod_audit(request: Request, account: str):
     result = await eod_audit(state, account, user)
     db = state.ledger.db
     with db:
-        db.execute("INSERT INTO ledger_audits(account,result) VALUES(?,?)", (account, json.dumps(result, allow_nan=False)))
+        insert_audit(db, account, json.dumps(result, allow_nan=False))
     return {"ok": True, **result}
 
 
@@ -317,6 +316,5 @@ async def get_audit_history(request: Request, account: str, limit: int = 30):
     user = require_user(request)["id"]
     state = request.app.state
     state.identity.owned(user, account)
-    rows = state.ledger.db.execute("SELECT result FROM ledger_audits WHERE account=? ORDER BY id DESC LIMIT ?",
-                                   (account, max(1, min(limit, 100))))
+    rows = audit_history(state.ledger.db, account, max(1, min(limit, 100)))
     return {"history": [json.loads(row["result"]) for row in rows]}

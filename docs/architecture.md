@@ -39,6 +39,8 @@ Five backend modules form the dependency-guarded foundation. `scripts/dependency
 | `firewatch_http` | canonical outbound client factory (`http_client` / `research_client`), shared local-origin patterns, bounded JSON body reader |
 | `firewatch_retry` | canonical retry policy (`with_retry` / `with_retry_sync`): attempts, backoff modes, `retry_on` tuple-or-predicate, breaker integration |
 
+Table-level SQL ownership is pinned by `apps/api/test_table_ownership.py`: every table's DDL has one owner module, cross-module DML/DDL and non-allowlisted cross-table SELECTs are forbidden (callers use owner-module SQL helpers, e.g. `firewatch_paper_plans` for `paper_strategies`/`paper_strategy_plans`), with a small SHA-256-pinned allowlist for legacy multi-table read JOINs. `./scripts/local_gate.sh` runs the CI `gate` legs locally when GitHub Actions quota is unavailable.
+
 Everything above tier-0 imports down, never up; the domain modules (data, catalog, chat, paper family, …) compose the foundation. `firewatch_performance` is a stdlib-only derived read model: it decorates portfolio API responses with period, benchmark and closed-trade analytics without changing archived results, replay hashes or database schemas. `firewatch_factors` owns shared technical indicators, 27-factor snapshots and declarative strategy templates (breakout, EMA cross, RSI reversion, BOLL reversion); portfolio replay and paper planning use the same definitions, while the default breakout result shape stays byte-compatible.
 
 ## Provider resilience

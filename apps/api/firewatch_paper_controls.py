@@ -30,11 +30,14 @@ def paused_by(db, client, account):
     return row["seq"] if row and row["action"] == "pause" else None
 
 
+def delete_control_events(db, client, account):
+    return db.execute("DELETE FROM paper_strategy_control_events WHERE client=? AND account=?", (client, account))
+
+
 def pending_plans(db, client, account, at):
+    from firewatch_paper_plans import pending_plans_for_account
     plans = []
-    rows = db.execute("""SELECT p.id,p.execution_day,p.payload FROM paper_strategy_plans p
-        JOIN paper_strategies s ON s.id=p.strategy WHERE s.client=? AND s.account=? AND p.outcome IS NULL
-        AND p.execution_day>=? ORDER BY p.id""", (client, account, str(at.date())))
+    rows = pending_plans_for_account(db, client, account, str(at.date()))
     for row in rows:
         if at >= journal.deadline(row["execution_day"]):
             continue

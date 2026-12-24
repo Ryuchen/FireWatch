@@ -14,6 +14,10 @@ from firewatch_sources import CN
 from firewatch_strategy_risk import EXPOSURES
 
 
+def delete_definitions(db, client, account):
+    return db.execute("DELETE FROM strategy_definitions WHERE client=? AND account=?", (client, account))
+
+
 RULES = {"positions": 4, "position_pct": 10, "reserve_pct": 60, "lot": 100, "hold_sessions": 3,
          "open_protection_pct": 10, "buy_bps": 2.5, "sell_bps": 2.5, "minimum_commission": 500,
          "transfer_bps": 0.1, "sell_tax_bps": 5, "slippage_bps": 5}

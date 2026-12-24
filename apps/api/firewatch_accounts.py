@@ -16,6 +16,33 @@ from firewatch_http import LOCAL_ORIGIN, body_for
 from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/api/identity")
+
+
+def brokerage_fee_rule(db, account_id):
+    return db.execute("SELECT buy_bps,sell_bps,minimum FROM brokerage_accounts WHERE id=?", (account_id,)).fetchone()
+
+
+def brokerage_fee_rule_for_user(db, account_id, user_id):
+    return db.execute("SELECT buy_bps,sell_bps,minimum FROM brokerage_accounts WHERE id=? AND user=?",
+                      (account_id, user_id)).fetchone()
+
+
+def user_account_count(db, user_id):
+    return db.execute("SELECT count(*) FROM brokerage_accounts WHERE user=?", (user_id,)).fetchone()[0]
+
+
+def delete_brokerage_account(db, account_id, user_id):
+    return db.execute("DELETE FROM brokerage_accounts WHERE id=? AND user=?", (account_id, user_id))
+
+
+def account_exists(db, account_id):
+    return db.execute("SELECT 1 FROM brokerage_accounts WHERE id=?", (account_id,)).fetchone()
+
+
+def user_account_ids(db, user_id):
+    return [row[0] for row in db.execute("SELECT id FROM brokerage_accounts WHERE user=?", (user_id,))]
+
+
 COOKIE = "firewatch_session"
 # Desktop clients cannot keep an httponly cookie, so the same token travels in a header.
 SESSION_HEADER = "x-firewatch-session"

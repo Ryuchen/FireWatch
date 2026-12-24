@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 
 from fastapi import APIRouter, HTTPException, Request
 
+from firewatch_accounts import account_exists
 from firewatch_chat import evidence_sources
 from firewatch_http import LOCAL_ORIGIN, body_for
 from firewatch_plan import apply_depth, parse_plan
@@ -288,6 +289,10 @@ class TrackingWorker:
                 logger.exception("Could not save a FireWatch tracking result")
 
 
+def delete_tracking_tasks(db, client, account):
+    return db.execute("DELETE FROM tracking_tasks WHERE client=? AND account=?", (client, account))
+
+
 def local_client(request, account, feature):
     origin = request.headers.get("origin")
     if origin and not LOCAL_ORIGIN.fullmatch(origin):
@@ -295,7 +300,7 @@ def local_client(request, account, feature):
     client = request.headers.get("x-firewatch-client", "")
     identity = request.app.state.identity
     user = identity.current(request)
-    registered_account = identity.db.execute("SELECT 1 FROM brokerage_accounts WHERE id=?", (account,)).fetchone()
+    registered_account = account_exists(identity.db, account)
     if user or client.startswith("user:") or registered_account:
         if not user:
             raise HTTPException(401, "请重新登录")

@@ -17,7 +17,10 @@ from starlette.concurrency import run_in_threadpool
 
 import firewatch_paper_controls as account_controls
 import firewatch_paper_orders as journal
-from firewatch_paper import cents, trade_fields
+from firewatch_paper import cents, fill_exists, held_cny_symbols, trade_fields
+import firewatch_paper_plans as plans
+from firewatch_paper_plans import (insert_plan, plan_by_day, plan_by_id, plans_by_strategy,
+                                   settle_plan, update_plan_payload)
 from firewatch_portfolio import (BENCHMARK, COMPLETE_RANKING, MAX_SYMBOLS, RULES, build_signals,
                                  checked_bars, entry_signal, exit_reason, fee, fill_warehouse_gaps, first_adjustment_change,
                                  is_concentration_winner, memberships_on, rule_version, signal_reason, strategy_engine,
@@ -131,16 +134,6 @@ class PaperStrategies:
         self.paper = paper
         self.db = paper.db
         self.db.executescript("""
-            CREATE TABLE IF NOT EXISTS paper_strategies (
-                id TEXT PRIMARY KEY, client TEXT NOT NULL, account TEXT NOT NULL, run TEXT NOT NULL,
-                variant TEXT NOT NULL, label TEXT NOT NULL, version TEXT NOT NULL, config TEXT NOT NULL,
-                UNIQUE(client,account,run,variant)
-            );
-            CREATE TABLE IF NOT EXISTS paper_strategy_plans (
-                id TEXT PRIMARY KEY, strategy TEXT NOT NULL REFERENCES paper_strategies ON DELETE CASCADE,
-                signal_day TEXT NOT NULL, execution_day TEXT NOT NULL, payload TEXT NOT NULL,
-                outcome TEXT, executed_at TEXT, UNIQUE(strategy,signal_day)
-            );
             CREATE TABLE IF NOT EXISTS paper_strategy_lots (
                 strategy TEXT NOT NULL REFERENCES paper_strategies ON DELETE CASCADE, symbol TEXT NOT NULL,
                 buy_id INTEGER NOT NULL, opened TEXT NOT NULL, signal_day TEXT NOT NULL, level REAL NOT NULL,
@@ -155,13 +148,13 @@ class PaperStrategies:
         """)
         if "last_fill_id" not in {row[1] for row in self.db.execute("PRAGMA table_info(paper_strategy_lots)")}:
             self.db.execute("ALTER TABLE paper_strategy_lots ADD COLUMN last_fill_id INTEGER")
+        plans.initialize(self.db)
         journal.initialize(self.db)
         account_controls.initialize(self.db)
 
     def list(self, client, account):
-        rows = self.db.execute("SELECT id,run,variant,label,version,config FROM paper_strategies "
-                               "WHERE client=? AND account=? ORDER BY rowid DESC", (client, account))
-        return [self.public(row) for row in rows]
+        return [self.public(row) for row in plans.strategies_for_account(self.db, client, account)]
+
 
     def public(self, row):
         config = json.loads(row["config"])
@@ -189,23 +182,22 @@ class PaperStrategies:
             if key in frozen:
                 config[key] = frozen[key]
         with self.db:
-            self.db.execute("INSERT OR IGNORE INTO paper_strategies VALUES (?,?,?,?,?,?,?,?)",
-                            (str(uuid4()), client, account, result["id"], variant, result["label"] or "A 股样本",
-                             version, json.dumps(config, ensure_ascii=False)))
-            row = self.db.execute("SELECT * FROM paper_strategies WHERE client=? AND account=? AND run=? AND variant=?",
-                                  (client, account, result["id"], variant)).fetchone()
+            plans.insert_strategy(self.db, (str(uuid4()), client, account, result["id"], variant,
+                                            result["label"] or "A 股样本", version, json.dumps(config, ensure_ascii=False)))
+            row = plans.strategy_by_run_variant(self.db, client, account, result["id"], variant)
         return self.public(row)
 
+
     def owned(self, client, account, strategy):
-        row = self.db.execute("SELECT * FROM paper_strategies WHERE id=? AND client=? AND account=?",
-                              (strategy, client, account)).fetchone()
+        row = plans.owned_strategy(self.db, strategy, client, account)
         if row is None:
             raise HTTPException(404, "找不到该账户的模拟策略")
         return row
 
     def delete_account(self, client, account):
-        self.db.execute("DELETE FROM paper_strategies WHERE client=? AND account=?", (client, account))
-        self.db.execute("DELETE FROM paper_strategy_control_events WHERE client=? AND account=?", (client, account))
+        from firewatch_paper_controls import delete_control_events
+        plans.delete_strategies(self.db, client, account)
+        delete_control_events(self.db, client, account)
 
     def active_config(self, strategy):
         config = json.loads(strategy["config"])
@@ -227,18 +219,16 @@ class PaperStrategies:
                 "expired": open_plan and not all_cancelled and ended}
 
     def plans(self, strategy, at):
-        return [self.plan_data(row, at) for row in self.db.execute("SELECT * FROM paper_strategy_plans WHERE strategy=? "
-                                                                 "ORDER BY signal_day DESC LIMIT 20", (strategy,))]
+        return [self.plan_data(row, at) for row in plans_by_strategy(self.db, strategy)]
 
     def plan(self, strategy, plan_id):
-        row = self.db.execute("SELECT * FROM paper_strategy_plans WHERE id=? AND strategy=?", (plan_id, strategy)).fetchone()
+        row = plan_by_id(self.db, plan_id, strategy)
         if row is None:
             raise HTTPException(404, "找不到该策略的模拟计划")
         return row
 
     def existing(self, strategy, day):
-        return self.db.execute("SELECT * FROM paper_strategy_plans WHERE strategy=? AND signal_day=?",
-                               (strategy, day)).fetchone()
+        return plan_by_day(self.db, strategy, day)
 
     def job(self, strategy, day=None):
         return self.db.execute("""SELECT j.* FROM paper_strategy_plan_jobs j
@@ -315,15 +305,13 @@ class PaperStrategies:
                 revision = previous.pop("revision", 0)
                 if previous != payload:
                     payload["revision"] = revision + 1
-                    self.db.execute("UPDATE paper_strategy_plans SET payload=? WHERE id=?",
-                                    (json.dumps(payload, ensure_ascii=False), existing["id"]))
+                    update_plan_payload(self.db, existing["id"], json.dumps(payload, ensure_ascii=False))
                     journal.record_instructions(self.db, existing["id"], payload["orders"], at.isoformat(), orders)
             elif not waiting or payload["orders"]:
                 if waiting:
                     payload["revision"] = 1
                 plan_id = str(uuid4())
-                self.db.execute("INSERT INTO paper_strategy_plans(id,strategy,signal_day,execution_day,payload) VALUES(?,?,?,?,?)",
-                                (plan_id, strategy, day, execution_day, json.dumps(payload, ensure_ascii=False)))
+                insert_plan(self.db, plan_id, strategy, day, execution_day, json.dumps(payload, ensure_ascii=False))
                 journal.record_instructions(self.db, plan_id, payload["orders"], at.isoformat(), {})
             if job is not None:
                 if waiting:
@@ -341,8 +329,7 @@ class PaperStrategies:
             self.db.execute("BEGIN IMMEDIATE")
             at = now_cn()
             plan = self.plan(strategy, plan_id)
-            latest = self.db.execute("""SELECT state,data FROM paper_strategy_order_events
-                WHERE plan=? AND order_id=? ORDER BY seq DESC LIMIT 1""", (plan_id, order_id)).fetchone()
+            latest = journal.latest_event(self.db, plan_id, order_id)
             if latest is None:
                 raise HTTPException(404, "找不到该计划的委托")
             if latest["state"] == "cancelled":
@@ -360,8 +347,7 @@ class PaperStrategies:
                                                     (strategy,))]
 
     def held_symbols(self, client, account):
-        return {row[0] for row in self.db.execute(
-            "SELECT symbol FROM paper_positions WHERE client=? AND account=? AND currency='CNY'", (client, account))}
+        return held_cny_symbols(self.db, client, account)
 
     def opening_fill(self, strategy, plan, order, price, quantity, charge, quote, preview, *, remaining_position=0):
         client, account = strategy["client"], strategy["account"]
@@ -373,8 +359,7 @@ class PaperStrategies:
                 "note": f"{note} · {plan['signal_day']} · {order['reason']}",
                 "anchor": f"strategy:{strategy['id']}:{plan['id']}", "quote_as_of": quote["as_of"]}
         if preview:
-            if self.db.execute("SELECT id FROM paper_fills WHERE client=? AND account=? AND request=?",
-                               (client, account, order["id"])).fetchone():
+            if fill_exists(self.db, client, account, order["id"]):
                 raise ValueError("委托标识已对应其他成交，请核对台账")
             trade_fields(body, None, opening_quote=quote, book_ioc=book_ioc)
             return {"state": "ready", "price": body["price"], "amount": cents(price * quantity),
@@ -528,8 +513,8 @@ class PaperStrategies:
             outcomes.extend(cancelled)
             if matching == BOOK_IOC:
                 payload["matching"] = matching
-            self.db.execute("UPDATE paper_strategy_plans SET outcome=?,executed_at=?,payload=? WHERE id=?",
-                            (json.dumps(outcomes, ensure_ascii=False), at.isoformat(), json.dumps(payload, ensure_ascii=False), plan_id))
+            settle_plan(self.db, plan_id, json.dumps(outcomes, ensure_ascii=False), at.isoformat(),
+                        json.dumps(payload, ensure_ascii=False))
             self.db.execute("DELETE FROM paper_strategy_plan_jobs WHERE strategy=? AND signal_day=?",
                             (strategy_id, plan["signal_day"]))
             return self.plan_data(self.plan(strategy_id, plan_id), at)
@@ -758,7 +743,7 @@ async def run_due_plan(state, at):
     job = store.claim(due["strategy"], due["signal_day"], at)
     if job is None:
         return False
-    strategy = store.db.execute("SELECT * FROM paper_strategies WHERE id=?", (job["strategy"],)).fetchone()
+    strategy = plans.strategy_by_id(store.db, job["strategy"])
     if strategy is not None:
         await generate_job(state, strategy, job)
     return True
