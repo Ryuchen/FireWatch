@@ -16,10 +16,34 @@ struct MultiAssetDetailView: View {
         }
     }
 
+    private func periodLabel(_ p: String) -> String {
+        switch p {
+        case "day": return "日线"
+        case "week": return "周线"
+        case "month": return "月线"
+        case "m15", "15m": return "15分钟"
+        case "m30", "30m": return "30分钟"
+        case "m60", "60m": return "60分钟"
+        case "1h": return "1小时"
+        case "4h": return "4小时"
+        default: return p
+        }
+    }
+
+    private var assetClassLabel: String {
+        switch route.assetClass {
+        case "etf": return "ETF"
+        case "futures": return "期货"
+        case "crypto": return "加密货币"
+        case "commodity": return "大宗商品"
+        default: return route.assetClass
+        }
+    }
+
     var body: some View {
         FWPage(
             title: marketStore.assetDetail?.name ?? route.symbol,
-            subtitle: "\(AssetFormat.displayCode(route.symbol)) · \(route.assetClass) 详情",
+            subtitle: "\(AssetFormat.displayCode(route.symbol)) · \(assetClassLabel)详情",
             trailing: {
                 Button {
                     model.assetRoute = nil
@@ -48,13 +72,18 @@ struct MultiAssetDetailView: View {
                 }
             }
         )
-        .task(id: "\(route.symbol)-\(route.assetClass)") { await load() }
-        .onChange(of: period) { _, _ in Task { await marketStore.loadAssetBars(symbol: route.symbol, assetClass: route.assetClass, period: period) } }
+        .task(id: "\(route.symbol)-\(route.assetClass)") {
+            if period != "day" { period = "day" }
+            await load()
+        }
+        .onChange(of: period) { _, newPeriod in
+            guard newPeriod != "day" else { return }
+            Task { await marketStore.loadAssetBars(symbol: route.symbol, assetClass: route.assetClass, period: newPeriod) }
+        }
     }
 
     func load() async {
         await marketStore.loadAssetDetail(symbol: route.symbol, assetClass: route.assetClass)
-        await marketStore.loadAssetBars(symbol: route.symbol, assetClass: route.assetClass, period: period)
     }
 
     var quoteSummaryPanel: some View {
@@ -81,7 +110,7 @@ struct MultiAssetDetailView: View {
                 HStack(spacing: FWSpacing.lg) {
                     Text("周期").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
                     FWSegmentedControl(
-                        options: periods.map { FWSegmentedOption(value: $0, label: $0) },
+                        options: periods.map { FWSegmentedOption(value: $0, label: periodLabel($0)) },
                         selection: $period
                     )
                     .frame(maxWidth: 420, alignment: .leading)

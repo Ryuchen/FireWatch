@@ -605,7 +605,7 @@ struct StockDetailView: View {
                 }
             }
             loadingBars = false
-            await marketStore.loadIntraday(symbol: symbol, period: period)
+            if period == "line" || period == "line5" { await marketStore.loadIntraday(symbol: symbol, period: period) }
             if period == "line" {
                 while !Task.isCancelled {
                     do { try await Task.sleep(for: .seconds(15)) } catch { break }

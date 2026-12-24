@@ -386,6 +386,7 @@ final class MarketStore: ObservableObject {
     }
 
     func loadAssetBars(symbol: String, assetClass: String, period: String) async {
+        assetDetailError = nil
         do {
             let value = try await apiProvider().request("/api/market/assets/bars?symbol=\(symbol)&asset_class=\(assetClass)&period=\(period)&adjustment=raw")
             assetBars = (value["rows"]?.arrayValue ?? []).compactMap(Bar.init(value:))
