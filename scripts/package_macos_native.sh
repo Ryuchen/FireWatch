@@ -4,9 +4,13 @@ cd "$(dirname "$0")/.."
 derived="$PWD/apps/macos/build/native"
 configuration="${FIREWATCH_BUILD_CONFIGURATION:-Release}"
 case "$configuration" in Debug|Release) ;; *) exit 2 ;; esac
+package_options=(-onlyUsePackageVersionsFromResolvedFile)
+if [[ -d apps/macos/.build/repositories ]]; then
+  package_options+=(-packageCachePath "$PWD/apps/macos/.build")
+fi
 xcodebuild -project apps/macos/FireWatch.xcodeproj -scheme FireWatch \
   -configuration "$configuration" -destination 'platform=macOS' \
-  -derivedDataPath "$derived" -onlyUsePackageVersionsFromResolvedFile \
+  -derivedDataPath "$derived" "${package_options[@]}" \
   CODE_SIGNING_ALLOWED=NO build
 app="$derived/Build/Products/$configuration/FireWatch.app"
 resources="$app/Contents/Resources"
