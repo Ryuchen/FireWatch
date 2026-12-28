@@ -4,6 +4,34 @@
 	classes = {};
 	objectVersion = 60;
 	objects = {
+		AA0000000000000000000051 /* CryptoSwift */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/krzyzanowskim/CryptoSwift.git";
+			requirement = { kind = exactVersion; version = 1.10.0; };
+		};
+		AA0000000000000000000052 /* CryptoSwift */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000051;
+			productName = CryptoSwift;
+		};
+		AA0000000000000000000053 /* CryptoSwift in Frameworks */ = {
+			isa = PBXBuildFile;
+			productRef = AA0000000000000000000052;
+		};
+		AA0000000000000000000061 /* Yams */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/jpsim/Yams.git";
+			requirement = { kind = exactVersion; version = 6.4.1; };
+		};
+		AA0000000000000000000062 /* Yams */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0000000000000000000061;
+			productName = Yams;
+		};
+		AA0000000000000000000063 /* Yams in Frameworks */ = {
+			isa = PBXBuildFile;
+			productRef = AA0000000000000000000062;
+		};
 		AA0000000000000000000001 /* FireWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = FireWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000000000000000000002 /* FireWatch */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
@@ -27,7 +55,7 @@
 			sourceTree = "<group>";
 		};
 		AA0000000000000000000006 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
-		AA0000000000000000000007 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		AA0000000000000000000007 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (AA0000000000000000000053, AA0000000000000000000063,); runOnlyForDeploymentPostprocessing = 0; };
 		AA0000000000000000000008 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 		AA0000000000000000000009 /* Project */ = {
 			isa = PBXProject;
@@ -44,6 +72,7 @@
 			knownRegions = (en, Base, "zh-Hans",);
 			mainGroup = AA0000000000000000000005;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (AA0000000000000000000051, AA0000000000000000000061,);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = AA0000000000000000000004;
 			projectDirPath = "";
@@ -58,7 +87,7 @@
 			dependencies = ();
 			fileSystemSynchronizedGroups = (AA0000000000000000000002,);
 			name = FireWatch;
-			packageProductDependencies = ();
+			packageProductDependencies = (AA0000000000000000000052, AA0000000000000000000062,);
 			productName = FireWatch;
 			productReference = AA0000000000000000000001;
 			productType = "com.apple.product-type.application";
@@ -67,21 +96,23 @@
 		AA0000000000000000000031 /* Release project */ = {isa = XCBuildConfiguration; buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES; CLANG_ENABLE_MODULES = YES; CLANG_ENABLE_OBJC_ARC = YES; COPY_PHASE_STRIP = YES; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; ENABLE_NS_ASSERTIONS = NO; ENABLE_STRICT_OBJC_MSGSEND = YES; GCC_C_LANGUAGE_STANDARD = gnu17; GCC_NO_COMMON_BLOCKS = YES; MACOSX_DEPLOYMENT_TARGET = 14.0; MTL_ENABLE_DEBUG_INFO = NO; MTL_FAST_MATH = YES; SDKROOT = macosx; SWIFT_COMPILATION_MODE = wholemodule; SWIFT_VERSION = 6.0; VALIDATE_PRODUCT = YES; }; name = Release; };
 		AA0000000000000000000032 /* Debug app */ = {isa = XCBuildConfiguration; buildSettings = {
 			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "ACCELERATE_NEW_LAPACK=1");
 			ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 			CODE_SIGN_ENTITLEMENTS = FireWatch/FireWatch.entitlements;
 			CODE_SIGN_STYLE = Automatic;
 			COMBINE_HIDPI_IMAGES = YES;
-			CURRENT_PROJECT_VERSION = 1;
+			CURRENT_PROJECT_VERSION = 2;
 			DEVELOPMENT_TEAM = "";
 			ENABLE_HARDENED_RUNTIME = YES;
 			EXCEPTIONS = (AA0000000000000000000003,);
 			GENERATE_INFOPLIST_FILE = YES;
+			INFOPLIST_FILE = "FireWatch-Info.plist";
 			INFOPLIST_KEY_CFBundleDisplayName = "吹哨人";
 			INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 			INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Ryuchen · Apache License 2.0";
 			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks",);
 			MACOSX_DEPLOYMENT_TARGET = 14.0;
-			MARKETING_VERSION = 1.0;
+			MARKETING_VERSION = 0.5.0;
 			PRODUCT_BUNDLE_IDENTIFIER = com.ryuchen.FireWatch.native;
 			PRODUCT_NAME = "$(TARGET_NAME)";
 			SWIFT_EMIT_LOC_STRINGS = YES;
@@ -89,21 +120,23 @@
 		}; name = Debug; };
 		AA0000000000000000000033 /* Release app */ = {isa = XCBuildConfiguration; buildSettings = {
 			ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+			GCC_PREPROCESSOR_DEFINITIONS = ("$(inherited)", "ACCELERATE_NEW_LAPACK=1");
 			ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 			CODE_SIGN_ENTITLEMENTS = FireWatch/FireWatch.entitlements;
 			CODE_SIGN_STYLE = Automatic;
 			COMBINE_HIDPI_IMAGES = YES;
-			CURRENT_PROJECT_VERSION = 1;
+			CURRENT_PROJECT_VERSION = 2;
 			DEVELOPMENT_TEAM = "";
 			ENABLE_HARDENED_RUNTIME = YES;
 			EXCEPTIONS = (AA0000000000000000000003,);
 			GENERATE_INFOPLIST_FILE = YES;
+			INFOPLIST_FILE = "FireWatch-Info.plist";
 			INFOPLIST_KEY_CFBundleDisplayName = "吹哨人";
 			INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.finance";
 			INFOPLIST_KEY_NSHumanReadableCopyright = "© 2026 Ryuchen · Apache License 2.0";
 			LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/../Frameworks",);
 			MACOSX_DEPLOYMENT_TARGET = 14.0;
-			MARKETING_VERSION = 1.0;
+			MARKETING_VERSION = 0.5.0;
 			PRODUCT_BUNDLE_IDENTIFIER = com.ryuchen.FireWatch.native;
 			PRODUCT_NAME = "$(TARGET_NAME)";
 			SWIFT_EMIT_LOC_STRINGS = YES;

@@ -92,33 +92,39 @@ struct IntradayChart: View {
         if loading && points.isEmpty {
             LoadingBlock(rows: 6).frame(maxWidth: .infinity, minHeight: 340)
         } else if error != nil && points.isEmpty {
-            VStack(spacing: FWSpacing.md) {
-                ErrorBanner(text: error ?? "分时数据加载失败") { onRetry() }
-                Button("重试") { onRetry() }.buttonStyle(FWSecondaryButtonStyle())
-            }
-            .frame(maxWidth: .infinity, minHeight: 340)
+            ErrorBanner(text: error ?? "分时数据加载失败", retry: onRetry)
+                .frame(maxWidth: .infinity, minHeight: 340)
         } else if points.isEmpty {
             EmptyState(title: "当前时段暂无分时数据", detail: "请切换周期或稍后重试。", systemImage: "chart.line.uptrend.xyaxis")
                 .frame(maxWidth: .infinity, minHeight: 340)
         } else {
             let ticks = IntradayParsing.chartTickIndices(count: points.count, desired: 5)
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                Text(multiDay ? "价格 / 均价" : "价格 / 均价线").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                HStack(spacing: FWSpacing.lg) {
+                    Text("价格").foregroundStyle(FWColors.research)
+                    if points.contains(where: { $0.avgPrice != nil }) {
+                        Text("均价").foregroundStyle(FWColors.warningText)
+                    }
+                    if let prevClose, prevClose > 0 {
+                        Text("昨收 " + String(format: "%.2f", prevClose)).foregroundStyle(FWColors.quiet)
+                    }
+                }
+                .fwText(.label).monospacedDigit()
                 Chart {
                     ForEach(points.indices, id: \.self) { idx in
                         let point = points[idx]
-                        LineMark(x: .value("序号", idx), y: .value("价格", point.price))
-                            .foregroundStyle(FWColors.accent)
+                        LineMark(x: .value("序号", idx), y: .value("价格", point.price), series: .value("曲线", "价格"))
+                            .foregroundStyle(FWColors.research)
                             .lineStyle(StrokeStyle(lineWidth: 1.6))
                         if let avg = point.avgPrice {
-                            LineMark(x: .value("序号", idx), y: .value("均价", avg))
-                                .foregroundStyle(FWColors.warning)
+                            LineMark(x: .value("序号", idx), y: .value("均价", avg), series: .value("曲线", "均价"))
+                                .foregroundStyle(FWColors.warningText)
                                 .lineStyle(StrokeStyle(lineWidth: 1.1))
                         }
                     }
                     if let prevClose, prevClose > 0 {
                         RuleMark(y: .value("昨收", prevClose))
-                            .foregroundStyle(.secondary.opacity(0.55))
+                            .foregroundStyle(FWColors.lighterBorder)
                             .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                     }
                 }
@@ -128,15 +134,15 @@ struct IntradayChart: View {
                         AxisGridLine().foregroundStyle(FWColors.border.opacity(0.3))
                         AxisTick().foregroundStyle(FWColors.muted)
                         AxisValueLabel(IntradayParsing.tickTimeLabel(points: points, index: value.as(Int.self) ?? 0, multiDay: multiDay))
-                            .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            .font(FWTypography.caption.font).foregroundStyle(FWColors.quiet)
                     }
                 }
                 .chartYAxis {
                     AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
-                        AxisGridLine().foregroundStyle(FWColors.border.opacity(0.25))
+                        AxisGridLine().foregroundStyle(FWColors.border)
                         AxisValueLabel {
                             if let d = value.as(Double.self) {
-                                Text(String(format: "%.2f", d)).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                Text(String(format: "%.2f", d)).fwText(.caption).foregroundStyle(FWColors.quiet)
                             }
                         }
                     }
@@ -157,7 +163,7 @@ struct IntradayChart: View {
                         AxisGridLine().foregroundStyle(FWColors.border.opacity(0.2))
                         AxisValueLabel {
                             if let d = value.as(Double.self) {
-                                Text(IntradayParsing.volumeAxisLabel(d)).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                Text(IntradayParsing.volumeAxisLabel(d)).fwText(.caption).foregroundStyle(FWColors.quiet)
                             }
                         }
                     }
@@ -177,7 +183,7 @@ struct NewsListPanel: View {
     let onRetry: () -> Void
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "新闻")
                 if loading {
@@ -185,7 +191,7 @@ struct NewsListPanel: View {
                 } else if let error {
                     ErrorBanner(text: error) { onRetry() }
                 } else if items.isEmpty {
-                    Text("暂无新闻。").foregroundStyle(.secondary)
+                    Text("暂无新闻。").foregroundStyle(FWColors.quiet)
                 } else {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         ForEach(items.prefix(20)) { item in
@@ -194,11 +200,11 @@ struct NewsListPanel: View {
                                     if let url = URL(string: item.url) {
                                         Link(item.title, destination: url)
                                     } else {
-                                        Text(item.title).font(.callout)
+                                        Text(item.title).fwText(.body)
                                     }
                                     HStack(spacing: FWSpacing.sm) {
-                                        Text(item.date).font(.caption).foregroundStyle(.secondary)
-                                        if let media = item.media { Text(media).font(.caption).foregroundStyle(.secondary) }
+                                        Text(item.date).fwText(.caption).foregroundStyle(FWColors.quiet)
+                                        if let media = item.media { Text(media).fwText(.detail).foregroundStyle(FWColors.quiet) }
                                     }
                                 }
                                 Spacer()
@@ -230,7 +236,7 @@ struct DisclosuresPanel: View {
 
     @ViewBuilder
     private func disclosureGroup(title: String, items: [DisclosureItemDTO]) -> some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: title)
                 if loading {
@@ -238,7 +244,7 @@ struct DisclosuresPanel: View {
                 } else if let error {
                     ErrorBanner(text: error) { onRetry() }
                 } else if items.isEmpty {
-                    Text("暂无\(title)数据。").foregroundStyle(.secondary)
+                    Text("暂无\(title)数据。").foregroundStyle(FWColors.quiet)
                 } else {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         ForEach(items.prefix(20)) { item in
@@ -247,9 +253,9 @@ struct DisclosuresPanel: View {
                                     if let url = URL(string: item.url) {
                                         Link(item.title, destination: url)
                                     } else {
-                                        Text(item.title).font(.callout)
+                                        Text(item.title).fwText(.body)
                                     }
-                                    Text(item.date).font(.caption).foregroundStyle(.secondary)
+                                    Text(item.date).fwText(.caption).foregroundStyle(FWColors.quiet)
                                 }
                                 Spacer()
                             }
@@ -271,7 +277,7 @@ struct ReportsPanel: View {
     let onRetry: () -> Void
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "研报")
                 if loading {
@@ -279,26 +285,26 @@ struct ReportsPanel: View {
                 } else if let error {
                     ErrorBanner(text: error) { onRetry() }
                 } else if items.isEmpty {
-                    Text("暂无研报数据。").foregroundStyle(.secondary)
+                    Text("暂无研报数据。").foregroundStyle(FWColors.quiet)
                 } else {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         ForEach(items.prefix(20)) { item in
                             HStack(alignment: .top, spacing: FWSpacing.lg) {
                                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                     if let url = item.url, let linkURL = URL(string: url) {
-                                        Link(item.title, destination: linkURL).font(.callout)
+                                        Link(item.title, destination: linkURL).fwText(.body)
                                     } else {
-                                        Text(item.title).font(.callout)
+                                        Text(item.title).fwText(.body)
                                     }
                                     Text([item.org, item.rating, item.researchers, item.date].compactMap { $0 }.joined(separator: " · "))
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .fwText(.detail).foregroundStyle(FWColors.quiet)
                                 }
                                 Spacer()
                                 VStack(alignment: .trailing, spacing: FWSpacing.xs) {
-                                    if let eps = item.epsThisYear?.double { Text("EPS 今年 \(String(format: "%.2f", eps))").font(.caption).foregroundStyle(.secondary) }
-                                    if let eps = item.epsNextYear?.double { Text("EPS 明年 \(String(format: "%.2f", eps))").font(.caption).foregroundStyle(.secondary) }
+                                    if let eps = item.epsThisYear?.double { Text("EPS 今年 \(String(format: "%.2f", eps))").fwText(.detail).foregroundStyle(FWColors.quiet) }
+                                    if let eps = item.epsNextYear?.double { Text("EPS 明年 \(String(format: "%.2f", eps))").fwText(.detail).foregroundStyle(FWColors.quiet) }
                                     if let low = item.targetPriceLow?.double, let high = item.targetPriceHigh?.double {
-                                        Text(String(format: "目标价 %.2f–%.2f", low, high)).font(.caption).foregroundStyle(.secondary)
+                                        Text(String(format: "目标价 %.2f–%.2f", low, high)).fwText(.detail).foregroundStyle(FWColors.quiet)
                                     }
                                 }
                             }
@@ -320,7 +326,7 @@ struct DividendsPanel: View {
     let onRetry: () -> Void
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "分红送配")
                 if loading {
@@ -328,7 +334,7 @@ struct DividendsPanel: View {
                 } else if let error {
                     ErrorBanner(text: error) { onRetry() }
                 } else if items.isEmpty {
-                    Text("暂无分红送配记录。").foregroundStyle(.secondary)
+                    Text("暂无分红送配记录。").foregroundStyle(FWColors.quiet)
                 } else {
                     FWDataTable(
                         columns: [
@@ -366,7 +372,7 @@ struct BusinessPanel: View {
     }
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "主营构成")
                 if loading {
@@ -374,18 +380,18 @@ struct BusinessPanel: View {
                 } else if let error {
                     ErrorBanner(text: error) { onRetry() }
                 } else if items.isEmpty {
-                    Text("暂无主营构成数据。").foregroundStyle(.secondary)
+                    Text("暂无主营构成数据。").foregroundStyle(FWColors.quiet)
                 } else {
                     HStack(spacing: FWSpacing.lg) {
                         if !dates.isEmpty {
-                            Text("报告期").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                            Text("报告期").fwText(.label).foregroundStyle(FWColors.muted)
                             FWDropdown(
                                 selection: Binding(get: { selectedDate ?? dates.first ?? "" }, set: { onSelectDate($0) }),
                                 options: dates.map { FWDropdownOption(value: $0, label: $0) },
                                 minWidth: 120
                             )
                         }
-                        Text("分类").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                        Text("分类").fwText(.label).foregroundStyle(FWColors.muted)
                         FWSegmentedControl(
                             options: ["全部", "产品", "行业", "地区"].map { FWSegmentedOption(value: $0, label: $0) },
                             selection: $categoryFilter

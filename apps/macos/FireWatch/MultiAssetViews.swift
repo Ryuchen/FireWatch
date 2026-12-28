@@ -45,6 +45,13 @@ struct MultiAssetDetailView: View {
             title: marketStore.assetDetail?.name ?? route.symbol,
             subtitle: "\(AssetFormat.displayCode(route.symbol)) · \(assetClassLabel)详情",
             trailing: {
+                if let asset = marketStore.assetDetail, asset.symbol == route.symbol {
+                    let price = asset.quote?["price"]?.doubleValue.map { String($0) } ?? "—"
+                    let text = "\(assetClassLabel) · \(route.symbol) · \(asset.name ?? "") · \(price) \(asset.currency ?? "币种未知") · 仅作市场背景"
+                    DecisionCapture(symbol: "", origin: "多资产观测",
+                        item: DecisionEvidence(kind: .gap, text: text, source: .background, key: route.symbol,
+                            origin: asset.source ?? "来源未知", occurred: asset.asOf, known: Date().ISO8601Format()), title: "引用为背景")
+                }
                 Button {
                     model.assetRoute = nil
                 } label: {
@@ -53,7 +60,7 @@ struct MultiAssetDetailView: View {
                         Text("返回观测台")
                     }
                 }
-                .buttonStyle(FWSecondaryButtonStyle())
+                .buttonStyle(.fwSecondary)
             },
             content: {
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
@@ -87,12 +94,12 @@ struct MultiAssetDetailView: View {
     }
 
     var quoteSummaryPanel: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 SectionHeader(title: "行情摘要", subtitle: marketStore.assetDetail?.asOf ?? "")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
                     MetricView(label: "最新价", value: marketStore.assetDetail?.quote?["price"]?.doubleValue.map { AssetFormat.price($0) } ?? "—")
-                    MetricView(label: "涨跌幅", value: Money.percent(marketStore.assetDetail?.quote?["change_pct"]?.doubleValue), tone: (marketStore.assetDetail?.quote?["change_pct"]?.doubleValue ?? 0) >= 0 ? FWColors.up : FWColors.down)
+                    MetricView(label: "涨跌幅", value: Money.percent(marketStore.assetDetail?.quote?["change_pct"]?.doubleValue), tone: (marketStore.assetDetail?.quote?["change_pct"]?.doubleValue ?? 0) >= 0 ? FWColors.upText : FWColors.downText)
                     MetricView(label: "今开", value: marketStore.assetDetail?.quote?["open"]?.doubleValue.map { String(format: "%.2f", $0) } ?? "—")
                     MetricView(label: "最高", value: marketStore.assetDetail?.quote?["high"]?.doubleValue.map { String(format: "%.2f", $0) } ?? "—")
                     MetricView(label: "最低", value: marketStore.assetDetail?.quote?["low"]?.doubleValue.map { String(format: "%.2f", $0) } ?? "—")
@@ -105,16 +112,16 @@ struct MultiAssetDetailView: View {
     }
 
     var chartPanel: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 HStack(spacing: FWSpacing.lg) {
-                    Text("周期").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                    Text("周期").fwText(.label).foregroundStyle(FWColors.muted)
                     FWSegmentedControl(
                         options: periods.map { FWSegmentedOption(value: $0, label: periodLabel($0)) },
                         selection: $period
                     )
                     .frame(maxWidth: 420, alignment: .leading)
-                    Text("主图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                    Text("主图").fwText(.label).foregroundStyle(FWColors.muted)
                     FWSegmentedControl(
                         options: PriceStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
                         selection: $priceStudy
@@ -125,7 +132,7 @@ struct MultiAssetDetailView: View {
                 if marketStore.assetDetailLoading {
                     LoadingBlock(rows: 6).frame(maxWidth: .infinity, minHeight: 320)
                 } else if marketStore.assetBars.isEmpty {
-                    Text("暂无该周期行情数据。").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 320)
+                    Text("暂无该周期行情数据。").foregroundStyle(FWColors.quiet).frame(maxWidth: .infinity, minHeight: 320)
                 } else {
                     let displayed = Array(marketStore.assetBars.suffix(120))
                     CandlestickChart(bars: displayed, priceStudy: Indicators.priceStudy(bars: displayed, kind: priceStudy), lowerStudy: StudyResult(lines: [], bars: nil, bounds: nil, levels: []))
@@ -138,18 +145,18 @@ struct MultiAssetDetailView: View {
     @ViewBuilder
     var etfPanels: some View {
         if let detail = marketStore.assetDetail {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "基金档案")
                     HStack(spacing: FWSpacing.sm) {
                         if let categoryLabel = detail.categoryLabel, !categoryLabel.isEmpty {
-                            Badge(text: categoryLabel, tone: FWColors.accent)
+                            Badge(text: categoryLabel)
                         }
                         if let category = detail.category, !category.isEmpty {
-                            Text("分类 \(category)").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            Text("分类 \(category)").fwText(.detail).foregroundStyle(FWColors.quiet)
                         }
                         if let source = detail.source, !source.isEmpty {
-                            Text("数据源 \(source)").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            Text("数据源 \(source)").fwText(.detail).foregroundStyle(FWColors.quiet)
                         }
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
@@ -166,7 +173,7 @@ struct MultiAssetDetailView: View {
 
     @ViewBuilder
     var orderBookPanel: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 SectionHeader(title: "盘口档位")
                 if let quote = marketStore.assetDetail?.quote,
@@ -174,7 +181,7 @@ struct MultiAssetDetailView: View {
                    let ask = quote["ask"]?.arrayValue?.compactMap(OrderBookLevel.init(value:)), !ask.isEmpty {
                     OrderBookView(bid: bid, ask: ask, mainland: false)
                 } else {
-                    Text("该 ETF 暂无盘口档位数据。").font(FWTypography.body).foregroundStyle(FWColors.muted)
+                    Text("该 ETF 暂无盘口档位数据。").fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
             }
         }
@@ -183,7 +190,7 @@ struct MultiAssetDetailView: View {
     @ViewBuilder
     var futuresPanels: some View {
         if let detail = marketStore.assetDetail {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "合约信息", subtitle: AssetFormat.changeBasisLabel(detail.contract?.changeBasis))
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
@@ -204,7 +211,7 @@ struct MultiAssetDetailView: View {
     @ViewBuilder
     var relatedPanel: some View {
         if let related = marketStore.assetDetail?.related, !related.isEmpty {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "关联标的", subtitle: "点击跳转对应资产详情")
                     FWFlowLayout(spacing: FWSpacing.sm) {
@@ -219,7 +226,7 @@ struct MultiAssetDetailView: View {
                             } label: {
                                 HStack(spacing: FWSpacing.xs) {
                                     FWIcon("lucide-arrow-up-right", size: 10)
-                                    Text(item.label ?? item.symbol).font(FWTypography.captionMedium)
+                                    Text(item.label ?? item.symbol).fwText(.label)
                                 }
                                 .padding(.horizontal, FWSpacing.sm)
                                 .padding(.vertical, FWSpacing.xs)
@@ -236,7 +243,7 @@ struct MultiAssetDetailView: View {
     @ViewBuilder
     var cryptoPanels: some View {
         if let detail = marketStore.assetDetail {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "多源行情对照", subtitle: "各数据源报价与中位数偏差")
                     FWDataTable(
@@ -245,7 +252,7 @@ struct MultiAssetDetailView: View {
                         emptyText: "暂无多源对照数据"
                     )
                     if let median = detail.quote?["median_price"]?.doubleValue {
-                        Text("多源中位数 \(AssetFormat.price(median))，偏离超过阈值时请核对来源。").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                        Text("多源中位数 \(AssetFormat.price(median))，偏离超过阈值时请核对来源。").fwText(.detail).foregroundStyle(FWColors.quiet)
                     }
                 }
             }
@@ -270,7 +277,7 @@ struct MultiAssetDetailView: View {
     @ViewBuilder
     var commodityPanels: some View {
         if let detail = marketStore.assetDetail {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "内外盘联动对照", subtitle: "国际基准 / 国内主力期货 / 相关主题 ETF")
                     FWDataTable(
@@ -283,10 +290,10 @@ struct MultiAssetDetailView: View {
                         }
                     )
                     if let spread = detail.linkSpreadPct {
-                        Text("内外盘联动差：\(String(format: "%.2f", spread)) 个百分点").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                        Text("内外盘联动差：\(String(format: "%.2f", spread)) 个百分点").fwText(.detail).foregroundStyle(FWColors.quiet)
                     }
                     if let note = detail.linkNote, !note.isEmpty {
-                        Text(note).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                        Text(note).fwText(.detail).foregroundStyle(FWColors.quiet)
                     }
                 }
             }

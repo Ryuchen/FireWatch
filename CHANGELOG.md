@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.5.0(a)] - 2026-12-28
+
+### Added
+
+- Record a versioned investment decision, check closing conditions and budgets, reconcile simulated fills and imported transactions, then carry reviewed evidence into the next draft.
+- Register a forward test with frozen strategy inputs and replay the result offline. Keep retrospective experiments separate.
+- Package the native macOS app and a versioned ZIP with a signed, isolated workspace check.
+
+### Changed
+
+- Run the workbench in SwiftUI and AppKit with local SQLite workspaces. The native build replaces the embedded service and separate web and Flutter clients.
+- Back up the whole workspace before first launch. The tracking database upgrades to schema 2. See [upgrade and recovery](docs/swift-migration.md).
+
+### Fixed
+
+- Reject incomplete model responses, schedule forecasts on trading days, and protect closing bars against stale quotes, cached requests and late backfills.
+
+## Earlier development after 0.2.0
+
+The following entries record intermediate work. See the release notes above for the current platform and migration path.
+
+### Removed
+
+- Retired the classic client, its standalone builds and preview route. FireWatch now ships the native macOS and Web workbenches backed by the same API.
+
 ### Added
 
 - `apps/` monorepo layout: `apps/api` (FastAPI backend), `apps/web` (Vite workbench), `apps/flutter` (classic client).

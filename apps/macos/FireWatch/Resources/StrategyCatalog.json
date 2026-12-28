@@ -1,0 +1,291 @@
+{
+  "defaults": {
+    "variant": "top",
+    "require_complete_ranking": false,
+    "entry_day": "daily",
+    "plan": {
+      "depth": "standard",
+      "criteria": {}
+    },
+    "rules": {
+      "positions": 4,
+      "position_pct": 10,
+      "reserve_pct": 60,
+      "lot": 100,
+      "hold_sessions": 3,
+      "open_protection_pct": 10,
+      "buy_bps": 2.5,
+      "sell_bps": 2.5,
+      "minimum_commission": 500,
+      "transfer_bps": 0.1,
+      "sell_tax_bps": 5,
+      "slippage_bps": 5
+    },
+    "strategy": {
+      "template": "breakout",
+      "parameters": {}
+    }
+  },
+  "templates": {
+    "breakout": {
+      "label": "放量突破",
+      "description": "收盘突破前高并由量能确认，跌回突破位或到期退出。",
+      "parameters": {}
+    },
+    "ma_cross": {
+      "label": "EMA 趋势交叉",
+      "description": "DIF 新上穿零轴入场，跌破零轴或到期退出。",
+      "parameters": {
+        "fast": {
+          "label": "快速 EMA",
+          "default": 12,
+          "min": 2,
+          "max": 100,
+          "integer": true
+        },
+        "slow": {
+          "label": "慢速 EMA",
+          "default": 26,
+          "min": 3,
+          "max": 200,
+          "integer": true
+        }
+      }
+    },
+    "rsi_reversion": {
+      "label": "RSI 均值回归",
+      "description": "RSI 进入超卖区观察，回到中性区或到期退出。",
+      "parameters": {
+        "period": {
+          "label": "RSI 周期",
+          "default": 14,
+          "min": 2,
+          "max": 50,
+          "integer": true
+        },
+        "oversold": {
+          "label": "超卖阈值",
+          "default": 30,
+          "min": 1,
+          "max": 49
+        },
+        "exit_rsi": {
+          "label": "回归阈值",
+          "default": 50,
+          "min": 50,
+          "max": 99
+        }
+      }
+    },
+    "boll_reversion": {
+      "label": "BOLL 均值回归",
+      "description": "收盘跌破下轨观察，回到中轨或到期退出。",
+      "parameters": {
+        "period": {
+          "label": "BOLL 周期",
+          "default": 20,
+          "min": 5,
+          "max": 100,
+          "integer": true
+        },
+        "multiple": {
+          "label": "标准差倍数",
+          "default": 2,
+          "min": 0.5,
+          "max": 4
+        }
+      }
+    }
+  },
+  "factor_catalog": [
+    {
+      "key": "ma5",
+      "label": "MA5",
+      "group": "趋势",
+      "unit": "价格",
+      "description": "5 日简单移动平均"
+    },
+    {
+      "key": "ma10",
+      "label": "MA10",
+      "group": "趋势",
+      "unit": "价格",
+      "description": "10 日简单移动平均"
+    },
+    {
+      "key": "ma20",
+      "label": "MA20",
+      "group": "趋势",
+      "unit": "价格",
+      "description": "20 日简单移动平均"
+    },
+    {
+      "key": "ma_bullish",
+      "label": "均线多头",
+      "group": "趋势",
+      "unit": "布尔",
+      "description": "收盘价 > MA5 > MA10 > MA20"
+    },
+    {
+      "key": "ema12",
+      "label": "EMA12",
+      "group": "趋势",
+      "unit": "价格",
+      "description": "12 日指数移动平均"
+    },
+    {
+      "key": "ema26",
+      "label": "EMA26",
+      "group": "趋势",
+      "unit": "价格",
+      "description": "26 日指数移动平均"
+    },
+    {
+      "key": "macd_dif",
+      "label": "MACD DIF",
+      "group": "趋势",
+      "unit": "价格",
+      "description": "EMA12 减 EMA26"
+    },
+    {
+      "key": "macd_dea",
+      "label": "MACD DEA",
+      "group": "趋势",
+      "unit": "价格",
+      "description": "DIF 的 9 日指数移动平均"
+    },
+    {
+      "key": "macd_hist",
+      "label": "MACD 柱",
+      "group": "趋势",
+      "unit": "价格",
+      "description": "2 × (DIF − DEA)"
+    },
+    {
+      "key": "adx14",
+      "label": "ADX14",
+      "group": "趋势",
+      "unit": "点",
+      "description": "14 日平均趋向指数"
+    },
+    {
+      "key": "roc5",
+      "label": "ROC5",
+      "group": "动量",
+      "unit": "%",
+      "description": "5 日价格变动率"
+    },
+    {
+      "key": "roc20",
+      "label": "ROC20",
+      "group": "动量",
+      "unit": "%",
+      "description": "20 日价格变动率"
+    },
+    {
+      "key": "rsi14",
+      "label": "RSI14",
+      "group": "动量",
+      "unit": "点",
+      "description": "Wilder 14 日相对强弱指标"
+    },
+    {
+      "key": "kdj_k",
+      "label": "KDJ K",
+      "group": "动量",
+      "unit": "点",
+      "description": "9 日随机指标 K 值"
+    },
+    {
+      "key": "kdj_d",
+      "label": "KDJ D",
+      "group": "动量",
+      "unit": "点",
+      "description": "K 值的 3 日平滑"
+    },
+    {
+      "key": "kdj_j",
+      "label": "KDJ J",
+      "group": "动量",
+      "unit": "点",
+      "description": "3K − 2D"
+    },
+    {
+      "key": "wr14",
+      "label": "W%R14",
+      "group": "动量",
+      "unit": "%",
+      "description": "14 日威廉指标"
+    },
+    {
+      "key": "cci14",
+      "label": "CCI14",
+      "group": "动量",
+      "unit": "点",
+      "description": "14 日顺势指标"
+    },
+    {
+      "key": "boll_middle",
+      "label": "BOLL 中轨",
+      "group": "波动",
+      "unit": "价格",
+      "description": "20 日简单移动平均"
+    },
+    {
+      "key": "boll_upper",
+      "label": "BOLL 上轨",
+      "group": "波动",
+      "unit": "价格",
+      "description": "中轨加 2 倍总体标准差"
+    },
+    {
+      "key": "boll_lower",
+      "label": "BOLL 下轨",
+      "group": "波动",
+      "unit": "价格",
+      "description": "中轨减 2 倍总体标准差"
+    },
+    {
+      "key": "boll_width_pct",
+      "label": "BOLL 带宽",
+      "group": "波动",
+      "unit": "%",
+      "description": "上下轨差占中轨比例"
+    },
+    {
+      "key": "atr14",
+      "label": "ATR14",
+      "group": "波动",
+      "unit": "价格",
+      "description": "Wilder 14 日真实波幅"
+    },
+    {
+      "key": "atr14_pct",
+      "label": "ATR14 占比",
+      "group": "波动",
+      "unit": "%",
+      "description": "ATR14 占收盘价比例"
+    },
+    {
+      "key": "rvol20",
+      "label": "量比 20",
+      "group": "量能",
+      "unit": "倍",
+      "description": "当日量除以前 20 日均量，不含当日"
+    },
+    {
+      "key": "obv",
+      "label": "OBV",
+      "group": "量能",
+      "unit": "股",
+      "description": "按收盘涨跌方向累计成交量"
+    },
+    {
+      "key": "obv_delta5",
+      "label": "OBV 5 日变化",
+      "group": "量能",
+      "unit": "股",
+      "description": "当前 OBV 与 5 日前差值"
+    }
+  ]
+}

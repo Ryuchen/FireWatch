@@ -1,0 +1,2466 @@
+{
+  "main": [
+    "FUT:IF0",
+    "FUT:IC0",
+    "FUT:IM0",
+    "FUT:IH0",
+    "FUT:T0",
+    "FUT:AU0",
+    "FUT:AG0",
+    "FUT:CU0",
+    "FUT:AL0",
+    "FUT:RB0",
+    "FUT:I0",
+    "FUT:SC0",
+    "FUT:FU0",
+    "FUT:RU0",
+    "FUT:TA0",
+    "FUT:MA0",
+    "FUT:PP0",
+    "FUT:FG0",
+    "FUT:SA0",
+    "FUT:M0",
+    "FUT:Y0",
+    "FUT:P0",
+    "FUT:C0",
+    "FUT:SR0",
+    "FUT:CF0",
+    "FUT:OI0",
+    "FUT:RM0",
+    "FUT:JD0",
+    "FUT:LH0",
+    "FUT:LC0",
+    "FUT:SI0",
+    "FUT:ZN0",
+    "FUT:NI0"
+  ],
+  "international": [
+    "FUT:HF_GC",
+    "FUT:HF_SI",
+    "FUT:HF_CL",
+    "FUT:HF_OIL",
+    "FUT:HF_HG",
+    "FUT:HF_NG",
+    "FUT:HF_PL",
+    "FUT:HF_XPD",
+    "FUT:HF_CAD",
+    "FUT:HF_AHD",
+    "FUT:HF_ZSD",
+    "FUT:HF_PBD",
+    "FUT:HF_SND",
+    "FUT:HF_NID",
+    "FUT:HF_S",
+    "FUT:HF_C",
+    "FUT:HF_W",
+    "FUT:HF_SM",
+    "FUT:HF_BO",
+    "FUT:HF_CT",
+    "FUT:HF_KC",
+    "FUT:HF_LE"
+  ],
+  "commodity": [
+    "CMDTY:GOLD",
+    "CMDTY:SILVER",
+    "CMDTY:WTI",
+    "CMDTY:BRENT",
+    "CMDTY:COPPER",
+    "CMDTY:NATGAS",
+    "CMDTY:SOYBEAN",
+    "CMDTY:CORN",
+    "CMDTY:WHEAT",
+    "CMDTY:PLATINUM"
+  ],
+  "crypto": [
+    "CRYPTO:BTC",
+    "CRYPTO:ETH",
+    "CRYPTO:SOL",
+    "CRYPTO:BNB",
+    "CRYPTO:XRP",
+    "CRYPTO:DOGE",
+    "CRYPTO:ADA",
+    "CRYPTO:AVAX",
+    "CRYPTO:LINK",
+    "CRYPTO:TRX",
+    "CRYPTO:LTC",
+    "CRYPTO:BCH",
+    "CRYPTO:DOT",
+    "CRYPTO:NEAR",
+    "CRYPTO:SUI",
+    "CRYPTO:UNI",
+    "CRYPTO:ATOM",
+    "CRYPTO:ETC",
+    "CRYPTO:APT",
+    "CRYPTO:XLM",
+    "CRYPTO:HBAR",
+    "CRYPTO:FIL",
+    "CRYPTO:ICP",
+    "CRYPTO:ALGO",
+    "CRYPTO:ARB",
+    "CRYPTO:OP",
+    "CRYPTO:INJ",
+    "CRYPTO:TIA",
+    "CRYPTO:SEI",
+    "CRYPTO:RENDER",
+    "CRYPTO:AAVE",
+    "CRYPTO:PEPE",
+    "CRYPTO:SHIB",
+    "CRYPTO:ONDO",
+    "CRYPTO:TAO",
+    "CRYPTO:FET",
+    "CRYPTO:WIF",
+    "CRYPTO:BONK",
+    "CRYPTO:PYTH"
+  ],
+  "assets": {
+    "FUT:IF0": {
+      "symbol": "FUT:IF0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "IF0",
+      "name": "沪深300股指主力连续",
+      "unit_label": "点",
+      "meta": {
+        "product": "IF",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "中金所",
+        "exchange_short": "CFFEX",
+        "multiplier": 300,
+        "sina": "nf_IF0",
+        "em_code": "IF0"
+      }
+    },
+    "FUT:IC0": {
+      "symbol": "FUT:IC0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "IC0",
+      "name": "中证500股指主力连续",
+      "unit_label": "点",
+      "meta": {
+        "product": "IC",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "中金所",
+        "exchange_short": "CFFEX",
+        "multiplier": 200,
+        "sina": "nf_IC0",
+        "em_code": "IC0"
+      }
+    },
+    "FUT:IM0": {
+      "symbol": "FUT:IM0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "IM0",
+      "name": "中证1000股指主力连续",
+      "unit_label": "点",
+      "meta": {
+        "product": "IM",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "中金所",
+        "exchange_short": "CFFEX",
+        "multiplier": 200,
+        "sina": "nf_IM0",
+        "em_code": "IM0"
+      }
+    },
+    "FUT:IH0": {
+      "symbol": "FUT:IH0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "IH0",
+      "name": "上证50股指主力连续",
+      "unit_label": "点",
+      "meta": {
+        "product": "IH",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "中金所",
+        "exchange_short": "CFFEX",
+        "multiplier": 300,
+        "sina": "nf_IH0",
+        "em_code": "IH0"
+      }
+    },
+    "FUT:T0": {
+      "symbol": "FUT:T0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "T0",
+      "name": "10年期国债主力连续",
+      "unit_label": "点",
+      "meta": {
+        "product": "T",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "中金所",
+        "exchange_short": "CFFEX",
+        "multiplier": 10000,
+        "sina": "nf_T0",
+        "em_code": "T0"
+      }
+    },
+    "FUT:AU0": {
+      "symbol": "FUT:AU0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "AU0",
+      "name": "沪金主力连续",
+      "unit_label": "元/克",
+      "meta": {
+        "product": "AU",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 1000,
+        "sina": "nf_AU0",
+        "em_code": "au0"
+      }
+    },
+    "FUT:AG0": {
+      "symbol": "FUT:AG0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "AG0",
+      "name": "沪银主力连续",
+      "unit_label": "元/千克",
+      "meta": {
+        "product": "AG",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 15,
+        "sina": "nf_AG0",
+        "em_code": "ag0"
+      }
+    },
+    "FUT:CU0": {
+      "symbol": "FUT:CU0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "CU0",
+      "name": "沪铜主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "CU",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 5,
+        "sina": "nf_CU0",
+        "em_code": "cu0"
+      }
+    },
+    "FUT:AL0": {
+      "symbol": "FUT:AL0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "AL0",
+      "name": "沪铝主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "AL",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 5,
+        "sina": "nf_AL0",
+        "em_code": "al0"
+      }
+    },
+    "FUT:RB0": {
+      "symbol": "FUT:RB0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "RB0",
+      "name": "螺纹钢主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "RB",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 10,
+        "sina": "nf_RB0",
+        "em_code": "rb0"
+      }
+    },
+    "FUT:I0": {
+      "symbol": "FUT:I0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "I0",
+      "name": "铁矿石主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "I",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "大商所",
+        "exchange_short": "DCE",
+        "multiplier": 100,
+        "sina": "nf_I0",
+        "em_code": "i0"
+      }
+    },
+    "FUT:SC0": {
+      "symbol": "FUT:SC0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "SC0",
+      "name": "上海原油主力连续",
+      "unit_label": "元/桶",
+      "meta": {
+        "product": "SC",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上能源",
+        "exchange_short": "INE",
+        "multiplier": 1000,
+        "sina": "nf_SC0",
+        "em_code": "sc0"
+      }
+    },
+    "FUT:FU0": {
+      "symbol": "FUT:FU0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "FU0",
+      "name": "燃料油主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "FU",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 10,
+        "sina": "nf_FU0",
+        "em_code": "fu0"
+      }
+    },
+    "FUT:RU0": {
+      "symbol": "FUT:RU0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "RU0",
+      "name": "天然橡胶主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "RU",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 10,
+        "sina": "nf_RU0",
+        "em_code": "ru0"
+      }
+    },
+    "FUT:TA0": {
+      "symbol": "FUT:TA0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "TA0",
+      "name": "PTA主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "TA",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "郑商所",
+        "exchange_short": "CZCE",
+        "multiplier": 5,
+        "sina": "nf_TA0",
+        "em_code": "TA0"
+      }
+    },
+    "FUT:MA0": {
+      "symbol": "FUT:MA0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "MA0",
+      "name": "甲醇主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "MA",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "郑商所",
+        "exchange_short": "CZCE",
+        "multiplier": 10,
+        "sina": "nf_MA0",
+        "em_code": "MA0"
+      }
+    },
+    "FUT:PP0": {
+      "symbol": "FUT:PP0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "PP0",
+      "name": "聚丙烯主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "PP",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "大商所",
+        "exchange_short": "DCE",
+        "multiplier": 5,
+        "sina": "nf_PP0",
+        "em_code": "pp0"
+      }
+    },
+    "FUT:FG0": {
+      "symbol": "FUT:FG0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "FG0",
+      "name": "玻璃主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "FG",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "郑商所",
+        "exchange_short": "CZCE",
+        "multiplier": 20,
+        "sina": "nf_FG0",
+        "em_code": "FG0"
+      }
+    },
+    "FUT:SA0": {
+      "symbol": "FUT:SA0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "SA0",
+      "name": "纯碱主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "SA",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "郑商所",
+        "exchange_short": "CZCE",
+        "multiplier": 20,
+        "sina": "nf_SA0",
+        "em_code": "SA0"
+      }
+    },
+    "FUT:M0": {
+      "symbol": "FUT:M0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "M0",
+      "name": "豆粕主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "M",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "大商所",
+        "exchange_short": "DCE",
+        "multiplier": 10,
+        "sina": "nf_M0",
+        "em_code": "m0"
+      }
+    },
+    "FUT:Y0": {
+      "symbol": "FUT:Y0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "Y0",
+      "name": "豆油主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "Y",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "大商所",
+        "exchange_short": "DCE",
+        "multiplier": 10,
+        "sina": "nf_Y0",
+        "em_code": "y0"
+      }
+    },
+    "FUT:P0": {
+      "symbol": "FUT:P0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "P0",
+      "name": "棕榈油主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "P",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "大商所",
+        "exchange_short": "DCE",
+        "multiplier": 10,
+        "sina": "nf_P0",
+        "em_code": "p0"
+      }
+    },
+    "FUT:C0": {
+      "symbol": "FUT:C0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "C0",
+      "name": "玉米主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "C",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "大商所",
+        "exchange_short": "DCE",
+        "multiplier": 10,
+        "sina": "nf_C0",
+        "em_code": "c0"
+      }
+    },
+    "FUT:SR0": {
+      "symbol": "FUT:SR0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "SR0",
+      "name": "白糖主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "SR",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "郑商所",
+        "exchange_short": "CZCE",
+        "multiplier": 10,
+        "sina": "nf_SR0",
+        "em_code": "SR0"
+      }
+    },
+    "FUT:CF0": {
+      "symbol": "FUT:CF0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "CF0",
+      "name": "棉花主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "CF",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "郑商所",
+        "exchange_short": "CZCE",
+        "multiplier": 5,
+        "sina": "nf_CF0",
+        "em_code": "CF0"
+      }
+    },
+    "FUT:OI0": {
+      "symbol": "FUT:OI0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "OI0",
+      "name": "菜籽油主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "OI",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "郑商所",
+        "exchange_short": "CZCE",
+        "multiplier": 10,
+        "sina": "nf_OI0",
+        "em_code": "OI0"
+      }
+    },
+    "FUT:RM0": {
+      "symbol": "FUT:RM0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "RM0",
+      "name": "菜粕主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "RM",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "郑商所",
+        "exchange_short": "CZCE",
+        "multiplier": 10,
+        "sina": "nf_RM0",
+        "em_code": "RM0"
+      }
+    },
+    "FUT:JD0": {
+      "symbol": "FUT:JD0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "JD0",
+      "name": "鸡蛋主力连续",
+      "unit_label": "元/500千克",
+      "meta": {
+        "product": "JD",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "大商所",
+        "exchange_short": "DCE",
+        "multiplier": 10,
+        "sina": "nf_JD0",
+        "em_code": "jd0"
+      }
+    },
+    "FUT:LH0": {
+      "symbol": "FUT:LH0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "LH0",
+      "name": "生猪主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "LH",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "大商所",
+        "exchange_short": "DCE",
+        "multiplier": 16,
+        "sina": "nf_LH0",
+        "em_code": "lh0"
+      }
+    },
+    "FUT:LC0": {
+      "symbol": "FUT:LC0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "LC0",
+      "name": "碳酸锂主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "LC",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "广期所",
+        "exchange_short": "GFEX",
+        "multiplier": 1,
+        "sina": "nf_LC0",
+        "em_code": "lc0"
+      }
+    },
+    "FUT:SI0": {
+      "symbol": "FUT:SI0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "SI0",
+      "name": "工业硅主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "SI",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "广期所",
+        "exchange_short": "GFEX",
+        "multiplier": 5,
+        "sina": "nf_SI0",
+        "em_code": "si0"
+      }
+    },
+    "FUT:ZN0": {
+      "symbol": "FUT:ZN0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "ZN0",
+      "name": "沪锌主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "ZN",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 5,
+        "sina": "nf_ZN0",
+        "em_code": "zn0"
+      }
+    },
+    "FUT:NI0": {
+      "symbol": "FUT:NI0",
+      "asset_class": "futures",
+      "market": "CN",
+      "currency": "CNY",
+      "instrument": "NI0",
+      "name": "沪镍主力连续",
+      "unit_label": "元/吨",
+      "meta": {
+        "product": "NI",
+        "digits": "0",
+        "is_main": true,
+        "exchange": "上期所",
+        "exchange_short": "SHFE",
+        "multiplier": 1,
+        "sina": "nf_NI0",
+        "em_code": "ni0"
+      }
+    },
+    "FUT:HF_GC": {
+      "symbol": "FUT:HF_GC",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "GC=F",
+      "name": "COMEX黄金",
+      "unit_label": "美元/盎司",
+      "meta": {
+        "sina": "hf_GC",
+        "tencent": "hf_GC",
+        "yahoo": "GC=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_SI": {
+      "symbol": "FUT:HF_SI",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "SI=F",
+      "name": "COMEX白银",
+      "unit_label": "美元/盎司",
+      "meta": {
+        "sina": "hf_SI",
+        "tencent": "hf_SI",
+        "yahoo": "SI=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_CL": {
+      "symbol": "FUT:HF_CL",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "CL=F",
+      "name": "NYMEX原油",
+      "unit_label": "美元/桶",
+      "meta": {
+        "sina": "hf_CL",
+        "tencent": "hf_CL",
+        "yahoo": "CL=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_OIL": {
+      "symbol": "FUT:HF_OIL",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "BZ=F",
+      "name": "布伦特原油",
+      "unit_label": "美元/桶",
+      "meta": {
+        "sina": "hf_OIL",
+        "tencent": "hf_OIL",
+        "yahoo": "BZ=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_HG": {
+      "symbol": "FUT:HF_HG",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "HG=F",
+      "name": "COMEX铜",
+      "unit_label": "美分/磅",
+      "meta": {
+        "sina": "hf_HG",
+        "tencent": "hf_HG",
+        "yahoo": "HG=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_NG": {
+      "symbol": "FUT:HF_NG",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "NG=F",
+      "name": "美国天然气",
+      "unit_label": "美元/百万英热",
+      "meta": {
+        "sina": "hf_NG",
+        "tencent": "hf_NG",
+        "yahoo": "NG=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_PL": {
+      "symbol": "FUT:HF_PL",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "PL=F",
+      "name": "纽约铂金",
+      "unit_label": "美元/盎司",
+      "meta": {
+        "sina": "hf_XPT",
+        "tencent": null,
+        "yahoo": "PL=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_XPD": {
+      "symbol": "FUT:HF_XPD",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "纽约钯金",
+      "unit_label": "美元/盎司",
+      "meta": {
+        "sina": "hf_XPD",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_CAD": {
+      "symbol": "FUT:HF_CAD",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "LME伦铜",
+      "unit_label": "美元/吨",
+      "meta": {
+        "sina": "hf_CAD",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_AHD": {
+      "symbol": "FUT:HF_AHD",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "LME伦铝",
+      "unit_label": "美元/吨",
+      "meta": {
+        "sina": "hf_AHD",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_ZSD": {
+      "symbol": "FUT:HF_ZSD",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "LME伦锌",
+      "unit_label": "美元/吨",
+      "meta": {
+        "sina": "hf_ZSD",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_PBD": {
+      "symbol": "FUT:HF_PBD",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "LME伦铅",
+      "unit_label": "美元/吨",
+      "meta": {
+        "sina": "hf_PBD",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_SND": {
+      "symbol": "FUT:HF_SND",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "LME伦锡",
+      "unit_label": "美元/吨",
+      "meta": {
+        "sina": "hf_SND",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_NID": {
+      "symbol": "FUT:HF_NID",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "LME伦镍",
+      "unit_label": "美元/吨",
+      "meta": {
+        "sina": "hf_NID",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_S": {
+      "symbol": "FUT:HF_S",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ZS=F",
+      "name": "CBOT大豆",
+      "unit_label": "美分/蒲式耳",
+      "meta": {
+        "sina": "hf_S",
+        "tencent": null,
+        "yahoo": "ZS=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_C": {
+      "symbol": "FUT:HF_C",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ZC=F",
+      "name": "CBOT玉米",
+      "unit_label": "美分/蒲式耳",
+      "meta": {
+        "sina": "hf_C",
+        "tencent": null,
+        "yahoo": "ZC=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_W": {
+      "symbol": "FUT:HF_W",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ZW=F",
+      "name": "CBOT小麦",
+      "unit_label": "美分/蒲式耳",
+      "meta": {
+        "sina": "hf_W",
+        "tencent": null,
+        "yahoo": "ZW=F",
+        "intl": true
+      }
+    },
+    "FUT:HF_SM": {
+      "symbol": "FUT:HF_SM",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "CBOT豆粕",
+      "unit_label": "美元/短吨",
+      "meta": {
+        "sina": "hf_SM",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_BO": {
+      "symbol": "FUT:HF_BO",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "CBOT豆油",
+      "unit_label": "美分/磅",
+      "meta": {
+        "sina": "hf_BO",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_CT": {
+      "symbol": "FUT:HF_CT",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "美国棉花",
+      "unit_label": "美分/磅",
+      "meta": {
+        "sina": "hf_CT",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_KC": {
+      "symbol": "FUT:HF_KC",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "美国咖啡",
+      "unit_label": "美分/磅",
+      "meta": {
+        "sina": "hf_KC",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "FUT:HF_LE": {
+      "symbol": "FUT:HF_LE",
+      "asset_class": "futures",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": null,
+      "name": "美国活牛",
+      "unit_label": "美分/磅",
+      "meta": {
+        "sina": "hf_LE",
+        "tencent": null,
+        "yahoo": null,
+        "intl": true
+      }
+    },
+    "CMDTY:GOLD": {
+      "symbol": "CMDTY:GOLD",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "GC=F",
+      "name": "黄金",
+      "unit_label": "美元/盎司",
+      "meta": {
+        "yahoo": "GC=F",
+        "sina_hf": "hf_GC",
+        "tencent_hf": "hf_GC",
+        "catalog": {
+          "key": "GOLD",
+          "name": "黄金",
+          "yahoo": "GC=F",
+          "sina_hf": "hf_GC",
+          "tencent_hf": "hf_GC",
+          "unit": "美元/盎司",
+          "cn_futures": "FUT:AU0",
+          "cn_name": "沪金主力",
+          "etf": "sh518880",
+          "etf_name": "黄金ETF",
+          "etf_kind": "commodity_linked"
+        }
+      }
+    },
+    "CMDTY:SILVER": {
+      "symbol": "CMDTY:SILVER",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "SI=F",
+      "name": "白银",
+      "unit_label": "美元/盎司",
+      "meta": {
+        "yahoo": "SI=F",
+        "sina_hf": "hf_SI",
+        "tencent_hf": "hf_SI",
+        "catalog": {
+          "key": "SILVER",
+          "name": "白银",
+          "yahoo": "SI=F",
+          "sina_hf": "hf_SI",
+          "tencent_hf": "hf_SI",
+          "unit": "美元/盎司",
+          "cn_futures": "FUT:AG0",
+          "cn_name": "沪银主力",
+          "etf": "sz161226",
+          "etf_name": "白银期货LOF",
+          "etf_kind": "commodity_linked"
+        }
+      }
+    },
+    "CMDTY:WTI": {
+      "symbol": "CMDTY:WTI",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "CL=F",
+      "name": "WTI原油",
+      "unit_label": "美元/桶",
+      "meta": {
+        "yahoo": "CL=F",
+        "sina_hf": "hf_CL",
+        "tencent_hf": "hf_CL",
+        "catalog": {
+          "key": "WTI",
+          "name": "WTI原油",
+          "yahoo": "CL=F",
+          "sina_hf": "hf_CL",
+          "tencent_hf": "hf_CL",
+          "unit": "美元/桶",
+          "cn_futures": "FUT:SC0",
+          "cn_name": "INE原油主力（对应联动，非WTI同合约）",
+          "etf": "sz162411",
+          "etf_name": "华宝油气LOF",
+          "etf_kind": "sector_theme"
+        }
+      }
+    },
+    "CMDTY:BRENT": {
+      "symbol": "CMDTY:BRENT",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "BZ=F",
+      "name": "布伦特原油",
+      "unit_label": "美元/桶",
+      "meta": {
+        "yahoo": "BZ=F",
+        "sina_hf": "hf_OIL",
+        "tencent_hf": "hf_OIL",
+        "catalog": {
+          "key": "BRENT",
+          "name": "布伦特原油",
+          "yahoo": "BZ=F",
+          "sina_hf": "hf_OIL",
+          "tencent_hf": "hf_OIL",
+          "unit": "美元/桶",
+          "cn_futures": "FUT:SC0",
+          "cn_name": "INE原油主力（国内对应）",
+          "etf": "sz162411",
+          "etf_name": "华宝油气LOF",
+          "etf_kind": "sector_theme"
+        }
+      }
+    },
+    "CMDTY:COPPER": {
+      "symbol": "CMDTY:COPPER",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "HG=F",
+      "name": "铜",
+      "unit_label": "美分/磅",
+      "meta": {
+        "yahoo": "HG=F",
+        "sina_hf": "hf_HG",
+        "tencent_hf": "hf_HG",
+        "catalog": {
+          "key": "COPPER",
+          "name": "铜",
+          "yahoo": "HG=F",
+          "sina_hf": "hf_HG",
+          "tencent_hf": "hf_HG",
+          "unit": "美分/磅",
+          "cn_futures": "FUT:CU0",
+          "cn_name": "沪铜主力",
+          "etf": "sh512400",
+          "etf_name": "有色金属ETF（相关主题）",
+          "etf_kind": "sector_theme"
+        }
+      }
+    },
+    "CMDTY:NATGAS": {
+      "symbol": "CMDTY:NATGAS",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "NG=F",
+      "name": "天然气",
+      "unit_label": "美元/百万英热",
+      "meta": {
+        "yahoo": "NG=F",
+        "sina_hf": "hf_NG",
+        "tencent_hf": "hf_NG",
+        "catalog": {
+          "key": "NATGAS",
+          "name": "天然气",
+          "yahoo": "NG=F",
+          "sina_hf": "hf_NG",
+          "tencent_hf": "hf_NG",
+          "unit": "美元/百万英热",
+          "cn_futures": null,
+          "cn_name": null,
+          "etf": null,
+          "etf_name": null,
+          "etf_kind": null
+        }
+      }
+    },
+    "CMDTY:SOYBEAN": {
+      "symbol": "CMDTY:SOYBEAN",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ZS=F",
+      "name": "大豆（CBOT黄豆）",
+      "unit_label": "美分/蒲式耳",
+      "meta": {
+        "yahoo": "ZS=F",
+        "sina_hf": "hf_S",
+        "tencent_hf": null,
+        "catalog": {
+          "key": "SOYBEAN",
+          "name": "大豆（CBOT黄豆）",
+          "yahoo": "ZS=F",
+          "sina_hf": "hf_S",
+          "tencent_hf": null,
+          "unit": "美分/蒲式耳",
+          "cn_futures": "FUT:A0",
+          "cn_name": "豆一主力（国内对应）",
+          "etf": null,
+          "etf_name": null,
+          "etf_kind": null
+        }
+      }
+    },
+    "CMDTY:CORN": {
+      "symbol": "CMDTY:CORN",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ZC=F",
+      "name": "玉米",
+      "unit_label": "美分/蒲式耳",
+      "meta": {
+        "yahoo": "ZC=F",
+        "sina_hf": "hf_C",
+        "tencent_hf": null,
+        "catalog": {
+          "key": "CORN",
+          "name": "玉米",
+          "yahoo": "ZC=F",
+          "sina_hf": "hf_C",
+          "tencent_hf": null,
+          "unit": "美分/蒲式耳",
+          "cn_futures": "FUT:C0",
+          "cn_name": "玉米主力",
+          "etf": null,
+          "etf_name": null,
+          "etf_kind": null
+        }
+      }
+    },
+    "CMDTY:WHEAT": {
+      "symbol": "CMDTY:WHEAT",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ZW=F",
+      "name": "小麦（CBOT）",
+      "unit_label": "美分/蒲式耳",
+      "meta": {
+        "yahoo": "ZW=F",
+        "sina_hf": "hf_W",
+        "tencent_hf": null,
+        "catalog": {
+          "key": "WHEAT",
+          "name": "小麦（CBOT）",
+          "yahoo": "ZW=F",
+          "sina_hf": "hf_W",
+          "tencent_hf": null,
+          "unit": "美分/蒲式耳",
+          "cn_futures": null,
+          "cn_name": null,
+          "etf": null,
+          "etf_name": null,
+          "etf_kind": null
+        }
+      }
+    },
+    "CMDTY:PLATINUM": {
+      "symbol": "CMDTY:PLATINUM",
+      "asset_class": "commodity",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "PL=F",
+      "name": "铂金",
+      "unit_label": "美元/盎司",
+      "meta": {
+        "yahoo": "PL=F",
+        "sina_hf": "hf_XPT",
+        "tencent_hf": null,
+        "catalog": {
+          "key": "PLATINUM",
+          "name": "铂金",
+          "yahoo": "PL=F",
+          "sina_hf": "hf_XPT",
+          "tencent_hf": null,
+          "unit": "美元/盎司",
+          "cn_futures": null,
+          "cn_name": null,
+          "etf": null,
+          "etf_name": null,
+          "etf_kind": null
+        }
+      }
+    },
+    "CRYPTO:BTC": {
+      "symbol": "CRYPTO:BTC",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "BTC",
+      "name": "比特币",
+      "unit_label": "USD",
+      "meta": {
+        "base": "BTC",
+        "binance": "BTCUSDT",
+        "yahoo": "BTC-USD",
+        "coingecko": "bitcoin"
+      }
+    },
+    "CRYPTO:ETH": {
+      "symbol": "CRYPTO:ETH",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ETH",
+      "name": "以太坊",
+      "unit_label": "USD",
+      "meta": {
+        "base": "ETH",
+        "binance": "ETHUSDT",
+        "yahoo": "ETH-USD",
+        "coingecko": "ethereum"
+      }
+    },
+    "CRYPTO:SOL": {
+      "symbol": "CRYPTO:SOL",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "SOL",
+      "name": "Solana",
+      "unit_label": "USD",
+      "meta": {
+        "base": "SOL",
+        "binance": "SOLUSDT",
+        "yahoo": "SOL-USD",
+        "coingecko": "solana"
+      }
+    },
+    "CRYPTO:BNB": {
+      "symbol": "CRYPTO:BNB",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "BNB",
+      "name": "BNB",
+      "unit_label": "USD",
+      "meta": {
+        "base": "BNB",
+        "binance": "BNBUSDT",
+        "yahoo": "BNB-USD",
+        "coingecko": "binancecoin"
+      }
+    },
+    "CRYPTO:XRP": {
+      "symbol": "CRYPTO:XRP",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "XRP",
+      "name": "瑞波币",
+      "unit_label": "USD",
+      "meta": {
+        "base": "XRP",
+        "binance": "XRPUSDT",
+        "yahoo": "XRP-USD",
+        "coingecko": "ripple"
+      }
+    },
+    "CRYPTO:DOGE": {
+      "symbol": "CRYPTO:DOGE",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "DOGE",
+      "name": "狗狗币",
+      "unit_label": "USD",
+      "meta": {
+        "base": "DOGE",
+        "binance": "DOGEUSDT",
+        "yahoo": "DOGE-USD",
+        "coingecko": "dogecoin"
+      }
+    },
+    "CRYPTO:ADA": {
+      "symbol": "CRYPTO:ADA",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ADA",
+      "name": "艾达币",
+      "unit_label": "USD",
+      "meta": {
+        "base": "ADA",
+        "binance": "ADAUSDT",
+        "yahoo": "ADA-USD",
+        "coingecko": "cardano"
+      }
+    },
+    "CRYPTO:AVAX": {
+      "symbol": "CRYPTO:AVAX",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "AVAX",
+      "name": "Avalanche",
+      "unit_label": "USD",
+      "meta": {
+        "base": "AVAX",
+        "binance": "AVAXUSDT",
+        "yahoo": "AVAX-USD",
+        "coingecko": "avalanche-2"
+      }
+    },
+    "CRYPTO:LINK": {
+      "symbol": "CRYPTO:LINK",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "LINK",
+      "name": "Chainlink",
+      "unit_label": "USD",
+      "meta": {
+        "base": "LINK",
+        "binance": "LINKUSDT",
+        "yahoo": "LINK-USD",
+        "coingecko": "chainlink"
+      }
+    },
+    "CRYPTO:TRX": {
+      "symbol": "CRYPTO:TRX",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "TRX",
+      "name": "波场",
+      "unit_label": "USD",
+      "meta": {
+        "base": "TRX",
+        "binance": "TRXUSDT",
+        "yahoo": "TRX-USD",
+        "coingecko": "tron"
+      }
+    },
+    "CRYPTO:LTC": {
+      "symbol": "CRYPTO:LTC",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "LTC",
+      "name": "莱特币",
+      "unit_label": "USD",
+      "meta": {
+        "base": "LTC",
+        "binance": "LTCUSDT",
+        "yahoo": "LTC-USD",
+        "coingecko": "litecoin"
+      }
+    },
+    "CRYPTO:BCH": {
+      "symbol": "CRYPTO:BCH",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "BCH",
+      "name": "比特币现金",
+      "unit_label": "USD",
+      "meta": {
+        "base": "BCH",
+        "binance": "BCHUSDT",
+        "yahoo": "BCH-USD",
+        "coingecko": "bitcoin-cash"
+      }
+    },
+    "CRYPTO:DOT": {
+      "symbol": "CRYPTO:DOT",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "DOT",
+      "name": "Polkadot",
+      "unit_label": "USD",
+      "meta": {
+        "base": "DOT",
+        "binance": "DOTUSDT",
+        "yahoo": "DOT-USD",
+        "coingecko": "polkadot"
+      }
+    },
+    "CRYPTO:NEAR": {
+      "symbol": "CRYPTO:NEAR",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "NEAR",
+      "name": "NEAR",
+      "unit_label": "USD",
+      "meta": {
+        "base": "NEAR",
+        "binance": "NEARUSDT",
+        "yahoo": "NEAR-USD",
+        "coingecko": "near"
+      }
+    },
+    "CRYPTO:SUI": {
+      "symbol": "CRYPTO:SUI",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "SUI",
+      "name": "Sui",
+      "unit_label": "USD",
+      "meta": {
+        "base": "SUI",
+        "binance": "SUIUSDT",
+        "yahoo": "SUI-USD",
+        "coingecko": "sui"
+      }
+    },
+    "CRYPTO:UNI": {
+      "symbol": "CRYPTO:UNI",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "UNI",
+      "name": "Uniswap",
+      "unit_label": "USD",
+      "meta": {
+        "base": "UNI",
+        "binance": "UNIUSDT",
+        "yahoo": "UNI-USD",
+        "coingecko": "uniswap"
+      }
+    },
+    "CRYPTO:ATOM": {
+      "symbol": "CRYPTO:ATOM",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ATOM",
+      "name": "Cosmos",
+      "unit_label": "USD",
+      "meta": {
+        "base": "ATOM",
+        "binance": "ATOMUSDT",
+        "yahoo": "ATOM-USD",
+        "coingecko": "cosmos"
+      }
+    },
+    "CRYPTO:ETC": {
+      "symbol": "CRYPTO:ETC",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ETC",
+      "name": "以太经典",
+      "unit_label": "USD",
+      "meta": {
+        "base": "ETC",
+        "binance": "ETCUSDT",
+        "yahoo": "ETC-USD",
+        "coingecko": "ethereum-classic"
+      }
+    },
+    "CRYPTO:APT": {
+      "symbol": "CRYPTO:APT",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "APT",
+      "name": "Aptos",
+      "unit_label": "USD",
+      "meta": {
+        "base": "APT",
+        "binance": "APTUSDT",
+        "yahoo": "APT-USD",
+        "coingecko": "aptos"
+      }
+    },
+    "CRYPTO:XLM": {
+      "symbol": "CRYPTO:XLM",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "XLM",
+      "name": "恒星币",
+      "unit_label": "USD",
+      "meta": {
+        "base": "XLM",
+        "binance": "XLMUSDT",
+        "yahoo": "XLM-USD",
+        "coingecko": "stellar"
+      }
+    },
+    "CRYPTO:HBAR": {
+      "symbol": "CRYPTO:HBAR",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "HBAR",
+      "name": "Hedera",
+      "unit_label": "USD",
+      "meta": {
+        "base": "HBAR",
+        "binance": "HBARUSDT",
+        "yahoo": "HBAR-USD",
+        "coingecko": "hedera-hashgraph"
+      }
+    },
+    "CRYPTO:FIL": {
+      "symbol": "CRYPTO:FIL",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "FIL",
+      "name": "Filecoin",
+      "unit_label": "USD",
+      "meta": {
+        "base": "FIL",
+        "binance": "FILUSDT",
+        "yahoo": "FIL-USD",
+        "coingecko": "filecoin"
+      }
+    },
+    "CRYPTO:ICP": {
+      "symbol": "CRYPTO:ICP",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ICP",
+      "name": "Internet Computer",
+      "unit_label": "USD",
+      "meta": {
+        "base": "ICP",
+        "binance": "ICPUSDT",
+        "yahoo": "ICP-USD",
+        "coingecko": "internet-computer"
+      }
+    },
+    "CRYPTO:ALGO": {
+      "symbol": "CRYPTO:ALGO",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ALGO",
+      "name": "Algorand",
+      "unit_label": "USD",
+      "meta": {
+        "base": "ALGO",
+        "binance": "ALGOUSDT",
+        "yahoo": "ALGO-USD",
+        "coingecko": "algorand"
+      }
+    },
+    "CRYPTO:ARB": {
+      "symbol": "CRYPTO:ARB",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ARB",
+      "name": "Arbitrum",
+      "unit_label": "USD",
+      "meta": {
+        "base": "ARB",
+        "binance": "ARBUSDT",
+        "yahoo": "ARB-USD",
+        "coingecko": "arbitrum"
+      }
+    },
+    "CRYPTO:OP": {
+      "symbol": "CRYPTO:OP",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "OP",
+      "name": "Optimism",
+      "unit_label": "USD",
+      "meta": {
+        "base": "OP",
+        "binance": "OPUSDT",
+        "yahoo": "OP-USD",
+        "coingecko": "optimism"
+      }
+    },
+    "CRYPTO:INJ": {
+      "symbol": "CRYPTO:INJ",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "INJ",
+      "name": "Injective",
+      "unit_label": "USD",
+      "meta": {
+        "base": "INJ",
+        "binance": "INJUSDT",
+        "yahoo": "INJ-USD",
+        "coingecko": "injective-protocol"
+      }
+    },
+    "CRYPTO:TIA": {
+      "symbol": "CRYPTO:TIA",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "TIA",
+      "name": "Celestia",
+      "unit_label": "USD",
+      "meta": {
+        "base": "TIA",
+        "binance": "TIAUSDT",
+        "yahoo": "TIA-USD",
+        "coingecko": "celestia"
+      }
+    },
+    "CRYPTO:SEI": {
+      "symbol": "CRYPTO:SEI",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "SEI",
+      "name": "Sei",
+      "unit_label": "USD",
+      "meta": {
+        "base": "SEI",
+        "binance": "SEIUSDT",
+        "yahoo": "SEI-USD",
+        "coingecko": "sei-network"
+      }
+    },
+    "CRYPTO:RENDER": {
+      "symbol": "CRYPTO:RENDER",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "RENDER",
+      "name": "Render",
+      "unit_label": "USD",
+      "meta": {
+        "base": "RENDER",
+        "binance": "RENDERUSDT",
+        "yahoo": "RENDER-USD",
+        "coingecko": "render-token"
+      }
+    },
+    "CRYPTO:AAVE": {
+      "symbol": "CRYPTO:AAVE",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "AAVE",
+      "name": "Aave",
+      "unit_label": "USD",
+      "meta": {
+        "base": "AAVE",
+        "binance": "AAVEUSDT",
+        "yahoo": "AAVE-USD",
+        "coingecko": "aave"
+      }
+    },
+    "CRYPTO:PEPE": {
+      "symbol": "CRYPTO:PEPE",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "PEPE",
+      "name": "Pepe",
+      "unit_label": "USD",
+      "meta": {
+        "base": "PEPE",
+        "binance": "PEPEUSDT",
+        "yahoo": "PEPE-USD",
+        "coingecko": "pepe"
+      }
+    },
+    "CRYPTO:SHIB": {
+      "symbol": "CRYPTO:SHIB",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "SHIB",
+      "name": "柴犬币",
+      "unit_label": "USD",
+      "meta": {
+        "base": "SHIB",
+        "binance": "SHIBUSDT",
+        "yahoo": "SHIB-USD",
+        "coingecko": "shiba-inu"
+      }
+    },
+    "CRYPTO:ONDO": {
+      "symbol": "CRYPTO:ONDO",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "ONDO",
+      "name": "Ondo",
+      "unit_label": "USD",
+      "meta": {
+        "base": "ONDO",
+        "binance": "ONDOUSDT",
+        "yahoo": "ONDO-USD",
+        "coingecko": "ondo-finance"
+      }
+    },
+    "CRYPTO:TAO": {
+      "symbol": "CRYPTO:TAO",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "TAO",
+      "name": "Bittensor",
+      "unit_label": "USD",
+      "meta": {
+        "base": "TAO",
+        "binance": "TAOUSDT",
+        "yahoo": "TAO-USD",
+        "coingecko": "bittensor"
+      }
+    },
+    "CRYPTO:FET": {
+      "symbol": "CRYPTO:FET",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "FET",
+      "name": "Artificial Superintelligence",
+      "unit_label": "USD",
+      "meta": {
+        "base": "FET",
+        "binance": "FETUSDT",
+        "yahoo": "FET-USD",
+        "coingecko": "artificial-superintelligence-alliance"
+      }
+    },
+    "CRYPTO:WIF": {
+      "symbol": "CRYPTO:WIF",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "WIF",
+      "name": "dogwifhat",
+      "unit_label": "USD",
+      "meta": {
+        "base": "WIF",
+        "binance": "WIFUSDT",
+        "yahoo": "WIF-USD",
+        "coingecko": "dogwifcoin"
+      }
+    },
+    "CRYPTO:BONK": {
+      "symbol": "CRYPTO:BONK",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "BONK",
+      "name": "Bonk",
+      "unit_label": "USD",
+      "meta": {
+        "base": "BONK",
+        "binance": "BONKUSDT",
+        "yahoo": "BONK-USD",
+        "coingecko": "bonk"
+      }
+    },
+    "CRYPTO:PYTH": {
+      "symbol": "CRYPTO:PYTH",
+      "asset_class": "crypto",
+      "market": "GLOBAL",
+      "currency": "USD",
+      "instrument": "PYTH",
+      "name": "Pyth Network",
+      "unit_label": "USD",
+      "meta": {
+        "base": "PYTH",
+        "binance": "PYTHUSDT",
+        "yahoo": "PYTH-USD",
+        "coingecko": "pyth-network"
+      }
+    }
+  },
+  "etf": {
+    "sh510300": "沪深300ETF",
+    "sh510500": "中证500ETF",
+    "sh512100": "中证1000ETF",
+    "sh510050": "上证50ETF",
+    "sh588000": "科创50ETF",
+    "sz159915": "创业板ETF",
+    "sh510310": "沪深300ETF易方达",
+    "sz159949": "创业板50ETF",
+    "sz159338": "中证A500ETF",
+    "sh512480": "半导体ETF",
+    "sz159995": "芯片ETF",
+    "sh512000": "券商ETF",
+    "sh512800": "银行ETF",
+    "sz159928": "消费ETF",
+    "sh512690": "酒ETF",
+    "sh512170": "医疗ETF",
+    "sh512010": "医药ETF",
+    "sh512660": "军工ETF",
+    "sh515790": "光伏ETF",
+    "sh515030": "新能源车ETF",
+    "sh512400": "有色金属ETF",
+    "sh515220": "煤炭ETF",
+    "sh515210": "钢铁ETF",
+    "sz159611": "电力ETF",
+    "sh512720": "计算机ETF",
+    "sh512980": "传媒ETF",
+    "sh515050": "5G通信ETF",
+    "sz159869": "游戏ETF",
+    "sz159920": "恒生ETF",
+    "sh513130": "恒生科技ETF",
+    "sh513100": "纳指ETF",
+    "sh513500": "标普500ETF",
+    "sz159941": "纳指ETF广发",
+    "sh513050": "中概互联网ETF",
+    "sh513330": "恒生互联网ETF",
+    "sh513880": "日经225ETF",
+    "sh513080": "法国CAC40ETF",
+    "sh518880": "黄金ETF",
+    "sz159934": "黄金ETF易方达",
+    "sh518800": "黄金基金ETF",
+    "sz159985": "豆粕ETF",
+    "sz159930": "能源ETF",
+    "sh511010": "国债ETF",
+    "sh511260": "十年国债ETF",
+    "sh511380": "可转债ETF",
+    "sh511220": "城投债ETF",
+    "sh511880": "银华日利ETF",
+    "sh511990": "华宝添益ETF",
+    "sz159001": "货币ETF"
+  },
+  "products": {
+    "IF": {
+      "name": "沪深300股指",
+      "exchange": "中金所",
+      "exchange_short": "CFFEX",
+      "unit": "点",
+      "multiplier": 300
+    },
+    "IC": {
+      "name": "中证500股指",
+      "exchange": "中金所",
+      "exchange_short": "CFFEX",
+      "unit": "点",
+      "multiplier": 200
+    },
+    "IM": {
+      "name": "中证1000股指",
+      "exchange": "中金所",
+      "exchange_short": "CFFEX",
+      "unit": "点",
+      "multiplier": 200
+    },
+    "IH": {
+      "name": "上证50股指",
+      "exchange": "中金所",
+      "exchange_short": "CFFEX",
+      "unit": "点",
+      "multiplier": 300
+    },
+    "T": {
+      "name": "10年期国债",
+      "exchange": "中金所",
+      "exchange_short": "CFFEX",
+      "unit": "点",
+      "multiplier": 10000
+    },
+    "TF": {
+      "name": "5年期国债",
+      "exchange": "中金所",
+      "exchange_short": "CFFEX",
+      "unit": "点",
+      "multiplier": 10000
+    },
+    "TS": {
+      "name": "2年期国债",
+      "exchange": "中金所",
+      "exchange_short": "CFFEX",
+      "unit": "点",
+      "multiplier": 20000
+    },
+    "TL": {
+      "name": "30年期国债",
+      "exchange": "中金所",
+      "exchange_short": "CFFEX",
+      "unit": "点",
+      "multiplier": 10000
+    },
+    "AU": {
+      "name": "沪金",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/克",
+      "multiplier": 1000
+    },
+    "AG": {
+      "name": "沪银",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/千克",
+      "multiplier": 15
+    },
+    "CU": {
+      "name": "沪铜",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "AL": {
+      "name": "沪铝",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "ZN": {
+      "name": "沪锌",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "PB": {
+      "name": "沪铅",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "NI": {
+      "name": "沪镍",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 1
+    },
+    "SN": {
+      "name": "沪锡",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 1
+    },
+    "RB": {
+      "name": "螺纹钢",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "HC": {
+      "name": "热轧卷板",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "RU": {
+      "name": "天然橡胶",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "FU": {
+      "name": "燃料油",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "BU": {
+      "name": "石油沥青",
+      "exchange": "上期所",
+      "exchange_short": "SHFE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "SC": {
+      "name": "上海原油",
+      "exchange": "上能源",
+      "exchange_short": "INE",
+      "unit": "元/桶",
+      "multiplier": 1000
+    },
+    "LU": {
+      "name": "低硫燃料油",
+      "exchange": "上能源",
+      "exchange_short": "INE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "NR": {
+      "name": "20号胶",
+      "exchange": "上能源",
+      "exchange_short": "INE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "M": {
+      "name": "豆粕",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "Y": {
+      "name": "豆油",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "P": {
+      "name": "棕榈油",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "A": {
+      "name": "豆一",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "C": {
+      "name": "玉米",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "CS": {
+      "name": "玉米淀粉",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "I": {
+      "name": "铁矿石",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 100
+    },
+    "J": {
+      "name": "焦炭",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 100
+    },
+    "JM": {
+      "name": "焦煤",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 60
+    },
+    "JD": {
+      "name": "鸡蛋",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/500千克",
+      "multiplier": 10
+    },
+    "LH": {
+      "name": "生猪",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 16
+    },
+    "PP": {
+      "name": "聚丙烯",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "L": {
+      "name": "聚乙烯",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "V": {
+      "name": "聚氯乙烯",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "EG": {
+      "name": "乙二醇",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "EB": {
+      "name": "苯乙烯",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "PG": {
+      "name": "液化石油气",
+      "exchange": "大商所",
+      "exchange_short": "DCE",
+      "unit": "元/吨",
+      "multiplier": 20
+    },
+    "CF": {
+      "name": "棉花",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "SR": {
+      "name": "白糖",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "TA": {
+      "name": "PTA",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 5
+    },
+    "MA": {
+      "name": "甲醇",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "OI": {
+      "name": "菜籽油",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "RM": {
+      "name": "菜粕",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "FG": {
+      "name": "玻璃",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 20
+    },
+    "SA": {
+      "name": "纯碱",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 20
+    },
+    "UR": {
+      "name": "尿素",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 20
+    },
+    "AP": {
+      "name": "苹果",
+      "exchange": "郑商所",
+      "exchange_short": "CZCE",
+      "unit": "元/吨",
+      "multiplier": 10
+    },
+    "LC": {
+      "name": "碳酸锂",
+      "exchange": "广期所",
+      "exchange_short": "GFEX",
+      "unit": "元/吨",
+      "multiplier": 1
+    },
+    "SI": {
+      "name": "工业硅",
+      "exchange": "广期所",
+      "exchange_short": "GFEX",
+      "unit": "元/吨",
+      "multiplier": 5
+    }
+  },
+  "related": {
+    "IF": [
+      {
+        "symbol": "sh000300",
+        "asset_class": "index",
+        "label": "沪深300指数"
+      }
+    ],
+    "IC": [
+      {
+        "symbol": "sh000905",
+        "asset_class": "index",
+        "label": "中证500指数"
+      }
+    ],
+    "IM": [
+      {
+        "symbol": "sh000852",
+        "asset_class": "index",
+        "label": "中证1000指数"
+      }
+    ],
+    "IH": [
+      {
+        "symbol": "sh000016",
+        "asset_class": "index",
+        "label": "上证50指数"
+      }
+    ],
+    "AU": [
+      {
+        "symbol": "CMDTY:GOLD",
+        "asset_class": "commodity",
+        "label": "国际黄金基准"
+      }
+    ],
+    "AG": [
+      {
+        "symbol": "CMDTY:SILVER",
+        "asset_class": "commodity",
+        "label": "国际白银基准"
+      }
+    ],
+    "CU": [
+      {
+        "symbol": "CMDTY:COPPER",
+        "asset_class": "commodity",
+        "label": "国际铜基准"
+      }
+    ],
+    "SC": [
+      {
+        "symbol": "CMDTY:WTI",
+        "asset_class": "commodity",
+        "label": "WTI原油基准"
+      }
+    ],
+    "RB": [
+      {
+        "symbol": "CMDTY:COPPER",
+        "asset_class": "commodity",
+        "label": "有色板块联动参考"
+      }
+    ],
+    "HF_GC": [
+      {
+        "symbol": "CMDTY:GOLD",
+        "asset_class": "commodity",
+        "label": "对应大宗商品基准"
+      }
+    ],
+    "HF_SI": [
+      {
+        "symbol": "CMDTY:SILVER",
+        "asset_class": "commodity",
+        "label": "对应大宗商品基准"
+      }
+    ],
+    "HF_CL": [
+      {
+        "symbol": "CMDTY:WTI",
+        "asset_class": "commodity",
+        "label": "对应大宗商品基准"
+      }
+    ],
+    "HF_OIL": [
+      {
+        "symbol": "CMDTY:BRENT",
+        "asset_class": "commodity",
+        "label": "对应大宗商品基准"
+      }
+    ],
+    "HF_HG": [
+      {
+        "symbol": "CMDTY:COPPER",
+        "asset_class": "commodity",
+        "label": "对应大宗商品基准"
+      }
+    ],
+    "HF_NG": [
+      {
+        "symbol": "CMDTY:NATGAS",
+        "asset_class": "commodity",
+        "label": "对应大宗商品基准"
+      }
+    ],
+    "HF_PL": [
+      {
+        "symbol": "CMDTY:PLATINUM",
+        "asset_class": "commodity",
+        "label": "对应大宗商品基准"
+      }
+    ]
+  }
+}

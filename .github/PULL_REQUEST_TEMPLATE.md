@@ -6,16 +6,16 @@
 
 ## Change type
 
-- [ ] App code (api / web / flutter)
+- [ ] App code (macOS)
 - [ ] CI / workflows
 - [ ] Docs / design tokens
 - [ ] Config / tooling
 
 ## Checklist
 
-- [ ] `gate` check is green (Backend / Web / Flutter)
+- [ ] `gate` check is green (Native macOS)
 - [ ] Tests added or updated for behavior changes (`./dev.sh test` mirrors CI locally)
-- [ ] DESIGN.md tokens + `apps/api/test_design_tokens.py` updated when UI color/type/spacing changes
-- [ ] New environment variables documented in `.env.example` and the README
+- [ ] DESIGN.md tokens + `apps/macos/FireWatch/DesignTokens.swift` updated when UI color/type/spacing changes
+- [ ] New environment variables documented in the README
 - [ ] Docs (README / docs/architecture.md / ADRs) updated when layout or flows change
 - [ ] Target branch is `develop` (`feature/*` never merges straight into `main`)

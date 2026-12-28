@@ -14,59 +14,78 @@ final class PaperStore: ObservableObject {
     @Published var error: String?
     @Published var status: String?
 
+    private var chainAccount: String?
+    private var planRequest = UUID()
+    private var performanceRequest = UUID()
+    private var currentStrategy: String?
     private let apiProvider: @MainActor () -> APIClient
 
     init(apiProvider: @escaping @MainActor () -> APIClient) {
         self.apiProvider = apiProvider
     }
 
-    func loadChain(account: String) async {
-        loading = true; error = nil
-        do {
-            chain = try await apiProvider().requestCodable("/api/paper/chain", account: account)
-        } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
+    func loadChain(account: String, transferCurrency: String?) async {
+        if chainAccount != account {
+            chainAccount = account
+            chain = nil
+            status = nil
         }
-        loading = false
-    }
-
-    func loadTransfers(currency: String, account: String) async {
+        transfers = []
+        loading = true
+        error = nil
+        defer { if chainAccount == account { loading = false } }
         do {
-            let payload: TransfersDTO = try await apiProvider().requestCodable("/api/paper/transfers?currency=\(currency)", account: account)
-            transfers = payload.items
+            let snapshot: PaperChainDTO = try await apiProvider().requestCodable("/api/paper/chain", account: account)
+            guard chainAccount == account, !Task.isCancelled else { return }
+            chain = snapshot
+            if let transferCurrency {
+                let page: TransfersDTO = try await apiProvider().requestCodable("/api/paper/transfers?currency=\(transferCurrency)", account: account)
+                guard chainAccount == account, !Task.isCancelled else { return }
+                transfers = page.items
+            }
         } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
+            guard chainAccount == account, !Task.isCancelled else { return }
+            self.error = error.fireWatchMessage
         }
     }
 
-    func submitFund(amountCents: Int, currency: String, account: String) async {
-        await submit(path: "/api/paper/fund", body: .object(["amount": .number(Double(amountCents)), "currency": .text(currency)]), account: account)
+    func submitFund(amountCents: Int, currency: String, account: String) async throws {
+        try await submit(path: "/api/paper/fund", fields: [
+            "initial": .text(Money.decimalString(amountCents)), "currency": .text(currency)
+        ], account: account)
     }
 
-    func submitTransfer(amountCents: Int, currency: String, route: String, account: String) async {
-        await submit(path: "/api/paper/transfers", body: .object(["amount": .number(Double(amountCents)), "currency": .text(currency), "route": .text(route)]), account: account)
+    func submitTransfer(amountCents: Int, currency: String, direction: String, route: String,
+                        account: String, requestID: UUID) async throws {
+        try await submit(path: "/api/paper/transfers", fields: [
+            "amount": .text(Money.decimalString(amountCents)), "currency": .text(currency),
+            "direction": .text(direction), "route": .text(route),
+            "request_id": .text(requestID.uuidString.lowercased())
+        ], account: account)
     }
 
-    func submitWallet(amountCents: Int, currency: String, direction: String, account: String) async {
-        await submit(path: "/api/paper/wallet", body: .object(["amount": .number(Double(amountCents)), "currency": .text(currency), "direction": .text(direction)]), account: account)
+    func submitWallet(amountCents: Int, currency: String, direction: String,
+                      account: String, requestID: UUID) async throws {
+        try await submit(path: "/api/paper/wallet", fields: [
+            "amount": .text(Money.decimalString(amountCents)), "currency": .text(currency),
+            "direction": .text(direction), "request_id": .text(requestID.uuidString.lowercased())
+        ], account: account)
     }
 
-    func submitFill(symbol: String, side: String, quantity: Int, priceCents: Int, account: String) async {
-        await submit(path: "/api/paper/fills", body: .object([
-            "symbol": .text(symbol), "side": .text(side), "quantity": .number(Double(quantity)), "price": .number(Double(priceCents)),
-        ]), account: account)
+    func submitFill(symbol: String, side: String, quantity: Int, price: String, feeCents: Int,
+                    note: String, account: String, requestID: UUID, decision: DecisionRef? = nil) async throws {
+        var fields: [String:JSONValue] = [
+            "symbol": .text(symbol), "side": .text(side), "quantity": .number(Double(quantity)),
+            "price": .text(price), "fee": .text(Money.decimalString(feeCents)), "note": .text(note),
+            "request_id": .text(requestID.uuidString.lowercased())
+        ]
+        if let decision { fields["decision"] = try .encoding(decision) }
+        try await submit(path: "/api/paper/fills", fields: fields, account: account)
     }
 
-    private func submit(path: String, body: JSONValue, account: String) async {
-        loading = true; error = nil; status = nil
-        do {
-            _ = try await apiProvider().request(path, method: "POST", body: body, account: account)
-            status = "操作已提交。"
-            await loadChain(account: account)
-        } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
-        }
-        loading = false
+    private func submit(path: String, fields: [String: JSONValue], account: String) async throws {
+        status = nil
+        _ = try await apiProvider().request(path, method: "POST", body: .object(fields), account: account)
     }
 
     func loadStrategies(account: String) async {
@@ -83,17 +102,34 @@ final class PaperStore: ObservableObject {
     }
 
     func loadPlans(strategyID: String, account: String) async {
+        let request = UUID()
+        planRequest = request
+        if currentStrategy != strategyID {
+            currentStrategy = strategyID
+            performanceRequest = UUID()
+            plans = []
+            performance = nil
+            preview = nil
+        }
         do {
-            plans = try await apiProvider().requestCodable("/api/paper/strategies/\(strategyID)/plans", account: account)
+            let rows: [PaperPlanDTO] = try await apiProvider().requestCodable("/api/paper/strategies/\(strategyID)/plans", account: account)
+            guard planRequest == request, !Task.isCancelled else { return }
+            plans = rows
         } catch {
+            guard planRequest == request, !Task.isCancelled else { return }
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
     }
 
     func loadPerformance(strategyID: String, account: String) async {
+        let request = UUID()
+        performanceRequest = request
         do {
-            performance = try await apiProvider().requestCodable("/api/paper/strategies/\(strategyID)/performance", account: account)
+            let report: StrategyPerformanceDTO = try await apiProvider().requestCodable("/api/paper/strategies/\(strategyID)/performance", account: account)
+            guard performanceRequest == request, !Task.isCancelled else { return }
+            performance = report
         } catch {
+            guard performanceRequest == request, !Task.isCancelled else { return }
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
     }
@@ -121,15 +157,21 @@ final class PaperStore: ObservableObject {
     func planAction(planID: String, strategyID: String, action: String, revision: Int, matching: Bool, account: String) async {
         loading = true; error = nil; status = nil
         do {
-            let result = try await apiProvider().request("/api/paper/strategies/plans/\(planID)/\(action)", method: "POST",
-                body: .object(["revision": .number(Double(revision)), "matching": .boolean(matching)]), account: account)
+            let base = "/api/paper/strategies/\(strategyID)/plans"
+            guard !strategyID.isEmpty, action == "prepare" || (["preview","execute"].contains(action) && !planID.isEmpty) else {
+                throw APIError.invalidResponse
+            }
+            let path = action == "prepare" ? base : base + "/" + planID + "/" + action
+            let request: JSONValue = action == "prepare" ? .object([:]) :
+                .object(["revision": .number(Double(revision)), "matching": .text(matching ? "book_ioc" : "open")])
+            let result = try await apiProvider().request(path, method: "POST", body: request, account: account)
             if action == "preview" {
                 preview = try JSONDecoder().decode(PlanPreviewDTO.self, from: try JSONEncoder().encode(result))
             } else if action == "execute" {
                 let ack = try JSONDecoder().decode(ExecuteAckDTO.self, from: try JSONEncoder().encode(result))
                 status = "执行完成，订单编号 \(ack.id ?? "—")。"
             } else {
-                status = "计划已准备。"
+                status = result["pending_data"]?.stringValue ?? result["message"]?.stringValue ?? (result["id"] != nil ? "计划已准备。" : "计划生成中，请稍后刷新。")
             }
             await loadPlans(strategyID: strategyID, account: account)
         } catch {
@@ -138,12 +180,18 @@ final class PaperStore: ObservableObject {
         loading = false
     }
 
-    func updateControls(pausedBy: String?, account: String) async {
+    func updateControls(action: String, reason: String, account: String) async {
+        error = nil
+        guard let controls, let revision = controls.revision?.int else { error = "请先刷新账户风控状态"; return }
+        var body: [String: JSONValue] = ["request_id": .text(UUID().uuidString.lowercased()), "action": .text(action),
+                                         "reason": .text(reason), "revision": .number(Double(revision))]
+        if action == "cancel_pending" { body["pending_key"] = controls.pendingKey.map(JSONValue.text) }
         do {
-            _ = try await apiProvider().request("/api/paper/strategies/controls", method: "POST", body: .object(["paused_by": .text(pausedBy ?? "")]), account: account)
+            _ = try await apiProvider().request("/api/paper/strategies/controls", method: "POST", body: .object(body), account: account)
+            preview = nil
             await loadStrategies(account: account)
         } catch {
-            self.error = (error as? APIError)?.message ?? error.localizedDescription
+            self.error = error.fireWatchMessage
         }
     }
 }

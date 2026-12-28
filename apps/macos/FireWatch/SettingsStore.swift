@@ -33,9 +33,8 @@ final class SettingsStore: ObservableObject {
             if let apiKey, !apiKey.isEmpty { body["api_key"] = .text(apiKey) }
             if clearKey { body["clear_key"] = .boolean(true) }
             if let label, !label.isEmpty { body["label"] = .text(label) }
-            _ = try await apiProvider().request("/api/model-settings/models", method: "POST", body: .object(body))
+            modelSettings = try await apiProvider().requestCodable("/api/model-settings", method: "PUT", body: .object(body))
             status = "模型已保存。"
-            await loadModelSettings()
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
@@ -84,8 +83,10 @@ final class SettingsStore: ObservableObject {
         busy = true; error = nil; status = nil
         do {
             let imported: AgentImportDTO = try await apiProvider().requestCodable("/api/agent/prompt/import", method: "POST", body: .object(["document": .text(document)]))
-            status = "提示词已导入：\(imported.name ?? "未命名")。"
-            await loadAgentPrompt()
+            guard let current = agentPrompt else { throw APIError.invalidResponse }
+            agentPrompt = AgentPromptDTO(revision: current.revision, name: imported.name, blocks: current.blocks,
+                                         prompt: imported.prompt, defaultPrompt: current.defaultPrompt)
+            status = "已载入提示词，点击保存后生效。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
@@ -128,9 +129,18 @@ final class SettingsStore: ObservableObject {
         busy = true; error = nil; status = nil
         defer { busy = false }
         let body = JSONValue.object(["name": .text(name), "broker": .text(broker)])
-        let created: BrokerInfoDTO = try await apiProvider().requestCodable("/api/identity/accounts", method: "POST", body: body)
-        let feeBody = JSONValue.object(["buy_bps": .number(buyBps), "sell_bps": .number(sellBps), "minimum": .number(Double(minimumCents))])
-        let updated: BrokerInfoDTO = try await apiProvider().requestCodable("/api/identity/accounts/\(created.id)/fees", method: "PUT", body: feeBody)
+        let api = apiProvider()
+        let fees: [String: JSONValue] = ["buy_bps": .number(buyBps), "sell_bps": .number(sellBps), "minimum": .number(Double(minimumCents))]
+        let updated: BrokerInfoDTO
+        if await api.workspace != nil {
+            var fields = fees
+            fields["name"] = .text(name)
+            fields["broker"] = .text(broker)
+            updated = try await api.requestCodable("/api/identity/accounts", method: "POST", body: .object(fields))
+        } else {
+            let created: BrokerInfoDTO = try await api.requestCodable("/api/identity/accounts", method: "POST", body: body)
+            updated = try await api.requestCodable("/api/identity/accounts/\(created.id)/fees", method: "PUT", body: .object(fees))
+        }
         brokerInfo = updated
         status = "券商账户已创建。"
         return updated
@@ -142,14 +152,15 @@ struct AccountFeeInput: Equatable {
     let sellBps: Double
     let minimumCents: Int
 
+    static func rate(_ raw: String) -> Double? {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.range(of: #"^[0-9]{1,5}(?:\.[0-9]{1,2})?$"#, options: .regularExpression) != nil,
+              let value = Double(text), value <= 10_000 else { return nil }
+        return value
+    }
+
     static func parse(buy: String, sell: String, minimumYuan: String) -> AccountFeeInput? {
-        let b = buy.trimmingCharacters(in: .whitespacesAndNewlines)
-        let s = sell.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = #"^[0-9]{1,5}(?:\.[0-9]{1,2})?$"#
-        guard b.range(of: pattern, options: .regularExpression) != nil,
-              s.range(of: pattern, options: .regularExpression) != nil,
-              let buyBps = Double(b), let sellBps = Double(s),
-              buyBps.isFinite, sellBps.isFinite, buyBps <= 10000, sellBps <= 10000,
+        guard let buyBps = rate(buy), let sellBps = rate(sell),
               let minimumCents = Money.cents(from: minimumYuan) else { return nil }
         return AccountFeeInput(buyBps: buyBps, sellBps: sellBps, minimumCents: minimumCents)
     }

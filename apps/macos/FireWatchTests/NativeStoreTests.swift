@@ -67,6 +67,25 @@ final class NativeStoreTests: XCTestCase {
     // MARK: - EvolutionStore offline state flow
 
     @MainActor
+    func testSavingConnectionUsesTheSaveEndpointAndKeepsExistingStateOnFailure() async {
+        let stub = StubAPIClient()
+        let store = SettingsStore(apiProvider: { stub.client })
+        await store.saveModel(provider: "ollama", baseURL: "http://localhost:11434", model: "demo",
+                              apiKey: nil, clearKey: false, label: nil)
+        XCTAssertNil(store.error)
+        XCTAssertNotNil(store.status)
+        XCTAssertEqual(store.modelSettings?.providers.first?.model, "demo")
+
+        stub.failNext = true
+        await store.saveModel(provider: "ollama", baseURL: "http://localhost:11434", model: "changed",
+                              apiKey: nil, clearKey: false, label: nil)
+        XCTAssertNil(store.status)
+        XCTAssertNotNil(store.error)
+        XCTAssertEqual(store.modelSettings?.providers.first?.model, "demo")
+        XCTAssertFalse(store.busy)
+    }
+
+    @MainActor
     func testEvolutionStoreLoadOverviewSuccessAndFailure() async {
         let stub = StubAPIClient()
         let store = EvolutionStore(apiProvider: { stub.client })
@@ -129,7 +148,7 @@ final class NativeStoreTests: XCTestCase {
     @MainActor
     func testStoresFollowReplacedAPIInstance() async {
         let model = AppModel(clientID: "test-client")
-        let originalHost = await model.api.baseURL.host
+        let original = model.api
 
         let replacement = StubAPIClient(host: "replacement.local")
         model.api = replacement.client
@@ -138,7 +157,7 @@ final class NativeStoreTests: XCTestCase {
         await model.backtestStore.loadLibrary(account: "acct-1")
 
         XCTAssertEqual(replacement.requestHosts, ["replacement.local", "replacement.local", "replacement.local"])
-        XCTAssertNotEqual(originalHost, "replacement.local")
+        XCTAssertFalse(original === model.api)
         XCTAssertNotNil(model.evolutionStore.overview)
         XCTAssertEqual(model.backtestStore.history.count, 1)
     }
@@ -178,60 +197,33 @@ private final class StubSharedBox: @unchecked Sendable {
     }
 }
 
-final class StubURLProtocol: URLProtocol {
-    static var failNext: Bool {
+private final class StubAPIClient {
+    let client: APIClient
+    var failNext: Bool {
         get { StubSharedBox.shared.failNext }
         set { StubSharedBox.shared.failNext = newValue }
     }
-    static var requestHosts: [String] { StubSharedBox.shared.requestHosts }
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        let shouldFail = StubSharedBox.shared.recordAndConsumeFail(host: request.url?.host ?? "")
-        if shouldFail {
-            let response = HTTPURLResponse(url: request.url!, statusCode: 500, httpVersion: "HTTP/1.1", headerFields: nil)!
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data())
-            client?.urlProtocolDidFinishLoading(self)
-            return
-        }
-        let path = request.url?.path ?? ""
-        let body: Data
-        switch path {
-        case "/api/evolution/overview":
-            body = Data(#"{"campaigns":[],"roles":[{"id":"r1","name":"研究员","description":"负责假设生成","effective_mode":"react_ai","reasoning_effort":"medium"},{"id":"r2","name":"验证员","description":"负责回测验证","effective_mode":"model_required","reasoning_effort":"high"}]}"#.utf8)
-        case "/api/evolution/campaigns/c2":
-            body = Data(#"{"campaign":{"goal":"测试目标","status":"running","stage":"validation","start":"2025-01-01","end":"2025-06-30","completed_generations":2,"config":{},"summary":"进行中","symbols":["sh600519"],"names":{"sh600519":"贵州茅台"}},"hypotheses":[],"traces":[],"memories":[],"summary_counts":{"total":3,"gate_passed":1,"deployed":0,"critic_rejected":1,"failed":1}}"#.utf8)
-        case "/api/research/portfolio-backtests":
-            body = Data(#"[{"id":"run-1","label":"基线","strategy_label":"放量突破","start":"2025-01-01","end":"2025-06-30"}]"#.utf8)
-        case "/api/research/portfolio-backtests/definitions":
-            body = Data(#"{"versions":[{"id":"v1","revision":1,"name":"默认","spec":{"strategy":{"template":"breakout","parameters":{}},"variant":"top","entry_day":"daily"}}],"defaults":{"template":"breakout"},"templates":{},"factor_catalog":[{"label":"动量","group":"价格","description":"20日动量"}]}"#.utf8)
-        default:
-            body = Data("{}".utf8)
-        }
-        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: body)
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
-}
-
-final class StubAPIClient {
-    let client: APIClient
-    var failNext: Bool {
-        get { StubURLProtocol.failNext }
-        set { StubURLProtocol.failNext = newValue }
-    }
-    var requestHosts: [String] { StubURLProtocol.requestHosts }
+    var requestHosts: [String] { StubSharedBox.shared.requestHosts }
 
     init(host: String = "stub.local") {
-        let config = URLSessionConfiguration.ephemeral
-        config.protocolClasses = [StubURLProtocol.self]
-        let session = URLSession(configuration: config)
-        client = APIClient(baseURL: URL(string: "http://\(host)")!, clientID: "test", session: session)
+        client = APIClient(clientID:"test") { path,method,_,_ in
+            if StubSharedBox.shared.recordAndConsumeFail(host:host) {
+                throw APIError.http(status:500,detail:nil)
+            }
+            switch path {
+            case "/api/model-settings" where method == "PUT":
+                return Data(#"{"active":"ollama","providers":[{"id":"ollama","model":"demo"}]}"#.utf8)
+            case "/api/evolution/overview":
+                return Data(#"{"campaigns":[],"roles":[{"id":"r1","name":"研究员","description":"负责假设生成","effective_mode":"react_ai","reasoning_effort":"medium"},{"id":"r2","name":"验证员","description":"负责回测验证","effective_mode":"model_required","reasoning_effort":"high"}]}"#.utf8)
+            case "/api/evolution/campaigns/c2":
+                return Data(#"{"campaign":{"goal":"测试目标","status":"running","stage":"validation","start":"2025-01-01","end":"2025-06-30","completed_generations":2,"config":{},"summary":"进行中","symbols":["sh600519"],"names":{"sh600519":"贵州茅台"}},"hypotheses":[],"traces":[],"memories":[],"summary_counts":{"total":3,"gate_passed":1,"deployed":0,"critic_rejected":1,"failed":1}}"#.utf8)
+            case "/api/research/portfolio-backtests":
+                return Data(#"[{"id":"run-1","label":"基线","strategy_label":"放量突破","start":"2025-01-01","end":"2025-06-30"}]"#.utf8)
+            case "/api/research/portfolio-backtests/definitions":
+                return Data(#"{"versions":[{"id":"v1","revision":1,"name":"默认","spec":{"strategy":{"template":"breakout","parameters":{}},"variant":"top","entry_day":"daily"}}],"defaults":{"template":"breakout"},"templates":{},"factor_catalog":[{"label":"动量","group":"价格","description":"20日动量"}]}"#.utf8)
+            default:
+                return Data("{}".utf8)
+            }
+        }
     }
 }

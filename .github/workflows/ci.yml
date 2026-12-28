@@ -14,108 +14,21 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  backend:
-    name: Backend
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: apps/api
-    env:
-      FIREWATCH_TRACKING_DB: ':memory:'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.13'
-          cache: pip
-          cache-dependency-path: |
-            apps/api/requirements.txt
-            apps/api/requirements-dev.txt
-      - name: Install dependencies
-        run: python -m pip install -r requirements-dev.txt
-      - name: Ruff lint
-        run: ruff check .
-      - name: Dependency guard
-        run: python ../../scripts/dependency_guard.py
-      - name: Run backend tests
-        run: python -m unittest discover -v
-      - name: Compile backend
-        run: python -m compileall -q .
-
-  web:
-    name: Web
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: apps/web
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: apps/web/package-lock.json
-      - name: CSS usage lint
-        run: python3 ../../scripts/css_usage_lint.py
-      - name: DESIGN.md lint
-        run: npx -y @google/design.md lint ../../DESIGN.md
-      - name: Install dependencies
-        run: npm ci
-      - name: Run Web tests
-        run: npm test
-      - name: Build Web workbench
-        run: npm run build
-
   native:
     name: Native macOS
-    runs-on: macos-26
-    timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: apps/macos
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Test Swift models and API contracts
-        run: swift test
-      - name: Package self-contained Release app
-        run: ../../scripts/package_macos_embedded.sh
-      - name: Smoke test embedded backend bundle
-        run: ../../scripts/smoke_macos_embedded.sh
+      - name: Test, package and verify FireWatch
+        run: ./scripts/local_gate.sh
 
   gate:
     name: gate
-    needs: [backend, web, native]
+    needs: native
     if: always()
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
     steps:
-      - name: Integration and packaging gate
-        env:
-          BACKEND: ${{ needs.backend.result }}
-          WEB: ${{ needs.web.result }}
-          NATIVE: ${{ needs.native.result }}
-        run: |
-          {
-            echo "## Integration & Packaging Gates"
-            echo ""
-            echo "| Gate | Result |"
-            echo "| --- | --- |"
-            echo "| Backend — ruff, dependency guard, unittest discover, compileall | ${BACKEND} |"
-            echo "| Web — CSS lint, DESIGN.md lint, npm test, npm run build | ${WEB} |"
-            echo "| Native macOS — swift test, Release embedded packaging, embedded smoke test | ${NATIVE} |"
-            echo ""
-            if [ "${BACKEND}" = "success" ] && [ "${WEB}" = "success" ] && [ "${NATIVE}" = "success" ]; then
-              echo "All gates passed."
-            else
-              echo "A gate did not pass — do not merge until green."
-              exit 1
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
+      - run: test "${{ needs.native.result }}" = success

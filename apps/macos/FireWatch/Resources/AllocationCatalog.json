@@ -1,0 +1,97 @@
+{
+  "models": {
+    "min_variance": {
+      "title": "最小方差",
+      "subtitle": "在追求较低组合波动的前提下分配权重",
+      "needs": []
+    },
+    "max_sharpe": {
+      "title": "最大夏普",
+      "subtitle": "给定预期收益与协方差，寻找风险调整后收益最优的权重",
+      "needs": []
+    },
+    "risk_parity": {
+      "title": "风险平价",
+      "subtitle": "让每个资产对组合总风险贡献相等",
+      "needs": []
+    },
+    "black_litterman": {
+      "title": "Black-Litterman",
+      "subtitle": "以市场均衡收益为先验，融合主观观点得到后验收益",
+      "needs": [
+        "market_weights",
+        "views"
+      ]
+    },
+    "kelly": {
+      "title": "Kelly 长期增长",
+      "subtitle": "在无约束近似后投影到非负满仓空间，追求长期对数增长最大化",
+      "needs": []
+    }
+  },
+  "presets": [
+    {
+      "name": "沪深300ETF",
+      "symbols": [
+        "sh510300"
+      ],
+      "class": "equity_cn"
+    },
+    {
+      "name": "中证500ETF",
+      "symbols": [
+        "sh510500"
+      ],
+      "class": "equity_cn"
+    },
+    {
+      "name": "创业板ETF",
+      "symbols": [
+        "sz159915"
+      ],
+      "class": "equity_cn"
+    },
+    {
+      "name": "国债ETF",
+      "symbols": [
+        "sh511010"
+      ],
+      "class": "bond"
+    },
+    {
+      "name": "黄金ETF",
+      "symbols": [
+        "sh518880"
+      ],
+      "class": "commodity"
+    },
+    {
+      "name": "标普500ETF",
+      "symbols": [
+        "sh513500"
+      ],
+      "class": "equity_us"
+    },
+    {
+      "name": "纳指ETF",
+      "symbols": [
+        "sh513100"
+      ],
+      "class": "equity_us"
+    },
+    {
+      "name": "港股红利ETF",
+      "symbols": [
+        "sh513690"
+      ],
+      "class": "equity_hk"
+    },
+    {
+      "name": "货币基金/现金",
+      "symbols": [
+        "sh511880"
+      ],
+      "class": "cash"
+    }
+  ]
+}

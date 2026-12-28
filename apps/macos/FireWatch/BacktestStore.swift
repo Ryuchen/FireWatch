@@ -44,7 +44,7 @@ final class BacktestStore: ObservableObject {
     func saveDefinition(id: String, baseRevision: Int, name: String, spec: JSONValue, account: String) async {
         busy = true; error = nil; status = nil
         do {
-            let saved: SaveDefinitionDTO = try await apiProvider().requestCodable("/api/research/portfolio-backtests/definitions", method: "POST",
+            let _: SaveDefinitionDTO = try await apiProvider().requestCodable("/api/research/portfolio-backtests/definitions", method: "POST",
                 body: .object(["id": .text(id), "base_revision": .number(Double(baseRevision)), "name": .text(name), "spec": spec]), account: account)
             status = "策略版本已保存。"
             await loadLibrary(account: account)
@@ -57,7 +57,7 @@ final class BacktestStore: ObservableObject {
     func createRun(body: JSONValue, account: String) async {
         busy = true; error = nil; status = nil
         do {
-            run = try await apiProvider().requestCodable("/api/research/portfolio-backtests", method: "POST", body: body, account: account, timeout: 150)
+            run = try await apiProvider().requestCodable("/api/research/portfolio-backtests", method: "POST", body: body, account: account)
             status = "回测已保存，可用冻结快照复跑核验。"
             history = try await apiProvider().requestCodable("/api/research/portfolio-backtests", account: account)
         } catch {
@@ -80,7 +80,7 @@ final class BacktestStore: ObservableObject {
         guard let id = run?.id else { return }
         busy = true; error = nil; status = nil
         do {
-            let result: VerifyAckDTO = try await apiProvider().requestCodable("/api/research/portfolio-backtests/\(id)/verify", method: "POST", body: .object([:]), account: account, timeout: 120)
+            let result: VerifyAckDTO = try await apiProvider().requestCodable("/api/research/portfolio-backtests/\(id)/verify", method: "POST", body: .object([:]), account: account)
             status = result.verified == true ? "复跑一致，行情快照与计算结果已核验。" : "复跑结果与保存的记录存在差异。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -93,7 +93,7 @@ final class BacktestStore: ObservableObject {
         error = nil; status = nil
         do {
             let result: CompareAckDTO = try await apiProvider().requestCodable("/api/research/portfolio-backtests/\(id)/compare-version", method: "POST",
-                body: .object(["definition": definition.reference, "baseline_variant": .text("top")]), account: account, timeout: 120)
+                body: .object(["definition": definition.reference, "baseline_variant": .text("top")]), account: account)
             status = "版本对比已保存为新回测记录：\(result.id ?? "已完成")。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -107,7 +107,7 @@ final class BacktestStore: ObservableObject {
             sensitivity = try await apiProvider().requestCodable("/api/research/portfolio-backtests/\(id)/sensitivity", method: "POST",
                 body: .object(["variant": .text("top"), "period": .text("full"), "compare_coverage": .boolean(false),
                     "levels": .object(["hold_sessions": .array(holding.map(JSONValue.number)), "position_pct": .array(position.map(JSONValue.number)), "slippage_bps": .array(slippage.map(JSONValue.number))])]),
-                account: account, timeout: 150)
+                account: account)
             status = "敏感性检验已保存。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -119,7 +119,7 @@ final class BacktestStore: ObservableObject {
         guard let runID = run?.id, let studyID = sensitivity?.id else { return }
         busy = true; error = nil; status = nil
         do {
-            let result: VerifyAckDTO = try await apiProvider().requestCodable("/api/research/portfolio-backtests/\(runID)/sensitivity/\(studyID)/verify", method: "POST", body: .object([:]), account: account, timeout: 150)
+            let result: VerifyAckDTO = try await apiProvider().requestCodable("/api/research/portfolio-backtests/\(runID)/sensitivity/\(studyID)/verify", method: "POST", body: .object([:]), account: account)
             status = result.verified == true ? "检验复跑结果一致。" : "检验复跑结果与归档存在差异。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -139,7 +139,7 @@ final class BacktestStore: ObservableObject {
                 "min_trades": .number(Double(minTrades)),
             ]
             if let tail, tail > 0 { body["truncated_tail_sessions"] = .number(tail) }
-            robustness = try await apiProvider().requestCodable("/api/research/portfolio-backtests/\(id)/robustness", method: "POST", body: .object(body), account: account, timeout: 180)
+            robustness = try await apiProvider().requestCodable("/api/research/portfolio-backtests/\(id)/robustness", method: "POST", body: .object(body), account: account)
             status = "稳健性实验完成。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -151,7 +151,7 @@ final class BacktestStore: ObservableObject {
         busy = true; error = nil; status = nil
         do {
             riskResult = try await apiProvider().requestCodable("/api/research/quant/qtmath-risk", method: "POST",
-                body: .object(["returns": .array(returns.map(JSONValue.number)), "periods_per_year": .number(252)]), account: account, timeout: 30)
+                body: .object(["returns": .array(returns.map(JSONValue.number)), "periods_per_year": .number(252)]), account: account)
             status = "风险分析完成。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -160,10 +160,10 @@ final class BacktestStore: ObservableObject {
     }
 
     func forecastKronos(bars: [JSONValue], steps: Int, account: String) async {
-        busy = true; error = nil; status = nil
+        busy = true; error = nil; status = nil; forecastResult = nil
         do {
             forecastResult = try await apiProvider().requestCodable("/api/research/quant/kronos-forecast", method: "POST",
-                body: .object(["bars": .array(bars), "pred_len": .number(Double(steps))]), account: account, timeout: 300)
+                body: .object(["bars": .array(bars), "pred_len": .number(Double(steps)), "calendar": .text("CN")]), account: account)
             status = "Kronos 预测完成。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription
@@ -192,7 +192,7 @@ final class BacktestStore: ObservableObject {
             if let scenarios, !scenarios.isEmpty {
                 body["scenarios"] = .array(scenarios.map(JSONValue.text))
             }
-            optimization = try await apiProvider().requestCodable("/api/research/portfolio-optimization/optimize", method: "POST", body: .object(body), account: account, timeout: 120)
+            optimization = try await apiProvider().requestCodable("/api/research/portfolio-optimization/optimize", method: "POST", body: .object(body), account: account)
             status = "组合优化完成。"
         } catch {
             self.error = (error as? APIError)?.message ?? error.localizedDescription

@@ -5,6 +5,9 @@ final class MarketStore: ObservableObject {
     @Published var overview: PaperOverviewDTO?
     @Published var recentBriefs: [BriefListItemDTO] = []
     @Published var sectors: [String] = []
+    static let stockPoolPageSize = 32
+    @Published var pool = PoolFilters()
+    private var poolRequest = UUID()
     @Published var stockPool: [CatalogSecurityDTO] = []
     @Published var stockPoolTotal = 0
     @Published var stockDetail: StockDetailDTO?
@@ -87,23 +90,26 @@ final class MarketStore: ObservableObject {
     }
 
     func loadStockPool(market: Market, account: String, query: String, concept: String, exchange: String, offset: Int) async {
+        let request = UUID()
+        poolRequest = request
         loading = true; error = nil
+        defer { if poolRequest == request { loading = false } }
         do {
-            var path = "/api/catalog/securities?market=\(market.rawValue)&offset=\(offset)&limit=32"
-            if !query.isEmpty { path += "&q=\(query)" }
-            if !concept.isEmpty { path += "&concept=\(concept)" }
-            if market == .CN, !exchange.isEmpty { path += "&tag=\(exchange)" }
-            let pool: CatalogPoolDTO = try await apiProvider().requestCodable(path, account: account)
+            let pool = try await apiProvider().stockPool(market: market.rawValue, query: query, concept: concept,
+                                                         tag: market == .CN ? exchange : "", offset: offset,
+                                                         limit: Self.stockPoolPageSize, account: account)
+            guard request == poolRequest, !Task.isCancelled else { return }
             stockPool = pool.rows
             stockPoolTotal = pool.total
-            await enrichStockPoolQuotes(symbols: pool.rows.map(\.symbol))
+            if let notice = pool.notice { error = notice }
+            await enrichStockPoolQuotes(symbols: pool.rows.map(\.symbol), request:request)
         } catch {
+            guard request == poolRequest, !Task.isCancelled else { return }
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
-        loading = false
     }
 
-    private func enrichStockPoolQuotes(symbols: [String]) async {
+    private func enrichStockPoolQuotes(symbols: [String], request: UUID) async {
         guard !symbols.isEmpty else { return }
         do {
             let body = JSONValue.object(["symbols": .array(symbols.map(JSONValue.text))])
@@ -112,6 +118,7 @@ final class MarketStore: ObservableObject {
             for (symbol, raw) in value["quotes"]?.objectValue ?? [:] {
                 if let quote = Quote(value: raw) { updated[symbol] = quote }
             }
+            guard request == poolRequest, !Task.isCancelled else { return }
             stockPoolQuotes = updated
         } catch {
             // 目录行情补全失败不阻断股票池主列表展示
@@ -141,7 +148,11 @@ final class MarketStore: ObservableObject {
         error = nil
         detailSectionErrors = [:]
         async let fundamentalsR = captureSection("fundamentals") { try await self.apiProvider().requestCodable("/api/market/fundamentals/\(symbol)", account: account) as FundamentalsDTO }
-        async let factorsR = captureSection("factors") { try await self.apiProvider().request("/api/market/factors/\(symbol)", account: account) }
+        async let factorsR = captureSection("factors") {
+            let key = try MarketSymbol.normalize(symbol)
+            let series = try await self.apiProvider().request("/api/market/series?symbol=\(key)&period=day&adjustment=qfq", account: account)
+            return try Indicators.snapshot(series: series)
+        }
         async let profileR = captureSection("profile") { try await self.apiProvider().requestCodable("/api/market/company/profile?symbol=\(symbol)", account: account) as CompanyProfileDTO }
         async let financialsR = captureSection("financials") { try await self.apiProvider().requestCodable("/api/market/company/financials?symbol=\(symbol)", account: account) as FinancialsDTO }
         async let flowR = captureSection("flow") { try await self.apiProvider().requestCodable("/api/market/company/flow?symbol=\(symbol)", account: account) as FlowDTO }
@@ -425,6 +436,7 @@ final class MarketStore: ObservableObject {
 struct CatalogPoolDTO: Codable {
     let rows: [CatalogSecurityDTO]
     let total: Int
+    var notice: String? = nil
 }
 
 struct FundamentalsDTO: Codable {

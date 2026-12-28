@@ -15,7 +15,7 @@ final class DropdownTests: XCTestCase {
         XCTAssertEqual(dropdownNextIndex(current: 0, delta: 1, count: 0), 0)
     }
 
-    func testPopoverWidthFollowsWebMinMaxRules() {
+    func testPopoverWidthRespectsMinMax() {
         // Narrow trigger (120) with short label expands at least to 160px (10rem).
         let narrow = dropdownPopoverWidth(triggerWidth: 120, maxTextWidth: 40, viewportWidth: 1440)
         XCTAssertEqual(narrow, 160, accuracy: 0.01)
@@ -30,10 +30,18 @@ final class DropdownTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(wideTrigger, 620)
     }
 
-    func testRowHeightMinimum44AndMultilineExpansion() {
-        XCTAssertEqual(dropdownRowHeight(label: "甲", maxTextWidth: 200), 44, accuracy: 0.01)
+    func testRowHeightMinimum32AndMultilineExpansion() {
+        XCTAssertEqual(dropdownRowHeight(label: "甲", maxTextWidth: 200), 32, accuracy: 0.01)
+        XCTAssertEqual(dropdownRowHeight(label: "策略 A\n参数 2026", maxTextWidth: 200), 52, accuracy: 0.01)
         let longText = String(repeating: "很长的中文策略参数标签", count: 6)
-        XCTAssertGreaterThan(dropdownRowHeight(label: longText, maxTextWidth: 120), 44)
+        XCTAssertGreaterThan(dropdownRowHeight(label: longText, maxTextWidth: 120), 32)
+    }
+
+    func testPopoverIncludesFourPointsOfPaddingAndScrollsLongLists() {
+        let labels = ["人民币", "港币", "美元"]
+        XCTAssertEqual(dropdownPopoverHeight(labels: labels, maxTextWidth: 160, viewportHeight: 900), 104)
+        XCTAssertLessThanOrEqual(dropdownPopoverHeight(labels: Array(repeating: "选项", count: 50),
+                                                       maxTextWidth: 160, viewportHeight: 600), 348)
     }
 
     func testPanelOriginBelowFlipAboveAndHorizontalClamp() {

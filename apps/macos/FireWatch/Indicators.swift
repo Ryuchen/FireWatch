@@ -60,20 +60,7 @@ enum Indicators {
     }
 
     static func ema(_ values: [Double], span: Int) -> [Double?] {
-        guard span > 0 else { return values.map { _ in nil } }
-        let alpha = 2.0 / (Double(span) + 1)
-        var result: [Double?] = []
-        var count = 0
-        var seed: Double = 0
-        var current: Double?
-        for value in values {
-            if !value.isFinite { count = 0; seed = 0; current = nil; result.append(nil); continue }
-            if count < span - 1 { seed += value; count += 1; result.append(nil); continue }
-            if count == span - 1 { seed += value; current = seed / Double(span); count += 1 }
-            else if let last = current { current = last + (value - last) * alpha }
-            result.append(current)
-        }
-        return result
+        smooth(values.map(Optional.some), span: span, alpha: 2 / (Double(span) + 1))
     }
 
     static func priceStudy(bars: [Bar], kind: PriceStudy) -> [StudyLine] {
@@ -112,13 +99,13 @@ enum Indicators {
         }
     }
 
-    static func macd(bars: [Bar]) -> StudyResult {
+    static func macd(bars: [Bar], fast: Int = 12, slow: Int = 26) -> StudyResult {
         let closes = bars.map(\.close)
-        let dif = zip(ema(closes, span: 12), ema(closes, span: 26)).map { a, b -> Double? in
+        let dif = zip(ema(closes, span: fast), ema(closes, span: slow)).map { a, b -> Double? in
             guard let a, let b else { return nil }
             return a - b
         }
-        let dea = ema(dif.compactMap { $0 }, span: 9)
+        let dea = smooth(dif, span: 9, alpha: 0.2)
         let barsValue = zip(dif, dea).map { a, b -> Double? in
             guard let a, let b else { return nil }
             return (a - b) * 2
@@ -152,7 +139,7 @@ enum Indicators {
         return StudyResult(lines: lines, bars: nil, bounds: 0...100, levels: [30, 70])
     }
 
-    static func kdj(bars: [Bar]) -> StudyResult {
+    static func kdj(bars: [Bar], usePreviousK: Bool = false) -> StudyResult {
         let rsv = bars.enumerated().map { index, bar -> Double? in
             guard index >= 8 else { return nil }
             let sample = bars[(index - 8)...index]
@@ -165,8 +152,9 @@ enum Indicators {
         var points: [(k: Double, d: Double, j: Double)?] = []
         for value in rsv {
             guard let value else { points.append(nil); continue }
+            let previousK = k
             k = (2 * k + value) / 3
-            d = (2 * d + k) / 3
+            d = (2 * d + (usePreviousK ? previousK : k)) / 3
             points.append((k: k, d: d, j: 3 * k - 2 * d))
         }
         return StudyResult(
@@ -182,8 +170,11 @@ enum Indicators {
     }
 
     static func wilder(_ values: [Double?], span: Int) -> [Double?] {
+        smooth(values, span: span, alpha: 1 / Double(span))
+    }
+
+    private static func smooth(_ values: [Double?], span: Int, alpha: Double) -> [Double?] {
         guard span > 0 else { return values.map { _ in nil } }
-        let alpha = 1.0 / Double(span)
         var result: [Double?] = []
         var count = 0
         var seed: Double = 0

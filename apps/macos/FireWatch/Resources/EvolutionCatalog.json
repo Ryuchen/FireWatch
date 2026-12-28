@@ -1,0 +1,103 @@
+{
+  "roles": [
+    {
+      "id": "cio",
+      "name": "CIO 总调度",
+      "layer": "决策编排",
+      "llm_capable": true,
+      "default_effort": "high",
+      "default_use_model": true,
+      "description": "AI 驱动 ReAct 智能体：调用工具读取 Regime、历史经验与团队复盘，制定每代研究重点与风险取向。"
+    },
+    {
+      "id": "alpha",
+      "name": "Alpha 研究员",
+      "layer": "假设生成",
+      "llm_capable": true,
+      "default_effort": "high",
+      "default_use_model": true,
+      "description": "AI 驱动 ReAct 智能体：自主检索经验、上轮结果与模板边界，调用参数校验工具自纠后提出假设。"
+    },
+    {
+      "id": "critic",
+      "name": "红队审查官",
+      "layer": "独立审查",
+      "llm_capable": true,
+      "default_effort": "high",
+      "default_use_model": true,
+      "description": "AI 驱动 ReAct 智能体：调用查重、规则诊断与历史失败工具独立审查候选，不受研究员推理过程干扰。"
+    },
+    {
+      "id": "validator",
+      "name": "回测验证器",
+      "layer": "验证调度",
+      "llm_capable": true,
+      "default_effort": "medium",
+      "default_use_model": true,
+      "description": "AI 驱动 ReAct 智能体：决定并调用回测、稳健性、成本压力与硬门控工具完成验证并解读结果。"
+    },
+    {
+      "id": "attribution",
+      "name": "归因分析师",
+      "layer": "复盘与记忆",
+      "llm_capable": true,
+      "default_effort": "medium",
+      "default_use_model": true,
+      "description": "AI 驱动 ReAct 智能体：调用指标拆解、模拟盘表现与相似经验工具，产出归因结论与下一轮改进建议。"
+    }
+  ],
+  "defaults": {
+    "max_generations": 3,
+    "per_generation": 2,
+    "training_sessions": 50,
+    "shadow_sessions": 15,
+    "capital": 200000,
+    "auto_deploy": false,
+    "gate": {
+      "min_oos_trades": 3,
+      "min_oos_return_pct": 0.0,
+      "min_oos_sharpe": 0.0,
+      "max_oos_drawdown_pct": 15.0,
+      "min_robust_positive_ratio": 0.4,
+      "min_stress_return_pct": -2.0,
+      "shadow_min_return_pct": -3.0
+    }
+  },
+  "gate_fields": {
+    "min_oos_trades": {
+      "kind": "int",
+      "min": 0,
+      "max": 1000
+    },
+    "min_oos_return_pct": {
+      "kind": "num",
+      "min": -100,
+      "max": 100
+    },
+    "min_oos_sharpe": {
+      "kind": "num",
+      "min": -5,
+      "max": 10
+    },
+    "max_oos_drawdown_pct": {
+      "kind": "num",
+      "min": 1,
+      "max": 100
+    },
+    "min_robust_positive_ratio": {
+      "kind": "num",
+      "min": 0,
+      "max": 1
+    },
+    "min_stress_return_pct": {
+      "kind": "num",
+      "min": -100,
+      "max": 100
+    },
+    "shadow_min_return_pct": {
+      "kind": "num",
+      "min": -100,
+      "max": 100
+    }
+  }
+}

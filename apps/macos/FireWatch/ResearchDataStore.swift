@@ -23,59 +23,84 @@ final class ResearchDataStore: ObservableObject {
         self.apiProvider = apiProvider
     }
 
+    private var briefScope = ""
+    private var opening: Int?
+
     func loadBriefs(market: Market, account: String) async {
+        let scope = market.rawValue + ":" + account
+        if scope != briefScope {
+            briefScope = scope
+            briefs = []
+            briefDetail = nil
+            opening = nil
+            schedule = nil
+            status = nil
+        }
         loading = true; error = nil
         do {
             let page: BriefListResponseDTO = try await apiProvider().requestCodable("/api/station/briefs?market=\(market.rawValue)", account: account)
+            let catalog: CatalogDTO = try await apiProvider().requestCodable("/api/research-catalog")
+            let schedule: StationScheduleDTO? = market == .CN
+                ? try await apiProvider().requestCodable("/api/station/schedule", account: account) : nil
+            guard scope == briefScope else { return }
             briefs = page.reports
-            catalog = try await apiProvider().requestCodable("/api/research-catalog")
-            if market == .CN {
-                schedule = try await apiProvider().requestCodable("/api/station/schedule", account: account)
-            } else {
-                schedule = nil
-            }
+            self.catalog = catalog
+            self.schedule = schedule
         } catch {
+            guard scope == briefScope else { return }
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
         loading = false
     }
 
     func openBrief(id: Int, account: String) async {
+        opening = id
+        briefDetail = nil
+        error = nil
         do {
-            briefDetail = try await apiProvider().requestCodable("/api/station/briefs/\(id)", account: account)
+            let detail: BriefDetailDTO = try await apiProvider().requestCodable("/api/station/briefs/\(id)", account: account)
+            guard opening == id else { return }
+            briefDetail = detail
         } catch {
+            guard opening == id else { return }
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
     }
 
-    func generateBrief(market: Market, account: String, boards: [String], watch: [String], daily: Bool, useModel: Bool, planDay: String?) async {
+    func generateBrief(kind: String, market: Market, account: String, boards: [String], watch: [String], daily: Bool, useModel: Bool, planDay: String?) async {
+        let initial = briefScope
+        defer { busy = false }
         busy = true; error = nil; status = nil
         do {
-            var fields: [String: JSONValue] = ["kind": .text("pre"), "boards": .array(boards.map(JSONValue.text)),
+            var fields: [String: JSONValue] = ["kind": .text(kind), "boards": .array(boards.map(JSONValue.text)),
                 "watch": .array(watch.map(JSONValue.text)), "daily": .boolean(daily), "model": .boolean(useModel),
                 "market": .text(market.rawValue)]
-            if let planDay, !planDay.isEmpty { fields["plan_day"] = .text(planDay) }
-            let created: BriefCreateDTO = try await apiProvider().requestCodable("/api/station/briefs", method: "POST", body: .object(fields), account: account, timeout: 120)
-            status = "报告已保存到当前账户（编号 \(created.id ?? 0)）。"
+            if kind == "pre", market != .CN, let planDay, !planDay.isEmpty { fields["plan_day"] = .text(planDay) }
+            let created: BriefCreateDTO = try await apiProvider().requestCodable("/api/station/briefs", method: "POST", body: .object(fields), account: account)
+            guard initial == briefScope else { return }
+            status = "报告已保存到当前账户（编号 \(created.id)）。"
             await loadBriefs(market: market, account: account)
         } catch {
+            guard initial == briefScope else { return }
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
-        busy = false
     }
 
     func saveSchedule(enabled: Bool, pre: String, post: String, boards: [String], watch: [String], daily: Bool, account: String) async {
+        let initial = briefScope
+        defer { busy = false }
         busy = true; error = nil; status = nil
         do {
             _ = try await apiProvider().request("/api/station/schedule", method: "PUT",
                 body: .object(["enabled": .boolean(enabled), "pre": .text(pre), "post": .text(post),
                     "boards": .array(boards.map(JSONValue.text)), "watch": .array(watch.map(JSONValue.text)), "daily": .boolean(daily)]), account: account)
+            guard initial == briefScope else { return }
             status = "交易日定时已保存。"
             await loadBriefs(market: .CN, account: account)
         } catch {
+            guard initial == briefScope else { return }
             self.error = (error as? APIError)?.message ?? error.localizedDescription
         }
-        busy = false
     }
 
     func loadPortfolios(account: String) async {
@@ -110,10 +135,7 @@ final class ResearchDataStore: ObservableObject {
     func searchResearch(query: String, institution: String, limit: Int, offset: Int) async {
         loading = true; error = nil
         do {
-            var path = "/api/research-index?limit=\(limit)&offset=\(offset)"
-            if !query.isEmpty { path += "&q=\(query)" }
-            if !institution.isEmpty { path += "&institution=\(institution)" }
-            let payload = try await apiProvider().request(path)
+            let payload = try await apiProvider().searchReports(query: query, institution: institution, limit: limit, offset: offset)
             researchReports = payload["items"]?.arrayValue?.compactMap(ResearchReport.init(value:)) ?? []
             researchTotal = payload["total"]?.intValue ?? researchReports.count
             researchInstitutions = payload["institutions"]?.arrayValue?.compactMap(\.stringValue) ?? []

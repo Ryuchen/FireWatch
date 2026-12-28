@@ -11,60 +11,16 @@ struct LoginView: View {
     @State private var error: String?
 
     var body: some View {
-        ZStack {
-            FWColors.canvas.ignoresSafeArea()
-            HStack(spacing: 0) {
-                brandPanel
-                formPanel
-            }
-            .frame(width: 920, height: 580)
-            .background(FWColors.panel)
-            .clipShape(RoundedRectangle(cornerRadius: FWRadius.sheet, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.sheet).stroke(FWColors.border, lineWidth: 1))
-            .shadow(color: Color.black.opacity(0.08), radius: 30, x: 0, y: 16)
-        }
-    }
-
-    private var brandPanel: some View {
-        ZStack {
-            LinearGradient(colors: [FWColors.brandBlue, FWColors.brandInk], startPoint: .topLeading, endPoint: .bottomTrailing)
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                HStack(spacing: FWSpacing.md) {
-                    Image("BrandLogo").resizable().renderingMode(.original).aspectRatio(contentMode: .fit)
-                        .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("吹哨人").font(.title2.weight(.semibold))
-                        Text("FIREWATCHER").font(.caption).tracking(1.5)
-                    }
-                }
-                Spacer()
-                VStack(alignment: .leading, spacing: FWSpacing.md) {
-                    Text("量化研究\n与资产管理\n工作台")
-                        .font(.system(size: 34, weight: .bold))
-                        .lineSpacing(4)
-                    Text("行情、因子、回测、模拟盘与组合优化，一站式本地投研工具。")
-                        .font(.body)
-                        .foregroundStyle(.white.opacity(0.8))
-                }
-                .foregroundStyle(.white)
-            }
-            .padding(40)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .frame(width: 380)
-        .foregroundStyle(.white)
-    }
-
-    private var formPanel: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                Text(mode == 0 ? "登录工作台" : "创建本机账户")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(FWColors.ink)
-                Text("使用本机用户管理证券账户、自选和研究记录。")
-                    .font(FWTypography.body)
-                    .foregroundStyle(FWColors.muted)
+            HStack(spacing: FWSpacing.sm) {
+                Image("BrandLogo", bundle: .fireWatch).resizable().frame(width: 24, height: 24)
+                Text("FireWatch").fwText(.sectionTitle)
+                Spacer()
+                FWThemePicker()
             }
+            FWDivider()
+            PageHeader(title: mode == 0 ? "登录吹哨人" : "创建本机账户",
+                       subtitle: "用本机账户管理自选、模拟盘和研究记录。")
 
             FWSegmentedControl(
                 options: [
@@ -73,68 +29,59 @@ struct LoginView: View {
                 ],
                 selection: $mode
             )
+            .disabled(busy)
+            .onChange(of: mode) { error = nil }
 
             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                field(title: "用户名") {
-                    TextField("1–48 个字符", text: $username)
-                        .textFieldStyle(GlassTextFieldStyle())
+                FWField("用户名") {
+                    fwInput("1–48 个字符", text: $username)
+                        .textFieldStyle(FWTextFieldStyle())
                 }
-                field(title: "密码") {
-                    SecureField(mode == 0 ? "8 位以上密码" : "8 至 128 个字符", text: $password)
-                        .textFieldStyle(GlassTextFieldStyle())
+                FWField("密码") {
+                    fwSecret(mode == 0 ? "8 位以上密码" : "8 至 128 个字符", text: $password)
+                        .textFieldStyle(FWTextFieldStyle())
                 }
                 if mode == 1 {
-                    field(title: "首个证券公司名称") {
-                        TextField("例如：长城证券", text: $broker)
-                            .textFieldStyle(GlassTextFieldStyle())
+                    FWField("首个证券公司名称") {
+                        fwInput("例如：长城证券", text: $broker)
+                            .textFieldStyle(FWTextFieldStyle())
                     }
-                    field(title: "账户名称（可选）") {
-                        TextField("默认使用证券公司名称", text: $accountName)
-                            .textFieldStyle(GlassTextFieldStyle())
+                    FWField("账户名称（可选）") {
+                        fwInput("默认使用证券公司名称", text: $accountName)
+                            .textFieldStyle(FWTextFieldStyle())
                     }
                 }
             }
 
             if let error {
                 Text(error)
-                    .font(FWTypography.caption)
-                    .foregroundStyle(FWColors.upText)
+                    .fwText(.detail)
+                    .foregroundStyle(FWColors.errorText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
             Button(action: submit) {
                 HStack {
                     Spacer()
-                    if busy { ProgressView().scaleEffect(0.7) }
+                    if busy { ProgressView().controlSize(.small) }
                     Text(mode == 0 ? "登录" : "注册并进入工作台")
                     Spacer()
                 }
             }
-            .buttonStyle(FWPrimaryButtonStyle())
-            .controlSize(.large)
+            .buttonStyle(.fwPrimary)
+            .keyboardShortcut(.defaultAction)
             .disabled(!canSubmit || busy)
 
             Button(action: enterLocal) {
-                Text("进入原本机工作区（无需登录）")
-                    .font(FWTypography.body)
-                    .foregroundStyle(FWColors.muted)
-                    .padding(.vertical, FWSpacing.sm)
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
+                Text("进入本机工作区（无需登录）").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
-
-            Spacer()
+            .buttonStyle(.fwSecondary)
+            .disabled(busy)
         }
-        .padding(40)
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func field(title: String, @ViewBuilder content: () -> some View) -> some View {
-        VStack(alignment: .leading, spacing: FWSpacing.sm) {
-            Text(title).font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-            content()
-        }
+        .frame(width: 380)
+        .padding(FWSpacing.xl)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(FWColors.canvas)
     }
 
     private var canSubmit: Bool {
@@ -164,8 +111,10 @@ struct LoginView: View {
     }
 
     private func enterLocal() {
+        busy = true
         Task {
             await model.enterLocalWorkspace()
+            busy = false
         }
     }
 }

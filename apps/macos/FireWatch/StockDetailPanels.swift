@@ -7,7 +7,7 @@ struct FinancialsSection: View {
     private var latest: FinancialItemDTO? { items.first }
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "财务数据", subtitle: sourceSubtitle)
                 if let latest {
@@ -24,11 +24,11 @@ struct FinancialsSection: View {
                         MetricView(label: "每股经营现金流", value: latest.cashPerShare?.value.map { String(format: "%.2f", $0) } ?? "—")
                     }
                     if items.count > 1 {
-                        Text("各报告期指标").font(.headline)
+                        Text("各报告期指标").fwText(.cardTitle)
                         FinancialsTable(rows: items)
                     }
                 } else {
-                    Text("暂无财务数据。").foregroundStyle(.secondary)
+                    Text("暂无财务数据。").foregroundStyle(FWColors.quiet)
                 }
             }
         }
@@ -66,7 +66,7 @@ struct FlowSection: View {
     let items: [FlowItemDTO]
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "资金流向", subtitle: subtitle)
                 if let latest = items.first {
@@ -80,7 +80,7 @@ struct FlowSection: View {
                     FlowBarChart(items: Array(items.prefix(30).reversed()))
                     FlowDetailTable(items: items)
                 } else {
-                    Text("暂无资金流向数据。").foregroundStyle(.secondary)
+                    Text("暂无资金流向数据。").foregroundStyle(FWColors.quiet)
                 }
             }
         }
@@ -99,7 +99,7 @@ struct FlowSection: View {
 
     func tone(_ value: Double?) -> Color? {
         guard let value, value.isFinite else { return nil }
-        return value > 0 ? FWColors.up : value < 0 ? FWColors.down : nil
+        return value > 0 ? FWColors.upText : value < 0 ? FWColors.downText : nil
     }
 }
 
@@ -111,7 +111,7 @@ struct FlowBarChart: View {
             ForEach(items) { row in
                 let value = row.main?.value ?? 0
                 BarMark(x: .value("日期", row.date), y: .value("主力净额", value / max))
-                    .foregroundStyle(value >= 0 ? FWColors.up : FWColors.down)
+                    .foregroundStyle(value >= 0 ? FWColors.upText : FWColors.downText)
             }
         }
         .frame(height: 120)
@@ -177,7 +177,7 @@ struct HoldersSection: View {
     }
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "股东持仓")
                 if hasData {
@@ -241,7 +241,7 @@ struct HoldersSection: View {
                         )
                     }
                 } else {
-                    Text("暂无股东持仓数据。").foregroundStyle(.secondary)
+                    Text("暂无股东持仓数据。").foregroundStyle(FWColors.quiet)
                 }
             }
         }
@@ -252,11 +252,11 @@ struct NewsSection: View {
     let items: [NewsItemDTO]
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "公司新闻")
                 if items.isEmpty {
-                    Text("暂无公司新闻。").foregroundStyle(.secondary)
+                    Text("暂无公司新闻。").foregroundStyle(FWColors.quiet)
                 } else {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         ForEach(Array(items.prefix(12))) { item in
@@ -264,12 +264,12 @@ struct NewsSection: View {
                                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                     if let url = URL(string: item.url) {
                                         Link(item.title, destination: url)
-                                            .font(.callout)
+                                            .fwText(.body)
                                     } else {
-                                        Text(item.title).font(.callout)
+                                        Text(item.title).fwText(.body)
                                     }
                                     let meta = [item.date.isEmpty ? nil : String(item.date.prefix(16)), item.media].compactMap { $0 }.joined(separator: " · ")
-                                    if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(.secondary) }
+                                    if !meta.isEmpty { Text(meta).fwText(.detail).foregroundStyle(FWColors.quiet) }
                                 }
                                 Spacer()
                             }
@@ -282,7 +282,7 @@ struct NewsSection: View {
     }
 }
 
-// 遗留动态点：factors 字典 key 由后端动态下发，无法静态建模，保留 JSONValue 动态渲染。
+// 遗留动态点：factors 字典 key 由指标目录决定，无法静态建模，保留 JSONValue 动态渲染。
 struct FactorSnapshotView: View {
     let value: JSONValue?
     let keys = ["ma5", "ma10", "ma20", "ema12", "ema26", "macd_dif", "macd_dea", "macd_hist", "rsi14",
@@ -291,14 +291,14 @@ struct FactorSnapshotView: View {
         let factors = value?["factors"]
         VStack(alignment: .leading, spacing: FWSpacing.md) {
             if let source = value?["source"]?.stringValue {
-                Text("日线 · \(value?["adjustment"]?.stringValue ?? "qfq") · \(source)").font(.caption).foregroundStyle(.secondary)
+                Text("日线 · \(value?["adjustment"]?.stringValue ?? "qfq") · \(source)").fwText(.detail).foregroundStyle(FWColors.quiet)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.sm), count: 2), spacing: FWSpacing.md) {
                 ForEach(keys, id: \.self) { key in
                     MetricView(label: key.uppercased(), value: factors?[key]?.displayText ?? "—")
                 }
             }
-            if factors == nil { Text("正在计算因子快照…").foregroundStyle(.secondary) }
+            if factors == nil { Text("正在计算因子快照…").foregroundStyle(FWColors.quiet) }
             DisclosureGroup("全部因子") { RecordInspector(value: factors) }
         }
     }
@@ -309,7 +309,7 @@ struct FundamentalView: View {
     var body: some View {
         Group {
             if rows.isEmpty {
-                Text("该市场暂无可比财务指标。").foregroundStyle(.secondary)
+                Text("该市场暂无可比财务指标。").foregroundStyle(FWColors.quiet)
             } else {
                 ForEach(Array(rows.prefix(4))) { report in
                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
@@ -320,9 +320,9 @@ struct FundamentalView: View {
                             Text("净利润 \(report.netProfit?.value.map { Quantity.format($0) } ?? "—")")
                         }
                         Text("ROE \(report.roe?.value.map { String(format: "%.2f", $0) } ?? "—")% · EPS \(report.eps?.value.map { String(format: "%.2f", $0) } ?? "—") · 毛利率 \(report.grossMargin?.value.map { String(format: "%.2f", $0) } ?? "—")%")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .fwText(.detail).foregroundStyle(FWColors.quiet)
                     }
-                    .font(.callout)
+                    .fwText(.body)
                 }
             }
         }

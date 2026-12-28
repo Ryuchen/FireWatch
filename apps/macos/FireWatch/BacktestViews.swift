@@ -1,6 +1,7 @@
 import SwiftUI
 import Charts
 import AppKit
+import UniformTypeIdentifiers
 
 // MARK: - Strategy editor models
 
@@ -348,21 +349,21 @@ struct BacktestView: View {
             subtitle: "A 股 · 冻结行情快照 · 两种入场规则",
             trailing: {
                 HStack(spacing: FWSpacing.sm) {
-                    Button("导入行情 JSON", action: importDataset).buttonStyle(FWSecondaryButtonStyle())
-                    if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" }.buttonStyle(FWSecondaryButtonStyle()) }
+                    Button("导入行情 JSON", action: importDataset).buttonStyle(.fwSecondary)
+                    if dataset != nil { Button("移除 \(datasetName)") { dataset = nil; datasetName = "" }.buttonStyle(.fwSecondary) }
                 }
             },
             content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
-                GlassPanel {
+                FWSection {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         HStack(alignment: .firstTextBaseline) {
                             SectionHeader(title: "策略与样本")
                             Spacer()
-                            Button("编辑并保存新版本") { editVersion() }.buttonStyle(FWSecondaryButtonStyle()).disabled(defaults == nil)
+                            Button("编辑并保存新版本") { editVersion() }.buttonStyle(.fwSecondary).disabled(defaults == nil)
                         }
-                        FWFormRow(label: "策略版本") {
+                        FWField("策略版本") {
                             FWDropdown(
                                 selection: $selectedVersion,
                                 options: [FWDropdownOption(value: "", label: "内置放量突破 · 首次使用")] + versions.map {
@@ -373,62 +374,62 @@ struct BacktestView: View {
                             .onChange(of: selectedVersion) { _, _ in applyVersion() }
                         }
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: FWSpacing.lg) {
-                            FWField("开始日期") { TextField("YYYY-MM-DD", text: $start).textFieldStyle(GlassTextFieldStyle()) }
-                            FWField("结束日期") { TextField("YYYY-MM-DD", text: $end).textFieldStyle(GlassTextFieldStyle()) }
-                            FWField("初始资金") { TextField("200000", text: $capital).textFieldStyle(GlassTextFieldStyle()) }
+                            FWField("开始日期") { fwInput("YYYY-MM-DD", text: $start).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("结束日期") { fwInput("YYYY-MM-DD", text: $end).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("初始资金") { fwInput("200000", text: $capital).textFieldStyle(FWTextFieldStyle()) }
                         }
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
-                            FWFormRow(label: "回测名称") { TextField("例如：自选放量突破", text: $label).textFieldStyle(GlassTextFieldStyle()) }
-                            FWFormRow(label: "证券名称（可多选）") { StockCapsulePicker(items: $selectedStocks, apiProvider: { model.api }, placeholder: "输入股票名称搜索加入；留空用自选") }
+                            FWField("回测名称") { fwInput("例如：自选放量突破", text: $label).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("证券名称（可多选）") { StockCapsulePicker(items: $selectedStocks, apiProvider: { model.api }, placeholder: "输入股票名称搜索加入；留空用自选") }
                         }
                         DisclosureGroup("概念板块与滚动验证") {
                             VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                                Text("指定板块后会替代上方的自由证券名称。当前为固定成分分组。").font(.caption).foregroundStyle(.secondary)
-                                TextField("板块名称", text: $groupName).textFieldStyle(GlassTextFieldStyle())
+                                Text("指定板块后会替代上方的自由证券名称。当前为固定成分分组。").fwText(.detail).foregroundStyle(FWColors.quiet)
+                                fwInput("板块名称", text: $groupName).textFieldStyle(FWTextFieldStyle())
                                 StockCapsulePicker(items: $selectedGroupStocks, apiProvider: { model.api }, placeholder: "成分股名称搜索加入胶囊")
                                 Toggle("启用滚动样本外验证", isOn: $walk)
                                 if walk {
                                     HStack(spacing: FWSpacing.lg) {
-                                        FWField("训练交易日") { TextField("20", text: $training).textFieldStyle(GlassTextFieldStyle()) }.frame(maxWidth: 180)
-                                        FWField("测试交易日") { TextField("5", text: $testing).textFieldStyle(GlassTextFieldStyle()) }.frame(maxWidth: 180)
+                                        FWField("训练交易日") { fwInput("20", text: $training).textFieldStyle(FWTextFieldStyle()) }.frame(maxWidth: 180)
+                                        FWField("测试交易日") { fwInput("5", text: $testing).textFieldStyle(FWTextFieldStyle()) }.frame(maxWidth: 180)
                                     }
                                 }
                             }.padding(.top, FWSpacing.md)
                         }
                         HStack {
-                            Button(walk ? "运行回测与滚动验证" : "运行两版回测") { Task { await createRun() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || (!selectedVersion.isEmpty && definition == nil))
+                            Button(walk ? "运行回测与滚动验证" : "运行两版回测") { Task { await createRun() } }.buttonStyle(.fwPrimary).disabled(busy || (!selectedVersion.isEmpty && definition == nil))
                             if busy { ProgressView("读取行情并计算…").controlSize(.small) }
-                            Spacer(); Text(datasetName.isEmpty ? "行情来自后端仓库" : "使用 \(datasetName)").font(.caption).foregroundStyle(.secondary)
+                            Spacer(); Text(datasetName.isEmpty ? "行情来自数据仓库" : "使用 \(datasetName)").fwText(.detail).foregroundStyle(FWColors.quiet)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if loading && versions.isEmpty { BacktestSkeletonView() }
                 if !ruleSummaryItems.isEmpty {
-                    GlassPanel {
+                    FWSection {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             HStack {
                                 SectionHeader(title: "策略规则摘要", subtitle: "\(definition?.name ?? "") · V\(definition?.revision ?? 0)")
                                 Spacer()
                                 if !ruleChangeItems.isEmpty {
                                     Text("相对 V\((definition?.revision ?? 0) - 1) 有 \(ruleChangeItems.count) 处变化")
-                                        .font(.caption).foregroundStyle(.secondary)
+                                        .fwText(.detail).foregroundStyle(FWColors.quiet)
                                 }
                             }
                             if !ruleChangeItems.isEmpty {
                                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
                                     ForEach(Array(ruleChangeItems.enumerated()), id: \.offset) { _, item in
                                         Text("\(item.label) \(item.before) → \(item.after)")
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .fwText(.detail).foregroundStyle(FWColors.quiet)
                                     }
                                 }
                             }
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                                 ForEach(Array(ruleSummaryItems.enumerated()), id: \.offset) { _, item in
                                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                        Text(item.label).font(FWTypography.caption).foregroundStyle(.secondary)
-                                        Text(item.value).font(FWTypography.bodySemibold)
-                                    }.glassInset()
+                                        Text(item.label).fwText(.label).foregroundStyle(FWColors.muted)
+                                        Text(item.value).fwText(.cardTitle)
+                                    }.fwInset()
                                 }
                             }
                         }
@@ -440,17 +441,21 @@ struct BacktestView: View {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                             ForEach(factors) { factor in
                                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                    HStack { Text(factor.label ?? "").font(FWTypography.bodySemibold); Spacer(); Text(factor.group ?? "").font(FWTypography.caption).foregroundStyle(.secondary) }
-                                    Text(factor.description ?? "").font(FWTypography.caption).foregroundStyle(.secondary)
-                                }.glassInset()
+                                    HStack(alignment: .firstTextBaseline) {
+                                        Text(factor.label ?? "").fwText(.cardTitle).foregroundStyle(FWColors.ink)
+                                        Spacer()
+                                        Text(factor.group ?? "").fwText(.detail).foregroundStyle(FWColors.quiet)
+                                    }
+                                    Text(factor.description ?? "").fwText(.detail).foregroundStyle(FWColors.quiet)
+                                }.fwInset()
                             }
                         }.padding(.top, FWSpacing.md)
                     }
                 }
-                GlassPanel {
+                FWSection {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "历史回测")
-                        FWFormRow(label: "选择记录") {
+                        FWField("选择记录") {
                             FWDropdown(
                                 selection: Binding(get: { run?.id ?? "" }, set: { id in if !id.isEmpty { Task { await open(id) } } }),
                                 options: [FWDropdownOption(value: "", label: "请选择一条回测")] + history.map { item in
@@ -465,131 +470,138 @@ struct BacktestView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                if let run { BacktestResultView(model: model, run: run, versions: versions, refresh: { await open(run.id) }) }
+                if let run { BacktestResultView(model: model, run: run, versions: versions, refresh: { await open(run.id) }).id(run.id) }
             }
         )
-        .task(id: model.activeAccountID) { await load() }.sheet(isPresented: $editor) { versionSheet }
+        .task(id: model.activeAccountID) {
+            let target = model.takeSource(.backtest)
+            await load()
+            if let target, !Task.isCancelled { await open(target) }
+        }.sheet(isPresented: $editor) { versionSheet }
     }
 
     var versionSheet: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                Text(editorTitle).font(FWTypography.pageTitle).foregroundStyle(FWColors.ink)
-                VStack(alignment: .leading, spacing: FWSpacing.md) {
-                    FWField("策略名称") { TextField("策略名称", text: $form.name).textFieldStyle(GlassTextFieldStyle()) }
-                    FWField("策略模板") {
-                        FWDropdown(
-                            selection: $form.template,
-                            options: StrategyTemplate.allCases.map { FWDropdownOption(value: $0, label: $0.title) },
-                            minWidth: 280
-                        )
-                        .onChange(of: form.template) { _, _ in form.applyTemplateDefaults(templates: templates, preserving: [:]) }
-                    }
-                    Text(templateDescription).font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                }
-
-                DisclosureGroup("入场条件") {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            FWDialogHeader(title: editorTitle)
+            ScrollView {
+                VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
-                            FWField("同日信号") {
-                                FWDropdown(
-                                    selection: $form.variant,
-                                    options: variantOptions.map { FWDropdownOption(value: $0.0, label: $0.1) },
-                                    minWidth: 200
-                                )
-                                .onChange(of: form.variant) { _, newValue in
-                                    if newValue != "top" { form.requireCompleteRanking = false }
+                        FWField("策略名称") { fwInput("策略名称", text: $form.name).textFieldStyle(FWTextFieldStyle()) }
+                        FWField("策略模板") {
+                            FWDropdown(
+                                selection: $form.template,
+                                options: StrategyTemplate.allCases.map { FWDropdownOption(value: $0, label: $0.title) },
+                                minWidth: 280
+                            )
+                            .onChange(of: form.template) { _, _ in form.applyTemplateDefaults(templates: templates, preserving: [:]) }
+                        }
+                        Text(templateDescription).fwText(.detail).foregroundStyle(FWColors.quiet)
+                    }
+
+                    DisclosureGroup("入场条件") {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                                FWField("同日信号") {
+                                    FWDropdown(
+                                        selection: $form.variant,
+                                        options: variantOptions.map { FWDropdownOption(value: $0.0, label: $0.1) },
+                                        minWidth: 200
+                                    )
+                                    .onChange(of: form.variant) { _, newValue in
+                                        if newValue != "top" { form.requireCompleteRanking = false }
+                                    }
+                                }
+                                FWField("排名行情") {
+                                    FWDropdown(
+                                        selection: $form.requireCompleteRanking,
+                                        options: rankingOptions.map { FWDropdownOption(value: $0.0, label: $0.1) },
+                                        minWidth: 200
+                                    )
+                                    .disabled(strictDisabled)
+                                }
+                                FWField("入场检查日") {
+                                    FWDropdown(selection: $form.entryDay, options: entryDayOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 200)
+                                }
+                                FWField("研究深度") {
+                                    FWDropdown(selection: $form.planDepth, options: planDepthOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 200)
                                 }
                             }
-                            FWField("排名行情") {
-                                FWDropdown(
-                                    selection: $form.requireCompleteRanking,
-                                    options: rankingOptions.map { FWDropdownOption(value: $0.0, label: $0.1) },
-                                    minWidth: 200
-                                )
-                                .disabled(strictDisabled)
+                            FWField("突破条件") {
+                                FWDropdown(selection: $form.breakout, options: breakoutOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 280)
                             }
-                            FWField("入场检查日") {
-                                FWDropdown(selection: $form.entryDay, options: entryDayOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 200)
-                            }
-                            FWField("研究深度") {
-                                FWDropdown(selection: $form.planDepth, options: planDepthOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 200)
-                            }
-                        }
-                        FWField("突破条件") {
-                            FWDropdown(selection: $form.breakout, options: breakoutOptions.map { FWDropdownOption(value: $0.0, label: $0.1) }, minWidth: 280)
-                        }
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
-                            FWField("最低量比（倍）") { TextField("不限", text: $form.minRvol).textFieldStyle(GlassTextFieldStyle()) }
-                            FWField("近 5 日最低超额（百分点）") { TextField("不限", text: $form.minExcess5).textFieldStyle(GlassTextFieldStyle()) }
-                        }
-                        FWField("最少多头周期") {
-                            TextField("不限", text: $form.minBullish)
-                                .textFieldStyle(GlassTextFieldStyle())
-                                .disabled(form.planDepth == "light")
-                        }
-                    }.padding(.top, FWSpacing.md)
-                }
-
-                DisclosureGroup("模板参数") {
-                    VStack(alignment: .leading, spacing: FWSpacing.md) {
-                        let schema = templates[form.template.rawValue]?["parameters"]?.objectValue ?? [:]
-                        if schema.isEmpty {
-                            Text("当前模板无需额外参数").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                        } else {
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
-                                ForEach(schema.keys.sorted(), id: \.self) { key in
-                                    FWField(schema[key]?["label"]?.stringValue ?? key) {
-                                        TextField("参数", text: Binding(
-                                            get: { form.parameters[key] ?? "" },
-                                            set: { form.parameters[key] = $0 }
-                                        )).textFieldStyle(GlassTextFieldStyle())
+                                FWField("最低量比（倍）") { fwInput("不限", text: $form.minRvol).textFieldStyle(FWTextFieldStyle()) }
+                                FWField("近 5 日最低超额（百分点）") { fwInput("不限", text: $form.minExcess5).textFieldStyle(FWTextFieldStyle()) }
+                            }
+                            FWField("最少多头周期") {
+                                fwInput("不限", text: $form.minBullish)
+                                    .textFieldStyle(FWTextFieldStyle())
+                                    .disabled(form.planDepth == "light")
+                            }
+                        }.padding(.top, FWSpacing.md)
+                    }
+
+                    DisclosureGroup("模板参数") {
+                        VStack(alignment: .leading, spacing: FWSpacing.md) {
+                            let schema = templates[form.template.rawValue]?["parameters"]?.objectValue ?? [:]
+                            if schema.isEmpty {
+                                Text("当前模板无需额外参数").fwText(.detail).foregroundStyle(FWColors.quiet)
+                            } else {
+                                LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                                    ForEach(schema.keys.sorted(), id: \.self) { key in
+                                        FWField(schema[key]?["label"]?.stringValue ?? key) {
+                                            fwInput("参数", text: Binding(
+                                                get: { form.parameters[key] ?? "" },
+                                                set: { form.parameters[key] = $0 }
+                                            )).textFieldStyle(FWTextFieldStyle())
+                                        }
                                     }
                                 }
                             }
-                        }
-                    }.padding(.top, FWSpacing.md)
-                }
+                        }.padding(.top, FWSpacing.md)
+                    }
 
-                DisclosureGroup("风控规则") {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
-                        FWField("单股预算上限（%）") { TextField("10", text: $form.positionPct).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("最多持仓（只）") { TextField("4", text: $form.positions).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("现金预留（%）") { TextField("60", text: $form.reservePct).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("最长持有（交易日）") { TextField("3", text: $form.holdSessions).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("开盘保护幅度（±%）") { TextField("10", text: $form.openProtectionPct).textFieldStyle(GlassTextFieldStyle()) }
-                    }.padding(.top, FWSpacing.md)
-                }
+                    DisclosureGroup("风控规则") {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                            FWField("单股预算上限（%）") { fwInput("10", text: $form.positionPct).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("最多持仓（只）") { fwInput("4", text: $form.positions).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("现金预留（%）") { fwInput("60", text: $form.reservePct).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("最长持有（交易日）") { fwInput("3", text: $form.holdSessions).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("开盘保护幅度（±%）") { fwInput("10", text: $form.openProtectionPct).textFieldStyle(FWTextFieldStyle()) }
+                        }.padding(.top, FWSpacing.md)
+                    }
 
-                DisclosureGroup("敞口控制") {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
-                        FWField("单股敞口（%）") { TextField("不限", text: $form.stockExposurePct).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("单板块敞口（%）") { TextField("不限", text: $form.groupExposurePct).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("总持仓敞口（%）") { TextField("不限", text: $form.grossExposurePct).textFieldStyle(GlassTextFieldStyle()) }
-                    }.padding(.top, FWSpacing.md)
-                }
+                    DisclosureGroup("敞口控制") {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                            FWField("单股敞口（%）") { fwInput("不限", text: $form.stockExposurePct).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("单板块敞口（%）") { fwInput("不限", text: $form.groupExposurePct).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("总持仓敞口（%）") { fwInput("不限", text: $form.grossExposurePct).textFieldStyle(FWTextFieldStyle()) }
+                        }.padding(.top, FWSpacing.md)
+                    }
 
-                DisclosureGroup("交易成本") {
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
-                        FWField("买入佣金（基点）") { TextField("2.5", text: $form.buyBps).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("卖出佣金（基点）") { TextField("2.5", text: $form.sellBps).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("每笔最低佣金（元）") { TextField("5.00", text: $form.minimumCommission).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("过户费（基点）") { TextField("0.1", text: $form.transferBps).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("卖出税费（基点）") { TextField("5", text: $form.sellTaxBps).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("双边滑点（基点）") { TextField("5", text: $form.slippageBps).textFieldStyle(GlassTextFieldStyle()) }
-                    }.padding(.top, FWSpacing.md)
+                    DisclosureGroup("交易成本") {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
+                            FWField("买入佣金（基点）") { fwInput("2.5", text: $form.buyBps).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("卖出佣金（基点）") { fwInput("2.5", text: $form.sellBps).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("每笔最低佣金（元）") { fwInput("5.00", text: $form.minimumCommission).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("过户费（基点）") { fwInput("0.1", text: $form.transferBps).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("卖出税费（基点）") { fwInput("5", text: $form.sellTaxBps).textFieldStyle(FWTextFieldStyle()) }
+                            FWField("双边滑点（基点）") { fwInput("5", text: $form.slippageBps).textFieldStyle(FWTextFieldStyle()) }
+                        }.padding(.top, FWSpacing.md)
+                    }
                 }
-
-                HStack { Spacer(); Button("取消") { editor = false }.buttonStyle(FWSecondaryButtonStyle()); Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
-            }.padding(FWSpacing.xxl).frame(width: 680)
+            }
+            .frame(maxHeight: 480)
+            HStack { Spacer(); Button("取消") { editor = false }.buttonStyle(.fwSecondary); Button("保存为 V\((definition?.revision ?? 0) + 1)") { Task { await publish() } }.buttonStyle(.fwPrimary).disabled(form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
         }
+        .fwDialog(width: 680)
     }
 
     func load() async {
         loading = true; error = nil
         do {
-            async let runs: [BacktestListItemDTO] = model.api.requestCodable("/api/research/portfolio-backtests")
-            async let definitions: BacktestDefinitionsDTO = model.api.requestCodable("/api/research/portfolio-backtests/definitions")
+            async let runs: [BacktestListItemDTO] = model.api.requestCodable("/api/research/portfolio-backtests", account: model.activeAccountID)
+            async let definitions: BacktestDefinitionsDTO = model.api.requestCodable("/api/research/portfolio-backtests/definitions", account: model.activeAccountID)
             history = try await runs
             let library = try await definitions
             versions = library.versions.compactMap { StrategyDefinition(value: $0) }
@@ -633,7 +645,7 @@ struct BacktestView: View {
             "spec": form.spec
         ])
         do {
-            let saved: SaveDefinitionDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/definitions", method: "POST", body: body)
+            let saved: SaveDefinitionDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/definitions", method: "POST", body: body, account: model.activeAccountID)
             selectedVersion = "\(saved.id)-\(saved.revision)"; editor = false; status = "策略版本已保存。"; await load()
         } catch { self.error = error.fireWatchMessage }
         busy = false
@@ -649,15 +661,15 @@ struct BacktestView: View {
         if walk, let train = Int(training), let test = Int(testing) { body["walk_forward"] = .object(["training_sessions": .number(Double(train)), "test_sessions": .number(Double(test))]) }
         if let dataset { body["dataset"] = dataset; if selectedStocks.isEmpty { body.removeValue(forKey: "symbols") } }
         do {
-            run = try await model.api.requestCodable("/api/research/portfolio-backtests", method: "POST", body: .object(body), timeout: 150)
-            status = "回测已保存，可用冻结快照复跑核验。"; history = try await model.api.requestCodable("/api/research/portfolio-backtests")
+            run = try await model.api.requestCodable("/api/research/portfolio-backtests", method: "POST", body: .object(body), account: model.activeAccountID)
+            status = "回测已保存，可用冻结快照复跑核验。"; history = try await model.api.requestCodable("/api/research/portfolio-backtests", account: model.activeAccountID)
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
     func open(_ id: String) async {
         guard !id.isEmpty else { run = nil; return }
         error = nil
-        do { run = try await model.api.requestCodable("/api/research/portfolio-backtests/\(id)") }
+        do { run = try await model.api.requestCodable("/api/research/portfolio-backtests/\(id)", account: model.activeAccountID) }
         catch { self.error = error.fireWatchMessage }
     }
     static func codes(_ text: String) -> [String] { text.split { $0.isWhitespace || $0 == "," || $0 == "，" || $0 == "、" }.map(String.init) }
@@ -677,7 +689,7 @@ struct BacktestView: View {
 struct BacktestSkeletonView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xl) {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     SectionHeader(title: "策略与样本")
                     HStack { LoadingBlock(rows: 1).frame(height: 24).frame(maxWidth: .infinity) }
@@ -685,8 +697,8 @@ struct BacktestSkeletonView: View {
                     LoadingBlock(rows: 2)
                 }
             }
-            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "策略规则摘要"); LoadingBlock(rows: 3) } }
-            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "历史回测"); LoadingBlock(rows: 2) } }
+            FWSection { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "策略规则摘要"); LoadingBlock(rows: 3) } }
+            FWSection { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "历史回测"); LoadingBlock(rows: 2) } }
         }
     }
 }
@@ -707,27 +719,29 @@ struct BacktestResultView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xl) {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
                     HStack {
                         SectionHeader(title: run.label ?? "A 股样本", subtitle: "\(run.start ?? "") 至 \(run.end ?? "")")
                         Spacer()
                         if verifying { ProgressView().controlSize(.small) }
-                        Button("复跑核验") { Task { await verify() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(verifying)
-                        Button("版本对比", action: compare).buttonStyle(FWSecondaryButtonStyle()).disabled(compareID.isEmpty)
+                        DecisionLinkButton(kind: .backtest, target: run.id, symbols: run.coverage.compactMap { $0["symbol"]?.stringValue })
+                        Button("复跑核验") { Task { await verify() } }.buttonStyle(.fwSecondary).disabled(verifying)
+                        Button("版本对比", action: compare).buttonStyle(.fwSecondary).disabled(compareID.isEmpty)
                     }
                     if let status { StatusMessage(text: status) }
                     if let error { ErrorBanner(text: error) }
-                    Text("期初资金 \(run.capital ?? "—") · 基准区间 \(run.benchmarkPct ?? "—") · 来源 \(run.source ?? "—")")
-                        .font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                    FWFormRow(label: "版本对照") {
+                    Text("期初资金 \(run.capital?.int.map { Money.format($0) } ?? "—") · 基准区间 \(Money.percent(run.benchmarkPct?.double)) · 来源 \(run.source ?? "—")")
+                        .fwText(.caption).foregroundStyle(FWColors.quiet)
+                    FWField("版本对照") {
                         FWDropdown(
                             selection: $compareID,
                             options: [FWDropdownOption(value: "", label: "选择策略版本")] + versions.map { FWDropdownOption(value: $0.selectionID, label: "\($0.name) · V\($0.revision)") },
                             minWidth: 320
                         )
                     }
-                    Text("输入快照 SHA-256 · \(run.inputHash ?? "—")").font(FWTypography.caption).foregroundStyle(FWColors.quiet).textSelection(.enabled)
+                    if run.performance != nil { exportActions }
+                    Text("输入快照 SHA-256 · \(run.inputHash ?? "—")").fwText(.caption).foregroundStyle(FWColors.quiet).textSelection(.enabled)
                     HStack(spacing: FWSpacing.sm) {
                         FWSegmentedControl(
                             options: [FWSegmentedOption(value: "top", label: "集中度限制"), FWSegmentedOption(value: "all", label: "所有确认信号")],
@@ -736,19 +750,19 @@ struct BacktestResultView: View {
                         .frame(maxWidth: 340, alignment: .leading)
                         Spacer()
                         if run.walkForward != nil {
-                            Button(robustness ? "收起稳健性" : "稳健性实验室") { robustness.toggle() }.buttonStyle(FWSecondaryButtonStyle())
+                            Button(robustness ? "收起稳健性" : "稳健性实验室") { robustness.toggle() }.buttonStyle(.fwSecondary)
                         }
-                        Button(sensitivity ? "收起敏感性" : "参数敏感性") { sensitivity.toggle() }.buttonStyle(FWSecondaryButtonStyle())
-                        Button(quantTools ? "收起量化工具" : "量化工具") { quantTools.toggle() }.buttonStyle(FWSecondaryButtonStyle())
+                        Button(sensitivity ? "收起敏感性" : "参数敏感性") { sensitivity.toggle() }.buttonStyle(.fwSecondary)
+                        Button(quantTools ? "收起量化工具" : "量化工具") { quantTools.toggle() }.buttonStyle(.fwSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             if sensitivity { SensitivityView(model: model, run: run) }
             if robustness { RobustnessView(model: model, run: run) }
-            if quantTools { QuantToolsView(model: model, run: run) }
-            ForEach(run.variants) { variant in
-                GlassPanel {
+            if quantTools { QuantToolsView(model: model, run: run).id(run.id) }
+            ForEach(run.variants.filter { $0.id == arm }) { variant in
+                FWSection {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: variant.id == "top" ? "集中度限制 · 成交明细" : "所有确认信号 · 成交明细")
                         FWDataTable<FWTableJSONRow>(
@@ -776,7 +790,7 @@ struct BacktestResultView: View {
                     }
                 }
             }
-            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "行情覆盖")
+            FWSection { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "行情覆盖")
                 FWDataTable<FWTableJSONRow>(
                     columns: fwJSONTableColumns([
                         (key: "symbol", title: "证券代码", numeric: false, signed: false),
@@ -790,10 +804,38 @@ struct BacktestResultView: View {
             } }
         }
     }
+    private var exportActions: some View {
+        HStack(spacing: FWSpacing.md) {
+            Button("导出 HTML") { export(arm, validation: false) }.buttonStyle(.fwSecondary)
+            if let available = run.performance?["walk_forward"]?.objectValue {
+                if available[arm] != nil {
+                    Button("导出样本外报告") { export(arm, validation: true) }.buttonStyle(.fwSecondary)
+                }
+                if available["walk"] != nil {
+                    Button("导出滚动选择报告") { export("walk", validation: true) }.buttonStyle(.fwSecondary)
+                }
+            }
+        }
+    }
+
+    private func export(_ key: String, validation: Bool) {
+        error = nil
+        status = nil
+        do {
+            let html = try run.html(arm: key, validation: validation)
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [.html]
+            panel.nameFieldStringValue = "FireWatch-\(run.id)-\(validation ? "walk-" : "")\(key).html"
+            guard panel.runModal() == .OK, let url = panel.url else { return }
+            try html.write(to: url, atomically: true, encoding: .utf8)
+            status = "已导出离线报告。"
+        } catch { self.error = error.fireWatchMessage }
+    }
+
     func verify() async {
         verifying = true; status = nil; error = nil
         do {
-            let result: VerifyAckDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/verify", method: "POST", body: .object([:]), timeout: 120)
+            let result: VerifyAckDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/verify", method: "POST", body: .object([:]), account: model.activeAccountID)
             status = result.verified == true ? "复跑一致，行情快照与计算结果已核验。" : "复跑结果与保存的记录存在差异。"
         } catch { self.error = error.fireWatchMessage }
         verifying = false
@@ -804,7 +846,7 @@ struct BacktestResultView: View {
             error = nil
             do {
                 let result: CompareAckDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/compare-version", method: "POST",
-                    body: .object(["definition": definition.reference, "baseline_variant": .text("top")]), timeout: 120)
+                    body: .object(["definition": definition.reference, "baseline_variant": .text(arm)]), account: model.activeAccountID)
                 status = "版本对比已保存为新回测记录：\(result.id ?? "已完成")。"
             } catch { self.error = error.fireWatchMessage }
         }
@@ -831,32 +873,29 @@ struct SensitivityView: View {
 
     var scenarioRows: [JSONValue] {
         study?.scenarios.map { row in
-            var fields = row.stats
-            fields["index"] = .number(Double(row.index?.int ?? 0))
-            fields["return_pct"] = .number(row.returnPct?.double ?? 0)
-            fields["drawdown_pct"] = .number(row.drawdownPct?.double ?? 0)
-            fields["pnl"] = .number(row.pnl?.double ?? 0)
-            fields["change"] = .text(row.change ?? "")
+            var fields = row.stats ?? [:]
+            fields["index"] = row.index?.int.map { .number(Double($0)) } ?? .null
+            fields["change"] = .text(row.change?.objectValue?.isEmpty == true ? "原始参数" : row.change?.displayText ?? "—")
             fields["unavailable"] = .text(row.unavailable ?? "")
             return .object(fields)
         } ?? []
     }
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "参数敏感性", subtitle: "相同冻结行情 · 重算信号、成本与净值")
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible(), spacing: FWSpacing.lg), GridItem(.flexible())], spacing: FWSpacing.md) {
-                    FWField("持有交易日（逗号分隔）") { TextField("1,3,5", text: $holding).textFieldStyle(GlassTextFieldStyle()) }
-                    FWField("单笔仓位 %") { TextField("5,10", text: $position).textFieldStyle(GlassTextFieldStyle()) }
-                    FWField("滑点 bp") { TextField("5,10", text: $slippage).textFieldStyle(GlassTextFieldStyle()) }
+                    FWField("持有交易日（逗号分隔）") { fwInput("1,3,5", text: $holding).textFieldStyle(FWTextFieldStyle()) }
+                    FWField("单笔仓位 %") { fwInput("5,10", text: $position).textFieldStyle(FWTextFieldStyle()) }
+                    FWField("滑点 bp") { fwInput("5,10", text: $slippage).textFieldStyle(FWTextFieldStyle()) }
                 }
-                HStack(spacing: FWSpacing.sm) { Button("运行并保存检验") { Task { await start() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
-                    Button("复跑当前检验") { Task { await verify() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(study?.id == nil || busy)
+                HStack(spacing: FWSpacing.sm) { Button("运行并保存检验") { Task { await start() } }.buttonStyle(.fwPrimary).disabled(busy)
+                    Button("复跑当前检验") { Task { await verify() } }.buttonStyle(.fwSecondary).disabled(study?.id == nil || busy)
                     if busy { ProgressView().controlSize(.small) } }
                 if let status { StatusMessage(text: status) }
                 if let error { ErrorBanner(text: error) }
                 if busy && study == nil { LoadingBlock(rows: 4) }
-                if let study {
+                if study != nil {
                     FWDataTable<FWTableJSONRow>(
                         columns: fwJSONTableColumns([
                             (key: "index", title: "情景", numeric: true, signed: false),
@@ -884,7 +923,7 @@ struct SensitivityView: View {
         do {
             let body = JSONValue.object(["variant": .text("top"), "period": .text("full"), "compare_coverage": .boolean(false),
                 "levels": .object(["hold_sessions": .array(try levels(holding)), "position_pct": .array(try levels(position)), "slippage_bps": .array(try levels(slippage))])])
-            study = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/sensitivity", method: "POST", body: body, timeout: 150)
+            study = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/sensitivity", method: "POST", body: body, account: model.activeAccountID)
             status = "敏感性检验已保存。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
@@ -893,7 +932,7 @@ struct SensitivityView: View {
         guard let id = study?.id else { return }
         busy = true; error = nil
         do {
-            let result: VerifyAckDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/sensitivity/\(id)/verify", method: "POST", body: .object([:]), timeout: 150)
+            let result: VerifyAckDTO = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/sensitivity/\(id)/verify", method: "POST", body: .object([:]), account: model.activeAccountID)
             status = result.verified == true ? "检验复跑结果一致。" : "检验复跑结果与归档存在差异。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
@@ -930,33 +969,33 @@ struct RobustnessView: View {
     ]
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "稳健性实验室", subtitle: "双因素网格 · 训练期选参 · 验证期评估")
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
-                    FWFormRow(label: "参数一", labelWidth: 112) {
+                    FWField("参数一") {
                         HStack(spacing: FWSpacing.sm) {
                             FWDropdown(selection: $firstFactor, options: Array(factors.keys.sorted()).map { FWDropdownOption(value: $0, label: factors[$0] ?? $0) }, minWidth: 170)
-                            TextField("取值，如 2,5,10", text: $firstValues).textFieldStyle(GlassTextFieldStyle())
+                            fwInput("取值，如 2,5,10", text: $firstValues).textFieldStyle(FWTextFieldStyle())
                         }
                     }
-                    FWFormRow(label: "参数二（可选）", labelWidth: 112) {
+                    FWField("参数二（可选）") {
                         HStack(spacing: FWSpacing.sm) {
                             FWDropdown(selection: $secondFactor, options: [FWDropdownOption(value: "", label: "无")] + Array(factors.keys.sorted()).map { FWDropdownOption(value: $0, label: factors[$0] ?? $0) }, minWidth: 170)
-                            TextField("取值，如 5,10", text: $secondValues).textFieldStyle(GlassTextFieldStyle())
+                            fwInput("取值，如 5,10", text: $secondValues).textFieldStyle(FWTextFieldStyle())
                         }
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 5), spacing: FWSpacing.md) {
-                        FWField("训练窗") { TextField("60", text: $training).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("验证窗") { TextField("10", text: $testing).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("训练窗") { fwInput("60", text: $training).textFieldStyle(FWTextFieldStyle()) }
+                        FWField("验证窗") { fwInput("10", text: $testing).textFieldStyle(FWTextFieldStyle()) }
                         FWField("优化目标") {
                             FWDropdown(selection: $objective, options: Array(objectives.keys.sorted()).map { FWDropdownOption(value: $0, label: objectives[$0] ?? $0) }, minWidth: 110)
                         }
-                        FWField("最少交易") { TextField("5", text: $minTrades).textFieldStyle(GlassTextFieldStyle()) }
-                        FWField("截断尾期") { TextField("可选", text: $tail).textFieldStyle(GlassTextFieldStyle()) }
+                        FWField("最少交易") { fwInput("5", text: $minTrades).textFieldStyle(FWTextFieldStyle()) }
+                        FWField("截断尾期") { fwInput("可选", text: $tail).textFieldStyle(FWTextFieldStyle()) }
                     }
                 }
-                HStack { Button("运行稳健性实验") { Task { await start() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy)
+                HStack { Button("运行稳健性实验") { Task { await start() } }.buttonStyle(.fwPrimary).disabled(busy)
                     if busy { ProgressView().controlSize(.small) } }
                 if let status { StatusMessage(text: status) }
                 if let error { ErrorBanner(text: error) }
@@ -969,7 +1008,7 @@ struct RobustnessView: View {
     func renderReport(_ report: RobustnessDTO) -> some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
             Text("最优组合：\(label(for: report.selected?.change)) · 训练期 \(dateRange(report.training)) · 验证期 \(dateRange(report.testing))")
-                .font(.callout).foregroundStyle(.secondary)
+                .fwText(.detail).foregroundStyle(FWColors.quiet)
             HStack {
                 MetricView(label: "训练目标分", value: report.selected?.score?.double.map { String(format: "%g", $0) } ?? "—")
                 MetricView(label: "验证收益", value: report.testStats?.returnPct?.double.map { String(format: "%.2f%%", $0) } ?? "—")
@@ -978,10 +1017,10 @@ struct RobustnessView: View {
             }
             if let check = report.truncatedCheck {
                 Text("截断最后 \(check.tailSessions?.int ?? 0) 日复跑：收益率 \(check.truncatedReturnPct?.double.map { String(format: "%.2f%%", $0) } ?? "—")，差异 \(check.returnDeltaPct?.double.map { String(format: "%.2f%%", $0) } ?? "—")")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .fwText(.detail).foregroundStyle(FWColors.quiet)
             }
             if !report.grid.isEmpty {
-                Text("网格结果").font(.headline)
+                Text("网格结果").fwText(.cardTitle)
                 FWDataTable<FWTableJSONRow>(
                     columns: fwJSONTableColumns([
                         (key: "change", title: "参数组合", numeric: false, signed: false),
@@ -1018,22 +1057,23 @@ struct RobustnessView: View {
         let bValues = Set(report.grid.compactMap { $0.change?[b] }).sorted()
         let max = report.grid.compactMap { $0.score?.double }.max() ?? 1
         return AnyView(VStack(alignment: .leading, spacing: FWSpacing.sm) {
-            Text("\(factors[a] ?? a) × \(factors[b] ?? b) 热力图").font(.headline)
+            Text("\(factors[a] ?? a) × \(factors[b] ?? b) 热力图").fwText(.cardTitle)
             HStack(spacing: FWSpacing.xxs) {
                 Text("").frame(width: 60, alignment: .trailing)
-                ForEach(aValues, id: \.self) { value in Text(String(format: "%g", value)).font(.caption).frame(width: 48) }
+                ForEach(aValues, id: \.self) { value in Text(String(format: "%g", value)).fwText(.detail).frame(width: 48) }
             }
             ForEach(bValues, id: \.self) { bv in
                 HStack(spacing: FWSpacing.xxs) {
-                    Text(String(format: "%g", bv)).font(.caption).frame(width: 60, alignment: .trailing)
+                    Text(String(format: "%g", bv)).fwText(.detail).frame(width: 60, alignment: .trailing)
                     ForEach(aValues, id: \.self) { av in
                         let row = report.grid.first { $0.change?[a] == av && $0.change?[b] == bv }
                         let score = row?.score?.double ?? 0
                         let selected = row?.index?.int == report.selected?.index?.int
                         Text(String(format: "%.2f", score))
-                            .font(.caption2)
+                            .fwText(.body)
                             .frame(width: 48, height: 28)
                             .background(heatmapColor(score: score, max: max, selected: selected))
+                            .overlay { if selected { RoundedRectangle(cornerRadius: 4).strokeBorder(FWColors.accentText) } }
                             .cornerRadius(4)
                     }
                 }
@@ -1042,9 +1082,9 @@ struct RobustnessView: View {
     }
 
     func heatmapColor(score: Double, max: Double, selected: Bool) -> Color {
-        if selected { return .yellow.opacity(0.6) }
+        if selected { return FWColors.accentDim }
         let ratio = max > 0 ? score / max : 0
-        return .green.opacity(0.2 + ratio * 0.6)
+        return FWColors.chart.opacity(0.06 + Swift.min(1, Swift.max(0, ratio)) * 0.20)
     }
 
     func label(for change: [String: Double]?) -> String {
@@ -1075,7 +1115,7 @@ struct RobustnessView: View {
                 "min_trades": .number(Double(minTrades) ?? 5),
             ]
             if let tailValue = Double(tail), tailValue > 0 { body["truncated_tail_sessions"] = .number(tailValue) }
-            report = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/robustness", method: "POST", body: .object(body), timeout: 180)
+            report = try await model.api.requestCodable("/api/research/portfolio-backtests/\(run.id)/robustness", method: "POST", body: .object(body), account: model.activeAccountID)
             status = "稳健性实验完成。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
@@ -1083,11 +1123,19 @@ struct RobustnessView: View {
 }
 
 
+extension ForecastRowDTO {
+    var portfolioFields: [String:JSONValue] {
+        let cents = close?.double.flatMap { Int(exactly:$0.rounded()) }
+        return ["time":.text(String(time.prefix(10))), "equity":cents.map { .number(Double($0)) } ?? .null]
+    }
+}
+
 struct QuantToolsView: View {
     @ObservedObject var model: AppModel
     let run: BacktestRunDTO
     @State private var variant = "top"
     @State private var predLen = "5"
+    @State private var kronos = KronosWeights.Model.small
     @State private var riskResult: RiskMetricsDTO?
     @State private var forecastResult: ForecastDTO?
     @State private var busy = false
@@ -1099,9 +1147,9 @@ struct QuantToolsView: View {
     var selectedVariant: BacktestVariantDTO? { run.variants.first { $0.id == variant } }
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                SectionHeader(title: "量化工具", subtitle: "quant-trading-math 风险分析 · Kronos K 线预测")
+                SectionHeader(title: "量化工具", subtitle: "风险分析 · Kronos 组合权益情景")
                 FWSegmentedControl(
                     options: run.variants.map { item in
                         FWSegmentedOption(
@@ -1112,19 +1160,31 @@ struct QuantToolsView: View {
                     selection: $variant
                 )
                 .frame(maxWidth: 560, alignment: .leading)
+                .disabled(busy)
+                .onChange(of:variant) { _,_ in
+                    forecastResult = nil; riskResult = nil; status = nil; error = nil
+                }
 
-                HStack(spacing: FWSpacing.lg) {
+                FWFlowLayout(spacing: FWSpacing.md) {
                     Button("运行风险分析") { Task { await analyzeRisk() } }
-                        .buttonStyle(FWPrimaryButtonStyle())
+                        .buttonStyle(.fwPrimary)
                         .disabled(busy || selectedVariant == nil)
                     HStack(spacing: FWSpacing.sm) {
-                        Text("预测步数").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                        TextField("5", text: $predLen).textFieldStyle(GlassTextFieldStyle()).frame(width: 80)
+                        Text("预测步数").fwText(.label).foregroundStyle(FWColors.muted)
+                        fwInput("5", text: $predLen).textFieldStyle(FWTextFieldStyle()).frame(width: 80)
+                            .accessibilityLabel("预测步数")
+                            .disabled(busy)
+                            .onChange(of:predLen) { _,_ in forecastResult = nil; status = nil; error = nil }
                     }
+                    FWDropdown(selection:$kronos,options:KronosWeights.Model.allCases.map {
+                        FWDropdownOption(value:$0,label:"Kronos-"+$0.rawValue)
+                    },minWidth:142)
+                    .disabled(busy)
+                    .onChange(of:kronos) { _,_ in forecastResult = nil; status = nil; error = nil }
                     Button("运行 Kronos 预测") { Task { await forecastKronos() } }
-                        .buttonStyle(FWSecondaryButtonStyle())
+                        .buttonStyle(.fwSecondary)
                         .disabled(busy || selectedVariant == nil)
-                    if busy { ProgressView().controlSize(.small) }
+                    if busy { ProgressView().controlSize(.small).frame(height:32) }
                 }
 
                 if let status { StatusMessage(text: status) }
@@ -1149,23 +1209,14 @@ struct QuantToolsView: View {
 
                 if let forecast = forecastResult, !forecast.forecast.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                        SectionHeader(title: "Kronos 预测", subtitle: "未来 \(forecast.forecast.count) 根 K 线")
+                        SectionHeader(title: "组合权益情景", subtitle: "根据回测每日收盘权益推算未来 \(forecast.forecast.count) 个交易日。")
                         FWDataTable<FWTableJSONRow>(
                             columns: fwJSONTableColumns([
-                                (key: "time", title: "时间", numeric: false, signed: false),
-                                (key: "open", title: "开盘", numeric: true, signed: false),
-                                (key: "high", title: "最高", numeric: true, signed: false),
-                                (key: "low", title: "最低", numeric: true, signed: false),
-                                (key: "close", title: "收盘", numeric: true, signed: false),
+                                (key: "time", title: "交易日", numeric: false, signed: false),
+                                (key: "equity", title: "预计收盘权益（元）", numeric: true, signed: false),
                             ]),
-                            rows: forecast.forecast.enumerated().map { index, row in
-                                FWTableJSONRow(id: "\(index)", fields: [
-                                    "time": .text(row.time),
-                                    "open": .number(row.open?.double ?? 0),
-                                    "high": .number(row.high?.double ?? 0),
-                                    "low": .number(row.low?.double ?? 0),
-                                    "close": .number(row.close?.double ?? 0),
-                                ])
+                            rows: forecast.forecast.map { row in
+                                FWTableJSONRow(id:row.id, fields:row.portfolioFields)
                             },
                             emptyText: "暂无预测数据"
                         )
@@ -1196,17 +1247,20 @@ struct QuantToolsView: View {
         busy = true; error = nil; status = nil
         do {
             let body = JSONValue.object(["returns": .array(returns.map(JSONValue.number)), "periods_per_year": .number(252)])
-            riskResult = try await model.api.requestCodable("/api/research/quant/qtmath-risk", method: "POST", body: body, timeout: 30)
+            riskResult = try await model.api.requestCodable("/api/research/quant/qtmath-risk", method: "POST", body: body)
             status = "风险分析完成。"
         } catch { self.error = error.fireWatchMessage }
         busy = false
     }
 
     func forecastKronos() async {
+        forecastResult = nil; status = nil
         guard let daily = selectedVariant?.daily, daily.count > 2 else {
-            error = "日收益序列过短，无法预测。"; return
+            error = "组合权益序列过短，无法预测。"; return
         }
-        let steps = max(1, min(30, Int(predLen) ?? 5))
+        guard let steps = Int(predLen), (1...30).contains(steps) else {
+            error = "预测步数请输入 1 到 30 的整数。"; return
+        }
         let bars: [JSONValue] = daily.map { row in
             guard let date = row["date"]?.stringValue,
                   let equity = row["equity"]?.doubleValue else { return .null }
@@ -1215,8 +1269,9 @@ struct QuantToolsView: View {
         }
         busy = true; error = nil; status = nil
         do {
-            let body = JSONValue.object(["bars": .array(bars), "pred_len": .number(Double(steps))])
-            forecastResult = try await model.api.requestCodable("/api/research/quant/kronos-forecast", method: "POST", body: body, timeout: 300)
+            let body = JSONValue.object(["bars":.array(bars),"pred_len":.number(Double(steps)),"calendar":.text("CN"),
+                                         "model_id":.text(kronos.id),"tokenizer_id":.text("NeoQuasar/Kronos-"+kronos.tokenizer)])
+            forecastResult = try await model.api.requestCodable("/api/research/quant/kronos-forecast", method: "POST", body: body)
             status = "Kronos 预测完成。"
         } catch { self.error = error.fireWatchMessage }
         busy = false

@@ -8,13 +8,13 @@ struct QuoteValue: View {
         let quote = model.quotes[symbol]
         return VStack(alignment: .trailing, spacing: FWSpacing.xs) {
             Text(quote?.price.map { String(format: "%.2f %@", $0, quote?.currency ?? "") } ?? "—")
-                .font(FWTypography.bodySemibold).monospacedDigit()
+                .fwText(.cardTitle).monospacedDigit()
             Text(Money.percent(quote?.changePct))
-                .font(FWTypography.captionMedium)
-                .foregroundStyle((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
+                .fwText(.label)
+                .foregroundStyle(FWColors.change(quote?.changePct))
             if let volume = quote?.volume, volume > 0 {
                 Text("量 \(Quantity.format(volume))")
-                    .font(FWTypography.caption).foregroundStyle(.secondary).monospacedDigit()
+                    .fwText(.caption).foregroundStyle(FWColors.quiet).monospacedDigit()
             }
         }
     }
@@ -29,7 +29,7 @@ struct WalletSummary: View {
                     Text(wallet.currency)
                     Spacer()
                     VStack(alignment: .trailing) {
-                        Text("可用").font(.caption).foregroundStyle(.secondary)
+                        Text("可用").fwText(.detail).foregroundStyle(FWColors.quiet)
                         Text(Money.format(wallet.cash.value ?? 0, currency: wallet.currency))
                     }
                 }
@@ -118,20 +118,24 @@ struct PoolRow: Identifiable {
     var id: String { stock.symbol }
 }
 
+struct PoolFilters {
+    var market: Market?
+    var anchor: String?
+    var query = ""
+    var concept = ""
+    var exchange = ""
+    var offset = 0
+    var sortMetric: PoolMetric = .changePct
+    var ascending = false
+    var ranges: [PoolMetric: PoolRange] = [:]
+    var watchedOnly = false
+    var showFilters = false
+}
+
 struct StockPoolView: View {
     @ObservedObject var model: AppModel
     @EnvironmentObject var marketStore: MarketStore
-    @State private var query = ""
-    @State private var concept = ""
-    @State private var exchange = ""
-    @State private var offset = 0
-    @State private var sortMetric: PoolMetric = .changePct
-    @State private var ascending = false
-    @State private var ranges: [PoolMetric: PoolRange] = [:]
-    @State private var watchedOnly = false
-    @State private var showFilters = false
 
-    private let batchSize = 32
     private let rangeMetrics = PoolMetric.allCases.filter(\.isRangeable)
 
     var stocks: [CatalogSecurityDTO] { marketStore.stockPool }
@@ -145,9 +149,9 @@ struct StockPoolView: View {
     }
 
     var filteredRows: [PoolRow] {
-        var result = rows.filter { row in
-            if watchedOnly, !row.watched { return false }
-            let term = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let result = rows.filter { row in
+            if marketStore.pool.watchedOnly, !row.watched { return false }
+            let term = marketStore.pool.query.trimmingCharacters(in: .whitespaces).lowercased()
             if !term.isEmpty {
                 let match = row.stock.symbol.lowercased().contains(term)
                     || row.stock.name.lowercased().contains(term)
@@ -155,8 +159,8 @@ struct StockPoolView: View {
                 if !match { return false }
             }
             for metric in rangeMetrics {
-                guard let range = ranges[metric], let current = metricValue(metric, for: row.stock), current.isFinite else {
-                    if ranges[metric] != nil, (ranges[metric]?.min.isEmpty == false || ranges[metric]?.max.isEmpty == false) { return false }
+                guard let range = marketStore.pool.ranges[metric], let current = metricValue(metric, for: row.stock), current.isFinite else {
+                    if marketStore.pool.ranges[metric] != nil, (marketStore.pool.ranges[metric]?.min.isEmpty == false || marketStore.pool.ranges[metric]?.max.isEmpty == false) { return false }
                     continue
                 }
                 let minText = range.min
@@ -166,22 +170,23 @@ struct StockPoolView: View {
             }
             return true
         }
-        result.sort {
-            let left = sortValue(for: $0.stock)
-            let right = sortValue(for: $1.stock)
-            return ascending ? compareValues(left, right) : compareValues(right, left)
+        return sortedTableRows(result, sortKey: marketStore.pool.sortMetric.rawValue, ascending: marketStore.pool.ascending) { row in
+            switch marketStore.pool.sortMetric {
+            case .name: return .text(row.stock.name)
+            case .symbol: return .text(row.stock.symbol)
+            default: return .numeric(metricValue(marketStore.pool.sortMetric, for: row.stock))
+            }
         }
-        return result
     }
 
     var activeFilterCount: Int {
         var count = 0
-        if !query.isEmpty { count += 1 }
-        if !concept.isEmpty { count += 1 }
-        if !exchange.isEmpty { count += 1 }
-        if watchedOnly { count += 1 }
+        if !marketStore.pool.query.isEmpty { count += 1 }
+        if !marketStore.pool.concept.isEmpty { count += 1 }
+        if !marketStore.pool.exchange.isEmpty { count += 1 }
+        if marketStore.pool.watchedOnly { count += 1 }
         for metric in rangeMetrics {
-            if let range = ranges[metric], (!range.min.isEmpty || !range.max.isEmpty) { count += 1 }
+            if let range = marketStore.pool.ranges[metric], (!range.min.isEmpty || !range.max.isEmpty) { count += 1 }
         }
         return count
     }
@@ -189,21 +194,21 @@ struct StockPoolView: View {
     var body: some View {
         FWPage(
             title: "股票池",
-            subtitle: "目录 \(min(offset + 1, total))–\(min(offset + stocks.count, total)) / \(total) · 匹配 \(filteredRows.count) 只",
+            subtitle: "目录 \(min(marketStore.pool.offset + 1, total))–\(min(marketStore.pool.offset + stocks.count, total)) / \(total) · 匹配 \(filteredRows.count) 只",
             scrolls: false,
             trailing: {
                 HStack(spacing: FWSpacing.sm) {
-                    TextField("代码或名称", text: $query)
-                        .textFieldStyle(GlassTextFieldStyle())
+                    fwInput("代码或名称", text: $marketStore.pool.query)
+                        .textFieldStyle(FWTextFieldStyle())
                         .frame(width: 150)
                         .onSubmit { Task { await load(reset: true) } }
-                    TextField("概念", text: $concept)
-                        .textFieldStyle(GlassTextFieldStyle())
+                    fwInput("概念", text: $marketStore.pool.concept)
+                        .textFieldStyle(FWTextFieldStyle())
                         .frame(width: 110)
                         .onSubmit { Task { await load(reset: true) } }
                     Button("筛选") { Task { await load(reset: true) } }
-                        .buttonStyle(FWPrimaryButtonStyle())
-                    Button("重置") { resetFilters() }.buttonStyle(FWSecondaryButtonStyle())
+                        .buttonStyle(.fwPrimary)
+                    Button("重置") { resetFilters() }.buttonStyle(.fwSecondary)
                 }
             },
             bar: {
@@ -220,29 +225,36 @@ struct StockPoolView: View {
                 paginationBar
             }
         )
-        .task(id: model.market) { await load(reset: true) }
+        .task(id: model.market) {
+            if marketStore.pool.market != model.market {
+                marketStore.pool = PoolFilters(market:model.market)
+            }
+            await load()
+        }
     }
 
     var filterPanel: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 HStack(spacing: FWSpacing.md) {
                     HStack(spacing: FWSpacing.sm) {
-                        Text("排序").font(.callout).foregroundStyle(.secondary)
+                        Text("排序").fwText(.label).foregroundStyle(FWColors.muted).fixedSize()
                         FWDropdown(
-                            selection: $sortMetric,
+                            selection: $marketStore.pool.sortMetric,
                             options: PoolMetric.allCases.map { FWDropdownOption(value: $0, label: $0.label) },
                             minWidth: 130
                         )
+                        .accessibilityLabel("排序指标")
                         FWDropdown(
-                            selection: $ascending,
+                            selection: $marketStore.pool.ascending,
                             options: [FWDropdownOption(value: false, label: "降序"), FWDropdownOption(value: true, label: "升序")],
                             minWidth: 90
                         )
+                        .accessibilityLabel("排序方向")
                     }
                     if model.market == .CN {
                         FWDropdown(
-                            selection: $exchange,
+                            selection: $marketStore.pool.exchange,
                             options: [
                                 FWDropdownOption(value: "", label: "全部"),
                                 FWDropdownOption(value: "sh", label: "上交所"),
@@ -251,34 +263,35 @@ struct StockPoolView: View {
                             ],
                             minWidth: 110
                         )
-                        .onChange(of: exchange) { _, _ in Task { await load(reset: true) } }
+                        .accessibilityLabel("交易所")
+                        .onChange(of: marketStore.pool.exchange) { _, _ in Task { await load(reset: true) } }
                     }
-                    Toggle("仅看自选", isOn: $watchedOnly)
-                    Spacer()
-                    Button(showFilters ? "收起筛选" : "高级筛选") { showFilters.toggle() }
-                        .buttonStyle(FWSecondaryButtonStyle())
+                    Spacer(minLength: 0)
+                    Toggle("仅看自选", isOn: $marketStore.pool.watchedOnly).fixedSize()
+                    Button(marketStore.pool.showFilters ? "收起筛选" : "高级筛选") { marketStore.pool.showFilters.toggle() }
+                        .buttonStyle(.fwSecondary)
                 }
-                if showFilters {
+                if marketStore.pool.showFilters {
                     Divider().opacity(0.5)
                     HStack(spacing: FWSpacing.sm) {
-                        Text("预设").font(.callout).foregroundStyle(.secondary)
+                        Text("预设").fwText(.label).foregroundStyle(FWColors.muted)
                         ForEach(PoolPreset.allCases) { preset in
                             Button(action: { apply(preset) }) {
                                 Label(preset.title, systemImage: preset.icon)
                             }
-                            .buttonStyle(FWSecondaryButtonStyle())
+                            .buttonStyle(.fwSecondary)
                         }
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                         ForEach(rangeMetrics) { metric in
                             VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                Text(metric.label + (metric.unit.map { "（\($0)）" } ?? "")).font(.caption).foregroundStyle(.secondary)
+                                Text(metric.label + (metric.unit.map { "（\($0)）" } ?? "")).fwText(.label).foregroundStyle(FWColors.muted)
                                 HStack(spacing: FWSpacing.xs) {
-                                    TextField("下限", text: Binding(get: { ranges[metric]?.min ?? "" }, set: { update(metric, min: $0) }))
-                                        .textFieldStyle(GlassTextFieldStyle())
-                                    Text("–").foregroundStyle(.secondary)
-                                    TextField("上限", text: Binding(get: { ranges[metric]?.max ?? "" }, set: { update(metric, max: $0) }))
-                                        .textFieldStyle(GlassTextFieldStyle())
+                                    fwInput("下限", text: Binding(get: { marketStore.pool.ranges[metric]?.min ?? "" }, set: { update(metric, min: $0) }))
+                                        .textFieldStyle(FWTextFieldStyle())
+                                    Text("–").foregroundStyle(FWColors.quiet)
+                                    fwInput("上限", text: Binding(get: { marketStore.pool.ranges[metric]?.max ?? "" }, set: { update(metric, max: $0) }))
+                                        .textFieldStyle(FWTextFieldStyle())
                                 }
                             }
                         }
@@ -286,10 +299,10 @@ struct StockPoolView: View {
                 }
                 if activeFilterCount > 0 {
                     HStack(alignment: .top, spacing: FWSpacing.sm) {
-                        Text("已启用 \(activeFilterCount) 项筛选").font(FWTypography.caption).foregroundStyle(FWColors.muted).padding(.top, 4)
+                        Text("已启用 \(activeFilterCount) 项筛选").fwText(.caption).foregroundStyle(FWColors.quiet).padding(.top, 4)
                         FWFlowLayout(spacing: FWSpacing.sm) {
                             ForEach(activeLabels, id: \.self) { label in
-                                Badge(text: label, tone: FWColors.accent)
+                                Badge(text: label)
                             }
                         }
                     }
@@ -301,22 +314,23 @@ struct StockPoolView: View {
     var resultsTable: some View {
         FWDataTable<PoolRow>(
             columns: poolColumns,
-            rows: Array(filteredRows.prefix(64)),
+            rows: filteredRows,
             emptyText: stocks.isEmpty ? "没有符合条件的数据" : "没有符合条件的股票",
             loading: loading,
             expandsVertically: true,
             onRowTap: { row in model.detailSymbol = row.stock.symbol },
-            initialSortKey: sortMetric.rawValue,
-            onSortChange: { key, ascending in
+            externalSort: (marketStore.pool.sortMetric.rawValue, marketStore.pool.ascending),
+            onSortChange: { key, nextAscending in
                 if let key, let metric = PoolMetric(rawValue: key) {
-                    sortMetric = metric
-                    self.ascending = ascending
+                    marketStore.pool.sortMetric = metric
+                    marketStore.pool.ascending = nextAscending
                 } else {
                     // 表头第三态恢复默认顺序时，外部状态回落到初始的涨跌幅降序
-                    sortMetric = .changePct
-                    self.ascending = false
+                    marketStore.pool.sortMetric = .changePct
+                    marketStore.pool.ascending = false
                 }
-            }
+            },
+            scrollAnchor: $marketStore.pool.anchor
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
@@ -324,41 +338,48 @@ struct StockPoolView: View {
     var poolColumns: [FWTableColumn<PoolRow>] {
         [.entity("name", "证券", width: .fixed(160), sortType: .text, sortValue: { .text($0.stock.name) }, { $0.stock.name }, { $0.stock.symbol })]
             + PoolMetric.tableColumns.map { metric in
-                FWTableColumn.signed(metric.rawValue, metric.label, width: .flex(min: 88), sortType: .number) { row in format(metric, for: row.stock) } sign: { row in metricValue(metric, for: row.stock) }
+                if metric == .changePct {
+                    return .signed(metric.rawValue, metric.label, width: .flex(min: 88), sortType: .number,
+                                   { format(metric, for: $0.stock) }, sign: { metricValue(metric, for: $0.stock) })
+                }
+                return .number(metric.rawValue, metric.label, width: .flex(min: 88), sortType: .number,
+                               { format(metric, for: $0.stock) })
             }
-            + [FWTableColumn(id: "actions", title: "操作", width: .fixed(164), alignment: .leading) { row in
+            + [FWTableColumn(id: "actions", title: "操作", width: .fixed(196), alignment: .trailing) { row in
                 AnyView(HStack(spacing: FWSpacing.sm) {
-                    Button("研究") { model.detailSymbol = row.stock.symbol }.buttonStyle(FWSecondaryButtonStyle())
+                    DecisionCapture(symbol: row.stock.symbol, origin: row.stock.sector.isEmpty ? "股票池" : "股票池 · " + row.stock.sector,
+                                    item: .market(displayedQuote(row.stock)), title: "建档")
+                        .disabled(MarketSymbol.isIndex(row.stock.symbol))
+                    Button("研究") { model.detailSymbol = row.stock.symbol }.buttonStyle(.fwSecondary)
                     if row.watched {
                         Button("移除") { Task { await model.removeWatch(symbol: row.stock.symbol) } }
-                            .buttonStyle(FWPrimaryButtonStyle())
+                            .buttonStyle(.fwSecondary)
                     } else {
                         Button("自选") { Task { await add(row.stock) } }
-                            .buttonStyle(FWSecondaryButtonStyle())
+                            .buttonStyle(.fwSecondary)
                     }
-                })
+                }.controlSize(.small))
             }]
     }
 
     var paginationBar: some View {
         HStack {
-            Button("上一页") { Task { await previous() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset == 0 || loading)
+            Button("上一页") { Task { await previous() } }.buttonStyle(.fwSecondary).disabled(marketStore.pool.offset == 0 || loading)
             Spacer()
-            Text("每批 \(batchSize) 只 · 本批显示前 64 只匹配结果").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+            Text("每页最多 \(MarketStore.stockPoolPageSize) 只").fwText(.caption).foregroundStyle(FWColors.quiet)
             Spacer()
-            Button("下一页") { Task { await next() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset + stocks.count >= total || loading)
+            Button("下一页") { Task { await next() } }.buttonStyle(.fwSecondary).disabled(marketStore.pool.offset + stocks.count >= total || loading)
         }
-        .padding(.trailing, 132)
     }
 
     var activeLabels: [String] {
         var labels: [String] = []
-        if !query.isEmpty { labels.append("搜索 · \(query)") }
-        if !concept.isEmpty { labels.append("概念 · \(concept)") }
-        if !exchange.isEmpty { labels.append("交易所 · \(exchange)") }
-        if watchedOnly { labels.append("仅看自选") }
+        if !marketStore.pool.query.isEmpty { labels.append("搜索 · \(marketStore.pool.query)") }
+        if !marketStore.pool.concept.isEmpty { labels.append("概念 · \(marketStore.pool.concept)") }
+        if !marketStore.pool.exchange.isEmpty { labels.append("交易所 · \(marketStore.pool.exchange)") }
+        if marketStore.pool.watchedOnly { labels.append("仅看自选") }
         for metric in rangeMetrics {
-            guard let range = ranges[metric], !range.min.isEmpty || !range.max.isEmpty else { continue }
+            guard let range = marketStore.pool.ranges[metric], !range.min.isEmpty || !range.max.isEmpty else { continue }
             let unit = metric.unit ?? ""
             let bounds: String
             if !range.min.isEmpty, !range.max.isEmpty {
@@ -374,53 +395,58 @@ struct StockPoolView: View {
     }
 
     func update(_ metric: PoolMetric, min value: String) {
-        var range = ranges[metric] ?? PoolRange()
+        var range = marketStore.pool.ranges[metric] ?? PoolRange()
         range.min = value
-        ranges[metric] = range
+        marketStore.pool.ranges[metric] = range
     }
 
     func update(_ metric: PoolMetric, max value: String) {
-        var range = ranges[metric] ?? PoolRange()
+        var range = marketStore.pool.ranges[metric] ?? PoolRange()
         range.max = value
-        ranges[metric] = range
+        marketStore.pool.ranges[metric] = range
     }
 
     func resetFilters() {
-        query = ""; concept = ""; exchange = ""
-        sortMetric = .changePct; ascending = false
-        ranges = [:]; watchedOnly = false
-        Task { await load(reset: true) }
+        marketStore.pool = PoolFilters(market:model.market)
+        Task { await load() }
     }
 
     func apply(_ preset: PoolPreset) {
-        ranges = [:]
+        var filters = marketStore.pool
         switch preset {
         case .activity:
-            var range = PoolRange(); range.min = "1"; ranges[.changePct] = range
-            range = PoolRange(); range.min = "1.5"; ranges[.relativeVolume] = range
-            sortMetric = .relativeVolume; ascending = false
+            filters.ranges = [.changePct:PoolRange(min:"1"),.relativeVolume:PoolRange(min:"1.5")]
+            filters.sortMetric = .relativeVolume
+            filters.ascending = false
         case .valuation:
-            var range = PoolRange(); range.min = "0.01"; range.max = "15"; ranges[.pe] = range
-            range = PoolRange(); range.min = "0.01"; range.max = "2"; ranges[.pb] = range
-            sortMetric = .pe; ascending = true
+            filters.ranges = [.pe:PoolRange(min:"0.01",max:"15"),.pb:PoolRange(min:"0.01",max:"2")]
+            filters.sortMetric = .pe
+            filters.ascending = true
         case .range:
-            var range = PoolRange(); range.max = "3"; ranges[.amplitude] = range
-            sortMetric = .amplitude; ascending = true
+            filters.ranges = [.amplitude:PoolRange(max:"3")]
+            filters.sortMetric = .amplitude
+            filters.ascending = true
         }
+        marketStore.pool = filters
     }
 
     func load(reset: Bool = false) async {
-        if reset { offset = 0 }
-        await marketStore.loadStockPool(market: model.market, account: model.activeAccountID, query: query, concept: concept, exchange: exchange, offset: offset)
+        if reset {
+            marketStore.pool.offset = 0
+            marketStore.pool.anchor = nil
+        }
+        let filters = marketStore.pool
+        await marketStore.loadStockPool(market:model.market, account:model.activeAccountID, query:filters.query,
+                                        concept:filters.concept, exchange:filters.exchange, offset:filters.offset)
     }
 
     func previous() async {
-        offset = max(0, offset - batchSize)
+        marketStore.pool.offset = max(0, marketStore.pool.offset - MarketStore.stockPoolPageSize)
         await load()
     }
 
     func next() async {
-        offset += batchSize
+        marketStore.pool.offset += MarketStore.stockPoolPageSize
         await load()
     }
 
@@ -432,12 +458,17 @@ struct StockPoolView: View {
         symbol.replacingOccurrences(of: "sh", with: "").replacingOccurrences(of: "sz", with: "").replacingOccurrences(of: "bj", with: "")
     }
 
+    private func displayedQuote(_ stock: CatalogSecurityDTO) -> Quote? {
+        let live = model.quotes[stock.symbol] ?? marketStore.stockPoolQuotes[stock.symbol]
+        return live?.price == nil ? stock.quote ?? live : live
+    }
+
     func metricValue(_ metric: PoolMetric, for stock: CatalogSecurityDTO) -> Double? {
         let live = model.quotes[stock.symbol] ?? marketStore.stockPoolQuotes[stock.symbol]
         let catalog = stock.quote
         switch metric {
         case .name, .symbol: return nil
-        case .price: return live?.price ?? catalog?.price
+        case .price: return displayedQuote(stock)?.price
         case .changePct: return live?.changePct ?? catalog?.changePct
         case .amplitude:
             if let amp = live?.amplitudePct ?? catalog?.amplitudePct { return amp }
@@ -458,22 +489,6 @@ struct StockPoolView: View {
         }
     }
 
-    func sortValue(for stock: CatalogSecurityDTO) -> Any {
-        switch sortMetric {
-        case .name: return stock.name
-        case .symbol: return stock.symbol
-        default:
-            if let value = metricValue(sortMetric, for: stock), value.isFinite { return value }
-            return Double.infinity * (ascending ? 1 : -1)
-        }
-    }
-
-    func compareValues(_ lhs: Any, _ rhs: Any) -> Bool {
-        if let a = lhs as? Double, let b = rhs as? Double { return a < b }
-        if let a = lhs as? String, let b = rhs as? String { return a < b }
-        return false
-    }
-
     func format(_ metric: PoolMetric, for stock: CatalogSecurityDTO) -> String {
         guard let value = metricValue(metric, for: stock), value.isFinite else { return "—" }
         switch metric {
@@ -485,10 +500,7 @@ struct StockPoolView: View {
         }
     }
 
-    func changeTone(for stock: CatalogSecurityDTO) -> Color {
-        guard let value = metricValue(.changePct, for: stock), value.isFinite else { return .primary }
-        return value >= 0 ? FWColors.up : FWColors.down
-    }
+
 }
 
 private enum StockDetailTab: String, CaseIterable, Identifiable {
@@ -536,6 +548,7 @@ struct StockDetailView: View {
     @State private var priceStudy: PriceStudy = .ma
     @State private var lowerStudy: LowerStudy = .macd
     @State private var bars: [Bar] = []
+    @State private var loadedChart: JSONValue?
     @State private var loadingBars = false
     @State private var annotations: [ChartAnnotation] = []
     @State private var factorError: String?
@@ -551,6 +564,8 @@ struct StockDetailView: View {
             trailing: {
                 HStack(spacing: FWSpacing.lg) {
                     QuoteValue(symbol: symbol, model: model)
+                    DecisionCapture(symbol: symbol, origin: "个股详情", item: .market(stockQuote))
+                        .disabled(MarketSymbol.isIndex(symbol))
                     Button {
                         if let onClose { onClose() } else { dismiss() }
                     } label: {
@@ -559,7 +574,7 @@ struct StockDetailView: View {
                             Text("返回")
                         }
                     }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                 }
             },
             bar: {
@@ -599,7 +614,7 @@ struct StockDetailView: View {
             error = nil
             if period == "day" || period == "week" || period == "month" {
                 do {
-                    bars = try await model.bars(for: symbol, period: period, adjustment: adjustment)
+                    try await fetchChart()
                 } catch {
                     self.error = (error as? APIError)?.message ?? error.localizedDescription
                 }
@@ -628,10 +643,10 @@ struct StockDetailView: View {
 
     var trendTab: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
                     HStack(spacing: FWSpacing.lg) {
-                        Text("周期").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                        Text("周期").fwText(.label).foregroundStyle(FWColors.muted)
                         FWSegmentedControl(
                             options: [
                                 FWSegmentedOption(value: "line", label: "分时"),
@@ -644,22 +659,36 @@ struct StockDetailView: View {
                         )
                         .frame(width: 340)
                         Spacer()
+                        if ["day","week","month"].contains(period),let chart = loadedChart,let basis = chart["adjustment"]?.stringValue {
+                            if let item = DecisionEvidence.chart(chart, symbol: symbol, period: period) {
+                                DecisionCapture(symbol: symbol, origin: "个股图表", item: item, title: "引用 K 线")
+                                    .disabled(loadingBars || basis != adjustment)
+                            }
+                            Button("带入研究") {
+                                do {
+                                    model.researchSnapshot = try ResearchSnapshot(chart:chart,symbol:symbol,period:period,basis:basis)
+                                    model.assistantOpen = true
+                                } catch { self.error = error.fireWatchMessage }
+                            }
+                            .buttonStyle(.fwSecondary)
+                            .disabled(loadingBars || model.researchBusy || chart["stale"] == .bool(true) || chart["period"] != .text(period))
+                        }
                     }
                     if period == "day" || period == "week" || period == "month" {
                         HStack(spacing: FWSpacing.lg) {
-                            Text("复权").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                            Text("复权").fwText(.label).foregroundStyle(FWColors.muted)
                             FWDropdown(
                                 selection: $adjustment,
                                 options: [FWDropdownOption(value: "qfq", label: "前复权"), FWDropdownOption(value: "raw", label: "不复权")],
                                 minWidth: 100
                             )
-                            Text("主图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                            Text("主图").fwText(.label).foregroundStyle(FWColors.muted)
                             FWSegmentedControl(
                                 options: PriceStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
                                 selection: $priceStudy
                             )
                             .frame(width: 300)
-                            Text("副图").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                            Text("副图").fwText(.label).foregroundStyle(FWColors.muted)
                             FWSegmentedControl(
                                 options: LowerStudy.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
                                 selection: $lowerStudy
@@ -670,7 +699,7 @@ struct StockDetailView: View {
                 }
             }
             HStack(alignment: .top, spacing: FWSpacing.lg) {
-                GlassPanel {
+                FWSection {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
                         SectionHeader(title: periodTitle, subtitle: friendlySeriesSourceLabel(marketStore.intradaySource) ?? "")
                         if period == "line" || period == "line5" {
@@ -683,7 +712,7 @@ struct StockDetailView: View {
                         } else if loadingBars {
                             LoadingBlock(rows: 6).frame(maxWidth: .infinity, minHeight: 360)
                         } else if bars.isEmpty {
-                            Text("暂无行情数据。").foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 360)
+                            Text("暂无行情数据。").foregroundStyle(FWColors.quiet).frame(maxWidth: .infinity, minHeight: 360)
                         } else {
                             let displayed = Array(bars.suffix(120))
                             CandlestickChart(bars: displayed, priceStudy: Indicators.priceStudy(bars: displayed, kind: priceStudy), lowerStudy: Indicators.lowerStudy(bars: displayed, kind: lowerStudy))
@@ -693,21 +722,21 @@ struct StockDetailView: View {
                 }
                 .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                    GlassPanel {
+                    FWSection {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "五档盘口")
                             if model.market.indices.contains(symbol) {
-                                Text("指数不提供五档盘口").foregroundStyle(.secondary)
+                                Text("指数不提供五档盘口").foregroundStyle(FWColors.quiet)
                             } else if let quote = stockQuote, !quote.bid.isEmpty || !quote.ask.isEmpty {
                                 OrderBookView(bid: quote.bid, ask: quote.ask, mainland: isMainlandSymbol(symbol))
                             } else {
-                                Text("暂无盘口数据").foregroundStyle(.secondary)
+                                Text("暂无盘口数据").foregroundStyle(FWColors.quiet)
                             }
                         }
                     }
                     .frame(width: 300)
                     if let quote = stockQuote {
-                        GlassPanel {
+                        FWSection {
                             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                                 SectionHeader(title: "盘口指标")
                                 MetricView(label: "昨收", value: quote.previousClose.map { String(format: "%.2f", $0) } ?? "—")
@@ -720,7 +749,7 @@ struct StockDetailView: View {
             }
             if let industry = detail?.profile?.industry, !industry.isEmpty {
                 FWFlowLayout(spacing: FWSpacing.sm) {
-                    Text(industry).font(FWTypography.captionMedium).foregroundStyle(FWColors.accentText)
+                    Text(industry).fwText(.label).foregroundStyle(FWColors.accentText)
                         .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.xs)
                         .background(FWColors.accentDim, in: Capsule())
                 }
@@ -730,7 +759,7 @@ struct StockDetailView: View {
     }
 
     var quoteSummaryPanel: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.sm) {
                 SectionHeader(title: "行情与估值摘要", subtitle: stockQuote?.asOf ?? "")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 5), spacing: FWSpacing.sm) {
@@ -794,7 +823,7 @@ struct StockDetailView: View {
                         onRetry: { Task { await marketStore.loadIntelReports(symbol: symbol) } }
                     )
                 } else {
-                    GlassPanel { Text("研报数据当前仅接入 A 股。").foregroundStyle(.secondary) }
+                    FWSection { Text("研报数据当前仅接入 A 股。").foregroundStyle(FWColors.quiet) }
                 }
             }
         }
@@ -814,7 +843,7 @@ struct StockDetailView: View {
                     onRetry: { Task { await marketStore.loadIntelDividends(symbol: symbol) } }
                 )
             } else {
-                GlassPanel { Text("分红送配数据当前仅接入 A 股。").foregroundStyle(.secondary) }
+                FWSection { Text("分红送配数据当前仅接入 A 股。").foregroundStyle(FWColors.quiet) }
             }
         }
     }
@@ -830,17 +859,17 @@ struct StockDetailView: View {
 
     var profileTab: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                if marketStore.loading { GlassPanel { LoadingBlock(rows: 6) } }
+                if marketStore.loading { FWSection { LoadingBlock(rows: 6) } }
                 if let error = marketStore.detailSectionErrors["profile"] {
                     ErrorBanner(text: error) { Task { await marketStore.loadStockSection("profile", symbol: symbol, account: model.activeAccountID) } }
                 }
-                GlassPanel {
+                FWSection {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "公司资料")
                         if let profile = detail?.profile {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                if let name = profile.name { Text(name).font(.headline) }
-                                if let english = profile.englishName { Text(english).font(.callout).foregroundStyle(.secondary) }
+                                if let name = profile.name { Text(name).fwText(.cardTitle) }
+                                if let english = profile.englishName { Text(english).fwText(.detail).foregroundStyle(FWColors.quiet) }
                                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 2), spacing: FWSpacing.md) {
                                     MetricView(label: "交易所", value: profile.exchange ?? "—")
                                     MetricView(label: "行业", value: profile.industry ?? "—")
@@ -850,23 +879,23 @@ struct StockDetailView: View {
                                     MetricView(label: "员工人数", value: profile.employees?.value.map(String.init) ?? "—")
                                 }
                                 if let site = profile.site, let url = URL(string: site) {
-                                    Link("官方网站", destination: url).font(.callout)
+                                    Link("官方网站", destination: url).fwText(.body)
                                 }
                                 if let address = profile.address {
-                                    Text("总部地址").font(.caption).foregroundStyle(.secondary)
-                                    Text(address).font(.callout)
+                                    Text("总部地址").fwText(.label).foregroundStyle(FWColors.muted)
+                                    Text(address).fwText(.body)
                                 }
                                 if let description = profile.description {
-                                    Text("公司简介").font(.caption).foregroundStyle(.secondary)
-                                    Text(description).font(.callout).fixedSize(horizontal: false, vertical: true)
+                                    Text("公司简介").fwText(.label).foregroundStyle(FWColors.muted)
+                                    Text(description).fwText(.body).fixedSize(horizontal: false, vertical: true)
                                 }
                                 if let business = profile.business {
-                                    Text("经营范围").font(.caption).foregroundStyle(.secondary)
-                                    Text(business).font(.callout).fixedSize(horizontal: false, vertical: true)
+                                    Text("经营范围").fwText(.label).foregroundStyle(FWColors.muted)
+                                    Text(business).fwText(.body).fixedSize(horizontal: false, vertical: true)
                                 }
                             }
                         } else {
-                            Text("该公司暂无资料。").foregroundStyle(.secondary)
+                            Text("该公司暂无资料。").foregroundStyle(FWColors.quiet)
                         }
                     }
                 }
@@ -888,12 +917,22 @@ struct StockDetailView: View {
         ChartAnnotationListView(account: model.activeAccountID, symbol: symbol, period: period, adjustment: adjustment)
     }
 
+    private func fetchChart() async throws {
+        let current = period, basis = adjustment
+        loadedChart = nil
+        let data = try await model.api.request("/api/market/series?symbol=\(symbol)&period=\(current)&adjustment=\(basis)")
+        try Task.checkCancellation()
+        guard current == period,basis == adjustment else { return }
+        bars = data["rows"]?.arrayValue?.compactMap(Bar.init(value:)) ?? []
+        loadedChart = data
+    }
+
     func reloadChart() async {
         loadingBars = true
         error = nil
         if period == "day" || period == "week" || period == "month" {
             do {
-                bars = try await model.bars(for: symbol, period: period, adjustment: adjustment)
+                try await fetchChart()
             } catch {
                 self.error = (error as? APIError)?.message ?? error.localizedDescription
             }
@@ -965,22 +1004,23 @@ struct CandlestickChart: View {
                     AxisValueLabel {
                         let idx = value.as(Int.self) ?? -1
                         if bars.indices.contains(idx) {
-                            Text(shortBarDate(bars[idx].time)).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            Text(shortBarDate(bars[idx].time)).fwText(.caption).foregroundStyle(FWColors.quiet)
                         }
                     }
                 }
             }
             .chartYAxis {
                 AxisMarks(position: .trailing, values: .automatic(desiredCount: 4)) { value in
-                    AxisGridLine().foregroundStyle(FWColors.border.opacity(0.22))
+                    AxisGridLine().foregroundStyle(FWColors.border)
                     AxisValueLabel {
                         if let d = value.as(Double.self) {
-                            Text(String(format: "%.2f", d)).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                            Text(String(format: "%.2f", d)).fwText(.caption).foregroundStyle(FWColors.quiet)
                         }
                     }
                 }
             }
-            .chartLegend(position: .top, alignment: .trailing)
+            .chartForegroundStyleScale(range: [FWColors.chart, FWColors.benchmark, FWColors.series3, FWColors.series4])
+            .chartLegend(position: .top, alignment: .leading)
             .frame(minHeight: 240)
 
             HStack(spacing: 0) {
@@ -1025,7 +1065,7 @@ struct CandlestickChart: View {
             }
             ForEach(lowerStudy.levels, id: \.self) { level in
                 RuleMark(y: .value("水平", level))
-                    .foregroundStyle(.secondary.opacity(0.4))
+                    .foregroundStyle(FWColors.lighterBorder)
                     .lineStyle(StrokeStyle(lineWidth: 0.5, dash: [4, 4]))
             }
         }
@@ -1049,66 +1089,47 @@ extension StudyLine {
     }
 }
 
-struct OrderBookRowView: View {
-    let index: Int
-    let bid: [OrderBookLevel]
-    let ask: [OrderBookLevel]
-
-    var bidLevel: OrderBookLevel? { bid.indices.contains(index) ? bid[index] : nil }
-    var askLevel: OrderBookLevel? { ask.indices.contains(index) ? ask[index] : nil }
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Text("\(index + 1)").font(.system(size: 11.5)).foregroundStyle(.secondary).frame(width: 26, alignment: .center)
-            Text(formatPrice(bidLevel?.price))
-                .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(FWColors.upText)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            Text(Quantity.format(bidLevel?.size))
-                .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            Text(formatPrice(askLevel?.price))
-                .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(FWColors.downText)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-            Text(Quantity.format(askLevel?.size))
-                .font(.system(size: 12).monospacedDigit()).lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(.primary)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-        }
-        .padding(.horizontal, FWSpacing.xs)
-        .padding(.vertical, FWSpacing.xs)
-        .background(index % 2 == 0 ? Color.clear : Color(nsColor: .quaternaryLabelColor).opacity(0.12))
-    }
-
-    func formatPrice(_ price: Double?) -> String {
-        guard let price, price.isFinite else { return "—" }
-        return String(format: "%.2f", price)
-    }
-}
-
 struct OrderBookView: View {
     let bid: [OrderBookLevel]
     let ask: [OrderBookLevel]
     let mainland: Bool
 
-    var levels: Int { mainland ? 5 : 1 }
-    var rows: [Int] { Array(0..<levels) }
-
     var body: some View {
-        VStack(spacing: FWSpacing.sm) {
-            HStack(spacing: 4) {
-                Text("档位").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 26, alignment: .center)
-                Text("买价").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
-                Text("买量").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
-                Text("卖价").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
-                Text("卖量").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+        ViewThatFits(in: .horizontal) {
+            table
+            ScrollView(.horizontal) { table }
+        }
+    }
+
+    private var table: some View {
+        Grid(alignment: .trailing, horizontalSpacing: FWSpacing.sm, verticalSpacing: 0) {
+            GridRow(alignment: .firstTextBaseline) {
+                Text("档位").frame(minHeight: 32).gridColumnAlignment(.center)
+                Text("买价")
+                Text("买量")
+                Text("卖价")
+                Text("卖量")
             }
-            .padding(.horizontal, FWSpacing.xs)
-            ForEach(rows, id: \.self) { index in
-                OrderBookRowView(index: index, bid: bid, ask: ask)
+            .fwText(.label).foregroundStyle(FWColors.muted)
+            ForEach(0..<(mainland ? 5 : 1), id: \.self) { index in
+                let buy = bid.indices.contains(index) ? bid[index] : nil
+                let sell = ask.indices.contains(index) ? ask[index] : nil
+                GridRow(alignment: .firstTextBaseline) {
+                    Text("\(index + 1)").fwText(.caption).foregroundStyle(FWColors.quiet).frame(minHeight: 38)
+                    Text(formatPrice(buy?.price)).foregroundStyle(FWColors.upText)
+                    Text(Quantity.format(buy?.size))
+                    Text(formatPrice(sell?.price)).foregroundStyle(FWColors.downText)
+                    Text(Quantity.format(sell?.size))
+                }
+                .fwText(.body).monospacedDigit().foregroundStyle(FWColors.ink)
             }
         }
+        .fixedSize(horizontal: true, vertical: true)
+        .frame(maxWidth: .infinity)
+    }
+
+    private func formatPrice(_ price: Double?) -> String {
+        guard let price, price.isFinite else { return "—" }
+        return String(format: "%.2f", price)
     }
 }

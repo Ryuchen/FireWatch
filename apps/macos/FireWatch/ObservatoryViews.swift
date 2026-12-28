@@ -26,30 +26,50 @@ struct MarketOverviewView: View {
     @State private var assetTab: ObservatoryAssetTab = .equity
     @State private var equitySearchSymbol = ""
 
+    private var commonQuote: Quote? {
+        let quotes = model.market.indices.compactMap { model.quotes[$0] }
+        guard let first = quotes.first, quotes.count == model.market.indices.count,
+              quotes.allSatisfy({ $0.asOf == first.asOf && $0.source == first.source && $0.stale == first.stale })
+        else { return nil }
+        return first
+    }
+
     var body: some View {
         FWPage(
             title: "市场观测台",
-            subtitle: "\(model.account.name) · \(model.account.stocks.count) 只自选 · 全市场宽度与板块下钻",
+            subtitle: "\(model.account.name) · \(model.account.stocks.count) 只自选",
             trailing: { trailingControls },
             bar: {
-                VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                HStack(spacing: FWSpacing.md) {
                     FWSegmentedControl(
                         options: ObservatoryAssetTab.allCases.map { FWSegmentedOption(value: $0, label: $0.rawValue) },
                         selection: $assetTab
                     )
-                    .frame(maxWidth: 560, alignment: .leading)
+                    .frame(maxWidth: 436, alignment: .leading)
+                    Spacer(minLength: 0)
                     if assetTab == .equity {
-                        FWSegmentedControl(
-                            options: Market.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
-                            selection: Binding(get: { model.market }, set: { model.changeMarket($0) })
+                        if let quote = commonQuote {
+                            Text((quote.stale ? "快照 · " : "") + stripSourceLabel(quote.source) + " · " + quote.asOf)
+                                .fwText(.caption).monospacedDigit()
+                                .foregroundStyle(quote.stale ? FWColors.warningText : FWColors.quiet)
+                                .lineLimit(1)
+                                .help("\(quote.source) · \(quote.asOf)")
+                        }
+                        Text(model.market.currency)
+                            .fwText(.caption)
+                            .foregroundStyle(FWColors.quiet)
+                        FWDropdown(
+                            selection: Binding(get: { model.market }, set: { model.changeMarket($0) }),
+                            options: Market.allCases.map { FWDropdownOption(value: $0, label: $0.title) },
+                            minWidth: 104
                         )
-                        .frame(maxWidth: FWLayout.marketPickerWidth, alignment: .leading)
+                        .accessibilityLabel("市场")
                     }
                 }
             },
             content: {
                 switch assetTab {
-                case .equity: EquityIndexObservatoryView(model: model)
+                case .equity: EquityIndexObservatoryView(model: model, sharedStamp: commonQuote != nil)
                 case .etf: AssetListTabView(model: model, assetClass: "etf",
                                             categories: [("all", "全部"), ("broad", "宽基指数"), ("industry", "行业主题"), ("cross_border", "跨境海外"), ("commodity", "商品与黄金"), ("bond", "债券固收"), ("money", "货币理财")],
                                             tabLabel: "ETF")
@@ -72,11 +92,13 @@ struct MarketOverviewView: View {
         switch assetTab {
         case .equity:
             HStack(spacing: FWSpacing.sm) {
-                TextField("股票代码或名称", text: $equitySearchSymbol)
-                    .textFieldStyle(GlassTextFieldStyle())
+                fwInput("股票代码或名称", text: $equitySearchSymbol)
+                    .textFieldStyle(FWTextFieldStyle())
                     .frame(width: 200)
                     .onSubmit(openEquitySearch)
-                Button("查看", action: openEquitySearch).buttonStyle(FWPrimaryButtonStyle())
+                Button("查看", action: openEquitySearch)
+                    .buttonStyle(.fwPrimary)
+                    .disabled(equitySearchSymbol.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         case .crypto:
             EmptyView()
@@ -95,6 +117,7 @@ struct MarketOverviewView: View {
 
 struct EquityIndexObservatoryView: View {
     @ObservedObject var model: AppModel
+    let sharedStamp: Bool
     @EnvironmentObject var marketStore: MarketStore
     @State private var groupMode: WatchlistGroupMode = .industry
     @State private var boardKind: BoardKind = .industry
@@ -110,56 +133,75 @@ struct EquityIndexObservatoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
             indexStrip
-            HStack(alignment: .top, spacing: FWSpacing.lg) {
+            HStack(alignment: .top, spacing: FWSpacing.xxl) {
                 wholeMarketBreadthPanel
-                watchlistPerformancePanel
+                if model.account.stocks.isEmpty {
+                    FWSection {
+                        SectionHeader(title: "自选表现")
+                        EmptyState(title: "还没有自选证券", detail: "从股票池、ETF、期货或加密资产列表加入自选。")
+                        Button("前往股票池") { model.selected = .stocks }
+                            .buttonStyle(.fwPrimary)
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    watchlistPerformancePanel
+                }
             }
-            watchlistGroupedTables
-            boardStrengthAndDrilldown
+            if !model.account.stocks.isEmpty {
+                FWSection { watchlistGroupedTables }
+            }
+            FWSection { boardStrengthAndDrilldown }
         }
     }
 
     var indexStrip: some View {
-        GlassPanel {
-            VStack(alignment: .leading, spacing: FWSpacing.md) {
-                SectionHeader(title: "核心指数参照", subtitle: model.connected ? "实时推送" : "等待连接")
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.sm), count: 3), spacing: FWSpacing.sm) {
-                    ForEach(model.market.indices, id: \.self) { code in
-                        IndexStripCell(code: code, quote: model.quotes[code])
+        FWSection {
+            ViewThatFits(in: .horizontal) {
+                indexGrid(columns: model.market.indices.count)
+                    .frame(minWidth: CGFloat(model.market.indices.count) * 164)
+                indexGrid(columns: 3)
+            }
+        }
+    }
+
+    private func indexGrid(columns: Int) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: columns),
+                  spacing: FWSpacing.lg) {
+            ForEach(Array(model.market.indices.enumerated()), id: \.element) { index, code in
+                IndexStripCell(code: code, quote: model.quotes[code], sharedStamp: sharedStamp)
+                    .padding(.leading, index % columns == 0 ? 0 : FWSpacing.lg)
+                    .padding(.trailing, index % columns == columns - 1 ? 0 : FWSpacing.lg)
+                    .overlay(alignment: .leading) {
+                        if index % columns != 0 { Rectangle().fill(FWColors.border).frame(width: 1) }
                     }
-                }
             }
         }
     }
 
     var wholeMarketBreadthPanel: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                SectionHeader(title: "全市场宽度", subtitle: marketStore.observatory?.asOf ?? "")
+                SectionHeader(title: "全市场宽度", subtitle: marketStore.observatory?.asOf).frame(minHeight: 28)
                 if let breadth = marketStore.observatory?.breadth {
                     HStack(spacing: FWSpacing.md) {
-                        breadthNumber(label: "上涨", value: breadth.up ?? 0, tone: FWColors.up)
-                        breadthNumber(label: "平盘", value: breadth.flat ?? 0, tone: FWColors.muted)
-                        breadthNumber(label: "下跌", value: breadth.down ?? 0, tone: FWColors.down)
+                        MetricView(label: "上涨", value: countLabel(breadth.up), tone: FWColors.upText)
+                        MetricView(label: "平盘", value: countLabel(breadth.flat))
+                        MetricView(label: "下跌", value: countLabel(breadth.down), tone: FWColors.downText)
                     }
-                    breadthRatioBar(breadth: breadth)
-                    ForEach(breadth.buckets, id: \.self) { bucket in
-                        HStack {
-                            Text(bucket.label ?? bucket.key ?? "—").font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                            Spacer()
-                            Text("\(bucket.count ?? 0)").font(FWTypography.bodySemibold).monospacedDigit().foregroundStyle(FWColors.ink)
-                        }
+                    if let up = breadth.up, let flat = breadth.flat, let down = breadth.down, up + flat + down > 0 {
+                        breadthRatioBar(up: up, flat: flat, down: down)
                     }
-                    HStack(spacing: FWSpacing.lg) {
-                        MetricView(label: "涨停", value: "\(breadth.limitUp ?? 0)")
-                        MetricView(label: "跌停", value: "\(breadth.limitDown ?? 0)")
+                    breadthDistribution(breadth)
+                    HStack(spacing: FWSpacing.sm) {
+                        MetricView(label: "涨停", value: countLabel(breadth.limitUp))
+                        MetricView(label: "跌停", value: countLabel(breadth.limitDown))
                         MetricView(label: "成交额", value: Quantity.format(breadth.turnoverAmount))
-                        MetricView(label: "涨跌中位数", value: Money.percent(breadth.medianPct), tone: (breadth.medianPct ?? 0) >= 0 ? FWColors.up : FWColors.down)
+                        MetricView(label: "涨跌中位数", value: Money.percent(breadth.medianPct), tone: FWColors.change(breadth.medianPct))
                     }
-                    Text("样本：沪深京 A 股全样本 \(breadth.total ?? 0) 只")
-                        .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    Text("\(model.market.title) · \(countLabel(breadth.total)) 只 · \(stripSourceLabel(marketStore.observatory?.source))")
+                        .fwText(.caption).foregroundStyle(FWColors.quiet)
                     if marketStore.observatory?.stale == true {
-                        Text("缓存快照 · 数据源暂不可用").font(FWTypography.caption).foregroundStyle(FWColors.warning)
+                        Text("缓存快照 · 数据源暂不可用").fwText(.detail).foregroundStyle(FWColors.warningText)
                     }
                 } else if marketStore.observatoryLoading {
                     ProgressView().controlSize(.small)
@@ -167,9 +209,9 @@ struct EquityIndexObservatoryView: View {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
                         let warningText = marketStore.observatory?.warnings?.joined(separator: "；") ?? ""
                         Text(marketStore.observatoryError ?? (warningText.isEmpty ? "全市场宽度数据暂不可用" : warningText))
-                            .font(FWTypography.body).foregroundStyle(FWColors.muted)
+                            .fwText(.detail).foregroundStyle(FWColors.quiet)
                         Button("重试") { Task { await marketStore.loadObservatory(market: model.market.rawValue) } }
-                            .buttonStyle(FWSecondaryButtonStyle())
+                            .buttonStyle(.fwSecondary)
                             .controlSize(.small)
                     }
                 }
@@ -178,23 +220,39 @@ struct EquityIndexObservatoryView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    func breadthNumber(label: String, value: Int, tone: Color) -> some View {
-        VStack(spacing: FWSpacing.xs) {
-            Text("\(value)").font(FWTypography.metricValue).monospacedDigit().foregroundStyle(tone)
-            Text(label).font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, FWSpacing.sm)
-        .background(tone.opacity(0.08), in: RoundedRectangle(cornerRadius: FWRadius.control))
+    private func countLabel(_ value: Int?) -> String {
+        value.map(String.init) ?? "—"
     }
 
-    func breadthRatioBar(breadth: ObservatoryBreadth) -> some View {
+    private func breadthDistribution(_ breadth: ObservatoryBreadth) -> some View {
+        let peak = max(1, breadth.buckets.compactMap(\.count).max() ?? 1)
+        return HStack(alignment: .bottom, spacing: FWSpacing.sm) {
+            ForEach(breadth.buckets, id: \.self) { bucket in
+                let tone = switch bucket.key {
+                case "gte5", "up": FWColors.up
+                case "lte5", "down": FWColors.down
+                default: FWColors.quiet
+                }
+                VStack(spacing: FWSpacing.xs) {
+                    Text(countLabel(bucket.count)).fwText(.detail).monospacedDigit()
+                    RoundedRectangle(cornerRadius: 2).fill(tone)
+                        .frame(height: 40 * CGFloat(max(0, bucket.count ?? 0)) / CGFloat(peak))
+                    Text(bucket.label ?? bucket.key ?? "—").fwText(.caption)
+                        .foregroundStyle(FWColors.quiet)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    func breadthRatioBar(up: Int, flat: Int, down: Int) -> some View {
         GeometryReader { geometry in
-            let total = max(1, (breadth.up ?? 0) + (breadth.flat ?? 0) + (breadth.down ?? 0))
+            let total = max(1, up + flat + down)
             HStack(spacing: 0) {
-                Rectangle().fill(FWColors.up).frame(width: geometry.size.width * Double(breadth.up ?? 0) / Double(total))
-                Rectangle().fill(FWColors.muted.opacity(0.4)).frame(width: geometry.size.width * Double(breadth.flat ?? 0) / Double(total))
-                Rectangle().fill(FWColors.down).frame(width: geometry.size.width * Double(breadth.down ?? 0) / Double(total))
+                Rectangle().fill(FWColors.up).frame(width: geometry.size.width * Double(up) / Double(total))
+                Rectangle().fill(FWColors.muted.opacity(0.4)).frame(width: geometry.size.width * Double(flat) / Double(total))
+                Rectangle().fill(FWColors.down).frame(width: geometry.size.width * Double(down) / Double(total))
             }
             .clipShape(RoundedRectangle(cornerRadius: FWRadius.pill))
         }
@@ -202,35 +260,56 @@ struct EquityIndexObservatoryView: View {
     }
 
     var watchlistPerformancePanel: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                SectionHeader(title: "我的自选表现", subtitle: "\(model.account.stocks.count) 只")
-                HStack(spacing: FWSpacing.lg) {
-                    MetricView(label: "有行情自选", value: "\(quotedWatchlist.count)/\(model.account.stocks.count)")
-                    MetricView(label: "自选平均涨跌", value: Money.percent(watchlistAverage), tone: (watchlistAverage ?? 0) >= 0 ? FWColors.up : FWColors.down)
-                    MetricView(label: "上涨/下跌/平盘", value: "\(watchlistUp)/\(watchlistDown)/\(watchlistFlat)")
+                HStack {
+                    SectionHeader(title: "自选表现")
+                    Spacer()
+                    Button("刷新自选行情") {
+                        Task { await marketStore.loadWatchlistEnrich(symbols: model.account.stocks.map(\.symbol)) }
+                    }
+                    .buttonStyle(.fwSecondary)
+                    .controlSize(.small)
+                    .disabled(marketStore.watchlistLoading)
                 }
-                if let median = marketStore.observatory?.breadth?.medianPct, watchlistAverage != nil {
-                    Text(watchlistAverage! >= median ? "跑赢市场中位数 \(String(format: "%.2f", watchlistAverage! - median))%" : "跑输市场中位数 \(String(format: "%.2f", median - watchlistAverage!))%")
-                        .font(FWTypography.captionMedium)
-                        .foregroundStyle(watchlistAverage! >= median ? FWColors.up : FWColors.down)
+                HStack(spacing: FWSpacing.sm) {
+                    MetricView(label: "已报价", value: "\(quotedWatchlist.count)/\(model.account.stocks.count)")
+                    MetricView(label: "平均涨跌", value: Money.percent(watchlistAverage), tone: FWColors.change(watchlistAverage))
+                    MetricView(label: "涨 / 平 / 跌", value: "\(watchlistUp) / \(watchlistFlat) / \(watchlistDown)")
+                }
+                if watchlistUp + watchlistFlat + watchlistDown > 0 {
+                    breadthRatioBar(up: watchlistUp, flat: watchlistFlat, down: watchlistDown)
+                }
+                if let median = marketStore.observatory?.breadth?.medianPct, let average = watchlistAverage {
+                    Text("相对市场中位数  \(String(format: "%+.2f", average - median)) 个百分点")
+                        .fwText(.detail).monospacedDigit()
+                        .foregroundStyle(FWColors.change(average - median))
                 } else {
-                    Text("相对基准待全市场数据").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    Text("等待可比行情").fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
-                if let leader = topWatchlist(by: 1).first {
-                    watchlistLeaderRow(leader, title: "领涨自选")
+                if let leader = topWatchlist(by: 1).first, let laggard = topWatchlist(by: -1).first {
+                    VStack(spacing: 0) {
+                        FWDivider()
+                        watchlistLeaderRow(leader, title: "涨幅最高")
+                        FWDivider()
+                        watchlistLeaderRow(laggard, title: "涨幅最低")
+                    }
+                    let quotes = quotedWatchlist.compactMap { marketStore.watchlistQuotes[$0.symbol] }
+                    if let first = quotes.first, !first.source.isEmpty, !first.asOf.isEmpty,
+                       quotes.allSatisfy({ $0.source == first.source && $0.asOf == first.asOf }) {
+                        Text("\(stripSourceLabel(first.source)) · \(first.asOf)")
+                            .fwText(.caption).foregroundStyle(FWColors.quiet)
+                    }
                 }
-                if let laggard = topWatchlist(by: -1).first {
-                    watchlistLeaderRow(laggard, title: "领跌自选")
-                }
-                Button("刷新自选行情") {
-                    Task { await marketStore.loadWatchlistEnrich(symbols: model.account.stocks.map(\.symbol)) }
-                }
-                .buttonStyle(FWSecondaryButtonStyle())
-                .controlSize(.small)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func watchlistPrice(_ stock: WatchStock) -> String {
+        guard let quote = marketStore.watchlistQuotes[stock.symbol], let price = quote.price else { return "—" }
+        let value = price.formatted(.number.grouping(.never).precision(.fractionLength(2...3)))
+        return "\(value) \(quote.quoteCurrency ?? quote.currency)"
     }
 
     func watchlistLeaderRow(_ stock: WatchStock, title: String) -> some View {
@@ -238,16 +317,23 @@ struct EquityIndexObservatoryView: View {
             model.detailSymbol = stock.symbol
         } label: {
             HStack {
-                Text(title).font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                Text(stock.name).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                Spacer()
+                Text(title).fwText(.body).foregroundStyle(FWColors.ink)
+                Text(stock.name).fwText(.cardTitle).foregroundStyle(FWColors.ink).lineLimit(1)
+                Text(stock.symbol.uppercased()).fwText(.caption).foregroundStyle(FWColors.quiet)
+                Spacer(minLength: 0)
+                Text(watchlistPrice(stock))
+                    .fwText(.body).monospacedDigit()
                 Text(Money.percent(marketStore.watchlistQuotes[stock.symbol]?.changePct))
-                    .font(FWTypography.bodySemibold).monospacedDigit()
-                    .foregroundStyle((marketStore.watchlistQuotes[stock.symbol]?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
+                    .fwText(.cardTitle).monospacedDigit()
+                    .foregroundStyle(FWColors.change(marketStore.watchlistQuotes[stock.symbol]?.changePct))
+                    .frame(width: 76, alignment: .trailing)
             }
+            .frame(minHeight: 38)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help([marketStore.watchlistQuotes[stock.symbol]?.source, marketStore.watchlistQuotes[stock.symbol]?.asOf]
+            .compactMap { $0 }.joined(separator: " · "))
     }
 
     var quotedWatchlist: [WatchStock] {
@@ -262,10 +348,10 @@ struct EquityIndexObservatoryView: View {
 
     var watchlistUp: Int { quotedWatchlist.filter { (marketStore.watchlistQuotes[$0.symbol]?.changePct ?? 0) > 0 }.count }
     var watchlistDown: Int { quotedWatchlist.filter { (marketStore.watchlistQuotes[$0.symbol]?.changePct ?? 0) < 0 }.count }
-    var watchlistFlat: Int { quotedWatchlist.filter { (marketStore.watchlistQuotes[$0.symbol]?.changePct ?? 0) == 0 }.count }
+    var watchlistFlat: Int { quotedWatchlist.filter { marketStore.watchlistQuotes[$0.symbol]?.changePct == 0 }.count }
 
     func topWatchlist(by direction: Int) -> [WatchStock] {
-        quotedWatchlist.sorted { lhs, rhs in
+        quotedWatchlist.filter { marketStore.watchlistQuotes[$0.symbol]?.changePct != nil }.sorted { lhs, rhs in
             let left = marketStore.watchlistQuotes[lhs.symbol]?.changePct ?? 0
             let right = marketStore.watchlistQuotes[rhs.symbol]?.changePct ?? 0
             return direction > 0 ? left > right : left < right
@@ -301,25 +387,22 @@ struct EquityIndexObservatoryView: View {
                     options: WatchlistGroupMode.allCases.map { FWSegmentedOption(value: $0, label: $0 == .industry ? "按行业板块" : "按研究分组") },
                     selection: $groupMode
                 )
-                .frame(width: 260)
-                TextField("名称或代码过滤", text: $watchlistQuery)
-                    .textFieldStyle(GlassTextFieldStyle())
+                .frame(width: 204)
+                Spacer(minLength: 0)
+                fwInput("名称或代码过滤", text: $watchlistQuery)
+                    .textFieldStyle(FWTextFieldStyle())
                     .frame(width: 200)
                 if marketStore.watchlistLoading {
                     ProgressView().controlSize(.small)
                 }
                 if !marketStore.watchlistMissing.isEmpty {
-                    Text("\(marketStore.watchlistMissing.count) 只自选暂无行情").font(FWTypography.caption).foregroundStyle(FWColors.warning)
+                    Text("\(marketStore.watchlistMissing.count) 只自选暂无行情").fwText(.detail).foregroundStyle(FWColors.warningText)
                 }
             }
-            if model.account.stocks.isEmpty {
-                VStack(spacing: FWSpacing.md) {
-                    EmptyState(title: "还没有自选证券", detail: "到股票池搜索并加入自选，或从 ETF/期货/加密资产列表一键加自选。")
-                    Button("前往股票池") { model.selected = .stocks }
-                        .buttonStyle(FWPrimaryButtonStyle())
-                }
-            } else if let error = marketStore.observatoryError, marketStore.watchlistQuotes.isEmpty {
+            if let error = marketStore.observatoryError, marketStore.watchlistQuotes.isEmpty {
                 ErrorBanner(text: error) { Task { await marketStore.loadWatchlistEnrich(symbols: model.account.stocks.map(\.symbol)) } }
+            } else if filteredWatchlist.isEmpty {
+                Text("没有匹配的自选证券").fwText(.detail).foregroundStyle(FWColors.quiet)
             } else {
                 ForEach(watchlistGroups) { group in
                     watchlistGroupSection(group)
@@ -336,18 +419,18 @@ struct EquityIndexObservatoryView: View {
                 HStack(spacing: FWSpacing.sm) {
                     FWIcon(collapsedGroups.contains(group.key) ? "lucide-chevron-right" : "lucide-chevron-down", size: 12)
                         .foregroundStyle(FWColors.muted)
-                    Text(group.title).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
-                    Text("\(group.quotedCount)/\(group.members.count) 有行情").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    Text(group.title).fwText(.cardTitle).foregroundStyle(FWColors.ink)
+                    Text("\(group.quotedCount)/\(group.members.count) 有行情").fwText(.caption).foregroundStyle(FWColors.quiet)
                     Spacer()
                     if let avg = group.averageChangePct {
                         Text("自选均涨 \(Money.percent(avg))")
-                            .font(FWTypography.captionMedium)
-                            .foregroundStyle(avg >= 0 ? FWColors.up : FWColors.down)
+                            .fwText(.label)
+                            .foregroundStyle(avg >= 0 ? FWColors.upText : FWColors.downText)
                     }
                     if let industry = group.industryChangePct {
                         Text("行业 \(Money.percent(industry))")
-                            .font(FWTypography.captionMedium)
-                            .foregroundStyle(industry >= 0 ? FWColors.up : FWColors.down)
+                            .fwText(.label)
+                            .foregroundStyle(industry >= 0 ? FWColors.upText : FWColors.downText)
                     }
                 }
                 .contentShape(Rectangle())
@@ -365,22 +448,28 @@ struct EquityIndexObservatoryView: View {
     }
 
     var watchlistColumns: [FWTableColumn<WatchStock>] {
-        [.entity("name", "证券", width: .fixed(180), sortType: .text, { $0.name }, { $0.symbol.uppercased() })]
+        [.entity("name", "证券", width: .flex(min: 172), sortType: .text, sortValue: { .text($0.name) }, { $0.name }, { $0.symbol.uppercased() })]
             + [
+                FWTableColumn.number("price", "最新价", width: .flex(min: 118), sortType: .number,
+                                     sortValue: { .numeric(marketStore.watchlistQuotes[$0.symbol]?.price) },
+                                     { row in watchlistPrice(row) }),
                 FWTableColumn.signed("changePct", "涨跌幅", width: .flex(min: 90), sortType: .number,
                                      { row in Money.percent(marketStore.watchlistQuotes[row.symbol]?.changePct) },
                                      sign: { row in marketStore.watchlistQuotes[row.symbol]?.changePct }),
                 FWTableColumn.number("turnoverPct", "换手率", width: .flex(min: 80), sortType: .number,
+                                     sortValue: { .numeric(marketStore.watchlistQuotes[$0.symbol]?.turnoverPct) },
                                      { row in marketStore.watchlistQuotes[row.symbol]?.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—" }),
                 FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number,
+                                     sortValue: { .numeric(marketStore.watchlistQuotes[$0.symbol]?.turnoverAmount) },
                                      { row in Quantity.format(marketStore.watchlistQuotes[row.symbol]?.turnoverAmount) }),
                 FWTableColumn.number("pe", "市盈率", width: .flex(min: 80), sortType: .number,
+                                     sortValue: { .numeric(marketStore.watchlistQuotes[$0.symbol]?.pe) },
                                      { row in marketStore.watchlistQuotes[row.symbol]?.pe.map { String(format: "%.2f", $0) } ?? "—" }),
-                FWTableColumn(id: "actions", title: "操作", width: .fixed(112), alignment: .leading) { row in
+                FWTableColumn(id: "actions", title: "操作", width: .fixed(76), alignment: .trailing) { row in
                     AnyView(Button("移除") {
                         Task { await model.removeWatch(symbol: row.symbol) }
                     }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                     .controlSize(.small))
                 },
             ]
@@ -399,7 +488,7 @@ struct EquityIndexObservatoryView: View {
             .frame(width: 240, alignment: .leading)
             if boardItems.isEmpty {
                 Text(marketStore.observatory?.warnings?.joined(separator: "；") ?? "当前市场板块排行暂无数据")
-                    .font(FWTypography.body).foregroundStyle(FWColors.muted)
+                    .fwText(.detail).foregroundStyle(FWColors.quiet)
                     .padding(FWSpacing.md)
                     .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
             } else {
@@ -418,7 +507,7 @@ struct EquityIndexObservatoryView: View {
     }
 
     var boardColumns: [FWTableColumn<ObservatoryBoardItem>] {
-        [.entity("name", "板块", width: .flex(min: 140), sortType: .text,
+        [.entity("name", "板块", width: .flex(min: 140), sortType: .text, sortValue: { $0.name.map(FWTableSortValue.text) ?? .none },
                  { $0.name ?? "—" },
                  { item in "\(Int(item.upCount ?? 0))/\(Int(item.memberCount ?? 0)) 上涨" })]
             + [
@@ -426,7 +515,7 @@ struct EquityIndexObservatoryView: View {
                                      { item in Money.percent(item.changePct) }, sign: { $0.changePct }),
                 FWTableColumn.signed("pct5d", "5日涨跌", width: .flex(min: 80), sortType: .number,
                                      { item in item.pct5d.map { Money.percent($0) } ?? "—" }, sign: { $0.pct5d }),
-                FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number,
+                FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.turnoverAmount) },
                                      { item in Quantity.format(item.turnoverAmount) }),
                 FWTableColumn.signed("mainInflow", "主力净流入", width: .flex(min: 90), sortType: .number,
                                      { item in item.mainInflow.map { Quantity.format($0) } ?? "—" }, sign: { $0.mainInflow }),
@@ -449,7 +538,7 @@ struct EquityIndexObservatoryView: View {
                     Button("领涨：\(lead.name ?? lead.symbol ?? "")") {
                         if let symbol = lead.symbol { model.detailSymbol = symbol }
                     }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                     .controlSize(.small)
                 }
             }
@@ -470,19 +559,19 @@ struct EquityIndexObservatoryView: View {
     }
 
     var boardMemberColumns: [FWTableColumn<ObservatoryBoardMemberRow>] {
-        [.entity("name", "证券", width: .flex(min: 150), sortType: .text, { $0.name ?? $0.symbol }, { $0.symbol.uppercased() })]
+        [.entity("name", "证券", width: .flex(min: 150), sortType: .text, sortValue: { .text($0.name ?? $0.symbol) }, { $0.name ?? $0.symbol }, { $0.symbol.uppercased() })]
             + [
-                FWTableColumn.number("price", "最新价", width: .flex(min: 80), sortType: .number,
+                FWTableColumn.number("price", "最新价", width: .flex(min: 80), sortType: .number, sortValue: { .numeric($0.price) },
                                      { row in row.price.map { String(format: "%.2f", $0) } ?? "—" }),
                 FWTableColumn.signed("changePct", "涨跌幅", width: .flex(min: 80), sortType: .number,
                                      { row in Money.percent(row.changePct) }, sign: { $0.changePct }),
-                FWTableColumn.number("turnoverPct", "换手率", width: .flex(min: 80), sortType: .number,
+                FWTableColumn.number("turnoverPct", "换手率", width: .flex(min: 80), sortType: .number, sortValue: { .numeric($0.turnoverPct) },
                                      { row in row.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—" }),
-                FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number,
+                FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.turnoverAmount) },
                                      { row in Quantity.format(row.turnoverAmount) }),
-                FWTableColumn.number("relativeVolume", "量比", width: .flex(min: 70), sortType: .number,
+                FWTableColumn.number("relativeVolume", "量比", width: .flex(min: 70), sortType: .number, sortValue: { .numeric($0.relativeVolume) },
                                      { row in row.relativeVolume.map { String(format: "%.2f", $0) } ?? "—" }),
-                FWTableColumn.number("pe", "市盈率", width: .flex(min: 70), sortType: .number,
+                FWTableColumn.number("pe", "市盈率", width: .flex(min: 70), sortType: .number, sortValue: { .numeric($0.pe) },
                                      { row in row.pe.map { String(format: "%.2f", $0) } ?? "—" }),
             ]
     }
@@ -491,40 +580,52 @@ struct EquityIndexObservatoryView: View {
 struct IndexStripCell: View {
     let code: String
     let quote: Quote?
+    let sharedStamp: Bool
 
-    var rangeProgress: Double {
-        guard let quote, let low = quote.low, let high = quote.high, let price = quote.price, high > low else { return 0.5 }
-        return (price - low) / (high - low)
+    var rangeProgress: Double? {
+        guard let quote, let low = quote.low, let high = quote.high, let price = quote.price,
+              low.isFinite, high.isFinite, price.isFinite, high > low else { return nil }
+        return min(1, max(0, (price - low) / (high - low)))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.xs) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(quote?.name ?? code).font(FWTypography.captionMedium).foregroundStyle(FWColors.ink).lineLimit(1)
-                Spacer()
-                Text(quote?.price.map { String(format: "%.2f", $0) } ?? "—")
-                    .font(.system(size: 20, weight: .semibold)).monospacedDigit().foregroundStyle(FWColors.ink)
+        let tone = FWColors.change(quote?.changePct)
+        VStack(alignment: .leading, spacing: FWSpacing.sm) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(quote?.name ?? code.uppercased())
+                    .fwText(.cardTitle).foregroundStyle(FWColors.ink).layoutPriority(1)
+                Spacer(minLength: 0)
+                if quote != nil {
+                    Text(code.uppercased()).fwText(.caption).foregroundStyle(FWColors.quiet)
+                }
             }
-            HStack {
-                Text(Money.percent(quote?.changePct))
-                    .font(FWTypography.bodySemibold).monospacedDigit()
-                    .foregroundStyle((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
-                Spacer()
-                Text(code.uppercased()).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(quote?.price.map { String(format: "%.2f", $0) } ?? "—")
+                    .fwText(.pageTitle).monospacedDigit().foregroundStyle(FWColors.ink)
+                Spacer(minLength: 0)
+                Text(Money.percent(quote?.changePct)).fwText(.label).monospacedDigit()
+                    .foregroundStyle(tone)
             }
             GeometryReader { geometry in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(FWColors.track).frame(height: 3)
-                    Capsule().fill((quote?.changePct ?? 0) >= 0 ? FWColors.up : FWColors.down)
-                        .frame(width: max(3, geometry.size.width * rangeProgress), height: 3)
+                Capsule().fill(FWColors.track)
+                if let progress = rangeProgress {
+                    Capsule().fill(tone).frame(width: geometry.size.width * progress)
                 }
             }
             .frame(height: 3)
-            Text(quote?.stale == true ? "快照 · \(stripSourceLabel(quote?.source))" : quote?.asOf.isEmpty == false ? quote!.asOf : "等待报价")
-                .font(.system(size: 10)).foregroundStyle(quote?.stale == true ? FWColors.warning : FWColors.muted).lineLimit(1)
+            .help("现价在当日最低价和最高价之间的位置")
+            if let quote, !sharedStamp {
+                Text((quote.stale ? "快照 · " : "") + stripSourceLabel(quote.source))
+                    .fwText(.caption).foregroundStyle(quote.stale ? FWColors.warningText : FWColors.quiet)
+                Text(quote.asOf.isEmpty ? "时间未知" : quote.asOf)
+                    .fwText(.caption).monospacedDigit().foregroundStyle(FWColors.quiet)
+            } else if quote == nil {
+                Text("等待报价").fwText(.detail).foregroundStyle(FWColors.quiet)
+            }
         }
-        .padding(FWSpacing.sm)
-        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+        .lineLimit(1)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help([code.uppercased(), quote?.name, quote?.asOf, quote?.source].compactMap { $0 }.joined(separator: " · "))
     }
 }
 
@@ -558,16 +659,16 @@ struct AssetListTabView: View {
                 )
                 .frame(maxWidth: 640, alignment: .leading)
                 Button("刷新") { Task { await load() } }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                     .controlSize(.small)
                 if assetClass == "futures" {
-                    Text("涨跌幅口径：较昨结算").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    Text("涨跌幅口径：较昨结算").fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
                 Text("共 \(marketStore.assetListTotal) 条 · 第 \(offset / pageSize + 1) 页")
-                    .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    .fwText(.caption).foregroundStyle(FWColors.quiet)
             }
             if let note = marketStore.assetListNote, !note.isEmpty {
-                Text(note).font(FWTypography.caption).foregroundStyle(FWColors.warning)
+                Text(note).fwText(.detail).foregroundStyle(FWColors.warningText)
                     .padding(FWSpacing.sm)
                     .background(FWColors.warning.opacity(0.08), in: RoundedRectangle(cornerRadius: FWRadius.control))
             }
@@ -583,11 +684,11 @@ struct AssetListTabView: View {
             )
             HStack {
                 Button("上一页") { offset = max(0, offset - pageSize); Task { await load() } }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                     .disabled(offset == 0 || marketStore.assetListLoading)
                 Spacer()
                 Button("下一页") { offset += pageSize; Task { await load() } }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                     .disabled(offset + pageSize >= marketStore.assetListTotal || marketStore.assetListLoading)
             }
         }
@@ -601,29 +702,30 @@ struct AssetListTabView: View {
 
     var columns: [FWTableColumn<AssetListRowDTO>] {
         let base: [FWTableColumn<AssetListRowDTO>] = [
-            .entity("name", assetClass == "futures" ? "合约" : "证券", width: .flex(min: 160), sortType: .text, { $0.name ?? $0.symbol }, { AssetFormat.displayCode($0.symbol) }),
-            FWTableColumn.number("price", "最新价", width: .flex(min: 90), sortType: .number,
+            .entity("name", assetClass == "futures" ? "合约" : "证券", width: .flex(min: 160), sortType: .text, sortValue: { .text($0.name ?? $0.symbol) }, { $0.name ?? $0.symbol }, { AssetFormat.displayCode($0.symbol) }),
+            FWTableColumn.number("price", "最新价", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.price) },
                                  { row in row.price.map { String(format: self.assetClass == "etf" ? "%.3f" : "%.2f", $0) } ?? "—" }),
             FWTableColumn.signed("changePct", "涨跌幅", width: .flex(min: 90), sortType: .number,
                                  { row in Money.percent(row.changePct) }, sign: { $0.changePct }),
         ]
         if assetClass == "futures" {
             return base + [
-                FWTableColumn.number("volume", "成交量(手)", width: .flex(min: 100), sortType: .number,
+                FWTableColumn.number("volume", "成交量(手)", width: .flex(min: 100), sortType: .number, sortValue: { .numeric($0.volume) },
                                      { row in row.volume.map { Int64($0).formatted() } ?? "—" }),
-                FWTableColumn.number("openInterest", "持仓量", width: .flex(min: 100), sortType: .number,
+                FWTableColumn.number("openInterest", "持仓量", width: .flex(min: 100), sortType: .number, sortValue: { .numeric($0.openInterest) },
                                      { row in row.openInterest.map { Int64($0).formatted() } ?? "—" }),
-                FWTableColumn.number("prevSettle", "昨结算", width: .flex(min: 90), sortType: .number,
+                FWTableColumn.number("prevSettle", "昨结算", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.prevSettle ?? $0.previousClose) },
                                      { row in (row.prevSettle ?? row.previousClose).map { String(format: "%.2f", $0) } ?? "—" }),
-                FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number,
+                FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.turnoverAmount) },
                                      { row in Quantity.format(row.turnoverAmount) }),
             ]
         }
         return base + [
-            FWTableColumn.text("categoryLabel", "分类", width: .flex(min: 100), sortType: .text, { $0.categoryLabel ?? "—" }),
-            FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number,
+            FWTableColumn.text("categoryLabel", "分类", width: .flex(min: 100), sortType: .text,
+                               sortValue: { $0.categoryLabel.map(FWTableSortValue.text) ?? .none }, { $0.categoryLabel ?? "—" }),
+            FWTableColumn.number("turnoverAmount", "成交额", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.turnoverAmount) },
                                  { row in Quantity.format(row.turnoverAmount) }),
-            FWTableColumn.number("turnoverPct", "换手率", width: .flex(min: 80), sortType: .number,
+            FWTableColumn.number("turnoverPct", "换手率", width: .flex(min: 80), sortType: .number, sortValue: { .numeric($0.turnoverPct) },
                                  { row in row.turnoverPct.map { String(format: "%.2f%%", $0) } ?? "—" }),
             FWTableColumn.signed("mainInflow", "主力净流入", width: .flex(min: 100), sortType: .number,
                                  { row in row.mainInflow.map { Quantity.format($0) } ?? "—" }, sign: { $0.mainInflow }),
@@ -637,13 +739,13 @@ struct AssetListTabView: View {
     func watchlistButton(for row: AssetListRowDTO) -> some View {
         if model.account.stocks.contains(where: { $0.symbol == row.symbol }) {
             Button("移除") { Task { await model.removeWatch(symbol: row.symbol) } }
-                .buttonStyle(FWSecondaryButtonStyle())
+                .buttonStyle(.fwSecondary)
                 .controlSize(.small)
         } else {
             Button("加自选") {
                 Task { await model.addWatch(symbol: row.symbol, name: row.name ?? row.symbol, sector: tabLabel) }
             }
-            .buttonStyle(FWSecondaryButtonStyle())
+            .buttonStyle(.fwSecondary)
             .controlSize(.small)
         }
     }
@@ -659,14 +761,14 @@ struct CryptoObservatoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.md) {
             HStack(spacing: FWSpacing.sm) {
-                TextField("输入币种代码查询（如 BTC、ETH）", text: $query)
-                    .textFieldStyle(GlassTextFieldStyle())
+                fwInput("输入币种代码查询（如 BTC、ETH）", text: $query)
+                    .textFieldStyle(FWTextFieldStyle())
                     .frame(width: 280)
                     .onSubmit(openQuery)
                 Button("查询") { openQuery() }
-                    .buttonStyle(FWPrimaryButtonStyle())
+                    .buttonStyle(.fwPrimary)
                 Button("刷新") { Task { await marketStore.loadAssetList(assetClass: "crypto", category: "all", sort: "change_pct", offset: 0, limit: 50) } }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
             }
             if let error = marketStore.assetListError {
                 ErrorBanner(text: error) { Task { await marketStore.loadAssetList(assetClass: "crypto", category: "all", sort: "change_pct", offset: 0, limit: 50) } }
@@ -678,7 +780,7 @@ struct CryptoObservatoryView: View {
                 loading: marketStore.assetListLoading,
                 onRowTap: { row in model.assetRoute = AssetRoute(symbol: row.symbol, assetClass: "crypto") }
             )
-            Text("不同数据源计价币可能为 USDT 或 USD，请以「计价币」列为准。").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+            Text("不同数据源计价币可能为 USDT 或 USD，请以「计价币」列为准。").fwText(.detail).foregroundStyle(FWColors.quiet)
         }
         .task { await marketStore.loadAssetList(assetClass: "crypto", category: "all", sort: "change_pct", offset: 0, limit: 50) }
     }
@@ -692,19 +794,19 @@ struct CryptoObservatoryView: View {
     }
 
     var columns: [FWTableColumn<AssetListRowDTO>] {
-        [.entity("name", "币种", width: .flex(min: 140), sortType: .text,
+        [.entity("name", "币种", width: .flex(min: 140), sortType: .text, sortValue: { .text($0.name ?? $0.symbol) },
                  { $0.name ?? $0.symbol },
                  { row in AssetFormat.displayCode(row.symbol.replacingOccurrences(of: "CRYPTO:", with: "")) })]
             + [
-                FWTableColumn.number("price", "最新价", width: .flex(min: 100), sortType: .number,
+                FWTableColumn.number("price", "最新价", width: .flex(min: 100), sortType: .number, sortValue: { .numeric($0.price) },
                                      { row in AssetFormat.price(row.price) }),
                 FWTableColumn.signed("changePct", "24h涨跌", width: .flex(min: 90), sortType: .number,
                                      { row in Money.percent(row.changePct) }, sign: { $0.changePct }),
-                FWTableColumn.number("high", "24h最高", width: .flex(min: 90), sortType: .number,
+                FWTableColumn.number("high", "24h最高", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.high) },
                                      { row in row.high.map { AssetFormat.price($0) } ?? "—" }),
-                FWTableColumn.number("low", "24h最低", width: .flex(min: 90), sortType: .number,
+                FWTableColumn.number("low", "24h最低", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.low) },
                                      { row in row.low.map { AssetFormat.price($0) } ?? "—" }),
-                FWTableColumn.number("turnoverAmount", "24h成交额", width: .flex(min: 100), sortType: .number,
+                FWTableColumn.number("turnoverAmount", "24h成交额", width: .flex(min: 100), sortType: .number, sortValue: { .numeric($0.turnoverAmount) },
                                      { row in Quantity.format(row.turnoverAmount) }),
                 FWTableColumn.text("quoteCurrency", "计价币", width: .fixed(80)) { row in AssetFormat.quoteCurrencyLabel(row) },
             ]
@@ -720,7 +822,7 @@ struct CommodityObservatoryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "商品基准行情", subtitle: "点击行查看内外盘联动")
                     FWDataTable(
@@ -741,19 +843,19 @@ struct CommodityObservatoryView: View {
     }
 
     var columns: [FWTableColumn<AssetListRowDTO>] {
-        [.entity("name", "商品", width: .flex(min: 140), sortType: .text,
+        [.entity("name", "商品", width: .flex(min: 140), sortType: .text, sortValue: { .text($0.name ?? $0.symbol) },
                  { $0.name ?? $0.symbol },
                  { row in AssetFormat.displayCode(row.instrument ?? row.symbol) })]
             + [
-                FWTableColumn.number("price", "最新价", width: .flex(min: 90), sortType: .number,
+                FWTableColumn.number("price", "最新价", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.price) },
                                      { row in row.price.map { String(format: "%.2f", $0) } ?? "—" }),
                 FWTableColumn.signed("changePct", "涨跌幅", width: .flex(min: 90), sortType: .number,
                                      { row in Money.percent(row.changePct) }, sign: { $0.changePct }),
-                FWTableColumn.number("high", "最高", width: .flex(min: 80), sortType: .number,
+                FWTableColumn.number("high", "最高", width: .flex(min: 80), sortType: .number, sortValue: { .numeric($0.high) },
                                      { row in row.high.map { String(format: "%.2f", $0) } ?? "—" }),
-                FWTableColumn.number("low", "最低", width: .flex(min: 80), sortType: .number,
+                FWTableColumn.number("low", "最低", width: .flex(min: 80), sortType: .number, sortValue: { .numeric($0.low) },
                                      { row in row.low.map { String(format: "%.2f", $0) } ?? "—" }),
-                FWTableColumn.number("previousClose", "昨收", width: .flex(min: 80), sortType: .number,
+                FWTableColumn.number("previousClose", "昨收", width: .flex(min: 80), sortType: .number, sortValue: { .numeric($0.previousClose) },
                                      { row in row.previousClose.map { String(format: "%.2f", $0) } ?? "—" }),
                 FWTableColumn.text("unitLabel", "单位", width: .fixed(100)) { row in row.unitLabel ?? "—" },
             ]
@@ -769,7 +871,7 @@ struct CommodityObservatoryView: View {
                     Button("完整走势与详情") {
                         model.assetRoute = AssetRoute(symbol: symbol, assetClass: "commodity")
                     }
-                    .buttonStyle(FWPrimaryButtonStyle())
+                    .buttonStyle(.fwPrimary)
                     .controlSize(.small)
                 }
             }
@@ -789,20 +891,20 @@ struct CommodityObservatoryView: View {
                     }
                 )
                 if let spread = detail.linkSpreadPct {
-                    Text("内外盘联动差：\(String(format: "%.2f", spread)) 个百分点").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    Text("内外盘联动差：\(String(format: "%.2f", spread)) 个百分点").fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
                 if let note = detail.linkNote, !note.isEmpty {
-                    Text(note).font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                    Text(note).fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
             } else if selectedSymbol != nil {
-                Text("该商品暂无联动数据。").font(FWTypography.body).foregroundStyle(FWColors.muted)
+                Text("该商品暂无联动数据。").fwText(.detail).foregroundStyle(FWColors.quiet)
             }
         }
     }
 
     var linkageColumns: [FWTableColumn<AssetLinkageLegDTO>] {
         let labelColumn: FWTableColumn<AssetLinkageLegDTO> = FWTableColumn.text("label", "区块", width: .flex(min: 140)) { leg in leg.label ?? leg.leg ?? "—" }
-        let priceColumn: FWTableColumn<AssetLinkageLegDTO> = FWTableColumn.number("price", "最新价", width: .flex(min: 90), sortType: .number,
+        let priceColumn: FWTableColumn<AssetLinkageLegDTO> = FWTableColumn.number("price", "最新价", width: .flex(min: 90), sortType: .number, sortValue: { .numeric($0.price) },
                                                                                   { leg in leg.price.map { String(format: "%.2f", $0) } ?? "—" })
         let changeColumn: FWTableColumn<AssetLinkageLegDTO> = FWTableColumn.signed("changePct", "涨跌幅", width: .flex(min: 90), sortType: .number,
                                                                                    { leg in leg.changePct.map { Money.percent($0) } ?? "—" }, sign: { $0.changePct })

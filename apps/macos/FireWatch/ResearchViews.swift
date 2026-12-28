@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 struct BriefsView: View {
     @ObservedObject var model: AppModel
@@ -27,14 +28,14 @@ struct BriefsView: View {
                         Text(researchDataStore.loading ? "刷新中…" : "刷新")
                     }
                 }
-                .buttonStyle(FWSecondaryButtonStyle())
+                .buttonStyle(.fwSecondary)
                 .disabled(researchDataStore.loading)
             },
             content: {
                 if let error = researchDataStore.error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status = researchDataStore.status { StatusMessage(text: status) }
                 if researchDataStore.loading && researchDataStore.briefs.isEmpty { BriefsSkeletonView() }
-                GlassPanel {
+                FWSection {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
                         SectionHeader(title: "生成观测报告", subtitle: model.market.title)
                         HStack(spacing: FWSpacing.lg) {
@@ -46,35 +47,35 @@ struct BriefsView: View {
                                     minWidth: 200
                                 )
                             } else {
-                                TextField("计划交易日 YYYY-MM-DD", text: $planDay).textFieldStyle(GlassTextFieldStyle()).frame(maxWidth: 240)
+                                fwInput("计划交易日 YYYY-MM-DD", text: $planDay).textFieldStyle(FWTextFieldStyle()).frame(maxWidth: 240)
                             }
                             Toggle("读取日 K 线", isOn: $daily)
                             Toggle("生成模型解读", isOn: $useModel)
                             Spacer(minLength: 0)
                         }
                         HStack {
-                            Button("生成盘前计划") { Task { await generate("pre") } }.buttonStyle(FWPrimaryButtonStyle())
-                            Button("生成盘后复盘") { Task { await generate("post") } }.buttonStyle(FWSecondaryButtonStyle())
+                            Button("生成盘前计划") { Task { await generate("pre") } }.buttonStyle(.fwPrimary)
+                            Button("生成盘后复盘") { Task { await generate("post") } }.buttonStyle(.fwSecondary)
                             if researchDataStore.busy { ProgressView().controlSize(.small) }
                         }.disabled(researchDataStore.busy)
                     }
                 }
                 if model.market == .CN {
-                    GlassPanel {
+                    FWSection {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             SectionHeader(title: "定时报告", subtitle: "下次盘前 \(schedule?.nextAt?.pre ?? "—") · 盘后 \(schedule?.nextAt?.post ?? "—")")
                             Toggle("按交易日自动生成", isOn: $scheduled)
                             HStack(alignment: .bottom, spacing: FWSpacing.lg) {
-                                FWField("盘前时间") { TextField("08:30", text: $pre).textFieldStyle(GlassTextFieldStyle()) }.frame(width: 140)
-                                FWField("盘后时间") { TextField("15:30", text: $post).textFieldStyle(GlassTextFieldStyle()) }.frame(width: 140)
-                                Button("保存定时") { Task { await saveSchedule() } }.buttonStyle(FWSecondaryButtonStyle()).disabled(researchDataStore.busy || (scheduled && !daily))
+                                FWField("盘前时间") { fwInput("08:30", text: $pre).textFieldStyle(FWTextFieldStyle()) }.frame(width: 140)
+                                FWField("盘后时间") { fwInput("15:30", text: $post).textFieldStyle(FWTextFieldStyle()) }.frame(width: 140)
+                                Button("保存定时") { Task { await saveSchedule() } }.buttonStyle(.fwSecondary).disabled(researchDataStore.busy || (scheduled && !daily))
                             }
-                            if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").font(FWTypography.caption).foregroundStyle(FWColors.warningText) }
+                            if scheduled && !daily { Text("开启定时报告需要启用日 K 线。").fwText(.detail).foregroundStyle(FWColors.warningText) }
                         }
                     }
                 }
                 HStack(alignment: .top, spacing: FWSpacing.lg) {
-                    GlassPanel {
+                    FWSection {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "报告历史")
                             if researchDataStore.briefs.isEmpty && !researchDataStore.loading {
@@ -84,12 +85,12 @@ struct BriefsView: View {
                                     Button { Task { await open(item.id) } } label: {
                                         HStack {
                                             VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                                Text(item.kindLabel).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
+                                                Text(item.kindLabel).fwText(.cardTitle).foregroundStyle(FWColors.ink)
                                                 Text("\(item.sessionDay ?? "交易日待确认") · \(item.createdAt ?? "")")
-                                                    .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                                    .fwText(.caption).foregroundStyle(FWColors.quiet)
                                             }
                                             Spacer()
-                                            Text(item.createdAt ?? "").font(FWTypography.caption).foregroundStyle(FWColors.quiet)
+                                            Text(item.createdAt ?? "").fwText(.caption).foregroundStyle(FWColors.quiet)
                                         }.contentShape(Rectangle())
                                     }.buttonStyle(.plain).padding(.vertical, FWSpacing.sm)
                                     Divider().overlay(FWColors.navLine)
@@ -97,23 +98,27 @@ struct BriefsView: View {
                             }
                         }
                     }.frame(width: 300, alignment: .leading)
-                    GlassPanel {
+                    FWSection {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             if let detail = researchDataStore.briefDetail {
                                 BriefReportHeader(detail: detail, selected: selectedBrief)
+                                if let id = selectedBriefID {
+                                    DecisionLinkButton(kind: .brief, target: String(id),
+                                        symbols: detail.observations.map(\.symbol) + (detail.conditions ?? []).map(\.symbol) + detail.positions.map(\.symbol))
+                                }
                                 BriefModelView(model: detail.model)
                                 if let comparison = detail.comparison {
-                                    BriefComparisonView(comparison: comparison)
+                                    BriefComparisonView(comparison: comparison, report: selectedBriefID)
                                 }
                                 BriefObservationsView(observations: detail.observations)
                                 BriefWalletsView(wallets: detail.wallets)
                                 BriefRisksView(risks: detail.risks)
                                 BriefPositionsView(positions: detail.positions)
                                 BriefFillsView(fills: detail.fills)
-                                if !detail.conditions.isEmpty {
+                                if let conditions = detail.conditions, !conditions.isEmpty {
                                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                        Text("次日观察条件").font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
-                                        ConditionsTableView(conditions: detail.conditions)
+                                        Text("次日观察条件").fwText(.sectionTitle).foregroundStyle(FWColors.ink)
+                                        ConditionsTableView(conditions: conditions, report: selectedBriefID)
                                     }
                                 }
                             } else {
@@ -124,7 +129,12 @@ struct BriefsView: View {
                 }
             }
         )
-        .task(id: "\(model.activeAccountID)-\(model.market.rawValue)") { await load() }
+        .task(id: "\(model.activeAccountID)-\(model.market.rawValue)") {
+            selectedBriefID = nil
+            let target = model.takeSource(.brief).flatMap(Int.init)
+            await load()
+            if let target, !Task.isCancelled { await open(target) }
+        }
     }
 
     private var selectedBrief: BriefListItemDTO? {
@@ -149,6 +159,7 @@ struct BriefsView: View {
     func generate(_ kind: String) async {
         let boards = board.isEmpty ? sectors : [board]
         await researchDataStore.generateBrief(
+            kind: kind,
             market: model.market,
             account: model.activeAccountID,
             boards: boards,
@@ -157,7 +168,6 @@ struct BriefsView: View {
             useModel: useModel,
             planDay: planDay.isEmpty ? nil : planDay
         )
-        await load()
     }
 
     func saveSchedule() async {
@@ -171,41 +181,51 @@ struct BriefsView: View {
             daily: daily,
             account: model.activeAccountID
         )
-        await load()
     }
 }
 
 struct BriefsSkeletonView: View {
     var body: some View {
         HStack(alignment: .top, spacing: FWSpacing.xl) {
-            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "报告历史"); LoadingBlock(rows: 6) } }.frame(width: FWLayout.rightColumnWidth)
-            GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "报告详情"); LoadingBlock(rows: 8) } }.frame(maxWidth: .infinity)
+            FWSection { VStack(alignment: .leading, spacing: FWSpacing.md) { SectionHeader(title: "报告历史"); LoadingBlock(rows: 6) } }.frame(width: FWLayout.rightColumnWidth)
+            FWSection { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "报告详情"); LoadingBlock(rows: 8) } }.frame(maxWidth: .infinity)
         }
     }
+}
+
+struct ResearchDraft {
+    var text = ""
+    var accountID = ""
+    var scope = "account"
+    var attachment:Data?
+    var fileName = ""
+    var depth = "standard"
+    var question: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
 struct ResearchAssistantDrawer: View {
     @ObservedObject var model: AppModel
     @EnvironmentObject var researchDataStore: ResearchDataStore
+    @Binding var draft: ResearchDraft
     let onClose: () -> Void
-    @State private var draft = ""
     @State private var reportsOpen = false
+    @State private var choosingFile = false
     @State private var paramsOpen = false
-    @State private var toolsOpen = false
     @State private var tab = "chat"
     @State private var wide = false
+    @State private var expandedEvidence: Int?
     @FocusState private var draftFocused: Bool
-
-    @State private var scopeAccountID = ""
-    @State private var scopeValue = "account"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("fw-reasoning-effort") private var reasoningEffort = ""
     @State private var selectedModelID = ""
     @State private var modelSwitching = false
+    @State private var loadingModels = true
+    @State private var notice: String?
 
     private let examples = [
-        "比较自选股最近 20 日的趋势、量能与风险",
-        "当前自选中有哪些标的存在明显回撤风险？",
-        "梳理自选股相关的近期研报观点与分歧",
+        (icon: "lucide-trending-up", question: "比较自选股最近 20 日的趋势、量能与风险"),
+        (icon: "lucide-shield-check", question: "当前自选中有哪些标的存在明显回撤风险？"),
+        (icon: "lucide-file-text", question: "梳理自选股相关的近期研报观点与分歧"),
     ]
 
     private let effortOptions = [
@@ -216,7 +236,7 @@ struct ResearchAssistantDrawer: View {
     ]
 
     private var scopeAccount: BrokerAccount {
-        model.accounts.first(where: { $0.id == scopeAccountID }) ?? model.account
+        model.accounts.first(where: { $0.id == draft.accountID }) ?? model.account
     }
 
     private var portfolios: [PortfolioDTO] { researchDataStore.portfolios }
@@ -229,12 +249,12 @@ struct ResearchAssistantDrawer: View {
     }
 
     private var resolvedSymbols: [String] {
-        if scopeValue.hasPrefix("stock:") {
-            let symbol = String(scopeValue.dropFirst(6))
+        if draft.scope.hasPrefix("stock:") {
+            let symbol = String(draft.scope.dropFirst(6))
             return symbol.isEmpty ? scopeAccount.stocks.map(\.symbol) : [symbol]
         }
-        if scopeValue.hasPrefix("group:"),
-           let group = portfolios.first(where: { $0.id == String(scopeValue.dropFirst(6)) }),
+        if draft.scope.hasPrefix("group:"),
+           let group = portfolios.first(where: { $0.id == String(draft.scope.dropFirst(6)) }),
            !group.stocks.isEmpty {
             return group.stocks.map(\.symbol)
         }
@@ -242,19 +262,14 @@ struct ResearchAssistantDrawer: View {
     }
 
     private var scopeBrief: String {
-        if scopeValue.hasPrefix("stock:") {
-            let symbol = String(scopeValue.dropFirst(6))
+        if draft.scope.hasPrefix("stock:") {
+            let symbol = String(draft.scope.dropFirst(6))
             return scopeAccount.stocks.first(where: { $0.symbol == symbol })?.name ?? "1 只标的"
         }
-        if scopeValue.hasPrefix("group:"), let group = portfolios.first(where: { $0.id == String(scopeValue.dropFirst(6)) }) {
+        if draft.scope.hasPrefix("group:"), let group = portfolios.first(where: { $0.id == String(draft.scope.dropFirst(6)) }) {
             return "\(group.name ?? group.id)"
         }
-        return resolvedSymbols.isEmpty ? "可输入股票" : "\(min(resolvedSymbols.count, 6)) 只标的 / 次"
-    }
-
-    private var editorHeight: CGFloat {
-        let lines = draft.components(separatedBy: "\n").count
-        return min(120, max(40, CGFloat(lines) * 22 + 18))
+        return resolvedSymbols.isEmpty ? "可输入股票" : "每次 \(min(resolvedSymbols.count, 6)) 只"
     }
 
     private var modelOptions: [FWDropdownOption<String>] {
@@ -270,193 +285,206 @@ struct ResearchAssistantDrawer: View {
         }
     }
 
-    private var selectedModelLabel: String {
-        modelOptions.first(where: { $0.value == selectedModelID })?.label ?? "读取模型…"
+    private var drawerWidth: CGFloat { wide ? 640 : 440 }
+
+    private var modelLabel: String {
+        if loadingModels { return "读取模型…" }
+        let provider = researchDataStore.modelSettings?.providers.first { $0.id == selectedModelID }
+        return provider?.model ?? "未配置模型"
     }
 
     var body: some View {
-        HStack(spacing: 0) {
-            Rectangle().fill(FWColors.border).frame(width: 1)
-            VStack(alignment: .leading, spacing: 0) {
-                headerBar
-                if tab == "chat" { chatPane } else { evidencePane }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(FWColors.canvas)
+        VStack(spacing: 0) {
+            headerBar
+            Rectangle().fill(FWColors.border).frame(height: 1)
+            if tab == "chat" { chatPane } else { evidencePane }
         }
-        .frame(width: wide ? 640 : 440)
-        .frame(maxHeight: .infinity)
+        .frame(maxWidth: drawerWidth, maxHeight: .infinity, alignment: .top)
         .background(FWColors.canvas)
-        .shadow(color: Color.black.opacity(0.18), radius: 24, x: -8, y: 0)
-        .sheet(isPresented: $reportsOpen) { ReportLibraryView(model: model, draft: $draft) }
+        .overlay(alignment: .leading) { Rectangle().fill(FWColors.border).frame(width: 1) }
+        .sheet(isPresented: $reportsOpen, onDismiss: { draftFocused = true }) {
+            ReportLibraryView(model: model, draft: $draft.text)
+        }
         .task {
-            if scopeAccountID.isEmpty { scopeAccountID = model.activeAccountID }
+            draftFocused = true
+            if draft.accountID.isEmpty { draft.accountID = model.activeAccountID }
             await loadModels()
         }
-        .task(id: scopeAccountID) { await loadPortfolios() }
-        .onChange(of: model.activeAccountID) { _, next in
-            scopeAccountID = next
-            scopeValue = "account"
+        .fileImporter(isPresented:$choosingFile,allowedContentTypes:[.json]) { result in
+            do {
+                let url = try result.get()
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                let handle = try FileHandle(forReadingFrom:url)
+                defer { try? handle.close() }
+                guard let bytes = try handle.read(upToCount:32*1024*1024+1),bytes.count <= 32*1024*1024 else {
+                    throw APIError.http(status:413,detail:"研究文件上限为 32 MiB。")
+                }
+                model.researchSnapshot = nil
+                draft.attachment = bytes
+                draft.fileName = url.lastPathComponent
+                notice = nil
+                draftFocused = true
+            } catch { notice = error.fireWatchMessage }
+        }
+        .task(id: draft.accountID) { await loadPortfolios() }
+        .onChange(of:model.researchSnapshot?.title,initial:true) {
+            if model.researchSnapshot != nil { draft.attachment = nil }
+        }
+        .onChange(of: model.researchEvidence) { expandedEvidence = nil }
+        .onChange(of: draftFocused) { _, focused in
+            if focused { paramsOpen = false }
+        }
+        .onChange(of: tab) {
+            paramsOpen = false
+            if tab == "chat" { draftFocused = true }
+        }
+        .onChange(of: paramsOpen) { _, open in
+            draftFocused = !open && tab == "chat"
         }
     }
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 4) {
-                tabButton(value: "chat", label: "对话")
-                tabButton(value: "evidence", label: "证据")
-            }
+        HStack(spacing: 12) {
+            Text("研究助手").fwText(.sectionTitle)
+            FWSegmentedControl(options: [
+                FWSegmentedOption(value: "chat", label: "对话"),
+                FWSegmentedOption(value: "evidence", label: model.researchEvidence.isEmpty ? "证据" : "证据 \(model.researchEvidence.count)")
+            ], selection: $tab)
+            .frame(width: model.researchEvidence.isEmpty ? 116 : 140)
             Spacer(minLength: 0)
-            HStack(spacing: 2) {
-                AssistantIconButton(icon: "lucide-book-open", label: "检索机构研报", boxSize: 28) { reportsOpen = true }
-                AssistantIconButton(icon: "lucide-square-pen", label: "新对话", boxSize: 28, disabled: model.researchBusy || model.messages.isEmpty) {
+            HStack(spacing: 4) {
+                AssistantIconButton(icon: "lucide-square-pen", label: "新对话", disabled: model.researchBusy || model.messages.isEmpty) {
                     model.messages = []
                     model.researchEvidence = []
-                    draft = ""
+                    model.researchError = nil
+                    draft.text = ""
+                    notice = nil
+                    paramsOpen = false
+                    tab = "chat"
+                    draftFocused = true
                 }
-                AssistantIconButton(icon: "lucide-maximize-2", label: wide ? "恢复抽屉宽度" : "加宽抽屉", boxSize: 28, active: wide) {
-                    withAnimation(.easeOut(duration: 0.2)) { wide.toggle() }
+                AssistantIconButton(icon: "lucide-maximize-2", label: wide ? "恢复抽屉宽度" : "加宽抽屉", active: wide) {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) { wide.toggle() }
                 }
-                AssistantIconButton(icon: "lucide-x", label: "关闭研究助手", boxSize: 28, action: onClose)
+                AssistantIconButton(icon: "lucide-x", label: "关闭研究助手", action: onClose)
+                    .keyboardShortcut(paramsOpen ? nil : .cancelAction)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 44)
-        .background(FWColors.canvas)
-        .overlay(alignment: .bottom) { Rectangle().fill(FWColors.border).frame(height: 1) }
-    }
-
-    private func tabButton(value: String, label: String) -> some View {
-        let selected = tab == value
-        return Button { tab = value } label: {
-            Text(label)
-                .font(.system(size: 13, weight: selected ? .semibold : .medium))
-                .foregroundStyle(selected ? FWColors.ink : FWColors.muted)
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(selected ? FWColors.inset : Color.clear, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-        }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .frame(height: 52)
     }
 
     private var chatPane: some View {
         VStack(spacing: 0) {
-            if model.messages.isEmpty {
-                ScrollView { emptyState.padding(.horizontal, 20).padding(.top, 32).padding(.bottom, 16) }
-                    .background(FWColors.canvas)
-            } else {
-                messageScroll
+            ZStack(alignment: .bottomLeading) {
+                if model.messages.isEmpty {
+                    ScrollView { emptyState.padding(.horizontal, 20).padding(.top, 40) }
+                } else {
+                    messageScroll
+                }
+                if paramsOpen {
+                    Color.clear.contentShape(Rectangle()).onTapGesture { paramsOpen = false }
+                    paramsPopover.padding(.horizontal, 16).padding(.bottom, 4)
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
             composerArea
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(FWColors.canvas)
     }
 
     private var messageScroll: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 24) {
+                LazyVStack(alignment: .leading, spacing: 20) {
                     ForEach(model.messages) { message in
                         messageRow(message).id(message.id)
                     }
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 20)
-                .padding(.bottom, 16)
+                .padding(20)
             }
-            .background(FWColors.canvas)
-            .onChange(of: model.messages.count) { _, _ in scrollToBottom(proxy) }
-            .onChange(of: model.messages.last?.text) { _, _ in
+            .onAppear { scrollToBottom(proxy, animated: false) }
+            .task(id: model.focusMessage) {
+                if let id = model.focusMessage {
+                    proxy.scrollTo(id, anchor: .top)
+                    model.focusMessage = nil
+                }
+            }
+            .onChange(of: model.messages.count) { scrollToBottom(proxy) }
+            .onChange(of: model.messages.last?.text) {
                 if model.researchBusy { scrollToBottom(proxy, animated: false) }
             }
         }
     }
 
+    @ViewBuilder
     private func messageRow(_ message: ChatMessage) -> some View {
-        Group {
-            if message.role == .user {
-                HStack {
-                    Spacer(minLength: 79)
-                    Text(message.text)
-                        .font(.system(size: 14))
-                        .lineSpacing(8)
-                        .foregroundStyle(FWColors.ink)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .frame(maxWidth: 320, alignment: .leading)
-                        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: 12))
+        if message.role == .user {
+            Text(verbatim: message.text)
+                .fwText(.body)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: 10))
+                .frame(maxWidth: (drawerWidth - 40) * 0.8, alignment: .trailing)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+        } else if !message.text.isEmpty || (model.researchBusy && message.id == model.messages.last?.id) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image("BrandLogo", bundle: .fireWatch).resizable().frame(width: 18, height: 18)
+                    Text("吹哨人").fwText(.label).foregroundStyle(FWColors.muted)
                 }
-            } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 8) {
-                        Image("BrandLogo").resizable().renderingMode(.original).cornerRadius(6).frame(width: 22, height: 22)
-                        Text("吹哨人").font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.muted)
-                        Spacer(minLength: 0)
-                    }
-                    if message.text.isEmpty && model.researchBusy {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text("正在读取证据并组织研究…").font(.system(size: 12)).foregroundStyle(FWColors.muted)
-                        }
-                    } else if !message.text.isEmpty {
-                        Text(message.text)
-                            .font(.system(size: 14))
-                            .lineSpacing(6)
-                            .foregroundStyle(FWColors.ink)
+                if message.text.isEmpty {
+                    ProgressView("正在查阅研究资料…")
+                        .controlSize(.small)
+                        .fwText(.detail)
+                        .foregroundStyle(FWColors.quiet)
+                } else {
+                    if message.reportListing != true || (message.citations ?? []).isEmpty {
+                        Text(verbatim: message.text)
+                            .fwText(.body)
                             .textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        HStack(spacing: 2) {
-                            Button {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(message.text, forType: .string)
-                            } label: {
-                                FWIcon("lucide-copy", size: 14)
-                                    .foregroundStyle(FWColors.quiet)
-                                    .frame(width: 28, height: 26)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .help("复制回复")
-                            .accessibilityLabel("复制回复")
-                        }
+                    }
+                    MessageEvidenceView(message: message)
+                    AssistantIconButton(icon: "lucide-copy", label: "复制回复") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(message.text, forType: .string)
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image("BrandLogo").resizable().renderingMode(.original).cornerRadius(6).frame(width: 22, height: 22)
-                Text("吹哨人").font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.muted)
-            }
-            Text("想研究什么？可以直接输入股票或问题，也可以试试下面几个方向。")
-                .font(.system(size: 14))
-                .lineSpacing(4)
-                .foregroundStyle(FWColors.ink)
+            Image("BrandSymbol", bundle: .fireWatch).resizable().frame(width: 32, height: 32)
+                .padding(.bottom, 8)
+            Text("今天想研究什么？").fwText(.sectionTitle)
+            Text("输入股票名称、代码或问题，也可以从自选池开始。")
+                .fwText(.detail)
+                .foregroundStyle(FWColors.quiet)
                 .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: 2) {
-                ForEach(examples, id: \.self) { example in
-                    Button { ask(example) } label: {
-                        Text(example)
-                            .font(.system(size: 13))
-                            .foregroundStyle(FWColors.accentText)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .frame(minHeight: 30, alignment: .leading)
-                            .contentShape(Rectangle())
+            VStack(spacing: 0) {
+                ForEach(examples, id: \.question) { item in
+                    Button { ask(item.question) } label: {
+                        HStack(spacing: 12) {
+                            FWIcon(item.icon, size: 16).foregroundStyle(FWColors.accentText)
+                            Text(item.question).fwText(.body).multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            FWIcon("lucide-chevron-right", size: 14).foregroundStyle(FWColors.quiet)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .disabled(model.researchBusy)
+                    .disabled(model.researchBusy || modelSwitching)
+                    if item.question != examples.last?.question {
+                        Rectangle().fill(FWColors.border).frame(height: 1).padding(.leading, 28)
+                    }
                 }
             }
             .padding(.top, 12)
@@ -465,167 +493,179 @@ struct ResearchAssistantDrawer: View {
     }
 
     private var composerArea: some View {
-        VStack(spacing: 0) {
-            composerBox
+        let shape = RoundedRectangle(cornerRadius: 12)
+        return VStack(alignment: .leading, spacing: 8) {
+            if let notice = model.researchError ?? notice, !paramsOpen {
+                HStack(spacing: 8) {
+                    FWIcon("lucide-triangle-alert", size: 15)
+                    Text(notice).fwText(.detail).lineLimit(3).textSelection(.enabled)
+                    Spacer(minLength: 0)
+                    if model.researchError != nil, draft.text.isEmpty,
+                       let last = model.messages.last(where: { $0.role == .user }) {
+                        Button("重新编辑") {
+                            draft.text = last.text
+                            draftFocused = true
+                            model.researchError = nil
+                        }
+                        .buttonStyle(.plain)
+                        .fwText(.label).foregroundStyle(FWColors.accentText)
+                    }
+                    AssistantIconButton(icon: "lucide-x", label: "关闭提示") {
+                        self.notice = nil
+                        model.researchError = nil
+                    }
+                }
+                .foregroundStyle(FWColors.errorText)
+            }
+            VStack(spacing: 8) {
+                if let snapshot = model.researchSnapshot {
+                    HStack(spacing:8) {
+                        Text(snapshot.title).fwText(.detail).lineLimit(1)
+                        Spacer()
+                        AssistantIconButton(icon:"lucide-x",label:"移除研究快照") { model.researchSnapshot = nil }
+                    }
+                }
+                if draft.attachment != nil {
+                    HStack(spacing:8) {
+                        Text("本机选股 · "+draft.fileName).fwText(.detail).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        AssistantIconButton(icon:"lucide-x",label:"移除研究文件") { draft.attachment = nil }
+                    }
+                }
+                TextField("", text: $draft.text, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .fwText(.body)
+                    .lineLimit(1...4)
+                    .frame(minHeight: 22, alignment: .topLeading)
+                    .overlay(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                        if draft.text.isEmpty {
+                            Text("输入研究问题…").fwText(.detail).foregroundStyle(FWColors.quiet)
+                                .allowsHitTesting(false).accessibilityHidden(true)
+                        }
+                    }
+                    .focused($draftFocused)
+                    .accessibilityLabel("研究问题")
+                    .onKeyPress(.return, phases: .down) { press in
+                        let editor = NSApp.keyWindow?.firstResponder as? NSTextView
+                        guard editor?.hasMarkedText() != true else { return .ignored }
+                        if press.modifiers.contains(.shift) {
+                            guard let editor else { return .ignored }
+                            editor.insertNewlineIgnoringFieldEditor(nil)
+                        } else {
+                            send()
+                        }
+                        return .handled
+                    }
+                    .padding(.horizontal, 4)
+                HStack(spacing: 4) {
+                    AssistantIconButton(icon: "lucide-book-open", label: "检索与引用研报") {
+                        paramsOpen = false
+                        reportsOpen = true
+                    }
+                    AssistantIconButton(icon: "lucide-sliders-horizontal", label: "研究参数设置", active: paramsOpen) {
+                        paramsOpen.toggle()
+                    }
+                    AssistantIconButton(icon:"lucide-file-text",label:"附加选股 JSON（仅在本机处理）",disabled:model.researchBusy) {
+                        paramsOpen = false
+                        choosingFile = true
+                    }
+                    Text(scopeBrief)
+                        .fwText(.detail)
+                        .foregroundStyle(FWColors.quiet)
+                        .lineLimit(1)
+                        .help(scopeBrief)
+                    Spacer(minLength: 0)
+                    FWDropdown(
+                        selection: Binding(get: { selectedModelID }, set: { next in
+                            if next != selectedModelID { switchModel(next) }
+                        }),
+                        options: modelOptions,
+                        placeholder: modelLabel,
+                        minWidth: 0,
+                        arrowEdge: .top,
+                        fillWidth: true,
+                        inlineLabel: modelLabel
+                    )
+                    .accessibilityLabel("切换研究模型")
+                    .help(modelOptions.first { $0.value == selectedModelID }?.label ?? modelLabel)
+                    .disabled(modelSwitching || modelOptions.isEmpty || model.researchBusy)
+                    .frame(maxWidth: wide ? 260 : 172)
+                    sendButton
+                }
+            }
+            .padding(.horizontal, 8)
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .background(FWColors.panel, in: shape)
+            .overlay(shape.strokeBorder(draftFocused ? FWColors.focus : FWColors.fieldLine, lineWidth: draftFocused ? 2 : 1)
+                .allowsHitTesting(false))
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 16)
-        .background(FWColors.canvas)
     }
 
-    private var composerBox: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ZStack(alignment: .topLeading) {
-                TextEditor(text: $draft)
-                    .font(.system(size: 14))
-                    .lineSpacing(4)
-                    .scrollContentBackground(.hidden)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 0)
-                    .frame(height: editorHeight)
-                    .focused($draftFocused)
-                    .onKeyPress(.return, phases: .down) { press in
-                        if press.modifiers.contains(.shift) { return .ignored }
-                        send()
-                        return .handled
-                    }
-                if draft.isEmpty {
-                    Text("输入研究问题…")
-                        .font(.system(size: 14))
-                        .foregroundStyle(FWColors.quiet)
-                        .padding(.horizontal, 14)
-                        .padding(.top, 13)
-                        .allowsHitTesting(false)
-                }
+    private var sendButton: some View {
+        let busy = model.researchBusy
+        let enabled = busy || (!modelSwitching && !draft.question.isEmpty)
+        let label = busy ? "停止研究" : "发送问题"
+        return Button {
+            if busy { model.stopResearch() } else { send() }
+        } label: {
+            Group {
+                if busy { RoundedRectangle(cornerRadius: 2).frame(width: 10, height: 10) }
+                else { FWIcon("lucide-arrow-up", size: 16) }
             }
-            .padding(.top, 6)
-
-            HStack(spacing: 4) {
-                Button { toolsOpen.toggle() } label: {
-                    FWIcon("lucide-plus", size: 16)
-                        .foregroundStyle(FWColors.muted)
-                        .frame(width: 28, height: 28)
-                        .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-                }
-                .buttonStyle(.plain)
-                .help("添加材料与研究工具")
-                .popover(isPresented: $toolsOpen, arrowEdge: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Button {
-                            toolsOpen = false
-                            reportsOpen = true
-                        } label: {
-                            HStack(spacing: 8) {
-                                FWIcon("lucide-book-open", size: 14).foregroundStyle(FWColors.muted)
-                                Text("引用研报").font(.system(size: 13)).foregroundStyle(FWColors.ink)
-                            }
-                            .padding(.horizontal, 10).frame(width: 150, height: 32, alignment: .leading)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .padding(4)
-                    .background(FWColors.panel)
-                }
-
-                Button { paramsOpen.toggle() } label: {
-                    FWIcon("lucide-sliders-horizontal", size: 16)
-                        .foregroundStyle(paramsOpen ? FWColors.ink : FWColors.muted)
-                        .frame(width: 28, height: 28)
-                        .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-                }
-                .buttonStyle(.plain)
-                .help("范围、账户与推理强度")
-                .accessibilityLabel("研究参数设置")
-                .popover(isPresented: $paramsOpen, arrowEdge: .top) { paramsPopover }
-
-                Text(scopeBrief)
-                    .font(.system(size: 11))
-                    .foregroundStyle(FWColors.quiet)
-                    .lineLimit(1)
-                    .frame(maxWidth: 104, alignment: .leading)
-
-                Spacer(minLength: 4)
-
-                FWDropdown(
-                    selection: Binding(get: { selectedModelID }, set: { next in
-                        if next != selectedModelID { switchModel(next) }
-                    }),
-                    options: modelOptions,
-                    placeholder: selectedModelLabel,
-                    minWidth: 140,
-                    arrowEdge: .top,
-                    fillWidth: true,
-                    boxHeight: 32
-                )
-                .help("切换研究模型")
-                .disabled(modelSwitching || modelOptions.isEmpty)
-                .frame(width: 168, alignment: .trailing)
-
-                if model.researchBusy {
-                    Button { model.stopResearch() } label: {
-                        RoundedRectangle(cornerRadius: 2).fill(FWColors.accentInk).frame(width: 9, height: 9)
-                            .frame(width: 28, height: 28)
-                            .background(FWColors.accent, in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .help("停止研究")
-                    .accessibilityLabel("停止研究")
-                } else {
-                    let canSend = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    Button { send() } label: {
-                        FWIcon("lucide-arrow-up", size: 14)
-                            .foregroundStyle(canSend ? FWColors.accentInk : FWColors.quiet)
-                            .frame(width: 28, height: 28)
-                            .background(canSend ? FWColors.accent : FWColors.hover, in: Circle())
-                            .contentShape(Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canSend)
-                    .help("发送问题")
-                    .accessibilityLabel("发送问题")
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.top, 4)
-            .padding(.bottom, 10)
+            .foregroundStyle(enabled ? FWColors.accentInk : FWColors.disabledText)
+            .frame(width: 28, height: 28)
+            .background(enabled ? FWColors.accent : FWColors.disabledBg, in: RoundedRectangle(cornerRadius: FWRadius.control))
+            .contentShape(Rectangle())
         }
-        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: 14))
-        .overlay(RoundedRectangle(cornerRadius: 14).stroke(draftFocused ? FWColors.lighterBorder : FWColors.border, lineWidth: 1))
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+        .help(busy ? label : "发送问题 · 回车发送，Shift + 回车换行")
     }
 
     private var paramsPopover: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("研究参数").font(.system(size: 12, weight: .semibold)).foregroundStyle(FWColors.muted)
-
-            paramFieldRow("证券账户", currentLabel: currentAccountLabel, options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.broker.isEmpty ? $0.name : "\($0.name) · \($0.broker)") }, selected: scopeAccountID) { next in
-                scopeAccountID = next
-                scopeValue = "account"
+        let shape = RoundedRectangle(cornerRadius: 12)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("研究参数").fwText(.sectionTitle)
+                Spacer()
+                AssistantIconButton(icon: "lucide-x", label: "关闭研究参数") { paramsOpen = false }
+                    .keyboardShortcut(.cancelAction)
             }
-
+            paramFieldRow("证券账户", currentLabel: currentAccountLabel, options: model.accounts.map { FWDropdownOption(value: $0.id, label: $0.broker.isEmpty ? $0.name : "\($0.name) · \($0.broker)") }, selected: draft.accountID) { next in
+                draft.attachment = nil
+                model.researchSnapshot = nil
+                draft.accountID = next
+                draft.scope = "account"
+            }
             paramFieldRow("用户账户", currentLabel: model.userID != nil ? "\(model.userName) · 当前" : "本机工作区 · 访客",
                           options: [FWDropdownOption(value: "switch", label: model.userID != nil ? "切换 / 登录其他用户…" : "登录用户账户…")], selected: "current") { _ in
                 switchUser()
             }
-
-            paramFieldRow("研究范围", currentLabel: scopeOptions.first(where: { $0.value == scopeValue })?.label ?? "自选池", options: scopeOptions, selected: scopeValue) { next in
-                scopeValue = next
-            }
-
-            paramFieldRow("推理强度", currentLabel: effortOptions.first(where: { $0.value == reasoningEffort })?.label ?? "默认", options: effortOptions, selected: reasoningEffort) { next in
-                reasoningEffort = next
-            }
+            paramFieldRow("研究范围", currentLabel: "自选池", options: scopeOptions, selected: draft.scope) { draft.scope = $0; model.researchSnapshot = nil }
+            Button("附加所选范围的行情快照（最多 6 只）") {
+                do {
+                    model.researchSnapshot = try ResearchSnapshot(page:model.selected,scope:resolvedSymbols,quotes:model.quotes)
+                    paramsOpen = false
+                } catch { notice = error.fireWatchMessage }
+            }.buttonStyle(.fwSecondary).disabled(resolvedSymbols.isEmpty || model.researchBusy)
+            paramFieldRow("研究深度",currentLabel:"标准",options:[FWDropdownOption(value:"standard",label:"标准"),
+                FWDropdownOption(value:"deep",label:"深度复核（模型对话会多次请求）")],selected:draft.depth) { draft.depth = $0 }
+            paramFieldRow("推理强度", currentLabel: "默认", options: effortOptions, selected: reasoningEffort) { reasoningEffort = $0 }
         }
-        .padding(12)
-        .frame(width: 300)
-        .background(FWColors.panel)
+        .padding(16)
+        .frame(width: 328)
+        .background(shape.fill(FWColors.panel).shadow(color: Color.black.opacity(0.12), radius: 12, y: 4))
+        .overlay(shape.strokeBorder(FWColors.border).allowsHitTesting(false))
     }
 
     private func paramFieldRow(_ title: String, currentLabel: String, options: [FWDropdownOption<String>], selected: String, onSelect: @escaping (String) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.muted)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).fwText(.label).foregroundStyle(FWColors.muted)
             FWDropdown(
                 selection: Binding(get: { selected }, set: { onSelect($0) }),
                 options: options,
@@ -650,38 +690,48 @@ struct ResearchAssistantDrawer: View {
 
     private var evidencePane: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 8) {
+            LazyVStack(alignment: .leading, spacing: 0) {
                 HStack {
-                    Text("数据来源").font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink)
+                    Text("数据来源").fwText(.sectionTitle)
                     Spacer()
-                    if !model.researchEvidence.isEmpty {
-                        Text("\(model.researchEvidence.count) 条").font(.system(size: 12)).foregroundStyle(FWColors.muted)
-                    }
+                    AssistantIconButton(icon: "lucide-book-open", label: "检索与引用研报") { reportsOpen = true }
                 }
+                .padding(.bottom, 8)
                 if model.researchEvidence.isEmpty {
-                    Text("证据随研究返回：报价、日线、研报和本地研究数据会保留来源。")
-                        .font(.system(size: 12))
-                        .foregroundStyle(FWColors.muted)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                    Text("研究完成后，在这里查看引用的行情、日线、研报和本地数据。")
+                        .fwText(.detail)
+                        .foregroundStyle(FWColors.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
                 } else {
-                    ForEach(Array(model.researchEvidence.enumerated()), id: \.offset) { _, item in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(evidenceTitle(item))
-                                .font(.system(size: 13, weight: .semibold))
-                                .foregroundStyle(FWColors.ink)
-                            RecordInspector(value: item)
+                    ForEach(Array(model.researchEvidence.enumerated()), id: \.offset) { index, item in
+                        let open = expandedEvidence == index
+                        Rectangle().fill(FWColors.border).frame(height: 1)
+                        Button { expandedEvidence = open ? nil : index } label: {
+                            HStack(spacing: 8) {
+                                FWIcon("lucide-file-text", size: 15).foregroundStyle(FWColors.quiet)
+                                Text(evidenceTitle(item)).fwText(.label)
+                                    .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                                Spacer()
+                                FWIcon("lucide-chevron-down", size: 14)
+                                    .foregroundStyle(FWColors.quiet).rotationEffect(.degrees(open ? 180 : 0))
+                            }
+                            .frame(minHeight: 40).contentShape(Rectangle())
                         }
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
+                        .buttonStyle(.plain)
+                        .accessibilityValue(open ? "已展开" : "已收起")
+                        if open {
+                            if let address = item["url"]?.stringValue,let url = URL(string:address),url.scheme == "https",
+                               url.host != nil,url.user == nil,url.password == nil {
+                                Link("打开来源",destination:url).fwText(.label).padding(.leading,24)
+                            }
+                            RecordInspector(value: item, excluded: ["title"])
+                                .padding(.leading, 24).padding(.bottom, 16)
+                        }
                     }
                 }
             }
-            .padding(16)
+            .padding(20)
         }
-        .background(FWColors.canvas)
     }
 
     private func switchUser() {
@@ -695,17 +745,19 @@ struct ResearchAssistantDrawer: View {
     }
 
     private func loadPortfolios() async {
-        guard !scopeAccountID.isEmpty else { return }
-        let accountKey = scopeAccountID
+        guard !draft.accountID.isEmpty else { return }
+        let accountKey = draft.accountID
         await researchDataStore.loadPortfolios(account: accountKey)
-        if scopeAccountID != accountKey { return }
-        if !scopeOptions.contains(where: { $0.value == scopeValue }) {
-            scopeValue = "account"
+        if draft.accountID != accountKey { return }
+        if !scopeOptions.contains(where: { $0.value == draft.scope }) {
+            draft.scope = "account"
         }
     }
 
     private func loadModels() async {
         await researchDataStore.loadModelSettings()
+        loadingModels = false
+        if researchDataStore.modelSettings == nil { notice = researchDataStore.error }
         let active = researchDataStore.modelSettings?.active ?? ""
         selectedModelID = modelOptions.contains(where: { $0.value == active }) ? active : (modelOptions.first?.value ?? "")
     }
@@ -716,6 +768,7 @@ struct ResearchAssistantDrawer: View {
         Task {
             defer { modelSwitching = false }
             await researchDataStore.switchModel(id: provider)
+            notice = researchDataStore.error
             let active = researchDataStore.modelSettings?.active ?? ""
             selectedModelID = modelOptions.contains(where: { $0.value == active }) ? active : (modelOptions.first?.value ?? "")
         }
@@ -723,7 +776,7 @@ struct ResearchAssistantDrawer: View {
 
     private func scrollToBottom(_ proxy: ScrollViewProxy, animated: Bool = true) {
         guard let id = model.messages.last?.id else { return }
-        if animated {
+        if animated && !reduceMotion {
             withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(id, anchor: .bottom) }
         } else {
             proxy.scrollTo(id, anchor: .bottom)
@@ -731,24 +784,40 @@ struct ResearchAssistantDrawer: View {
     }
 
     private func ask(_ question: String) {
-        guard !model.researchBusy else { return }
-        model.messages.append(ChatMessage(role: .user, text: question))
-        Task { await model.askResearch(symbols: resolvedSymbols, reasoningEffort: reasoningEffort) }
+        guard !model.researchBusy, !modelSwitching else { return }
+        notice = nil
+        paramsOpen = false
+        let account = model.activeAccountID
+        let owner = model.userID
+        let snapshot = model.researchSnapshot
+        let symbols = snapshot?.symbols ?? resolvedSymbols
+        let effort = reasoningEffort
+        let file = draft.attachment,deep = draft.depth == "deep"
+        Task { @MainActor in
+            guard !model.researchBusy, model.activeAccountID == account, model.userID == owner else { return }
+            var message = ChatMessage(role:.user,text:question)
+            if file != nil { message.localOnly = true }
+            model.messages.append(message)
+            await model.askResearch(symbols:symbols,reasoningEffort:effort,deep:deep,attachment:file,snapshot:snapshot)
+            if model.researchError == nil, snapshot?.value == model.researchSnapshot?.value { model.researchSnapshot = nil }
+            if file != nil, model.activeAccountID == account,model.userID == owner,draft.attachment == file {
+                if model.researchError == nil { draft.attachment = nil }
+                else if draft.text.isEmpty { draft.text = question }
+            }
+        }
     }
 
-    func send() {
-        let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty, !model.researchBusy else { return }
-        model.messages.append(ChatMessage(role: .user, text: text))
-        draft = ""
-        Task { await model.askResearch(symbols: resolvedSymbols, reasoningEffort: reasoningEffort) }
+    private func send() {
+        guard !draft.question.isEmpty, !model.researchBusy, !modelSwitching else { return }
+        ask(draft.question)
+        draft.text = ""
+        draftFocused = true
     }
 }
 
 private struct AssistantIconButton: View {
     let icon: String
     let label: String
-    var boxSize: CGFloat = 28
     var active = false
     var disabled = false
     let action: () -> Void
@@ -758,8 +827,8 @@ private struct AssistantIconButton: View {
         Button(action: action) {
             FWIcon(icon, size: 16)
                 .foregroundStyle(iconColor)
-                .frame(width: boxSize, height: boxSize)
-                .background(hovering && !disabled ? FWColors.inset : (active ? FWColors.inset : Color.clear), in: RoundedRectangle(cornerRadius: FWRadius.control))
+                .frame(width: 28, height: 28)
+                .background(active ? FWColors.accentDim : (hovering && !disabled ? FWColors.inset : Color.clear), in: RoundedRectangle(cornerRadius: FWRadius.control))
                 .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
         }
         .buttonStyle(.plain)
@@ -770,8 +839,8 @@ private struct AssistantIconButton: View {
     }
 
     private var iconColor: Color {
-        if disabled { return FWColors.quiet.opacity(0.5) }
-        if active { return FWColors.ink }
+        if disabled { return FWColors.quiet }
+        if active { return FWColors.accentText }
         return hovering ? FWColors.ink : FWColors.quiet
     }
 }
@@ -793,15 +862,15 @@ struct ReportLibraryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xl) {
-            HStack(alignment: .center) { PageHeader(title: "机构研报索引", subtitle: "共 \(total) 篇"); Spacer(); Button("完成") { dismiss() }.buttonStyle(FWSecondaryButtonStyle()) }
+            FWDialogHeader(title: "机构研报索引", subtitle: "共 \(total) 篇")
             HStack(spacing: FWSpacing.sm) {
-                TextField("标题或关键词", text: $query).textFieldStyle(GlassTextFieldStyle()).onSubmit { Task { await search(0) } }
+                fwInput("标题或关键词", text: $query).textFieldStyle(FWTextFieldStyle()).onSubmit { Task { await search(0) } }
                 FWDropdown(
                     selection: $institution,
                     options: [FWDropdownOption(value: "", label: "全部机构")] + institutions.map { FWDropdownOption(value: $0, label: $0) },
                     minWidth: 180
                 )
-                Button("搜索") { Task { await search(0) } }.buttonStyle(FWPrimaryButtonStyle())
+                Button("搜索") { Task { await search(0) } }.buttonStyle(.fwPrimary)
             }
             if let error { ErrorBanner(text: error) { Task { await search(offset) } } }
             if loading && reports.isEmpty { LoadingBlock(rows: 7) } else if reports.isEmpty {
@@ -814,10 +883,14 @@ struct ReportLibraryView: View {
                                 Group {
                                     if let url = URL(string: report.url) { Link(report.title, destination: url) } else { Text(report.title) }
                                 }
-                                .font(FWTypography.bodySemibold)
+                                .fwText(.cardTitle)
                                 .lineLimit(2)
                                 .frame(height: 36, alignment: .topLeading)
-                                Text("\(report.institution) · \(report.published)").font(FWTypography.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text("\(report.institution) · \(report.published)").fwText(.caption).foregroundStyle(FWColors.quiet).lineLimit(1)
+                                DecisionCapture(symbol: "", origin: "研报索引",
+                                    item: DecisionEvidence(kind: .gap, text: "\(report.title) · \(report.institution)", source: .report, key: report.id,
+                                        origin: report.url, occurred: report.published, known: Date().ISO8601Format()),
+                                    title: "保存书目信息")
                                 HStack {
                                     Spacer()
                                     Button("引用") {
@@ -825,21 +898,21 @@ struct ReportLibraryView: View {
                                         if !draft.contains(tag) { draft += (draft.isEmpty ? "" : "\n") + "《\(report.title)》\(tag)" }
                                         dismiss()
                                     }
-                                    .buttonStyle(FWSecondaryButtonStyle())
+                                    .buttonStyle(.fwSecondary)
                                     .controlSize(.small)
                                     .disabled(draft.components(separatedBy: "[[report:").count > 8 && !draft.contains(report.id))
                                 }
                             }
                             .frame(maxWidth: .infinity, minHeight: 116, maxHeight: .infinity, alignment: .topLeading)
-                            .glassInset()
+                            .fwInset()
                         }
                     }
                 }
             }
-            HStack { Button("上一页") { Task { await search(max(0, offset - 10)) } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset == 0 || loading)
-                Spacer(); Text("第 \(offset / 10 + 1) 页").font(FWTypography.caption).foregroundStyle(FWColors.muted); Spacer()
-                Button("下一页") { Task { await search(offset + 10) } }.buttonStyle(FWSecondaryButtonStyle()).disabled(offset + reports.count >= total || loading) }
-        }.padding(FWSpacing.xxl).frame(minWidth: 820, minHeight: 620).task { await search(0) }
+            HStack { Button("上一页") { Task { await search(max(0, offset - 10)) } }.buttonStyle(.fwSecondary).disabled(offset == 0 || loading)
+                Spacer(); Text("第 \(offset / 10 + 1) 页").fwText(.caption).foregroundStyle(FWColors.quiet); Spacer()
+                Button("下一页") { Task { await search(offset + 10) } }.buttonStyle(.fwSecondary).disabled(offset + reports.count >= total || loading) }
+        }.frame(minHeight: 540).fwDialog(width: 820).task { await search(0) }
     }
 
     func search(_ start: Int) async {
@@ -901,15 +974,15 @@ struct SkillsView: View {
                 Button { importer = true } label: {
                     HStack(spacing: FWSpacing.xs) { FWIcon("lucide-plus", size: 13); Text("导入技能") }
                 }
-                .buttonStyle(FWPrimaryButtonStyle())
+                .buttonStyle(.fwPrimary)
             },
             bar: {
                 HStack(spacing: FWSpacing.md) {
                     HStack(spacing: FWSpacing.sm) {
                         FWIcon("lucide-search", size: 14).foregroundStyle(FWColors.muted)
-                        TextField("搜索技能名称或 ID", text: $query)
+                        fwInput("搜索技能名称或 ID", text: $query)
                             .textFieldStyle(.plain)
-                            .font(FWTypography.body)
+                            .fwText(.body)
                     }
                     .padding(.horizontal, FWSpacing.md)
                     .frame(width: 320).frame(minHeight: FWLayout.controlHeight)
@@ -934,10 +1007,10 @@ struct SkillsView: View {
                                 Button { Task { await open(skill) } } label: {
                                     HStack(spacing: FWSpacing.md) {
                                         VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                            Text(skill.title).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink)
+                                            Text(skill.title).fwText(.cardTitle).foregroundStyle(FWColors.ink)
                                             HStack(spacing: FWSpacing.xs) {
-                                                Text(skill.id).font(FWTypography.caption).foregroundStyle(FWColors.muted)
-                                                Badge(text: builtInIDs.contains(skill.id) ? "内置" : "自定义", tone: builtInIDs.contains(skill.id) ? FWColors.accent : FWColors.warning)
+                                                Text(skill.id).fwText(.caption).foregroundStyle(FWColors.quiet)
+                                                Badge(text: builtInIDs.contains(skill.id) ? "内置" : "自定义", tone: builtInIDs.contains(skill.id) ? FWColors.accentText : FWColors.warningText)
                                             }
                                         }
                                         Spacer(minLength: FWSpacing.sm)
@@ -959,13 +1032,13 @@ struct SkillsView: View {
                     .frame(width: 360).frame(maxHeight: .infinity)
                     .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card))
                     .overlay(RoundedRectangle(cornerRadius: FWRadius.card).stroke(FWColors.border, lineWidth: 1))
-                    GlassPanel {
+                    FWSection {
                         VStack(alignment: .leading, spacing: FWSpacing.lg) {
                             if let selected {
                                 SectionHeader(title: selected.title, subtitle: selected.id)
                                 ScrollView {
                                     Text(selected.instructions)
-                                        .font(FWTypography.body)
+                                        .fwText(.body)
                                         .foregroundStyle(FWColors.ink)
                                         .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -976,14 +1049,14 @@ struct SkillsView: View {
                                     Toggle("启用该技能", isOn: Binding(get: { selected.enabled }, set: { value in Task { await toggle(selected, enabled: value) } })).disabled(busy)
                                     Spacer(minLength: FWSpacing.sm)
                                     Button("删除技能", role: .destructive) { Task { await remove(selected) } }
-                                        .buttonStyle(FWSecondaryButtonStyle())
+                                        .buttonStyle(.fwSecondary)
                                         .disabled(busy)
                                     Button("在研究中提问") {
                                         model.assistantOpen = true
                                         model.messages.append(ChatMessage(role: .user, text: "/\(selected.id) 请按该技能复核当前自选股"))
                                         Task { await model.askResearch() }
                                     }
-                                    .buttonStyle(FWPrimaryButtonStyle())
+                                    .buttonStyle(.fwPrimary)
                                 }
                             } else {
                                 EmptyState(title: "选择技能", detail: "查看说明并明确启用。导入内容只作为研究指令，不会自动执行本机操作。")
@@ -1002,10 +1075,10 @@ struct SkillsView: View {
 
     var importSheet: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            PageHeader(title: "导入 SKILL.md", subtitle: "支持 GitHub 文件链接、raw 地址，或直接粘贴技能文本。")
+            FWDialogHeader(title: "导入 SKILL.md", subtitle: "支持 GitHub 文件链接、raw 地址，或直接粘贴技能文本。")
             TextEditor(text: $source).fwEditorBox(minHeight: 240).frame(height: 260)
-            HStack { Spacer(); Button("取消") { importer = false }.buttonStyle(FWSecondaryButtonStyle()); Button("导入") { Task { await importSkill() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
-        }.padding(FWSpacing.xxl).frame(width: 620)
+            HStack { Spacer(); Button("取消") { importer = false }.buttonStyle(.fwSecondary); Button("导入") { Task { await importSkill() } }.buttonStyle(.fwPrimary).disabled(source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy) }
+        }.fwDialog()
     }
 
     func load() async {
@@ -1037,31 +1110,38 @@ struct SkillsView: View {
 
 struct ConditionsTableView: View {
     let conditions: [BriefConditionDTO]
+    var report: Int?
 
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: FWSpacing.md) {
-                header("指标", width: 120)
-                header("观察值", width: 100)
-                header("阈值", width: 100)
-                header("状态", width: 100)
+                header("指标")
+                header(conditions.first?.status == nil ? "依据日期" : "观察值", width: 92)
+                header("阈值", width: 82)
+                header("状态", width: 72)
+                if report != nil { header("决策", width: 60) }
             }
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
             Divider()
             ForEach(conditions) { row in
                 HStack(spacing: FWSpacing.md) {
-                    cell(row.metric ?? "—", width: 120)
-                    cell(row.value ?? "—", width: 100)
-                    cell(row.threshold ?? "—", width: 100)
+                    cell(row.metric)
+                    cell(row.actual?.double.map { $0.formatted() } ?? (row.status == nil ? row.basisDay ?? "—" : "—"), width: 92)
+                    cell(row.threshold?.double.map { $0.formatted() } ?? "—", width: 82)
                     HStack {
-                        if let met = row.met {
-                            Badge(text: met ? "满足" : "未满足", tone: met ? .green : .orange)
-                        } else {
-                            Text("—").foregroundStyle(.secondary)
+                        switch row.status {
+                        case "triggered": Badge(text: "已触发", tone: FWColors.connected)
+                        case "follow": Text("未触发").foregroundStyle(FWColors.muted)
+                        case nil: Text("待复核").foregroundStyle(FWColors.quiet)
+                        default: Text("未核验").foregroundStyle(FWColors.warningText)
                         }
                         Spacer()
                     }
-                    .frame(width: 100)
+                    .frame(width: 72)
+                    if let report {
+                        DecisionCapture(symbol: row.symbol, origin: "简报 #\(report)", item: row.evidence(report: report), title: "引用")
+                            .frame(width: 60).disabled(MarketSymbol.isIndex(row.symbol))
+                    }
                 }
                 .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
                 Divider().opacity(0.5)
@@ -1071,13 +1151,13 @@ struct ConditionsTableView: View {
     }
 
     func header(_ title: String, width: CGFloat? = nil) -> some View {
-        Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        Text(title).fwText(.label).foregroundStyle(FWColors.muted)
             .frame(width: width, alignment: .leading)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }
 
     func cell(_ text: String, width: CGFloat? = nil) -> some View {
-        Text(text).font(.callout).lineLimit(2)
+        Text(text).fwText(.body).fixedSize(horizontal:false,vertical:true).monospacedDigit()
             .frame(width: width, alignment: .leading)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }
@@ -1092,16 +1172,16 @@ private struct BriefReportHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.md) {
             HStack {
-                Text(selected?.kindLabel ?? "观测报告").font(FWTypography.pageTitle)
+                Text(selected?.kindLabel ?? "观测报告").fwText(.pageTitle)
                 Spacer()
                 if selected?.kind == "post" {
-                    Badge(text: "盘后复盘", tone: .blue)
+                    Badge(text: "盘后复盘", tone: FWColors.research)
                 } else {
-                    Badge(text: "盘前计划", tone: .secondary)
+                    Badge(text: "盘前计划", tone: FWColors.research)
                 }
             }
             Text("\(selected?.sessionDay ?? "交易日待确认") · 生成于 \(selected?.createdAt ?? "—")")
-                .font(.callout).foregroundStyle(.secondary)
+                .fwText(.caption).foregroundStyle(FWColors.quiet)
             let metrics = headerMetrics
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: FWSpacing.md)], spacing: FWSpacing.md) {
                 ForEach(Array(metrics.enumerated()), id: \.offset) { _, item in
@@ -1115,7 +1195,7 @@ private struct BriefReportHeader: View {
         var result: [(String, String)] = []
         for wallet in detail.wallets {
             if let cash = wallet.cash?.int {
-                result.append(("\(wallet.currency ?? "—") 现金", Money.format(cash, currency: wallet.currency ?? "CNY")))
+                result.append(("\(wallet.currency) 现金", Money.format(cash, currency: wallet.currency)))
             }
         }
         result.append(("模拟持仓", "\(detail.positions.count) 只"))
@@ -1127,37 +1207,29 @@ private struct BriefModelView: View {
     let model: BriefModelDTO?
 
     var body: some View {
-        guard let model else { return AnyView(EmptyView()) }
-        return AnyView(VStack(alignment: .leading, spacing: FWSpacing.sm) {
-            Label("模型解读", systemImage: "sparkles").font(.headline)
-            Text("\(model.name ?? "未知模型") · \(model.provider ?? "未知来源") · 延迟 \(model.latencyMs?.int ?? 0)ms")
-                .font(.callout).textSelection(.enabled)
-        }.glassInset())
+        if let model, model.status != "off" {
+            VStack(alignment: .leading, spacing: FWSpacing.sm) {
+                Label(model.name ?? "模型解读", systemImage: "sparkles").fwText(.cardTitle)
+                Text(model.text ?? (model.status == "no_data" ? "缺少可供解读的公开行情。" : "模型暂不可用。"))
+                    .fwText(.body).textSelection(.enabled)
+            }.fwInset()
+        }
     }
 }
 
 private struct BriefComparisonView: View {
     let comparison: BriefComparisonDTO
+    let report: Int?
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            SectionHeader(title: "策略对照", subtitle: "模拟组合 vs 基准")
-            HStack(spacing: FWSpacing.lg) {
-                comparisonColumn(title: "模拟组合", side: comparison.strategy)
-                comparisonColumn(title: "基准", side: comparison.benchmark)
+            SectionHeader(title: "盘前条件复核")
+            if comparison.checks.isEmpty {
+                Text(comparison.status == "missing_plan" ? "未匹配到当日开盘前的计划。" : "盘前计划没有可复核的条件。").fwText(.body)
+            } else {
+                ConditionsTableView(conditions: comparison.checks, report: report)
             }
         }
-    }
-
-    func comparisonColumn(title: String, side: BriefComparisonSideDTO?) -> some View {
-        VStack(alignment: .leading, spacing: FWSpacing.sm) {
-            Text(title).font(.headline)
-            MetricView(label: "收益率", value: Money.percent(side?.returnPct?.double))
-            MetricView(label: "最大回撤", value: Money.percent(side?.maxDrawdown?.double))
-            MetricView(label: "交易次数", value: "\(side?.trades?.int ?? 0)")
-            MetricView(label: "胜率", value: Money.percent(side?.winRate?.double))
-        }
-        .glassInset()
     }
 }
 
@@ -1177,14 +1249,17 @@ private struct BriefObservationsView: View {
     func observationCard(_ row: BriefObservationDTO) -> some View {
         VStack(alignment: .leading, spacing: FWSpacing.sm) {
             HStack {
-                Text(row.title ?? "—").font(.headline)
-                Spacer()
-                if let severity = row.severity {
-                    Badge(text: severity, tone: severity == "high" ? .red : (severity == "medium" ? .orange : .secondary))
-                }
+                Text(row.symbol).fwText(.cardTitle)
+                Text(row.date ?? "—").fwText(.caption)
+                if !row.aligned { Badge(text: "未核验", tone: FWColors.warningText) }
             }
-            Text(row.text ?? "").font(.callout).foregroundStyle(.secondary)
-        }.glassInset()
+            let price = row.close?.double.map { $0.formatted() } ?? "—"
+            Text("收盘 \(price) · 涨跌 \(Money.percent(row.changePct?.double))").fwText(.body)
+            if let low = row.rangeLow?.double, let high = row.rangeHigh?.double {
+                Text("前 20 日区间 \(low.formatted()) – \(high.formatted()) · 量比 \(row.volumeRatio?.double.map { $0.formatted() } ?? "—")")
+                    .fwText(.detail)
+            }
+        }.fwInset()
     }
 }
 
@@ -1197,9 +1272,10 @@ private struct BriefWalletsView: View {
             SectionHeader(title: "模拟资金", subtitle: "金额按币种分列")
             ForEach(wallets) { wallet in
                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                    Text("\(wallet.currency ?? "—") 模拟账本").font(.headline)
-                    MetricView(label: "现金余额", value: Money.format(wallet.cash?.int ?? 0, currency: wallet.currency ?? "CNY"))
-                }.glassInset()
+                    Text("\(wallet.currency) 模拟账本").fwText(.cardTitle)
+                    MetricView(label: "总权益", value: wallet.equity?.int.map { Money.format($0, currency: wallet.currency) } ?? "—")
+                    MetricView(label: "现金余额", value: wallet.cash?.int.map { Money.format($0, currency: wallet.currency) } ?? "—")
+                }.fwInset()
             }
         })
     }
@@ -1214,10 +1290,10 @@ private struct BriefRisksView: View {
             SectionHeader(title: "风险提示")
             ForEach(risks) { risk in
                 HStack(spacing: FWSpacing.sm) {
-                    Badge(text: risk.title ?? "风险", tone: .orange)
-                    Text(risk.detail ?? "").font(.callout)
+                    Badge(text: risk.title, tone: FWColors.warningText)
+                    Text(risk.detail).fwText(.body)
                     Spacer()
-                }.glassInset()
+                }.fwInset()
             }
         })
     }
@@ -1233,7 +1309,7 @@ private struct BriefPositionsView: View {
             VStack(spacing: 0) {
                 HStack(spacing: FWSpacing.md) {
                     header("代码", width: 100)
-                    header("名称")
+                    header("币种")
                     header("数量", width: 80)
                     header("成本价", width: 90)
                     header("现价", width: 90)
@@ -1243,11 +1319,11 @@ private struct BriefPositionsView: View {
                 Divider()
                 ForEach(positions) { position in
                     HStack(spacing: FWSpacing.md) {
-                        cell(position.symbol ?? "—", width: 100)
-                        cell(position.name ?? "—")
+                        cell(position.symbol, width: 100)
+                        cell(position.currency ?? "—")
                         cell("\(position.quantity?.int ?? 0)", width: 80)
-                        cell(position.avgPrice?.double.map { String(format: "%.2f", $0) } ?? "—", width: 90)
-                        cell(position.currentPrice?.double.map { String(format: "%.2f", $0) } ?? "—", width: 90)
+                        cell(position.unitPrice(position.basis), width: 90)
+                        cell(position.unitPrice(position.value), width: 90)
                         cell(Money.percent(position.pnlPct?.double), width: 80)
                     }
                     .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
@@ -1259,13 +1335,13 @@ private struct BriefPositionsView: View {
     }
 
     func header(_ title: String, width: CGFloat? = nil) -> some View {
-        Text(title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+        Text(title).fwText(.label).foregroundStyle(FWColors.muted)
             .frame(width: width, alignment: .leading)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }
 
     func cell(_ text: String, width: CGFloat? = nil) -> some View {
-        Text(text).font(.callout).lineLimit(1)
+        Text(text).fwText(.body).lineLimit(1)
             .frame(width: width, alignment: .leading)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }
@@ -1282,16 +1358,16 @@ private struct BriefFillsView: View {
                 ForEach(fills) { fill in
                     HStack(spacing: FWSpacing.sm) {
                         VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                            Text(fill.symbol ?? "—").font(.headline)
-                            Text("\(fill.date ?? "") · \(fill.side == "buy" ? "买入" : "卖出") \(fill.quantity?.int ?? 0) 股 · \(fill.price?.double.map { String(format: "%.2f", $0) } ?? "—")")
-                                .font(.caption).foregroundStyle(.secondary)
+                            Text(fill.symbol).fwText(.cardTitle)
+                            Text("\(fill.date) · \(fill.side == "buy" ? "买入" : "卖出") \(fill.quantity?.int ?? 0) 股 · \(fill.price)")
+                                .fwText(.detail).foregroundStyle(FWColors.quiet)
                         }
                         Spacer()
-                        if let pnl = fill.pnl?.double {
-                            Text(Money.percent(pnl))
-                                .font(.callout).foregroundStyle(pnl >= 0 ? .green : .red)
+                        if let pnl = fill.realized?.int {
+                            Text(Money.format(pnl, currency: fill.currency))
+                                .fwText(.body).foregroundStyle(FWColors.change(Double(pnl)))
                         }
-                    }.glassInset()
+                    }.fwInset()
                 }
             }
         })

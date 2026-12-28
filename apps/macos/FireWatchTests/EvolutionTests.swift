@@ -19,7 +19,7 @@ final class EvolutionTests: XCTestCase {
         XCTAssertEqual(evoFormatPct(.infinity), "—")
     }
 
-    func testStatusAndModeMetadataMatchBackendValues() {
+    func testStatusAndModeMetadataMatchStoredValues() {
         XCTAssertEqual(evoCampaignStatusMeta("running").label, "进化中")
         XCTAssertEqual(evoHypothesisStatusMeta(status: "gate_passed", paperStrategyID: "p1").label, "已部署模拟")
         XCTAssertEqual(evoHypothesisStatusMeta(status: "critic_rejected", paperStrategyID: nil).tone, "warning")

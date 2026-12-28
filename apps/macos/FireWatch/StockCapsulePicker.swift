@@ -49,6 +49,7 @@ struct StockCapsulePicker: View {
     @State private var suggestions: [StockCapsuleItem] = []
     @State private var errorText = ""
     @State private var committing = false
+    @FocusState private var editing: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -56,9 +57,10 @@ struct StockCapsulePicker: View {
                 ForEach(items) { item in
                     selectedCapsule(item)
                 }
-                TextField(placeholder, text: $query)
+                fwInput(placeholder, text: $query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12))
+                    .focused($editing)
+                    .fwText(.detail)
                     .foregroundStyle(FWColors.ink)
                     .frame(minWidth: 130, idealWidth: 180, maxWidth: 240)
                     .onSubmit { Task { await commitQuery() } }
@@ -72,8 +74,9 @@ struct StockCapsulePicker: View {
             }
             .padding(8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
+            .background(FWColors.canvas, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous).stroke(FWColors.border, lineWidth: 1))
+            .fwFocusRing(editing)
             .contentShape(Rectangle())
 
             if !suggestions.isEmpty {
@@ -81,7 +84,7 @@ struct StockCapsulePicker: View {
                     ForEach(suggestions) { item in
                         Button { addFromSuggestion(item) } label: {
                             Text("+ \(item.name) · \(displayCodeUpper(item.symbol))")
-                                .font(.system(size: 11, weight: .medium))
+                                .fwText(.label)
                                 .foregroundStyle(FWColors.ink)
                                 .padding(.horizontal, 10)
                                 .frame(minHeight: 26)
@@ -95,11 +98,11 @@ struct StockCapsulePicker: View {
             }
 
             if !errorText.isEmpty {
-                Text(errorText).font(.system(size: 11)).foregroundStyle(FWColors.warningText)
+                Text(errorText).fwText(.detail).foregroundStyle(FWColors.warningText)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text("已选 \(items.count) 个标的 · 点候选胶囊或回车添加，点 × 移除")
-                    .font(.system(size: 11)).foregroundStyle(FWColors.quiet)
+                Text("已选 \(items.count) 个标的 · 点击候选项或按回车添加，点 × 移除")
+                    .fwText(.caption).foregroundStyle(FWColors.quiet)
             }
         }
         .task(id: query) { await searchTail(query) }
@@ -108,12 +111,12 @@ struct StockCapsulePicker: View {
     private func selectedCapsule(_ item: StockCapsuleItem) -> some View {
         HStack(spacing: 4) {
             Text(item.name != item.symbol ? "\(item.name) · \(displayCodeUpper(item.symbol))" : displayCodeUpper(item.symbol))
-                .font(.system(size: 12, weight: .medium))
+                .fwText(.label)
                 .foregroundStyle(FWColors.ink)
                 .lineLimit(1)
             Button { remove(item.symbol) } label: {
                 Text("×")
-                    .font(.system(size: 13, weight: .medium))
+                    .fwText(.label)
                     .foregroundStyle(FWColors.muted)
                     .frame(width: 16, height: 16)
                     .contentShape(Circle())
@@ -148,7 +151,7 @@ struct StockCapsulePicker: View {
         if Task.isCancelled { return }
         let encoded = tail.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? tail
         do {
-            let value: SymbolSearchDTO = try await apiProvider().requestCodable("/api/symbols/search?q=\(encoded)", timeout: 15)
+            let value: SymbolSearchDTO = try await apiProvider().requestCodable("/api/symbols/search?q=\(encoded)")
             if Task.isCancelled || committing { return }
             suggestions = value.results.map { row in
                 StockCapsuleItem(symbol: row.symbol, name: row.name ?? row.symbol)
@@ -166,7 +169,7 @@ struct StockCapsulePicker: View {
         defer { committing = false }
         do {
             let value: SymbolResolveDTO = try await apiProvider().requestCodable("/api/symbols/resolve", method: "POST",
-                                                 body: .object(["text": .text(text)]), timeout: 20)
+                                                 body: .object(["text": .text(text)]))
             let incoming = value.items.map { item in
                 StockCapsuleItem(symbol: item.symbol, name: item.name ?? item.symbol)
             }

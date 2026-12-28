@@ -45,7 +45,7 @@ struct FWTableColumnSpec: Identifiable {
 /// Pure column-width resolution shared with tests: fixed columns keep their width,
 /// flex columns first receive their minimum, then split the remaining space by weight.
 /// When the sum of fixed and minimum widths exceeds the available width, columns keep
-/// their minimums so the table scrolls horizontally instead of squeezing (Web `overflow-x: auto`).
+/// their minimums so the table scrolls horizontally instead of squeezing.
 /// Converging hysteresis for measured table container width: ignores sub-point jitter so
 /// width-dependent layout never oscillates across view updates.
 func nextTableContainerWidth(previous: CGFloat, candidate: CGFloat) -> CGFloat {
@@ -98,12 +98,12 @@ extension FWTableColumnSpec {
     }
 }
 
-// MARK: - Sort model (mirrors apps/web/src/table-sort.js)
+// MARK: - Sort model
 
 enum FWTableSortType {
     case text, number, date
 
-    /// Web default first direction: text sorts ascending first, number/date descending first.
+    /// Text sorts ascending first, number/date descending first.
     var firstAscending: Bool { self == .text }
 }
 
@@ -111,10 +111,14 @@ enum FWTableSortValue {
     case text(String)
     case number(Double)
     case none
+
+    static func numeric(_ value: Double?) -> Self {
+        guard let value, value.isFinite else { return .none }
+        return .number(value)
+    }
 }
 
-/// Missing values always sort last in both directions (Web compareSortValues does not
-/// multiply the missing-value result by the direction sign). Equal values keep original order.
+/// Missing values always sort last in both directions. Equal values keep original order.
 func compareTableSortValues(_ a: FWTableSortValue, _ b: FWTableSortValue, ascending: Bool) -> ComparisonResult {
     switch (a, b) {
     case (.none, .none):
@@ -152,7 +156,7 @@ func nextTableSortState(currentKey: String?, currentAscending: Bool, column: FWT
     return (nil, true)
 }
 
-/// Sort arrow opacities per Web table-sort.css: the inactive direction triangle is dimmed to 0.2.
+/// The inactive direction triangle is dimmed to 0.2.
 func sortArrowOpacities(sortKey: String?, currentColumnKey: String?, ascending: Bool) -> (up: Double, down: Double, active: Bool) {
     guard sortKey == currentColumnKey else { return (1.0, 1.0, false) }
     return ascending ? (1.0, 0.2, true) : (0.2, 1.0, true)
@@ -199,7 +203,7 @@ extension FWTableColumn {
                      sortValue: ((Row) -> FWTableSortValue)? = nil,
                      _ text: @escaping (Row) -> String) -> FWTableColumn<Row> {
         FWTableColumn(id: id, title: title, width: width, alignment: alignment, sortType: sortType, sortValue: sortValue) { row in
-            AnyView(Text(text(row)).font(FWTypography.body).foregroundStyle(FWColors.ink).lineLimit(1))
+            AnyView(Text(text(row)).fwText(.body).foregroundStyle(FWColors.ink).lineLimit(1))
         }
     }
 
@@ -208,39 +212,33 @@ extension FWTableColumn {
                        sortValue: ((Row) -> FWTableSortValue)? = nil,
                        _ text: @escaping (Row) -> String) -> FWTableColumn<Row> {
         FWTableColumn(id: id, title: title, width: width, alignment: alignment, sortType: sortType, sortValue: sortValue) { row in
-            AnyView(Text(text(row)).font(FWTypography.body).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1))
+            AnyView(Text(text(row)).fwText(.body).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1))
         }
     }
 
-    /// Signed numeric column: positive values render in `up` red, negative in `down` green (Web data-sign rules).
+    /// Signed numeric column: positive values render in `up` red, negative in `down` green.
     static func signed(_ id: String, _ title: String, width: FWTableColumnWidth = .flex(min: 90),
                        alignment: FWTableAlignment = .trailing, sortType: FWTableSortType? = nil,
                        _ text: @escaping (Row) -> String, sign: @escaping (Row) -> Double?) -> FWTableColumn<Row> {
         FWTableColumn(id: id, title: title, width: width, alignment: alignment, sortType: sortType,
-                      sortValue: { row in
-                          guard let value = sign(row), value.isFinite else { return .none }
-                          return .number(value)
-                      }) { row in
-            let tone: Color
-            if let value = sign(row), value.isFinite {
-                tone = value > 0 ? FWColors.up : value < 0 ? FWColors.down : FWColors.ink
-            } else {
-                tone = FWColors.quiet
-            }
-            return AnyView(Text(text(row)).font(FWTypography.body).monospacedDigit().foregroundStyle(tone).lineLimit(1))
+                      sortValue: { .numeric(sign($0)) }) { row in
+            let tone = FWColors.change(sign(row))
+            return AnyView(Text(text(row)).fwText(.body).monospacedDigit().foregroundStyle(tone).lineLimit(1))
         }
     }
 
-    /// Two-line entity column: primary title plus muted subtitle (Web `tbody th small`).
+    /// Keep the code next to the name when it fits, otherwise move it below.
     static func entity(_ id: String, _ title: String, width: FWTableColumnWidth = .flex(min: 160),
                        alignment: FWTableAlignment = .leading, sortType: FWTableSortType? = nil,
                        sortValue: ((Row) -> FWTableSortValue)? = nil,
                        _ primary: @escaping (Row) -> String, _ secondary: @escaping (Row) -> String) -> FWTableColumn<Row> {
         FWTableColumn(id: id, title: title, width: width, alignment: alignment, sortType: sortType, sortValue: sortValue) { row in
-            AnyView(VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                Text(primary(row)).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink).lineLimit(1)
-                Text(secondary(row)).font(.system(size: 11)).foregroundStyle(FWColors.muted).lineLimit(1)
-            })
+            let title = Text(primary(row)).fwText(.body).foregroundStyle(FWColors.ink)
+            let code = Text(secondary(row)).fwText(.caption).monospacedDigit().foregroundStyle(FWColors.quiet)
+            return AnyView(ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: FWSpacing.sm) { title; code }
+                VStack(alignment: .leading, spacing: 0) { title; code }
+            }.help(primary(row) + " " + secondary(row)))
         }
     }
 }
@@ -256,24 +254,29 @@ func fwJSONRows(_ values: [JSONValue]) -> [FWTableJSONRow] {
     values.enumerated().map { FWTableJSONRow(id: "\($0.offset)", fields: $0.element.objectValue ?? [:]) }
 }
 
-func fwJSONTableColumns(_ specs: [(key: String, title: String, numeric: Bool, signed: Bool)]) -> [FWTableColumn<FWTableJSONRow>] {
+func fwJSONTableColumns(_ specs: [(key: String, title: String, numeric: Bool, signed: Bool)], currency: String? = nil) -> [FWTableColumn<FWTableJSONRow>] {
     specs.map { spec in
-        FWTableColumn(id: spec.key, title: spec.title, width: .flex(min: 90), alignment: spec.numeric ? .trailing : .leading) { row in
+        let minimum: CGFloat = switch spec.key {
+        case "filled_at", "created_at": 176
+        case "side": 60
+        default: RecordText.moneyKeys.contains(spec.key) ? 116 : 90
+        }
+        return FWTableColumn(id: spec.key, title: spec.title, width: .flex(min: minimum), alignment: spec.numeric ? .trailing : .leading) { row in
             let value = row.fields[spec.key]
-            let text = RecordText.value(value, key: spec.key)
+            let text = RecordText.value(value, key: spec.key, currency: row.fields["currency"]?.stringValue ?? currency)
             if spec.signed, let number = value?.doubleValue, number.isFinite {
-                let tone = number > 0 ? FWColors.up : number < 0 ? FWColors.down : FWColors.ink
-                return AnyView(Text(text).font(FWTypography.body).monospacedDigit().foregroundStyle(tone).lineLimit(1))
+                let tone = number > 0 ? FWColors.upText : number < 0 ? FWColors.downText : FWColors.ink
+                return AnyView(Text(text).fwText(.body).monospacedDigit().foregroundStyle(tone).lineLimit(1))
             }
             if spec.numeric {
-                return AnyView(Text(text).font(FWTypography.body).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1))
+                return AnyView(Text(text).fwText(.body).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1))
             }
-            return AnyView(Text(text).font(FWTypography.body).foregroundStyle(FWColors.ink).lineLimit(1))
+            return AnyView(Text(text).fwText(.body).foregroundStyle(FWColors.ink).lineLimit(1))
         }
     }
 }
 
-// MARK: - Sort arrows (Web table-sort.css double triangle)
+// MARK: - Sort arrows
 
 private struct FWTableTriangle: Shape {
     let pointsUp: Bool
@@ -316,11 +319,6 @@ private struct FWTableSortArrows: View {
 
 // MARK: - FWDataTable
 
-/// Shared native table matching the Web table system pixel-for-pixel:
-/// panel surface with 1px border and 8px continuous corners, inset header row with
-/// semibold muted text and 0.24 tracking, 8x12 padded data rows separated by 1px borders
-/// (last row borderless), full-row hover in `FWColors.hover`, and three-state header
-/// sorting replicating apps/web/src/table-sort.js.
 struct FWDataTable<Row: Identifiable>: View {
     let columns: [FWTableColumn<Row>]
     let rows: [Row]
@@ -329,32 +327,16 @@ struct FWDataTable<Row: Identifiable>: View {
     var maxHeight: CGFloat? = nil
     var expandsVertically: Bool = false
     var onRowTap: ((Row) -> Void)? = nil
-    var initialSortKey: String? = nil
+    var externalSort: (key: String, ascending: Bool)? = nil
     var onSortChange: ((String?, Bool) -> Void)? = nil
+    var scrollAnchor: Binding<Row.ID?>?
 
-    @State private var sortKey: String?
-    @State private var sortAscending: Bool
+    @State private var localSort: (key: String?, ascending: Bool) = (nil, true)
     @State private var hoveredRowID: Row.ID?
     @State private var containerWidth: CGFloat = 0
 
-    init(columns: [FWTableColumn<Row>], rows: [Row], emptyText: String = "暂无数据", loading: Bool = false,
-         maxHeight: CGFloat? = nil, expandsVertically: Bool = false, onRowTap: ((Row) -> Void)? = nil,
-         initialSortKey: String? = nil, onSortChange: ((String?, Bool) -> Void)? = nil) {
-        self.columns = columns
-        self.rows = rows
-        self.emptyText = emptyText
-        self.loading = loading
-        self.maxHeight = maxHeight
-        self.expandsVertically = expandsVertically
-        self.onRowTap = onRowTap
-        self.initialSortKey = initialSortKey
-        self.onSortChange = onSortChange
-        let initialAscending = initialSortKey.flatMap { key in
-            columns.first(where: { $0.id == key })?.sortType?.firstAscending
-        } ?? true
-        _sortKey = State(initialValue: initialSortKey)
-        _sortAscending = State(initialValue: initialAscending)
-    }
+    private var sortKey: String? { externalSort?.key ?? localSort.key }
+    private var sortAscending: Bool { externalSort?.ascending ?? localSort.ascending }
 
     private var specs: [FWTableColumnSpec] {
         columns.map { FWTableColumnSpec(id: $0.id, title: $0.title, width: $0.width, alignment: $0.alignment) }
@@ -377,19 +359,18 @@ struct FWDataTable<Row: Identifiable>: View {
     }
 
     private var displayedRows: [Row] {
-        sortedTableRows(rows, sortKey: sortKey, ascending: sortAscending) { row in
+        if externalSort != nil { return rows }
+        return sortedTableRows(rows, sortKey: sortKey, ascending: sortAscending) { row in
             columns.first(where: { $0.id == sortKey })?.sortValue?(row) ?? .none
         }
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        ScrollView(.horizontal, showsIndicators: needsHorizontalScroll) {
             tableBody.frame(width: tableContentWidth, alignment: .leading)
         }
         .frame(minWidth: 0, maxWidth: .infinity, maxHeight: expandsVertically ? .infinity : nil, alignment: .topLeading)
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-        .clipShape(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
+        .background(FWColors.canvas)
         .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.width } action: { candidate in
             let next = nextTableContainerWidth(previous: containerWidth, candidate: candidate)
             if next != containerWidth { containerWidth = next }
@@ -427,24 +408,21 @@ struct FWDataTable<Row: Identifiable>: View {
         let background = active ? FWColors.accentDim : FWColors.inset
         let foreground = active ? FWColors.accentText : FWColors.muted
         let label = Text(column.title)
-            .font(.system(size: 12, weight: .semibold))
-            .tracking(0.24)
+            .fwText(.label)
             .foregroundStyle(foreground)
             .lineLimit(1)
         if let sortType = column.sortType {
             Button {
                 let next = nextTableSortState(currentKey: sortKey, currentAscending: sortAscending, column: FWTableColumnSpec(id: column.id, title: column.title, width: column.width, alignment: column.alignment), sortType: sortType)
-                sortKey = next.key
-                sortAscending = next.ascending
-                onSortChange?(next.key, next.ascending)
+                if let onSortChange { onSortChange(next.key, next.ascending) }
+                else { localSort = next }
             } label: {
                 HStack(spacing: FWSpacing.xs) {
                     label
                     FWTableSortArrows(active: active, ascending: sortAscending)
                 }
-                .padding(.horizontal, FWSpacing.md)
-                .padding(.vertical, FWSpacing.sm)
-                .frame(width: width, alignment: column.alignment.swiftUI)
+                .padding(.horizontal, FWSpacing.sm)
+                .frame(width: width, height: 32, alignment: column.alignment.swiftUI)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -453,9 +431,8 @@ struct FWDataTable<Row: Identifiable>: View {
             .accessibilityLabel("\(column.title)，\(sortAccessibilityText(column))")
         } else {
             label
-                .padding(.horizontal, FWSpacing.md)
-                .padding(.vertical, FWSpacing.sm)
-                .frame(width: width, alignment: column.alignment.swiftUI)
+                .padding(.horizontal, FWSpacing.sm)
+                .frame(width: width, height: 32, alignment: column.alignment.swiftUI)
                 .background(background)
         }
     }
@@ -486,7 +463,11 @@ struct FWDataTable<Row: Identifiable>: View {
 
     private var rowsList: some View {
         Group {
-            if expandsVertically {
+            if expandsVertically, let scrollAnchor {
+                ScrollView(.vertical, showsIndicators: true) { rowsStack.scrollTargetLayout() }
+                    .scrollPosition(id: scrollAnchor, anchor: .top)
+                    .frame(maxHeight: .infinity)
+            } else if expandsVertically {
                 ScrollView(.vertical, showsIndicators: true) { rowsStack }
                     .frame(maxHeight: .infinity)
             } else if let maxHeight {
@@ -499,9 +480,10 @@ struct FWDataTable<Row: Identifiable>: View {
     }
 
     private var rowsStack: some View {
-        LazyVStack(spacing: 0) {
-            ForEach(Array(displayedRows.enumerated()), id: \.element.id) { index, row in
-                dataRow(row, isLast: index == displayedRows.count - 1)
+        let sorted = displayedRows
+        return LazyVStack(spacing: 0) {
+            ForEach(Array(sorted.enumerated()), id: \.element.id) { index, row in
+                dataRow(row, isLast: index == sorted.count - 1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -521,21 +503,28 @@ struct FWDataTable<Row: Identifiable>: View {
         .onHover { inside in hoveredRowID = inside ? row.id : nil }
         .modifier(FWTableRowDivider(show: !isLast))
         .onTapGesture { onRowTap?(row) }
+        .focusable(onRowTap != nil)
+        .onKeyPress(keys: [.return, .space]) { _ in
+            guard let onRowTap else { return .ignored }
+            onRowTap(row)
+            return .handled
+        }
+        .accessibilityAddTraits(onRowTap == nil ? [] : .isButton)
     }
 
     @ViewBuilder
     private func cellView(_ column: FWTableColumn<Row>, row: Row, width: CGFloat) -> some View {
         column.builder(row)
             .lineLimit(1)
-            .padding(.horizontal, FWSpacing.md)
-            .padding(.vertical, FWSpacing.sm)
+            .padding(.horizontal, FWSpacing.sm)
             .frame(width: width, alignment: column.alignment.swiftUI)
+            .frame(minHeight: 38)
     }
 
     private var emptyRow: some View {
         Text(emptyText)
-            .font(FWTypography.body)
-            .foregroundStyle(FWColors.muted)
+            .fwText(.detail)
+            .foregroundStyle(FWColors.quiet)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .padding(.vertical, FWSpacing.xxl)
@@ -547,12 +536,12 @@ struct FWDataTable<Row: Identifiable>: View {
         VStack(spacing: 0) {
             ForEach(0..<5, id: \.self) { index in
                 HStack(spacing: 0) {
-                    ForEach(Array(columns.enumerated()), id: \.element.id) { _, column in
+                    ForEach(Array(resolvedWidths.enumerated()), id: \.offset) { _, width in
                         RoundedRectangle(cornerRadius: 4)
                             .fill(FWColors.track)
-                            .frame(width: max(40, resolvedWidths[index] - FWSpacing.md * 2), height: 12)
-                            .padding(.horizontal, FWSpacing.md)
-                            .padding(.vertical, FWSpacing.sm)
+                            .frame(height: 12)
+                            .padding(.horizontal, FWSpacing.sm)
+                            .frame(width: width, height: 38)
                     }
                 }
                 .overlay(alignment: .bottom) {

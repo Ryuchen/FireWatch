@@ -16,7 +16,6 @@
 *.sqlite3 binary
 
 # Generated and lock files — collapsed in diffs, excluded from language stats
-package-lock.json linguist-generated=true
-pubspec.lock linguist-generated=true
-apps/flutter/lib/l10n/app_localizations*.dart linguist-generated=true
+*.gz binary
+*.bin binary
 research-index/reports.json linguist-generated=true

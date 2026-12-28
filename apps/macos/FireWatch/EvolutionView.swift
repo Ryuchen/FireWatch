@@ -72,7 +72,7 @@ func evoFailureModeLabel(_ mode: String) -> String {
     case "drawdown_excess": "回撤超出预算"
     case "robustness_fragile": "邻域稳健性脆弱"
     case "cost_sensitive": "成本吞噬收益"
-    case "shadow_decay": "近期留出恶化"
+    case "shadow_decay": "影子窗口表现恶化"
     case "data_or_engine_error": "数据或引擎异常"
     default: mode
     }
@@ -196,7 +196,7 @@ struct EvolutionView: View {
         ("min_oos_trades", "最少样本外平仓笔数"), ("min_oos_return_pct", "最低样本外收益%"),
         ("min_oos_sharpe", "最低样本外 Sharpe"), ("max_oos_drawdown_pct", "最大样本外回撤%"),
         ("min_robust_positive_ratio", "邻域正收益占比(0~1)"), ("min_stress_return_pct", "双倍成本后最低收益%"),
-        ("shadow_min_return_pct", "留出影子窗最低收益%"),
+        ("shadow_min_return_pct", "影子窗口最低收益%"),
     ]
 
     private var campaigns: [CampaignDTO] { evolutionStore.overview?.campaigns ?? [] }
@@ -218,7 +218,7 @@ struct EvolutionView: View {
                             Text("刷新")
                         }
                     }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                     .disabled(evolutionStore.loading)
                     Button { Task { await openCreate() } } label: {
                         HStack(spacing: 6) {
@@ -226,14 +226,14 @@ struct EvolutionView: View {
                             Text("新建进化")
                         }
                     }
-                    .buttonStyle(FWPrimaryButtonStyle())
+                    .buttonStyle(.fwPrimary)
                 }
             },
             bar: { EmptyView() },
             content: {
                 if let error = evolutionStore.error { ErrorBanner(text: error) { Task { await evolutionStore.loadOverview() } } }
                 if let status = evolutionStore.status {
-                    Text(status).font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                    Text(status).fwText(.detail).foregroundStyle(FWColors.muted)
                 }
                 kpiGrid
                 HStack(alignment: .top, spacing: 16) {
@@ -246,9 +246,9 @@ struct EvolutionView: View {
                         if showCreate { createPanel }
                         if evolutionStore.detail != nil { detailContent }
                         else if !showCreate {
-                            EvoPanel {
+                            FWSection {
                                 Text(campaigns.isEmpty ? "还没有进化计划。点击「新建进化」设定研究目标与股票池。" : "从左侧选择一个进化计划查看详情。")
-                                    .font(.system(size: 13)).foregroundStyle(FWColors.muted)
+                                    .fwText(.detail).foregroundStyle(FWColors.muted)
                                     .padding(16)
                             }
                         }
@@ -257,22 +257,16 @@ struct EvolutionView: View {
                 }
             }
         )
-        .task {
-            await evolutionStore.loadOverview()
-            if let first = evolutionStore.overview?.campaigns.first {
-                await evolutionStore.selectCampaign(id: first.id)
-            }
-            evolutionStore.startPolling(campaignID: evolutionStore.selectedCampaignID ?? "")
+        .task(id: model.activeAccountID) {
+            fullTraces.removeAll()
+            openTraceIDs.removeAll()
+            selectedStocks.removeAll()
+            showCreate = false
+            let target = model.takeSource(.campaign)
+            await evolutionStore.activate(model.activeAccountID)
+            if let target, !Task.isCancelled { await evolutionStore.selectCampaign(id: target) }
         }
         .onDisappear { evolutionStore.stopPolling() }
-        .onChange(of: model.activeAccountID) { _, _ in
-            Task {
-                await evolutionStore.loadOverview()
-                if let first = evolutionStore.overview?.campaigns.first {
-                    await evolutionStore.selectCampaign(id: first.id)
-                }
-            }
-        }
     }
 
     private var kpiGrid: some View {
@@ -282,29 +276,29 @@ struct EvolutionView: View {
         let champ = hypotheses.first { $0.isChampion == true }
         let score = champ?.run?.gate?.score?.double
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 16), count: 4), spacing: 16) {
-            EvoSummaryCard(icon: "lucide-git-branch", title: "假设总数",
+            FWSummary(icon: "lucide-git-branch", title: "假设总数",
                            value: total.map(String.init) ?? "—", note: "跨代累计候选")
-            EvoSummaryCard(icon: "lucide-activity", title: "通过硬门控",
+            FWSummary(icon: "lucide-activity", title: "通过硬门控",
                            value: total != nil ? "\(passed ?? 0)/\(total ?? 0)" : "—", note: "代码门控判定，LLM 不投票")
-            EvoSummaryCard(icon: "lucide-network", title: "冠军门控分",
+            FWSummary(icon: "lucide-network", title: "冠军门控分",
                            value: score.map { String(format: "%g", $0) } ?? "—", note: "当前最优候选综合评分")
-            EvoSummaryCard(icon: "lucide-layers", title: "模拟策略晋级",
+            FWSummary(icon: "lucide-layers", title: "模拟策略晋级",
                            value: deployed.map(String.init) ?? "—", note: "仅模拟账本，不接真实委托")
         }
     }
 
     private var rolesPanel: some View {
         let configured = roles.allSatisfy { $0.effectiveMode == "react_ai" } && !roles.isEmpty
-        return EvoPanel {
+        return FWSection {
             HStack {
-                Text("智能体角色").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
+                Text("智能体角色").fwText(.sectionTitle).foregroundStyle(FWColors.ink)
                 Spacer()
-                Text("全 AI · ReAct").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                Text("全 AI · ReAct").fwText(.detail).foregroundStyle(FWColors.quiet)
             }
             Text(configured
                  ? "5 个角色全部为 AI 驱动 ReAct · 模型已配置"
                  : "全部角色均为 AI 驱动 ReAct · 未配置模型前无法启动（不会冒充 AI）")
-                .font(.system(size: 12)).foregroundStyle(configured ? FWColors.downText : FWColors.warningText)
+                .fwText(.detail).foregroundStyle(configured ? FWColors.downText : FWColors.warningText)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(roles) { role in
@@ -320,15 +314,15 @@ struct EvolutionView: View {
         let effort = role.reasoningEffort ?? ""
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(role.name ?? role.id).font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink)
+                Text(role.name ?? role.id).fwText(.cardTitle).foregroundStyle(FWColors.ink)
                 Spacer(minLength: 0)
                 EvoBadge(text: mm.label, tone: mm.tone)
             }
             Text(role.description ?? "")
-                .font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                .fwText(.detail).foregroundStyle(FWColors.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
-                Text("推理强度").font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                Text("推理强度").fwText(.label).foregroundStyle(FWColors.muted)
                 Spacer(minLength: 0)
                 EvoRoleEffortPicker(effort: effort.isEmpty ? "high" : effort) { newEffort in
                     Task { await evolutionStore.saveRole(roleID: role.id, useModel: true, reasoningEffort: newEffort) }
@@ -343,14 +337,14 @@ struct EvolutionView: View {
     }
 
     private var campaignsPanel: some View {
-        return EvoPanel {
+        return FWSection {
             HStack {
-                Text("进化计划").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
+                Text("进化计划").fwText(.sectionTitle).foregroundStyle(FWColors.ink)
                 Spacer()
-                Text("最近 30 个").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                Text("最近 30 个").fwText(.detail).foregroundStyle(FWColors.quiet)
             }
             if campaigns.isEmpty {
-                Text("还没有进化计划。").font(.system(size: 12)).foregroundStyle(FWColors.muted).padding(.vertical, 8)
+                Text("还没有进化计划。").fwText(.detail).foregroundStyle(FWColors.quiet).padding(.vertical, 8)
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(campaigns) { item in
@@ -361,14 +355,14 @@ struct EvolutionView: View {
                         Button { Task { await evolutionStore.selectCampaign(id: item.id) } } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack(alignment: .top, spacing: 8) {
-                                    Text(item.goal ?? "").font(.system(size: 13, weight: .medium))
+                                    Text(item.goal ?? "").fwText(.body)
                                         .foregroundStyle(FWColors.ink).multilineTextAlignment(.leading)
                                         .fixedSize(horizontal: false, vertical: true)
                                     Spacer(minLength: 0)
                                     EvoBadge(text: meta.label, tone: meta.tone)
                                 }
                                 Text("第 \(done)/\(maxG) 代 · \(item.start ?? "") → \(item.end ?? "")")
-                                    .font(.system(size: 11)).foregroundStyle(FWColors.quiet)
+                                    .fwText(.caption).foregroundStyle(FWColors.quiet)
                             }
                             .padding(.horizontal, 12)
                             .padding(.vertical, 10)
@@ -387,59 +381,53 @@ struct EvolutionView: View {
     }
 
     private var createPanel: some View {
-        return EvoPanel {
+        return FWSection {
             HStack {
-                Text("新建自进化计划").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
+                Text("新建自进化计划").fwText(.sectionTitle).foregroundStyle(FWColors.ink)
                 Spacer()
                 Button("收起") { showCreate = false }.buttonStyle(.plain)
-                    .font(.system(size: 12)).foregroundStyle(FWColors.accentText)
+                    .fwText(.detail).foregroundStyle(FWColors.accentText)
             }
-            formField("研究目标") { TextField("研究目标", text: $goalText).textFieldStyle(.roundedBorder) }
-            formField("股票名称（可多选，胶囊展示）") {
+            FWField("研究目标") { fwInput("研究目标", text: $goalText).textFieldStyle(FWTextFieldStyle()) }
+            FWField("股票名称（可多选，胶囊展示）") {
                 VStack(alignment: .leading, spacing: 8) {
                     StockCapsulePicker(items: $selectedStocks, apiProvider: { model.api }, placeholder: "输入股票名称搜索或回车添加")
                     HStack {
                         Button("使用当前自选 A 股") { useWatchlistSymbols() }
-                            .buttonStyle(FWSecondaryButtonStyle())
+                            .buttonStyle(.fwSecondary)
                         Spacer()
                     }
                 }
             }
             HStack(spacing: 12) {
-                formField("开始日期（可留空）") { TextField("YYYY-MM-DD", text: $startText).textFieldStyle(.roundedBorder) }
-                formField("结束日期（可留空）") { TextField("YYYY-MM-DD", text: $endText).textFieldStyle(.roundedBorder) }
+                FWField("开始日期（可留空）") { fwInput("YYYY-MM-DD", text: $startText).textFieldStyle(FWTextFieldStyle()) }
+                FWField("结束日期（可留空）") { fwInput("YYYY-MM-DD", text: $endText).textFieldStyle(FWTextFieldStyle()) }
             }
             HStack(spacing: 12) {
-                formField("进化代数（1~10）") { TextField("3", text: $maxGenText).textFieldStyle(.roundedBorder) }
-                formField("每代候选数（1~4）") { TextField("2", text: $perGenText).textFieldStyle(.roundedBorder) }
+                FWField("进化代数（1~10）") { fwInput("3", text: $maxGenText).textFieldStyle(FWTextFieldStyle()) }
+                FWField("每代候选数（1~4）") { fwInput("2", text: $perGenText).textFieldStyle(FWTextFieldStyle()) }
             }
             Toggle("自动将冠军晋级到模拟盘（默认关闭，需人工确认）", isOn: $autoDeploy)
-                .font(.system(size: 12)).foregroundStyle(FWColors.ink)
+                .fwText(.cardTitle).foregroundStyle(FWColors.ink)
             DisclosureGroup("硬门控阈值（代码判定，未达标不晋级）", isExpanded: $showGate) {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                     ForEach(Self.gateFields, id: \.0) { key, label in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(label).font(.system(size: 11)).foregroundStyle(FWColors.muted)
-                            TextField(label, text: gateBinding(key)).textFieldStyle(.roundedBorder).font(.system(size: 12))
+                        FWField(label) {
+                            fwInput(label, text: gateBinding(key)).textFieldStyle(FWTextFieldStyle())
                         }
                     }
                 }
                 .padding(.top, 8)
             }
-            .font(.system(size: 12)).foregroundStyle(FWColors.ink)
+            .fwText(.cardTitle).foregroundStyle(FWColors.ink)
 
             HStack {
-                Button(evolutionStore.busy ? "创建中…" : "创建并开始进化") { Task { await submitCampaign() } }
-                    .buttonStyle(FWPrimaryButtonStyle()).disabled(evolutionStore.busy)
+                Button("仅保存计划") { Task { await submitCampaign(start: false) } }
+                    .buttonStyle(.fwSecondary).disabled(evolutionStore.busy)
+                Button(evolutionStore.busy ? "创建中…" : "创建并开始进化") { Task { await submitCampaign(start: true) } }
+                    .buttonStyle(.fwPrimary).disabled(evolutionStore.busy)
                 Spacer()
             }
-        }
-    }
-
-    private func formField<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.system(size: 12)).foregroundStyle(FWColors.muted)
-            content()
         }
     }
 
@@ -458,17 +446,20 @@ struct EvolutionView: View {
         let done = campaign?.completedGenerations?.int ?? 0
         let maxG = campaign?.config?["max_generations"]?.intValue ?? 1
         return Group {
-            EvoPanel {
+            FWSection {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(campaign?.goal ?? "").font(.system(size: 15, weight: .semibold))
+                        Text(campaign?.goal ?? "").fwText(.sectionTitle)
                             .foregroundStyle(FWColors.ink).fixedSize(horizontal: false, vertical: true)
+                        if let id = evolutionStore.selectedCampaignID {
+                            DecisionLinkButton(kind: .campaign, target: id, symbols: campaign?.symbols ?? [])
+                        }
                         Text("区间 \(campaign?.start ?? "") → \(campaign?.end ?? "") · 已完成 \(done)/\(maxG) 代 · \(evoStageLabel(campaign?.stage ?? ""))")
-                            .font(.system(size: 12)).foregroundStyle(FWColors.muted)
-                        Text("股票池（胶囊）").font(.system(size: 11)).foregroundStyle(FWColors.muted)
+                            .fwText(.detail).foregroundStyle(FWColors.muted)
+                        Text("股票池（胶囊）").fwText(.label).foregroundStyle(FWColors.muted)
                         FWFlowLayout(spacing: 6) {
                             ForEach(evoUniverseCapsules(campaign: campaign), id: \.symbol) { item in
-                                Text(item.label).font(.system(size: 11, weight: .medium)).foregroundStyle(FWColors.ink)
+                                Text(item.label).fwText(.body).foregroundStyle(FWColors.ink)
                                     .padding(.horizontal, 10).padding(.vertical, 4)
                                     .background(FWColors.accentDim, in: Capsule())
                             }
@@ -492,15 +483,15 @@ struct EvolutionView: View {
                 HStack(spacing: 8) {
                     let running = status == "running" || status == "pause_requested"
                     Button(running ? "进化运行中" : "启动进化") { Task { await startSelected() } }
-                        .buttonStyle(FWPrimaryButtonStyle()).disabled(running || status == "completed")
+                        .buttonStyle(.fwPrimary).disabled(running || status == "completed")
                     Button("暂停") { Task { await pauseSelected() } }
-                        .buttonStyle(FWSecondaryButtonStyle()).disabled(!running)
+                        .buttonStyle(.fwSecondary).disabled(!running)
                     Button("同步模拟盘复盘") { Task { await syncPaper() } }
-                        .buttonStyle(FWSecondaryButtonStyle())
+                        .buttonStyle(.fwSecondary)
                         .disabled((summaryCounts?.deployed?.int ?? 0) == 0)
                     Spacer()
                     Button("删除计划") { confirmDelete = true }
-                        .buttonStyle(FWSecondaryButtonStyle())
+                        .buttonStyle(.fwSecondary)
                         .confirmationDialog("删除该进化实验记录？", isPresented: $confirmDelete, titleVisibility: .visible) {
                             Button("删除实验记录", role: .destructive) { Task { await deleteSelected() } }
                             Button("取消", role: .cancel) {}
@@ -509,23 +500,23 @@ struct EvolutionView: View {
                         }
                 }
                 if let summary = campaign?.summary, !summary.isEmpty {
-                    Text(summary).font(.system(size: 12)).foregroundStyle(FWColors.ink)
+                    Text(summary).fwText(.body).foregroundStyle(FWColors.ink)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
             if !cioTraces.isEmpty {
-                EvoPanel {
+                FWSection {
                     HStack {
-                        Text("CIO ReAct 决策").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
+                        Text("CIO ReAct 决策").fwText(.sectionTitle).foregroundStyle(FWColors.ink)
                         Spacer()
-                        Text("AI 方向与风险取向").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                        Text("AI 方向与风险取向").fwText(.detail).foregroundStyle(FWColors.quiet)
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         ForEach(cioTraces) { t in
                             if let brief = t.final?.focusBrief, !brief.isEmpty {
                                 Text("G\(t.generation?.int ?? 1) 方向：\(brief)")
-                                    .font(.system(size: 12)).foregroundStyle(FWColors.ink)
+                                    .fwText(.detail).foregroundStyle(FWColors.ink)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
                             traceRowView(t)
@@ -536,14 +527,14 @@ struct EvolutionView: View {
 
             lineagePanel
 
-            EvoPanel {
+            FWSection {
                 HStack {
-                    Text("归因复盘与经验记忆").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
+                    Text("归因复盘与经验记忆").fwText(.sectionTitle).foregroundStyle(FWColors.ink)
                     Spacer()
-                    Text("回流至下一轮 Alpha · 30 天过期").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                    Text("回流至下一轮 Alpha · 30 天过期").fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
                 if memories.isEmpty {
-                    Text("验证完成后，这里会沉淀成功与失败的经验卡。").font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                    Text("验证完成后，这里会沉淀成功与失败的经验卡。").fwText(.detail).foregroundStyle(FWColors.quiet)
                 } else {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
                         ForEach(Array(memories.prefix(8).enumerated()), id: \.offset) { _, m in
@@ -556,22 +547,22 @@ struct EvolutionView: View {
     }
 
     private var lineagePanel: some View {
-        return EvoPanel {
+        return FWSection {
             HStack {
-                Text("假设血统树").font(.system(size: 15, weight: .semibold)).foregroundStyle(FWColors.ink)
+                Text("假设血统树").fwText(.sectionTitle).foregroundStyle(FWColors.ink)
                 Spacer()
                 Text("红队否决 \(summaryCounts?.criticRejected?.int ?? 0) · 异常 \(summaryCounts?.failed?.int ?? 0)")
-                    .font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                    .fwText(.detail).foregroundStyle(FWColors.quiet)
             }
             if hypotheses.isEmpty {
-                Text("暂无假设，点击「启动进化」生成第一代。").font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                Text("暂无假设，点击「启动进化」生成第一代。").fwText(.detail).foregroundStyle(FWColors.quiet)
             } else {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: true) {
                         HStack(alignment: .top, spacing: 12) {
                             ForEach(generations, id: \.generation) { group in
                                 VStack(alignment: .leading, spacing: 8) {
-                                    Text("第 \(group.generation) 代").font(.system(size: 12, weight: .semibold)).foregroundStyle(FWColors.muted)
+                                    Text("第 \(group.generation) 代").fwText(.label).foregroundStyle(FWColors.muted)
                                     ForEach(group.items) { hyp in
                                         hypothesisCard(hyp, proxy: proxy)
                                             .id(hyp.id)
@@ -614,7 +605,7 @@ struct EvolutionView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 4) {
-                Text("G\(gen) · #\(seq)").font(.system(size: 12, weight: .semibold)).monospacedDigit().foregroundStyle(FWColors.ink)
+                Text("G\(gen) · #\(seq)").fwText(.label).monospacedDigit().foregroundStyle(FWColors.ink)
                 Spacer(minLength: 0)
                 EvoBadge(text: st.label, tone: st.tone)
             }
@@ -624,18 +615,18 @@ struct EvolutionView: View {
                     withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(parent.id, anchor: .leading) }
                 } label: {
                     Text("父代 G\(parentGen) · #\(parentSeq) · \(generatorLabel(hyp))")
-                        .font(.system(size: 11)).foregroundStyle(FWColors.accentText)
+                        .fwText(.caption).foregroundStyle(FWColors.accentText)
                         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             } else {
-                Text("根假设 · \(generatorLabel(hyp))").font(.system(size: 11)).foregroundStyle(FWColors.quiet)
+                Text("根假设 · \(generatorLabel(hyp))").fwText(.detail).foregroundStyle(FWColors.quiet)
             }
-            Text(hyp.thesis ?? "").font(.system(size: 12)).foregroundStyle(FWColors.ink)
+            Text(hyp.thesis ?? "").fwText(.body).foregroundStyle(FWColors.ink)
                 .fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 80), spacing: 4)], alignment: .leading, spacing: 4) {
                 ForEach(evoSpecChips(hyp.spec), id: \.self) { chip in
-                    Text(chip).font(.system(size: 11)).monospacedDigit().foregroundStyle(FWColors.muted)
+                    Text(chip).fwText(.detail).monospacedDigit().foregroundStyle(FWColors.quiet)
                         .lineLimit(1)
                         .padding(.horizontal, 6).padding(.vertical, 2)
                         .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
@@ -643,44 +634,45 @@ struct EvolutionView: View {
             }
             if let critic = hyp.critic, critic.verdict == "reject" {
                 Text("红队否决：" + (critic.vetoReasons?.joined(separator: "；") ?? ""))
-                    .font(.system(size: 11)).foregroundStyle(FWColors.warningText).fixedSize(horizontal: false, vertical: true)
+                    .fwText(.detail).foregroundStyle(FWColors.warningText).fixedSize(horizontal: false, vertical: true)
             }
             if let stats = oosStats {
-                Text("样本外 \(evoFormatPct(stats.returnPct?.double)) · 回撤 \(evoFormatPct(stats.drawdownPct?.double)) · 平仓 \(sellCount) 笔 · 留出 \(evoFormatPct(shadowStats?.returnPct?.double))")
-                    .font(.system(size: 11).monospacedDigit()).foregroundStyle(FWColors.ink)
+                Text("验证窗口 \(evoFormatPct(stats.returnPct?.double)) · 回撤 \(evoFormatPct(stats.drawdownPct?.double)) · 平仓 \(sellCount) 笔 · 影子窗口 \(evoFormatPct(shadowStats?.returnPct?.double))（已参与选参）")
+                    .fwText(.body).monospacedDigit().foregroundStyle(FWColors.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let run {
                 Text(evoGateSummary(run))
-                    .font(.system(size: 11)).foregroundStyle(run.status == "error" ? FWColors.upText : FWColors.quiet)
+                    .fwText(.detail).foregroundStyle(run.status == "error" ? FWColors.errorText : FWColors.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
             let hTraces = allTraces.filter { $0.hypothesisId == hyp.id }
             if !hTraces.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("ReAct 轨迹").font(.system(size: 11, weight: .medium)).foregroundStyle(FWColors.quiet)
+                    Text("ReAct 轨迹").fwText(.sectionTitle).foregroundStyle(FWColors.ink)
                     ForEach(hTraces) { t in traceRowView(t) }
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
-                if hyp.backtestRunId != nil {
-                    Button("查看回测") { model.selected = .portfolio }
-                        .buttonStyle(FWSecondaryButtonStyle())
+                if let backtest = hyp.backtestRunId {
+                    Button("查看回测") { model.openSource(.backtest,backtest) }
+                        .buttonStyle(.fwSecondary)
+                    DecisionLinkButton(kind:.backtest,target:backtest,symbols:selectedCampaign?.symbols ?? [])
                 }
                 if status == "gate_passed" && psID == nil {
                     Button("确认晋级模拟盘") { Task { await promote(hypID: hyp.id) } }
-                        .buttonStyle(FWPrimaryButtonStyle()).disabled(evolutionStore.busy)
+                        .buttonStyle(.fwPrimary).disabled(evolutionStore.busy)
                 }
-                if psID != nil {
-                    Button("去模拟盘查看") { model.selected = .paper }
-                        .buttonStyle(FWSecondaryButtonStyle())
+                if let psID {
+                    Button("去模拟盘查看") { model.openStrategy(psID) }
+                        .buttonStyle(.fwSecondary)
                 }
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
+        .background(FWColors.canvas, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous)
             .stroke(isChamp ? FWColors.accent : FWColors.border, lineWidth: 1))
     }
@@ -707,7 +699,7 @@ struct EvolutionView: View {
                     FWIcon(isOpen ? "lucide-chevron-down" : "lucide-chevron-right", size: 11)
                         .foregroundStyle(FWColors.muted).frame(width: 12, height: 12)
                     Text("\(evoRoleTraceLabel(role)) · \(steps) 步 / \(tools) 次工具")
-                        .font(.system(size: 11)).foregroundStyle(FWColors.accentText).lineLimit(1)
+                        .fwText(.caption).foregroundStyle(FWColors.accentText).lineLimit(1)
                     Spacer(minLength: 0)
                     EvoBadge(text: isError ? "异常" : "完成", tone: isError ? "up" : "down")
                 }
@@ -718,14 +710,14 @@ struct EvolutionView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     if let full = fullTraces[tid] {
                         if let err = full.error, !err.isEmpty {
-                            Text(err).font(.system(size: 11)).foregroundStyle(FWColors.upText)
+                            Text(err).fwText(.detail).foregroundStyle(FWColors.errorText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                         ForEach(full.trace) { step in
                             traceStepView(step)
                         }
                     } else {
-                        Text("加载轨迹中…").font(.system(size: 11)).foregroundStyle(FWColors.quiet)
+                        Text("加载轨迹中…").fwText(.detail).foregroundStyle(FWColors.quiet)
                     }
                 }
                 .padding(6)
@@ -739,29 +731,28 @@ struct EvolutionView: View {
             let kind = step.kind ?? ""
             let action = step.action ?? ""
             Text("步骤 \(step.step?.int ?? 0) · \(evoTraceKindLabel(kind))\(action.isEmpty ? "" : " " + action)")
-                .font(.system(size: 11, weight: .semibold)).foregroundStyle(FWColors.ink)
+                .fwText(.label).foregroundStyle(FWColors.ink)
             if let thought = step.thought, !thought.isEmpty {
-                Text("思考：" + thought).font(.system(size: 11)).foregroundStyle(FWColors.ink)
+                Text("思考：" + thought).fwText(.body).foregroundStyle(FWColors.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let obs = step.observationPreview, !obs.isEmpty {
-                Text("观察：" + String(obs.prefix(360))).font(.system(size: 10)).foregroundStyle(FWColors.muted)
+                Text("观察：" + String(obs.prefix(360))).fwText(.body).foregroundStyle(FWColors.ink)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let err = step.error, !err.isEmpty {
-                Text("错误：" + err).font(.system(size: 11)).foregroundStyle(FWColors.upText)
+                Text("错误：" + err).fwText(.detail).foregroundStyle(FWColors.errorText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(6)
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
+        .background(FWColors.canvas, in: RoundedRectangle(cornerRadius: FWRadius.control))
     }
 
     private func loadFullTrace(_ tid: String) async {
         guard let selectedID = evolutionStore.selectedCampaignID, !tid.isEmpty else { return }
-        await evolutionStore.loadTrace(campaignID: selectedID, traceID: tid)
-        if let loaded = evolutionStore.traceDetail {
+        if let loaded = await evolutionStore.loadTrace(campaignID: selectedID, traceID: tid) {
             fullTraces[tid] = loaded
         }
     }
@@ -777,19 +768,19 @@ struct EvolutionView: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(evoFailureModeLabel(m.failureMode ?? ""))
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(FWColors.ink)
+                    .fwText(.label).foregroundStyle(FWColors.ink)
                 Spacer(minLength: 0)
                 EvoBadge(text: outcome == "success" ? "成功记忆" : "避坑记忆", tone: outcome == "success" ? "down" : "warning")
             }
-            Text(m.summary ?? "").font(.system(size: 12)).foregroundStyle(FWColors.ink)
+            Text(m.summary ?? "").fwText(.body).foregroundStyle(FWColors.ink)
                 .fixedSize(horizontal: false, vertical: true)
             if let note = m.note, !note.isEmpty {
-                Text("分析师补充：" + note).font(.system(size: 12)).foregroundStyle(FWColors.accentText)
+                Text("分析师补充：" + note).fwText(.detail).foregroundStyle(FWColors.accentText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             let confidence = Int(((m.confidence?.double ?? 0) * 100).rounded())
             Text("置信度 \(confidence)% · 样本 \(m.sampleCount?.int ?? 1)")
-                .font(.system(size: 11)).foregroundStyle(FWColors.quiet)
+                .fwText(.caption).foregroundStyle(FWColors.quiet)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
@@ -819,7 +810,7 @@ struct EvolutionView: View {
         }
     }
 
-    private func submitCampaign() async {
+    private func submitCampaign(start: Bool) async {
         guard !evolutionStore.busy else { return }
         let parts = selectedStocks.map(\.symbol)
         guard !parts.isEmpty else {
@@ -833,19 +824,19 @@ struct EvolutionView: View {
         var gateObj: [String: JSONValue] = [:]
         for (key, _) in Self.gateFields {
             let text = gateBinding(key).wrappedValue
-            guard let num = Double(text) else {
+            guard let num = Double(text), num.isFinite, key != "min_oos_trades" || Int(exactly: num) != nil else {
                 evolutionStore.error = "门控参数 \(key) 须为数字。"
                 return
             }
-            gateObj[key] = .number(key == "min_oos_trades" ? Double(Int(num)) : num)
+            gateObj[key] = .number(num)
         }
         let config: JSONValue = .object([
             "max_generations": .number(Double(maxG)), "per_generation": .number(Double(perG)),
             "training_sessions": .number(50), "shadow_sessions": .number(15),
             "auto_deploy": .boolean(autoDeploy), "gate": .object(gateObj),
         ])
-        await evolutionStore.submitCampaign(goal: goalText, symbols: parts, config: config, autoStart: true, start: startText, end: endText)
-        showCreate = false
+        await evolutionStore.submitCampaign(goal: goalText, symbols: parts, config: config, autoStart: start, start: startText, end: endText)
+        if evolutionStore.error == nil { showCreate = false }
     }
 
     private func startSelected() async {
