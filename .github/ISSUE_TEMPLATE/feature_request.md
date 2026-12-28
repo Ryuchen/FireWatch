@@ -10,4 +10,4 @@ labels: enhancement
 
 **Alternatives considered**
 
-**Scope** (apps/api / apps/web / apps/flutter / research-index / docs)
+**Scope** (apps/macos / research-index / docs)

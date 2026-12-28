@@ -20,7 +20,7 @@ struct TrackingStatusBadge: View {
 
     var body: some View {
         Text(TrackingStatusBadge.label(status))
-            .font(.caption.weight(.semibold))
+            .fwText(.label)
             .padding(.horizontal, FWSpacing.sm).padding(.vertical, FWSpacing.xxs)
             .background(TrackingStatusBadge.tint(status).opacity(0.14), in: Capsule())
             .foregroundStyle(TrackingStatusBadge.tint(status))
@@ -33,13 +33,11 @@ struct TrackingStatusBadge: View {
 
     static func tint(_ status: String) -> Color {
         switch status {
-        case "done": .green
-        case "partial": .orange
-        case "queued", "waiting": .secondary
-        case "running": .blue
-        case "failed", "interrupted": .red
-        case "stale": .gray
-        default: .secondary
+        case "done": FWColors.connected
+        case "partial": FWColors.warningText
+        case "running": FWColors.accentText
+        case "failed", "interrupted": FWColors.upText
+        default: FWColors.quiet
         }
     }
 }
@@ -52,7 +50,7 @@ struct TrackingRunRow: View {
         HStack(alignment: .top, spacing: FWSpacing.md) {
             VStack(alignment: .leading, spacing: FWSpacing.xs) {
                 HStack(spacing: FWSpacing.sm) {
-                    Text("\(run.trigger ?? "—") · \(run.dueAt ?? "—")").font(.headline)
+                    Text("\(run.trigger ?? "—") · \(run.dueAt ?? "—")").fwText(.cardTitle)
                     TrackingStatusBadge(status: run.status ?? "—")
                 }
                 let parts = [run.startedAt.map { "开始 \($0)" },
@@ -60,12 +58,12 @@ struct TrackingRunRow: View {
                              run.tradingDate.map { "日线 \($0)" },
                              run.error].compactMap { $0 }.filter { !$0.isEmpty }
                 if !parts.isEmpty {
-                    Text(parts.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(parts.joined(separator: " · ")).fwText(.detail).foregroundStyle(FWColors.quiet).lineLimit(2)
                 }
             }
             Spacer()
             if run.hasResult {
-                Button("查看结果", action: onResult).buttonStyle(FWSecondaryButtonStyle())
+                Button("查看结果", action: onResult).buttonStyle(.fwSecondary)
             }
         }
         .padding(.vertical, FWSpacing.sm)
@@ -76,7 +74,6 @@ struct TrackingHistoryView: View {
     @ObservedObject var model: AppModel
     @EnvironmentObject var trackingStore: TrackingStore
     let task: TrackingTaskDTO
-    @Binding var isPresented: Bool
     @State private var selectedRun: TrackingRunDTO?
 
     var runs: [TrackingRunDTO] { trackingStore.runs }
@@ -85,7 +82,8 @@ struct TrackingHistoryView: View {
     var error: String? { trackingStore.error }
 
     var body: some View {
-        NavigationStack {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            FWDialogHeader(title: "运行记录", subtitle: task.title)
             VStack(spacing: 0) {
                 if let error { ErrorBanner(text: error) { Task { await load(reset: true) } } }
                 if loading && runs.isEmpty {
@@ -94,30 +92,34 @@ struct TrackingHistoryView: View {
                     EmptyState(title: "暂无运行记录", detail: "点击「立即运行」或等待定时运行后，这里会展示结果。", systemImage: "clock.badge.checkmark")
                         .padding(FWSpacing.lg)
                 } else {
-                    List {
-                        ForEach(runs) { run in
-                            TrackingRunRow(run: run) {
-                                Task { await openResult(run) }
+                    ScrollView {
+                        LazyVStack(spacing: FWSpacing.sm) {
+                            ForEach(runs) { run in
+                                TrackingRunRow(run: run) {
+                                    Task { await openResult(run) }
+                                }
+                                FWDivider()
+                            }
+                            if before != nil {
+                                Button("加载更早") { Task { await loadOlder() } }
+                                    .buttonStyle(.fwSecondary)
+                                    .disabled(loading)
                             }
                         }
-                        if before != nil {
-                            Button("加载更早") { Task { await loadOlder() } }
-                                .disabled(loading)
-                        }
                     }
-                    .listStyle(.plain)
                 }
             }
-            .navigationTitle("运行记录 · \(task.title)")
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("完成") { isPresented = false } }
-                ToolbarItem(placement: .primaryAction) { Button("刷新") { Task { await load(reset: true) } }.disabled(loading) }
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            HStack {
+                Spacer()
+                Button("刷新") { Task { await load(reset: true) } }.buttonStyle(.fwSecondary).disabled(loading)
             }
         }
-        .frame(minWidth: 620, minHeight: 420)
+        .frame(height: 420)
+        .fwDialog(width: 620)
         .task { await load(reset: true) }
         .sheet(item: $selectedRun) { run in
-            TrackingResultSheet(result: trackingStore.runResult, run: run)
+            TrackingResultSheet(result: trackingStore.runResult, run: run, error: trackingStore.error)
         }
     }
 
@@ -139,19 +141,21 @@ struct TrackingHistoryView: View {
 struct TrackingResultSheet: View {
     let result: TrackingResultBodyDTO?
     let run: TrackingRunDTO
-    @Environment(\.dismiss) private var dismiss
-
+    let error: String?
     var body: some View {
-        NavigationStack {
+        VStack(alignment: .leading, spacing: FWSpacing.lg) {
+            FWDialogHeader(title: "跟踪结果")
+            if let error { ErrorBanner(text:error) }
+            else if result == nil { LoadingBlock(rows:2) }
             ScrollView {
                 VStack(alignment: .leading, spacing: FWSpacing.xl) {
                     HStack {
                         TrackingStatusBadge(status: run.status ?? "—")
-                        Text("运行 #\(run.id)").font(.caption).foregroundStyle(.secondary)
+                        Text("运行 #\(run.id)").fwText(.caption).foregroundStyle(FWColors.quiet)
                         Spacer()
                     }
                     if let artifact = result?.artifact {
-                        GlassPanel {
+                        FWSection {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "选股快照", subtitle: artifact.tradingDate)
                                 if !artifact.rows.isEmpty {
@@ -175,14 +179,14 @@ struct TrackingResultSheet: View {
                         }
                     }
                     if let report = result?.report, !report.isEmpty {
-                        GlassPanel {
+                        FWSection {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
                                 SectionHeader(title: "跟踪报告")
                                 Text(report).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                             }
                         }
                     }
-                    GlassPanel {
+                    FWSection {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "完整字段")
                             RecordInspector(value: .object([
@@ -199,10 +203,9 @@ struct TrackingResultSheet: View {
                 }
                 .padding(FWSpacing.lg)
             }
-            .navigationTitle("跟踪结果")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { dismiss() } } }
         }
-        .frame(minWidth: 720, minHeight: 520)
+        .frame(height: 480)
+        .fwDialog(width: 720)
     }
 }
 
@@ -215,37 +218,38 @@ struct TrackingTaskCard: View {
     let onHistory: () -> Void
 
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 HStack(alignment: .firstTextBaseline) {
                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                        Text(task.title).font(.headline)
-                        Text("\(task.symbols.count) 只 · \(task.schedule.frequencyLabel) \(task.schedule.time)").font(.caption).foregroundStyle(.secondary)
+                        Text(task.title).fwText(.cardTitle)
+                        Text("\(task.symbols.count) 只 · \(task.schedule.frequencyLabel) \(task.schedule.time)").fwText(.caption).foregroundStyle(FWColors.quiet)
                     }
                     Spacer()
                     TrackingStatusBadge(status: task.status)
                 }
                 if let next = task.nextAt {
-                    Text("下次 \(next)").font(.caption).foregroundStyle(.secondary)
+                    Text("下次 \(next)").fwText(.caption).foregroundStyle(FWColors.quiet)
                 } else {
-                    Text("已暂停").font(.caption).foregroundStyle(.secondary)
+                    Text("已暂停").fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
                 if let question = task.question, !question.isEmpty {
-                    Text(question).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    Text(question).fwText(.detail).foregroundStyle(FWColors.quiet).lineLimit(2)
                 }
+                DecisionLinkButton(kind: .tracking, target: task.id, symbols: task.symbols)
                 HStack(spacing: FWSpacing.sm) {
                     Button("立即运行", systemImage: "play.fill", action: onRun)
-                        .buttonStyle(FWSecondaryButtonStyle())
+                        .buttonStyle(.fwSecondary)
                         .disabled(busy || ["queued", "running"].contains(task.lastRun?.status ?? ""))
                     Button(task.enabled ? "暂停" : "恢复", systemImage: task.enabled ? "pause.fill" : "play",
                            action: onToggle)
-                        .buttonStyle(FWSecondaryButtonStyle())
+                        .buttonStyle(.fwSecondary)
                         .disabled(busy)
                     Button("改期", systemImage: "pencil", action: onEdit)
-                        .buttonStyle(FWSecondaryButtonStyle())
+                        .buttonStyle(.fwSecondary)
                         .disabled(busy)
                     Button("记录", systemImage: "clock.arrow.2.circlepath", action: onHistory)
-                        .buttonStyle(FWSecondaryButtonStyle())
+                        .buttonStyle(.fwSecondary)
                         .disabled(busy)
                     Spacer()
                 }
@@ -277,41 +281,39 @@ struct TrackingEditSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            PageHeader(title: "调整跟踪时间", subtitle: task.title)
+            FWDialogHeader(title: "调整跟踪时间", subtitle: task.title)
             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                FWFormRow(label: "运行频率", labelWidth: 88) {
+                FWField("运行频率") {
                     FWSegmentedControl(
                         options: [FWSegmentedOption(value: "weekdays", label: "工作日"), FWSegmentedOption(value: "weekly", label: "每周")],
                         selection: $frequency
                     )
                 }
                 if frequency == "weekly" {
-                    FWFormRow(label: "星期", labelWidth: 88) {
+                    FWField("星期") {
                         FWDropdown(
                             selection: $weekday,
                             options: [(0, "周一"), (1, "周二"), (2, "周三"), (3, "周四"), (4, "周五")].map { FWDropdownOption(value: $0.0, label: $0.1) },
-                            minWidth: 140
+                            fillWidth: true
                         )
                     }
                 }
-                FWFormRow(label: "运行时间", labelWidth: 88) {
-                    TextField("HH:MM", text: $time)
-                        .textFieldStyle(GlassTextFieldStyle())
-                        .frame(maxWidth: 140)
+                FWField("运行时间") {
+                    fwInput("HH:MM", text: $time)
+                        .textFieldStyle(FWTextFieldStyle())
                 }
             }
             if let error { ErrorBanner(text: error) }
             HStack(spacing: FWSpacing.sm) {
                 Spacer()
                 if saving { ProgressView().controlSize(.small) }
-                Button("取消") { isPresented = false }.buttonStyle(FWSecondaryButtonStyle())
+                Button("取消") { isPresented = false }.buttonStyle(.fwSecondary)
                 Button("保存") { Task { await save() } }
-                    .buttonStyle(FWPrimaryButtonStyle())
+                    .buttonStyle(.fwPrimary)
                     .disabled(saving || !isValidTime(time))
             }
         }
-        .padding(FWSpacing.xxl)
-        .frame(width: 440)
+        .fwDialog()
     }
 
     func isValidTime(_ value: String) -> Bool {
@@ -350,16 +352,16 @@ struct TrackingView: View {
                         Text(loading ? "刷新中…" : "刷新")
                     }
                 }
-                .buttonStyle(FWSecondaryButtonStyle())
+                .buttonStyle(.fwSecondary)
                 .disabled(loading || busy)
             },
             content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status { StatusMessage(text: status) }
                 if loading && tasks.isEmpty {
-                    GlassPanel { LoadingBlock(rows: 5) }
+                    FWSection { LoadingBlock(rows: 5) }
                 } else if tasks.isEmpty {
-                    GlassPanel { EmptyState(title: "还没有跟踪任务", detail: "完成一次 A 股选股研究后，可在 Web 工作台或研究空间建立跟踪。", systemImage: "clock.badge.xmark") }
+                    FWSection { EmptyState(title: "还没有跟踪任务", detail: "完成一次 A 股选股研究后，可在研究空间建立跟踪。", systemImage: "clock.badge.xmark") }
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: FWSpacing.lg)], spacing: FWSpacing.lg) {
                         ForEach(tasks) { task in
@@ -373,13 +375,16 @@ struct TrackingView: View {
                 }
             }
         )
-        .task(id: model.activeAccountID) { await load() }
+        .task(id: model.activeAccountID) {
+            let target = model.takeSource(.tracking)
+            await load()
+            if let target, !Task.isCancelled { history = tasks.first { $0.id == target } }
+        }
         .sheet(item: $editing) { task in
             TrackingEditSheet(model: model, task: task, isPresented: Binding(get: { editing != nil }, set: { if !$0 { editing = nil } }))
         }
         .sheet(item: $history) { task in
-            TrackingHistoryView(model: model, task: task,
-                                isPresented: Binding(get: { history != nil }, set: { if !$0 { history = nil } }))
+            TrackingHistoryView(model: model, task: task)
         }
     }
 

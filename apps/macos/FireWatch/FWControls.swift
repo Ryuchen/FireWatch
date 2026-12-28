@@ -1,64 +1,66 @@
 import SwiftUI
 
-struct FWPrimaryButtonStyle: ButtonStyle {
+struct FWButtonStyle: ButtonStyle {
+    let primary: Bool
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.isFocused) private var focused
+    @State private var hovering = false
 
     func makeBody(configuration: Configuration) -> some View {
         let small = controlSize == .small || controlSize == .mini
-        let horizontal: CGFloat = small ? FWSpacing.sm : FWSpacing.md
-        let vertical: CGFloat = small ? 4 : 8
-        return configuration.label
-            .font(FWTypography.bodySemibold)
-            .foregroundStyle(FWColors.accentInk)
-            .padding(.horizontal, horizontal)
-            .padding(.vertical, vertical)
-            .background(
-                RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous)
-                    .fill(fillColor(configuration))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous)
-                    .stroke(FWColors.lighterBorder, lineWidth: 0.5)
-            )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
-            .opacity(isEnabled ? 1 : 0.45)
-            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
-    }
-
-    private func fillColor(_ configuration: Configuration) -> Color {
-        if configuration.isPressed { return FWColors.accentHover }
-        return FWColors.accent
+        let shape = RoundedRectangle(cornerRadius: FWRadius.control)
+        let active = enabled && (configuration.isPressed || hovering)
+        let primaryFill = configuration.isPressed ? FWColors.accentDown : (hovering ? FWColors.accentHover : FWColors.accent)
+        let background = primary ? primaryFill
+            : (active ? FWColors.hover : FWColors.canvas)
+        configuration.label
+            .fwText(.label)
+            .lineLimit(1)
+            .foregroundStyle(enabled ? (primary ? FWColors.accentInk : FWColors.muted) : FWColors.disabledText)
+            .padding(.horizontal, small ? FWSpacing.sm : FWSpacing.md)
+            .frame(minHeight: small ? 28 : FWLayout.controlHeight)
+            .background(enabled ? background : FWColors.disabledBg, in: shape)
+            .overlay(shape.strokeBorder(primary && enabled ? Color.clear : FWColors.lighterBorder))
+            .contentShape(shape)
+            .fwFocusRing(focused)
+            .onHover { hovering = $0 }
+            .animation(.easeOut(duration: 0.14), value: hovering)
     }
 }
 
-struct FWSecondaryButtonStyle: ButtonStyle {
-    @Environment(\.controlSize) private var controlSize
-    @Environment(\.isEnabled) private var isEnabled
+extension ButtonStyle where Self == FWButtonStyle {
+    static var fwPrimary: Self { Self(primary: true) }
+    static var fwSecondary: Self { Self(primary: false) }
+}
+
+struct FWSwitchStyle: ToggleStyle {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
-        let small = controlSize == .small || controlSize == .mini
-        let horizontal: CGFloat = small ? FWSpacing.sm : FWSpacing.md
-        let vertical: CGFloat = small ? 4 : 6
-        let bg = configuration.isPressed ? FWColors.track.opacity(0.6) : FWColors.navRaised
-        return configuration.label
-            .font(FWTypography.body)
-            .foregroundStyle(FWColors.ink)
-            .padding(.horizontal, horizontal)
-            .padding(.vertical, vertical)
-            .background(
-                RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous)
-                    .fill(bg)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous)
-                    .stroke(FWColors.lighterBorder, lineWidth: 1)
-            )
-            .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
-            .opacity(isEnabled ? 1 : 0.5)
-            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control))
+        Button { configuration.isOn.toggle() } label: {
+            HStack(spacing: FWSpacing.md) {
+                configuration.label
+                    .fwText(.cardTitle)
+                    .foregroundStyle(enabled ? FWColors.ink : FWColors.quiet)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Capsule()
+                    .fill(configuration.isOn ? FWColors.accent : FWColors.switchOff)
+                    .frame(width: 36, height: 20)
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Circle().fill(.white).frame(width: 14, height: 14).padding(3)
+                    }
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: configuration.isOn)
+            }
+            .frame(minHeight: FWLayout.controlHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }.toggleStyle(.switch)
+        }
     }
 }
 
@@ -71,44 +73,56 @@ struct FWSegmentedOption<Value: Hashable>: Identifiable {
 struct FWSegmentedControl<Value: Hashable>: View {
     let options: [FWSegmentedOption<Value>]
     @Binding var selection: Value
+    @FocusState private var focused: Value?
+    @State private var hovered: Value?
 
     var body: some View {
         HStack(spacing: 2) {
             ForEach(options) { option in
                 let selected = selection == option.value
-                Button {
-                    withAnimation(.easeOut(duration: 0.18)) { selection = option.value }
-                } label: {
+                Button { selection = option.value } label: {
                     Text(option.label)
-                        .font(FWTypography.body)
+                        .fwText(.label)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .foregroundStyle(selected ? FWColors.accentText : FWColors.ink)
-                        .padding(.horizontal, FWSpacing.md)
-                        .padding(.vertical, 6)
-                        .frame(maxWidth: .infinity)
-                        .background(
-                            selected ? FWColors.panel : Color.clear,
-                            in: RoundedRectangle(cornerRadius: FWRadius.control - 2, style: .continuous)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: FWRadius.control - 2, style: .continuous)
-                                .stroke(selected ? FWColors.border : Color.clear, lineWidth: 1)
-                        )
-                        .shadow(color: selected ? Color.black.opacity(0.06) : Color.clear, radius: 2, x: 0, y: 1)
-                        .contentShape(RoundedRectangle(cornerRadius: FWRadius.control - 2))
+                        .foregroundStyle(selected ? FWColors.ink : FWColors.muted)
+                        .padding(.horizontal, FWSpacing.sm)
+                        .frame(maxWidth: .infinity, minHeight: 26)
+                        .background(selected ? FWColors.selectedTab : (hovered == option.value ? FWColors.hover : Color.clear),
+                                    in: RoundedRectangle(cornerRadius: 4))
+                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(selected ? FWColors.border : .clear))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .contentShape(Rectangle())
+                .focused($focused, equals: option.value)
+                .fwFocusRing(focused == option.value)
+                .onHover { inside in hovered = inside ? option.value : nil }
+                .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
-        .padding(4)
+        .padding(.horizontal, 3)
+        .frame(height: FWLayout.controlHeight)
         .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
+        .animation(.easeOut(duration: 0.14), value: selection)
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .home, .end]) { key in
+            guard let current = options.firstIndex(where: { $0.value == (focused ?? selection) }) else { return .ignored }
+            let next: Int
+            switch key.key {
+            case .home: next = 0
+            case .end: next = options.count - 1
+            default: next = (current + (key.key == .leftArrow ? -1 : 1) + options.count) % options.count
+            }
+            focused = options[next].value
+            selection = options[next].value
+            return .handled
+        }
     }
 }
 
 extension View {
-    func fwPrimaryButton() -> some View { buttonStyle(FWPrimaryButtonStyle()) }
-    func fwSecondaryButton() -> some View { buttonStyle(FWSecondaryButtonStyle()) }
+    func fwFocusRing(_ focused: Bool) -> some View {
+        focusEffectDisabled()
+            .overlay(RoundedRectangle(cornerRadius: FWRadius.control)
+                .strokeBorder(focused ? FWColors.focus : Color.clear, lineWidth: 2)
+                .allowsHitTesting(false))
+    }
 }

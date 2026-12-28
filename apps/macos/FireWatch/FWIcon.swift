@@ -10,7 +10,7 @@ struct FWIcon: View {
     }
 
     var body: some View {
-        Image(name)
+        Image(name, bundle: .fireWatch)
             .resizable()
             .renderingMode(.template)
             .aspectRatio(contentMode: .fit)

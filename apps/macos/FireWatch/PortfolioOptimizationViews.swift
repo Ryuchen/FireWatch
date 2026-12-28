@@ -47,91 +47,77 @@ struct PortfolioOptimizationView: View {
             title: "组合优化",
             subtitle: "资产配置模型、风险指标、调仓清单与压力测试",
             content: {
-                GlassPanel {
+                FWSection {
                     VStack(alignment: .leading, spacing: FWSpacing.md) {
                         SectionHeader(title: "优化模型与参数")
-                        Text("快捷填入资产类别").font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                        Text("快捷填入资产类别").fwText(.label).foregroundStyle(FWColors.muted)
                         FWFlowLayout(spacing: FWSpacing.sm) {
                             ForEach(poPresets, id: \.name) { preset in
                                 Button(preset.name) {
                                     selectedStocks = mergeCapsuleItems(existing: selectedStocks, incoming: [StockCapsuleItem(symbol: preset.symbols, name: preset.name)])
                                 }
-                                    .buttonStyle(FWSecondaryButtonStyle())
+                                    .buttonStyle(.fwSecondary)
                                     .controlSize(.small)
                             }
                         }
 
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
-                            FWField("标的名称（2–40 个，可多选）") {
-                                StockCapsulePicker(items: $selectedStocks, apiProvider: { model.api }, placeholder: "输入名称搜索加入资产胶囊")
-                            }
+                        FWField("标的名称（2–40 个，可多选）") {
+                            StockCapsulePicker(items: $selectedStocks, apiProvider: { model.api }, placeholder: "输入名称搜索并添加")
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: FWSpacing.lg, alignment: .topLeading)],
+                                  spacing: FWSpacing.lg) {
                             FWField("优化方法") {
                                 FWDropdown(
                                     selection: $method,
                                     options: poMethods.map { FWDropdownOption(value: $0.key, label: $0.label) },
-                                    minWidth: 160
+                                    fillWidth: true
                                 )
                             }
                             FWField("回看交易日数") {
-                                TextField("", value: $lookbackDays, format: .number).textFieldStyle(GlassTextFieldStyle())
+                                TextField("", value: $lookbackDays, format: .number).textFieldStyle(FWTextFieldStyle())
                             }
                             FWField("无风险利率（%）") {
-                                TextField("", value: $riskFreeRate, format: .number).textFieldStyle(GlassTextFieldStyle())
+                                TextField("", value: $riskFreeRate, format: .number).textFieldStyle(FWTextFieldStyle())
                             }
                             FWField("组合总市值") {
-                                TextField("", value: $portfolioValue, format: .number).textFieldStyle(GlassTextFieldStyle())
+                                TextField("", value: $portfolioValue, format: .number).textFieldStyle(FWTextFieldStyle())
                             }
                             FWField("佣金（万分之）") {
-                                TextField("", value: $commissionBps, format: .number).textFieldStyle(GlassTextFieldStyle())
+                                TextField("", value: $commissionBps, format: .number).textFieldStyle(FWTextFieldStyle())
                             }
                         }
 
                         DisclosureGroup("调仓输入（当前权重与现价 JSON，可选）") {
                             HStack(alignment: .top, spacing: FWSpacing.lg) {
                                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                    Text("当前权重").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                    Text("当前权重").fwText(.label).foregroundStyle(FWColors.muted)
                                     TextEditor(text: $currentWeightsText)
-                                        .font(.system(size: 12, design: .monospaced))
-                                        .scrollContentBackground(.hidden)
-                                        .frame(height: 70)
-                                        .padding(4)
-                                        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                                        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+                                        .fwEditorBox(minHeight: 80, monospaced: true).frame(height: 88)
                                 }
                                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                    Text("现价").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                    Text("现价").fwText(.label).foregroundStyle(FWColors.muted)
                                     TextEditor(text: $pricesText)
-                                        .font(.system(size: 12, design: .monospaced))
-                                        .scrollContentBackground(.hidden)
-                                        .frame(height: 70)
-                                        .padding(4)
-                                        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                                        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+                                        .fwEditorBox(minHeight: 80, monospaced: true).frame(height: 88)
                                 }
                             }
                             .padding(.top, FWSpacing.sm)
                         }
-                        .font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                        .fwText(.label).foregroundStyle(FWColors.muted)
 
                         DisclosureGroup("压力测试情景 JSON（可选）") {
                             TextEditor(text: $scenariosText)
-                                .font(.system(size: 12, design: .monospaced))
-                                .scrollContentBackground(.hidden)
-                                .frame(height: 70)
-                                .padding(4)
-                                .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-                                .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+                                .fwEditorBox(minHeight: 80, monospaced: true).frame(height: 88)
                                 .padding(.top, FWSpacing.sm)
                         }
-                        .font(FWTypography.captionMedium).foregroundStyle(FWColors.muted)
+                        .fwText(.label).foregroundStyle(FWColors.muted)
 
                         HStack {
                             Button("运行组合优化", action: run)
-                                .buttonStyle(FWPrimaryButtonStyle())
+                                .buttonStyle(.fwPrimary)
                                 .disabled(loading)
                             if loading { ProgressView().scaleEffect(0.7) }
                             Spacer()
-                            if !status.isEmpty { Text(status).font(FWTypography.caption).foregroundStyle(FWColors.muted) }
+                            if !status.isEmpty { Text(status).fwText(.detail).foregroundStyle(FWColors.quiet) }
                         }
                     }
                 }
@@ -146,7 +132,7 @@ struct PortfolioOptimizationView: View {
     @ViewBuilder
     private func resultsContent(_ result: OptimizationDTO) -> some View {
         let metrics = result.metrics
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 SectionHeader(title: "组合指标")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
@@ -159,12 +145,12 @@ struct PortfolioOptimizationView: View {
                 }
                 if let vc = metrics?.varCvar {
                     Text("95% VaR（日/年化）：\(percentText(vc.varDaily?.double)) / \(percentText(vc.varAnnualized?.double))    CVaR：\(percentText(vc.cvarDaily?.double)) / \(percentText(vc.cvarAnnualized?.double))")
-                        .font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                        .fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
             }
         }
 
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 SectionHeader(title: "配置权重")
                 FWDataTable<WeightRow>(
@@ -176,7 +162,7 @@ struct PortfolioOptimizationView: View {
         }
 
         if let rebalance = result.rebalance {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "调仓清单", subtitle: rebalanceSubtitle(rebalance))
                     FWDataTable<RebalanceOrderDTO>(
@@ -189,16 +175,16 @@ struct PortfolioOptimizationView: View {
         }
 
         if !result.stress.isEmpty {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "压力测试")
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 3), spacing: FWSpacing.md) {
                         ForEach(result.stress) { item in
                             VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                                Text(item.name).font(FWTypography.bodySemibold)
+                                Text(item.name).fwText(.cardTitle)
                                 Text(percentText(item.portfolioReturn?.value))
-                                    .font(FWTypography.metricValue)
-                                    .foregroundStyle((item.portfolioReturn?.value ?? 0) >= 0 ? FWColors.down : FWColors.up)
+                                    .fwText(.pageTitle).monospacedDigit()
+                                    .foregroundStyle((item.portfolioReturn?.value ?? 0) >= 0 ? FWColors.downText : FWColors.upText)
                             }
                             .padding(FWSpacing.md)
                             .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
@@ -231,7 +217,7 @@ struct PortfolioOptimizationView: View {
                 if let sc = try parseJSONArray(scenariosText) {
                     body["scenarios"] = sc
                 }
-                let response: OptimizationDTO = try await client.requestCodable("/api/research/portfolio-optimization/optimize", method: "POST", body: .object(body), timeout: 120)
+                let response: OptimizationDTO = try await client.requestCodable("/api/research/portfolio-optimization/optimize", method: "POST", body: .object(body))
                 result = response
                 status = "样本 \(response.sampleStart ?? "—") 至 \(response.sampleEnd ?? "—") · 共 \(response.sampleSessions?.int ?? 0) 个交易日"
             } catch {
@@ -285,8 +271,8 @@ struct PortfolioOptimizationView: View {
         var columns: [FWTableColumn<WeightRow>] = []
         columns.append(FWTableColumn(id: "name", title: "标的", width: .flex(min: 140), alignment: .leading) { row in
             AnyView(VStack(alignment: .leading, spacing: FWSpacing.xxs) {
-                Text(row.name).font(FWTypography.bodySemibold).foregroundStyle(FWColors.ink).lineLimit(1)
-                Text(row.symbol).font(.system(size: 11)).foregroundStyle(FWColors.muted).lineLimit(1)
+                Text(row.name).fwText(.cardTitle).foregroundStyle(FWColors.ink).lineLimit(1)
+                Text(row.symbol).fwText(.caption).foregroundStyle(FWColors.quiet).lineLimit(1)
             })
         })
         columns.append(FWTableColumn.number("target", "目标权重", width: .flex(min: 90)) { percentText($0.target) })
@@ -300,8 +286,8 @@ struct PortfolioOptimizationView: View {
             FWTableColumn.text("symbol", "标的", width: .flex(min: 100)) { $0.symbol },
             FWTableColumn(id: "direction", title: "方向", width: .flex(min: 80), alignment: .leading) { row in
                 AnyView(Text(directionLabel(row.direction ?? ""))
-                    .font(FWTypography.body)
-                    .foregroundStyle(row.direction == "buy" ? FWColors.down : FWColors.up))
+                    .fwText(.body)
+                    .foregroundStyle(row.direction == "buy" ? FWColors.downText : FWColors.upText))
             },
             FWTableColumn.number("currentWeight", "当前权重", width: .flex(min: 90)) { percentText($0.currentWeight?.value) },
             FWTableColumn.number("targetWeight", "目标权重", width: .flex(min: 90)) { percentText($0.targetWeight?.value) },
@@ -343,8 +329,8 @@ private struct MetricCard: View {
     let value: String
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xs) {
-            Text(label).font(FWTypography.caption).foregroundStyle(FWColors.muted)
-            Text(value).font(FWTypography.metricValue).foregroundStyle(FWColors.ink)
+            Text(label).fwText(.label).foregroundStyle(FWColors.muted)
+            Text(value).fwText(.pageTitle).monospacedDigit().foregroundStyle(FWColors.ink)
         }
         .padding(FWSpacing.md)
         .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))

@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something misbehaves in the workbench, API, or Flutter client
+about: Something misbehaves in the macOS app
 labels: bug
 ---
 
@@ -13,8 +13,8 @@ labels: bug
 
 **Expected behavior**
 
-**Where** (apps/api / apps/web / apps/flutter / CI / docs)
+**Where** (apps/macos / CI / docs)
 
-**Environment** (OS; Python / Node / Flutter version; provider, if market-data related)
+**Environment** (macOS and Xcode versions, provider, if market-data related)
 
 **Logs / screenshots**

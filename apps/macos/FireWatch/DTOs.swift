@@ -10,7 +10,7 @@ extension FlexibleDouble {
     var double: Double? { value }
 }
 
-/// Decodes an Int that the backend may emit as a JSON number, a numeric string, or null.
+/// Decodes an Int that may be stored as a JSON number, a numeric string, or null.
 struct FlexibleInt: Codable {
     let value: Int?
 
@@ -25,9 +25,14 @@ struct FlexibleInt: Codable {
         }
         value = nil
     }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
+    }
 }
 
-/// Decodes a Double that the backend may emit as a JSON number, a numeric string, or null.
+/// Decodes a Double that may be stored as a JSON number, a numeric string, or null.
 struct FlexibleDouble: Codable {
     let value: Double?
 
@@ -41,6 +46,11 @@ struct FlexibleDouble: Codable {
             return
         }
         value = nil
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(value)
     }
 }
 
@@ -110,6 +120,13 @@ struct CatalogDTO: Codable {
 }
 
 struct CatalogSecurityDTO: Codable, Identifiable {
+    init(symbol: String, name: String) {
+        self.symbol = symbol
+        self.name = name
+        sector = ""
+        quote = nil
+    }
+
     let symbol: String
     let name: String
     let sector: String
@@ -339,6 +356,17 @@ struct HolderCountsDTO: Codable {
     }
 }
 
+extension HolderCountsDTO {
+    init(from decoder: Decoder) throws {
+        let data = try decoder.container(keyedBy: CodingKeys.self)
+        counts = try data.decodeIfPresent([HolderCountDTO].self, forKey: .counts) ?? []
+        institutionalHistory = try data.decodeIfPresent([InstitutionalHistoryDTO].self, forKey: .institutionalHistory) ?? []
+        positions = try data.decodeIfPresent([HolderPositionDTO].self, forKey: .positions) ?? []
+        floatPositions = try data.decodeIfPresent([FloatHolderDTO].self, forKey: .floatPositions) ?? []
+        events = try data.decodeIfPresent([HolderEventDTO].self, forKey: .events) ?? []
+    }
+}
+
 // MARK: - Paper trading chain
 
 struct BrokerInfoDTO: Codable {
@@ -381,18 +409,21 @@ struct PaperPositionDTO: Codable, Identifiable {
 }
 
 struct PaperFillDTO: Codable, Identifiable {
+    let fillID: FlexibleInt?
     let filledAt: String
     let symbol: String
     let side: String
     let quantity: FlexibleInt?
-    let price: FlexibleInt?
+    let currency: String?
+    let price: JSONValue?
     let amount: FlexibleInt?
     let realized: FlexibleInt?
 
-    var id: String { "\(filledAt)-\(symbol)-\(side)" }
+    var id: String { fillID?.int.map(String.init) ?? "\(filledAt)-\(symbol)-\(side)" }
 
     enum CodingKeys: String, CodingKey {
-        case symbol, side, quantity, price, amount, realized
+        case symbol, side, quantity, currency, price, amount, realized
+        case fillID = "id"
         case filledAt = "filled_at"
     }
 }
@@ -460,7 +491,7 @@ struct SimpleAckDTO: Codable {
 
 struct PaperStrategyDTO: Codable, Identifiable {
     let id: String
-    let definition: StrategyNameDTO
+    let definition: StrategyNameDTO?
     let label: String?
     let variant: String?
 
@@ -483,7 +514,7 @@ struct ControlEventDTO: Codable, Identifiable {
 }
 
 struct PaperControlsDTO: Codable {
-    let pausedBy: String?
+    let pausedBy: FlexibleInt?
     let revision: FlexibleInt?
     let pendingKey: String?
     let plans: FlexibleInt?
@@ -500,13 +531,18 @@ struct PaperControlsDTO: Codable {
 }
 
 struct PlanOutcomeDTO: Codable, Identifiable {
+    let orderID: String?
     let symbol: String
     let side: String
     let rank: FlexibleInt?
-    let reference: String?
+    let reference: FlexibleDouble?
     let reason: String?
     let state: String?
-    var id: String { "\(symbol)-\(side)" }
+    var id: String { orderID ?? "\(symbol)-\(side)" }
+    enum CodingKeys: String, CodingKey {
+        case symbol, side, rank, reference, reason, state
+        case orderID = "id"
+    }
 }
 
 struct PlanSkippedDTO: Codable, Identifiable {
@@ -521,22 +557,18 @@ struct PaperPlanDTO: Codable, Identifiable {
     let executionDay: String
     let canExecute: Bool
     let capital: FlexibleInt?
-    let outcome: [PlanOutcomeDTO]
+    let outcome: [PlanOutcomeDTO]?
+    let orders: [PlanOutcomeDTO]
     let skipped: [PlanSkippedDTO]
     let revision: FlexibleInt?
 
     enum CodingKeys: String, CodingKey {
-        case id, outcome, skipped, revision
+        case id, outcome, orders, skipped, revision
         case signalDay = "signal_day"
         case executionDay = "execution_day"
         case canExecute = "can_execute"
         case capital
     }
-}
-
-struct OrderBookSideDTO: Codable {
-    let price: FlexibleDouble?
-    let size: FlexibleDouble?
 }
 
 struct OrderRiskDTO: Codable {
@@ -594,19 +626,22 @@ struct RiskMissingMarkDTO: Codable {
 }
 
 struct OrderBookDTO: Codable {
-    let bid: [OrderBookSideDTO]
-    let ask: [OrderBookSideDTO]
+    let side: String
+    let price: FlexibleDouble?
+    let shares: FlexibleInt?
 }
 
 struct PreviewOrderDTO: Codable, Identifiable {
     let symbol: String
     let state: String?
     let quantity: FlexibleInt?
-    let price: FlexibleInt?
+    let price: FlexibleDouble?
     let amount: FlexibleInt?
     let fee: FlexibleInt?
     let risk: OrderRiskDTO?
     let book: OrderBookDTO?
+    let blockedReason: String?
+    let remainderReason: String?
     let requestedQuantity: FlexibleInt?
     let remainingQuantity: FlexibleInt?
 
@@ -614,19 +649,22 @@ struct PreviewOrderDTO: Codable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case symbol, state, quantity, price, amount, fee, risk, book
+        case blockedReason = "blocked_reason"
+        case remainderReason = "remainder_reason"
         case requestedQuantity = "requested_quantity"
         case remainingQuantity = "remaining_quantity"
     }
 }
 
 struct PlanPreviewDTO: Codable {
+    let matching: String?
     let asOf: String?
     let cashBefore: FlexibleInt?
     let cashAfter: FlexibleInt?
     let orders: [PreviewOrderDTO]
 
     enum CodingKeys: String, CodingKey {
-        case orders
+        case orders, matching
         case asOf = "as_of"
         case cashBefore = "cash_before"
         case cashAfter = "cash_after"
@@ -653,7 +691,7 @@ struct StrategyPerformanceDTO: Codable {
     let rounds: [PerformanceRoundDTO]
     let daily: [PerformanceDailyDTO]
     let issues: [PerformanceIssueDTO]
-    let missingCalendarYears: [String]
+    let missingCalendarYears: [Int]
 
     enum CodingKeys: String, CodingKey {
         case counts, summary, rounds, daily, issues
@@ -825,106 +863,93 @@ struct TrackingRowDTO: Codable, Identifiable {
 
 // MARK: - Research briefs & assistant
 
-struct BriefObservationDTO: Codable, Identifiable {
-    let type: String?
-    let title: String?
-    let text: String?
-    let severity: String?
-    var id: String { "\(type ?? "")-\(title ?? "")" }
-}
-
-struct BriefConditionDTO: Codable, Identifiable {
-    let metric: String?
-    let value: String?
-    let threshold: String?
-    let met: Bool?
-    var id: String { metric ?? "" }
-}
-
-struct BriefWalletDTO: Codable, Identifiable {
-    let currency: String?
-    let cash: FlexibleInt?
-    var id: String { currency ?? "" }
-}
-
-struct BriefRiskDTO: Codable, Identifiable {
-    let title: String?
-    let detail: String?
-    var id: String { title ?? "" }
-}
-
-struct BriefPositionDTO: Codable, Identifiable {
-    let symbol: String?
-    let name: String?
-    let quantity: FlexibleInt?
-    let avgPrice: FlexibleDouble?
-    let currentPrice: FlexibleDouble?
-    let pnlPct: FlexibleDouble?
-
-    var id: String { symbol ?? "" }
-
-    enum CodingKeys: String, CodingKey {
-        case symbol, name, quantity
-        case avgPrice = "avg_price"
-        case currentPrice = "current_price"
-        case pnlPct = "pnl_pct"
-    }
-}
-
-struct BriefFillDTO: Codable, Identifiable {
+struct BriefObservationDTO: Decodable, Identifiable {
+    let symbol: String
     let date: String?
-    let symbol: String?
-    let side: String?
-    let price: FlexibleDouble?
-    let quantity: FlexibleInt?
-    let amount: FlexibleInt?
-    let pnl: FlexibleDouble?
-    var id: String { "\(date ?? "")-\(symbol ?? "")-\(side ?? "")" }
-}
-
-struct BriefComparisonSideDTO: Codable {
-    let returnPct: FlexibleDouble?
-    let maxDrawdown: FlexibleDouble?
-    let trades: FlexibleInt?
-    let winRate: FlexibleDouble?
-
+    let close, changePct, rangeLow, rangeHigh, volumeRatio: FlexibleDouble?
+    let aligned: Bool
+    var id: String { symbol }
     enum CodingKeys: String, CodingKey {
-        case trades
-        case returnPct = "return_pct"
-        case maxDrawdown = "max_drawdown"
-        case winRate = "win_rate"
+        case symbol, date, close, aligned
+        case changePct = "change_pct", rangeLow = "range_low", rangeHigh = "range_high", volumeRatio = "volume_ratio"
     }
 }
 
-struct BriefComparisonDTO: Codable {
-    let strategy: BriefComparisonSideDTO?
-    let benchmark: BriefComparisonSideDTO?
-}
-
-struct BriefModelDTO: Codable {
-    let name: String?
-    let provider: String?
-    let latencyMs: FlexibleInt?
-
+struct BriefConditionDTO: Decodable, Identifiable {
+    let symbol, code: String
+    let basisDay, status: String?
+    let threshold, actual: FlexibleDouble?
+    var id: String { "\(symbol)-\(code)" }
+    var metric: String { symbol + " " + (["upper":"上沿", "lower":"下沿", "volume":"简报量能（前 20 日中位数 × 1.5）"][code] ?? code) }
     enum CodingKeys: String, CodingKey {
-        case name, provider
-        case latencyMs = "latency_ms"
+        case symbol, code, status, threshold, actual, basisDay = "basis_day"
     }
 }
 
-struct BriefDetailDTO: Codable {
+struct BriefWalletDTO: Decodable, Identifiable {
+    let currency: String
+    let cash, equity: FlexibleInt?
+    var id: String { currency }
+}
+
+struct BriefRiskDTO: Decodable, Identifiable {
+    let code: String
+    let symbol, currency: String?
+    let pct: FlexibleDouble?
+    let missing: FlexibleInt?
+    var id: String { "\(code)-\(symbol ?? "")-\(currency ?? "")" }
+    var title: String {
+        ["coverage":"持仓缺价", "daily_gap":"缺少前收盘价", "concentration":"持仓集中", "drawdown":"浮亏"][code] ?? code
+    }
+    var detail: String {
+        if let missing = missing?.int { return "\(currency ?? "") · \(missing) 只" }
+        return "\(symbol ?? "—") · \(Money.percent(pct?.double))"
+    }
+}
+
+struct BriefPositionDTO: Decodable, Identifiable {
+    let symbol: String
+    let currency: String?
+    let quantity, basis, value: FlexibleInt?
+    let pnlPct: FlexibleDouble?
+    var id: String { symbol }
+    func unitPrice(_ cents: FlexibleInt?) -> String {
+        guard let cents = cents?.int, let n = quantity?.int, n > 0 else { return "—" }
+        return String(format: "%.3f", Double(cents) / 100 / Double(n))
+    }
+    enum CodingKeys: String, CodingKey {
+        case symbol, currency, quantity, basis, value, pnlPct = "return_pct"
+    }
+}
+
+struct BriefFillDTO: Decodable, Identifiable {
+    let id: Int
+    let date, symbol, currency, side: String
+    let price: String
+    let quantity, realized: FlexibleInt?
+    enum CodingKeys: String, CodingKey {
+        case id, symbol, currency, side, price, quantity, realized, date = "filled_at"
+    }
+}
+
+struct BriefComparisonDTO: Decodable {
+    let status: String
+    let checks: [BriefConditionDTO]
+}
+
+struct BriefModelDTO: Decodable {
+    let name, text, status: String?
+}
+
+struct BriefDetailDTO: Decodable {
     let observations: [BriefObservationDTO]
-    let conditions: [BriefConditionDTO]
+    let conditions: [BriefConditionDTO]?
     let wallets: [BriefWalletDTO]
     let risks: [BriefRiskDTO]
     let positions: [BriefPositionDTO]
     let fills: [BriefFillDTO]
     let comparison: BriefComparisonDTO?
     let model: BriefModelDTO?
-}
-
-struct BriefCreatedDTO: Codable {
-    let id: Int?
 }
 
 struct ScheduleTimesDTO: Codable {
@@ -1451,7 +1476,9 @@ struct CampaignDetailBodyDTO: Codable {
 }
 
 struct PromotionDTO: Codable {
-    let id: String?
+    let paperStrategy: JSONValue?
+    var id: String? { paperStrategy?["id"]?.stringValue }
+    enum CodingKeys: String, CodingKey { case detail, paperStrategy = "paper_strategy" }
     let detail: JSONValue?
 }
 
@@ -1642,8 +1669,9 @@ struct BacktestRunDTO: Codable, Identifiable {
     let label: String?
     let start: String?
     let end: String?
-    let capital: String?
-    let benchmarkPct: String?
+    let capital: FlexibleInt?
+    let benchmarkPct: FlexibleDouble?
+    let definition, rules, performance: JSONValue?
     let source: String?
     let inputHash: String?
     let walkForward: JSONValue?
@@ -1651,7 +1679,7 @@ struct BacktestRunDTO: Codable, Identifiable {
     let coverage: [JSONValue]
 
     enum CodingKeys: String, CodingKey {
-        case id, label, start, end, capital, source, variants, coverage
+        case id, label, start, end, capital, source, variants, coverage, definition, rules, performance
         case benchmarkPct = "benchmark_pct"
         case inputHash = "input_hash"
         case walkForward = "walk_forward"
@@ -1668,21 +1696,11 @@ struct CompareAckDTO: Codable {
 
 struct SensitivityScenarioDTO: Codable, Identifiable {
     let index: FlexibleInt?
-    let returnPct: FlexibleDouble?
-    let drawdownPct: FlexibleDouble?
-    let pnl: FlexibleDouble?
-    let change: String?
+    let change: JSONValue?
     let unavailable: String?
-    let stats: [String: JSONValue]
+    let stats: [String: JSONValue]?
 
     var id: String { "\(index?.value ?? 0)" }
-
-    enum CodingKeys: String, CodingKey {
-        case index, change, unavailable, stats
-        case returnPct = "return_pct"
-        case drawdownPct = "drawdown_pct"
-        case pnl
-    }
 }
 
 struct SensitivityDTO: Codable {
@@ -1795,4 +1813,3 @@ struct EvidenceDisplayDTO: Codable {
 struct BriefCreateDTO: Codable {
     let id: Int
 }
-

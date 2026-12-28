@@ -1,7 +1,46 @@
+import SwiftUI
 import XCTest
 @testable import FireWatch
 
 final class FWTableTests: XCTestCase {
+    @MainActor
+    func testSortableMarketHeadersUseUnderlyingValues() throws {
+        let model = AppModel(clientID: "test-sort")
+        let equity = EquityIndexObservatoryView(model: model, sharedStamp: false)
+        func check<Row>(_ columns: [FWTableColumn<Row>]) {
+            for column in columns where column.sortType != nil {
+                XCTAssertNotNil(column.sortValue, column.id)
+            }
+        }
+        check(equity.watchlistColumns)
+        check(equity.boardColumns)
+        check(equity.boardMemberColumns)
+        for type in ["etf", "futures"] {
+            check(AssetListTabView(model: model, assetClass: type, categories: [], tabLabel: type).columns)
+        }
+        check(CommodityObservatoryView(model: model).columns)
+        let crypto = CryptoObservatoryView(model: model).columns
+        check(crypto)
+        let row = try JSONDecoder().decode(AssetListRowDTO.self, from: Data(#"{"symbol":"A","price":0.0042}"#.utf8))
+        guard case .number(let raw) = crypto.first(where: { $0.id == "price" })?.sortValue?(row) else {
+            return XCTFail("最新价缺少可比较的数值")
+        }
+        XCTAssertEqual(raw, 0.0042)
+    }
+
+    @MainActor
+    func testLoadingPlaceholderFitsNarrowTwoColumnTable() {
+        let columns: [FWTableColumn<FWTableJSONRow>] = [
+            .text("name", "证券", width: .fixed(150), { $0.id }),
+            .number("price", "报价", width: .fixed(90), { $0.id })
+        ]
+        let table = FWDataTable(columns: columns, rows: [], loading: true)
+        let view = NSHostingView(rootView: table.frame(width: 240))
+        let size = view.fittingSize
+        XCTAssertEqual(size.width, 240, accuracy: 1)
+        XCTAssertGreaterThan(size.height, 160)
+    }
+
     func testNextTableContainerWidthConvergesUnderJitter() {
         var width: CGFloat = 0
         width = nextTableContainerWidth(previous: width, candidate: 1118.4)
@@ -69,7 +108,7 @@ final class FWTableTests: XCTestCase {
         XCTAssertEqual(compareTableSortValues(.number(1), .number(1), ascending: false), .orderedSame)
     }
 
-    func testSortArrowOpacitiesMatchWebTableSortCSS() {
+    func testSortArrowOpacitiesReflectDirection() {
         let asc = sortArrowOpacities(sortKey: "price", currentColumnKey: "price", ascending: true)
         XCTAssertEqual(asc.0, 1.0); XCTAssertEqual(asc.1, 0.2); XCTAssertEqual(asc.2, true)
         let desc = sortArrowOpacities(sortKey: "price", currentColumnKey: "price", ascending: false)

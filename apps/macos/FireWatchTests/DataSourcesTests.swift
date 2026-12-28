@@ -6,6 +6,20 @@ final class DataSourcesTests: XCTestCase {
         try JSONDecoder().decode(type, from: Data(json.utf8))
     }
 
+    func testIndexCoverageAndNativeHealthLabels() throws {
+        let rows = try decode([CoverageDTO].self,#"[{"symbol":"sh000001","basis":"raw","rows":727},{"symbol":"sh600017","basis":"raw","rows":727}]"#)
+        let entries = coverageBySymbol(rows)
+        let index = try XCTUnwrap(entries.first)
+        XCTAssertFalse(coverageIncomplete(index))
+        XCTAssertTrue(coverageLine(index).contains("前复权不适用"))
+        XCTAssertTrue(coverageIncomplete(try XCTUnwrap(entries.last)))
+        XCTAssertTrue(coverageIncomplete(CoverageEntry(symbol:"sz399001")))
+        XCTAssertEqual(providerLabel("sina_futures"),"新浪期货")
+        XCTAssertEqual(providerLabel("sse"),"上海证券交易所")
+        let current = mergedHealthRows(warehouse:nil,providers:["tencent","sina_futures"])
+        XCTAssertEqual(current.map(\.provider),["tencent","sina_futures"])
+    }
+
     func testBoolValueAcceptsNumericHealthFlags() throws {
         let value = try decode(JSONValue.self, #"{"ok":1,"fail":0,"yes":true,"no":false}"#)
         XCTAssertEqual(value["ok"]?.boolValue, true)

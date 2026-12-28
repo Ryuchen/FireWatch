@@ -45,7 +45,7 @@ enum JSONValue: Codable, Equatable, Sendable {
         return nil
     }
 
-    var intValue: Int? { doubleValue.map(Int.init) }
+    var intValue: Int? { doubleValue.flatMap { Int(exactly: $0) } }
     var boolValue: Bool? {
         if case .bool(let value) = self { return value }
         if case .number(let value) = self { return value != 0 }
@@ -108,10 +108,33 @@ enum Money {
         return yuan * 100 + fraction
     }
 
+    static func decimalString(_ cents: Int) -> String {
+        let amount = cents.magnitude
+        return "\(cents < 0 ? "-" : "")\(amount / 100).\(String(format: "%02d", amount % 100))"
+    }
+
+    static func fillCents(price: String, quantity: Int, maximum: Int = 10_000_000_000_000) -> Int? {
+        guard (1...10_000_000).contains(quantity),
+              price.range(of: #"^[0-9]{1,10}(?:\.[0-9]{1,4})?$"#, options: .regularExpression) != nil,
+              let unit = Decimal(string: price, locale: Locale(identifier: "en_US_POSIX")) else { return nil }
+        var exact = unit * Decimal(quantity) * 100
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &exact, 0, .plain)
+        guard rounded > 0, rounded <= Decimal(maximum) else { return nil }
+        return NSDecimalNumber(decimal: rounded).intValue
+    }
+
     static func format(_ cents: Int, currency: String = "CNY") -> String {
         let sign = cents < 0 ? "-" : ""
-        let symbol = currency == "CNY" ? "¥" : currency == "HKD" ? "HK$" : "$"
-        let amount = abs(cents)
+        let symbol = switch currency {
+        case "CNY": "¥"
+        case "USD": "$"
+        case "HKD": "HK$"
+        case "SGD": "S$"
+        case "KRW": "₩"
+        default: currency + " "
+        }
+        let amount = cents.magnitude
         let whole = String(amount / 100).replacingOccurrences(of: "(?<=\\d)(?=(\\d{3})+$)", with: ",", options: .regularExpression)
         return "\(sign)\(symbol)\(whole).\(String(format: "%02d", amount % 100))"
     }
@@ -123,10 +146,29 @@ enum Money {
 }
 
 enum WorkspaceSection: String, CaseIterable, Identifiable {
+    case today, decisions, statements, reviews
     case overview, stocks, briefs, research, mind, skills, paper, portfolio, allocation, evolution, tracking, dataSources, settings
+    static let groups: [[WorkspaceSection]] = [
+        [.today,.briefs,.tracking], [.overview,.stocks], [.research,.mind,.skills], [.decisions],
+        [.paper,.allocation,.statements], [.reviews], [.portfolio,.evolution], [.settings,.dataSources]
+    ]
+    var tabs: [WorkspaceSection] { Self.groups.first { $0.contains(self) } ?? [self] }
+    var sidebarTitle: String {
+        switch self {
+        case .overview: "市场"
+        case .research: "研究"
+        case .paper: "组合"
+        case .portfolio: "实验室"
+        default: title
+        }
+    }
     var id: String { rawValue }
     var title: String {
         switch self {
+        case .decisions: "决策"
+        case .today: "今日"
+        case .statements: "券商台账"
+        case .reviews: "复盘"
         case .overview: "市场观测台"
         case .stocks: "股票池"
         case .briefs: "计划与复盘"
@@ -144,6 +186,10 @@ enum WorkspaceSection: String, CaseIterable, Identifiable {
     }
     var icon: String {
         switch self {
+        case .decisions: "doc.text"
+        case .today: "calendar-days"
+        case .statements: "banknote"
+        case .reviews: "circle-check"
         case .overview: "radio-tower"
         case .stocks: "square.stack.3d.up"
         case .briefs: "calendar.badge.clock"
@@ -264,7 +310,7 @@ struct Quote: Identifiable, Equatable {
     let currency: String
     let asOf: String
     let source: String
-    let stale: Bool
+    var stale: Bool
     let previousClose: Double?
     let open: Double?
     let high: Double?
@@ -280,6 +326,8 @@ struct Quote: Identifiable, Equatable {
     let pb: Double?
     let limitUp: Double?
     let limitDown: Double?
+    private(set) var bestBid: OrderBookLevel?
+    private(set) var bestAsk: OrderBookLevel?
     let bid: [OrderBookLevel]
     let ask: [OrderBookLevel]
     var id: String { symbol }
@@ -309,6 +357,8 @@ struct Quote: Identifiable, Equatable {
         pb = value["pb"]?.doubleValue
         limitUp = value["limit_up"]?.doubleValue
         limitDown = value["limit_down"]?.doubleValue
+        bestBid = value["bid"]?.arrayValue?.first.flatMap(OrderBookLevel.init(value:))
+        bestAsk = value["ask"]?.arrayValue?.first.flatMap(OrderBookLevel.init(value:))
         bid = value["bid"]?.arrayValue?.compactMap(OrderBookLevel.init(value:)) ?? []
         ask = value["ask"]?.arrayValue?.compactMap(OrderBookLevel.init(value:)) ?? []
     }

@@ -1,42 +1,19 @@
-# Created by .ignore support plugin (hsz.mobi)
-
 .idea/
-
+.DS_Store
+.env
 data/
 result/
-
-venv/
-# Local development and cache
-.firewatch-tools/
 .firewatch-home/
-.firewatch-pubcache/
-.venv/
-.env
-__pycache__/
-# Optional third-party source checkouts (e.g. Kronos foundation model repo)
-apps/api/vendor/
-*.py[cod]
-.hypothesis/
-.ruff_cache/
-.DS_Store
-node_modules/
-# ablation scaffolding (protocol, probes, worktrees, manifests, results, report)
+.firewatch-tools/
 .ablation/
-# research scratch and local runtime data
 .research_src/
-.research_fetch.py
-.research_page.py
 .ui-check.png
-adv_ticker.html
-market.sqlite3
-market.sqlite3-shm
-market.sqlite3-wal
-.ui-tracker.db-shm
-.ui-tracker.db-wal
-# Build artifacts and caches at any depth (Flutter, Vite, coverage, sqlite journals)
 build/
 .build/
-dist/
 coverage/
-*.sqlite3-journal
-*.db-journal
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+xcuserdata/
+*.xcuserstate

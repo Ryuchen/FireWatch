@@ -19,27 +19,24 @@ enum MindNodeKind: String, Codable, CaseIterable {
 
     var icon: String {
         switch self {
-        case .stock: "chart.line.uptrend.xyaxis"
-        case .run: "bubble.left.and.text.bubble.right"
-        case .sector: "square.grid.2x2"
-        case .citation: "doc.text"
-        case .thesis: "lightbulb"
-        case .evidence: "checkmark.seal"
-        case .risk: "exclamationmark.triangle"
-        case .check: "checklist"
+        case .stock: "lucide-trending-up"
+        case .run: "lucide-messages-square"
+        case .sector: "lucide-layers"
+        case .citation: "lucide-file-text"
+        case .thesis: "lucide-square-pen"
+        case .evidence: "lucide-circle-check"
+        case .risk: "lucide-triangle-alert"
+        case .check: "lucide-check-square"
         }
     }
 
     var color: Color {
         switch self {
-        case .stock: .blue
-        case .run: .indigo
-        case .sector: .purple
-        case .citation: .cyan
-        case .thesis: .orange
-        case .evidence: .green
-        case .risk: .red
-        case .check: .yellow
+        case .stock, .run: FWColors.accentText
+        case .sector, .citation: FWColors.muted
+        case .thesis, .check: FWColors.warningText
+        case .evidence: FWColors.connected
+        case .risk: FWColors.upText
         }
     }
 }
@@ -53,6 +50,7 @@ struct MindNode: Identifiable, Codable, Equatable {
     var parent: String?
     var links: [String]
     var status: String?
+    var decision: DecisionRef?
 
     init(id: String, kind: MindNodeKind, title: String, summary: String? = nil, symbols: [String] = [],
          parent: String? = nil, links: [String] = [], status: String? = nil) {
@@ -91,6 +89,7 @@ struct MindPoint: Codable, Equatable {
 }
 
 final class MindGraphEngine: ObservableObject {
+    static let cardSize = CGSize(width: 240, height: 112)
     @Published private(set) var nodes: [String: MindNode] = [:]
     @Published private(set) var edges: [MindEdge] = []
     @Published private(set) var positions: [String: MindPoint] = [:]
@@ -118,7 +117,7 @@ final class MindGraphEngine: ObservableObject {
         self.accountID = accountID
     }
 
-    func build(stocks: [WatchStock], messages: [ChatMessage], notes: [MindNote]) {
+    func build(stocks: [WatchStock], messages: [ChatMessage], notes: [MindNote], decisions: [DecisionFile] = []) {
         var next: [String: MindNode] = [:]
         var nextEdges: [MindEdge] = []
 
@@ -183,6 +182,22 @@ final class MindGraphEngine: ObservableObject {
             }
         }
 
+        for file in decisions {
+            for version in file.versions {
+                let ref = DecisionRef(id: file.id, revision: version.revision)
+                let id = "decision:\(file.id):\(version.revision)"
+                let plan = version.document
+                var node = MindNode(id: id, kind: .thesis, title: "\(file.symbol) \(ref.title) · \(plan.action.rawValue)",
+                                    summary: plan.thesis, symbols: [file.symbol])
+                node.decision = ref
+                next[id] = node
+                nextEdges.append(MindEdge(from: "stock:" + file.symbol, to: id, label: "决策"))
+                for item in plan.evidence {
+                    guard let key = item.key, [.mind,.chat].contains(item.source) else { continue }
+                    nextEdges.append(MindEdge(from: item.source == .chat ? "run:" + key : key, to: id, label: "引用"))
+                }
+            }
+        }
         nodes = next
         edges = nextEdges.filter { next[$0.from] != nil && next[$0.to] != nil }
         layout()
@@ -206,14 +221,26 @@ final class MindGraphEngine: ObservableObject {
             return
         }
 
-        let saved = savedPositions
-        var layout = ForceDirectedLayout(nodes: Array(nodes.values), edges: edges)
-        layout.run(iterations: 120)
+        let saved = savedPositions.filter { nodes[$0.key] != nil }
+        var result = saved
+        let ordered = nodes.values.sorted { $0.id < $1.id }
+        var layout = ForceDirectedLayout(nodes: ordered, edges: edges)
+        if !edges.isEmpty { layout.run(iterations: 120) }
 
-        var result: [String: MindPoint] = [:]
-        for point in layout.points {
-            let prior = saved[point.id]
-            result[point.id] = prior ?? MindPoint(x: point.x, y: point.y)
+        // 只给新节点留出卡片间距，用户拖放过的位置保持原样。
+        let dx = Self.cardSize.width + FWSpacing.xxl
+        let dy = Self.cardSize.height + FWSpacing.xxl
+        let aspect = size.map { max(1, $0.width - 2 * FWSpacing.xxl) / max(1, $0.height - 2 * FWSpacing.xxl) } ?? 1
+        let columns = max(1, Int(ceil(sqrt(CGFloat(nodes.count) * dy / dx * aspect))))
+        for (index, point) in layout.points.enumerated() where saved[point.id] == nil {
+            var candidate = edges.isEmpty
+                ? MindPoint(x: CGFloat(index % columns) * dx, y: CGFloat(index / columns) * dy)
+                : MindPoint(x: point.x, y: point.y)
+            let column = result.values.filter { abs($0.x - candidate.x) < dx }.sorted { $0.y < $1.y }
+            for blocker in column where abs(blocker.y - candidate.y) < dy {
+                candidate.y = blocker.y + dy
+            }
+            result[point.id] = candidate
         }
         positions = result
     }
@@ -302,7 +329,6 @@ private struct ForcePoint {
 }
 
 private struct ForceDirectedLayout {
-    let nodeRadius: CGFloat = 90
     let linkDistance: CGFloat = 260
     let repulsionStrength: CGFloat = 4500
     let centerStrength: CGFloat = 0.04
@@ -398,6 +424,10 @@ struct MindCamera: Codable, Equatable {
         offset.width = anchor.x - (anchor.x - offset.width) * ratio
         offset.height = anchor.y - (anchor.y - offset.height) * ratio
         scale = next
+    }
+
+    func dragged(from start: MindPoint, translation: CGSize) -> MindPoint {
+        MindPoint(x: start.x + translation.width / scale, y: start.y + translation.height / scale)
     }
 
     mutating func move(by delta: CGSize) {

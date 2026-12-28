@@ -2,7 +2,7 @@ import XCTest
 @testable import FireWatch
 
 final class MindGraphTests: XCTestCase {
-    func testMindNodeKindLabelsMatchWebContract() {
+    func testMindNodeKindLabelsMatchCatalog() {
         XCTAssertEqual(MindNodeKind.stock.label, "标的")
         XCTAssertEqual(MindNodeKind.run.label, "研究问答")
         XCTAssertEqual(MindNodeKind.thesis.label, "研究假设")
@@ -50,6 +50,31 @@ final class MindGraphTests: XCTestCase {
             XCTAssertFalse(point.x.isNaN)
             XCTAssertFalse(point.y.isNaN)
         }
+    }
+
+    func testInitialStockCardsDoNotOverlap() {
+        let engine = MindGraphEngine(accountID: UUID().uuidString)
+        let stocks = (0..<10).map { WatchStock(symbol: "sample\($0)", name: "示例\($0)", sector: "") }
+        engine.build(stocks: stocks, messages: [], notes: [])
+        engine.layout(size: CGSize(width: 488, height: 628))
+        let points = Array(engine.positions.values)
+        XCTAssertEqual(Set(points.map(\.x)).count, 2)
+        XCTAssertEqual(points.count, stocks.count)
+        for (index, point) in points.enumerated() {
+            let overlapped = points.dropFirst(index + 1).contains {
+                abs(point.x - $0.x) < 240 && abs(point.y - $0.y) < 112
+            }
+            XCTAssertFalse(overlapped)
+        }
+    }
+
+    func testNodeDragUsesTotalTranslationAtCurrentScale() {
+        var camera = MindCamera()
+        camera.zoom(0.5, in: CGSize(width: 820, height: 640))
+        camera.move(by: CGSize(width: 80, height: 20))
+        let start = MindPoint(x: 12, y: 16)
+        XCTAssertEqual(camera.dragged(from: start, translation: CGSize(width: 4, height: 8)), MindPoint(x: 20, y: 32))
+        XCTAssertEqual(camera.dragged(from: start, translation: CGSize(width: 40, height: -8)), MindPoint(x: 92, y: 0))
     }
 
     func testCameraZoomClampsScaleAndAdjustsOffset() {

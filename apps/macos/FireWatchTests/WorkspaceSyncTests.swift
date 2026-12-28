@@ -7,15 +7,14 @@ final class WorkspaceSyncTests: XCTestCase {
     private var suiteID: String!
     private var standardResearchBackup: [AnyHashable: Any]?
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
         standardResearchBackup = UserDefaults.standard.dictionary(forKey: "native-research-history")
         suiteID = "workspace-sync-test-\(UUID().uuidString)"
         suiteDefaults = UserDefaults(suiteName: suiteID)
         suiteDefaults.removePersistentDomain(forName: suiteID)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         suiteDefaults.removePersistentDomain(forName: suiteID)
         if let backup = standardResearchBackup {
             UserDefaults.standard.set(backup, forKey: "native-research-history")
@@ -23,7 +22,6 @@ final class WorkspaceSyncTests: XCTestCase {
             UserDefaults.standard.removeObject(forKey: "native-research-history")
         }
         standardResearchBackup = nil
-        super.tearDown()
     }
 
     // ① 首次拉取：服务器无文档但本地有自选 → 自动 PUT 上传到正确路径与 body
@@ -52,7 +50,7 @@ final class WorkspaceSyncTests: XCTestCase {
         let sync = WorkspaceSyncCoordinator(request: { _, _, _, _ in
             .object(["key": .text("native-research-history"), "value": .array([]), "revision": .number(3), "updated_at": .text("2026-12-24")])
         }, defaults: suiteDefaults)
-        sync.onRemoteApplied = { key, value in applied.append((key, value)) }
+        sync.onRemoteApplied = { _, key, value in applied.append((key, value)) }
 
         await sync.pullAndMigrate(account: "acct-1")
 
@@ -71,7 +69,7 @@ final class WorkspaceSyncTests: XCTestCase {
         }, defaults: suiteDefaults)
         let value: JSONValue = .array([.object(["symbol": .text("sh600000")])])
 
-        await sync.scheduleUpload(key: "native-mind-notes", value: value, account: "acct-1")
+        sync.scheduleUpload(key: "native-mind-notes", value: value, account: "acct-1")
         try? await Task.sleep(for: .milliseconds(450))
 
         XCTAssertEqual(bodies.count, 1)
@@ -113,7 +111,7 @@ final class WorkspaceSyncTests: XCTestCase {
             if attempts == 1 { throw APIError.offline }
             return .object(["key": .text("k"), "value": .null, "revision": .number(1)])
         }, defaults: suiteDefaults)
-        await retrySync.scheduleUpload(key: "native-mind-notes", value: .array([]), account: "acct-1")
+        retrySync.scheduleUpload(key: "native-mind-notes", value: .array([]), account: "acct-1")
         try? await Task.sleep(for: .milliseconds(2600))
         XCTAssertEqual(attempts, 2)
     }
@@ -147,9 +145,9 @@ final class WorkspaceSyncTests: XCTestCase {
         let sync = WorkspaceSyncCoordinator(request: { _, _, _, _ in
             .object(["key": .text("native-research-history"), "value": .array([.object(["role": .text("user"), "text": .text("remote")])]), "revision": .number(5)])
         }, defaults: suiteDefaults)
-        sync.onRemoteApplied = { key, _ in appliedKeys.append(key) }
+        sync.onRemoteApplied = { _, key, _ in appliedKeys.append(key) }
 
-        await sync.scheduleUpload(key: "native-research-history", value: .array([]), account: "acct-1")
+        sync.scheduleUpload(key: "native-research-history", value: .array([]), account: "acct-1")
         await sync.pullAndMigrate(account: "acct-1")
 
         XCTAssertFalse(appliedKeys.contains("native-research-history"))
@@ -160,19 +158,14 @@ final class WorkspaceSyncTests: XCTestCase {
             .object(["key": .text("native-research-history"), "value": .null, "revision": .number(0)])
         }, defaults: suiteDefaults)
 
-        await sync.scheduleUpload(key: "native-research-history", value: .array([]), account: "acct-A")
-        await sync.scheduleUpload(key: "native-research-history", value: .array([]), account: "acct-B")
+        sync.scheduleUpload(key: "native-research-history", value: .array([]), account: "acct-A")
+        sync.scheduleUpload(key: "native-research-history", value: .array([]), account: "acct-B")
 
         try? await Task.sleep(for: .milliseconds(600))
         XCTAssertFalse(sync.isPending("native-research-history", account: "acct-A"))
         XCTAssertFalse(sync.isPending("native-research-history", account: "acct-B"))
     }
 
-    func testBootstrapLoopbackProbeOnlyInDebugWithoutExplicitURL() {
-        XCTAssertTrue(AppModel.shouldProbeLoopbackDevBackend(environment: [:], debugBuild: true))
-        XCTAssertFalse(AppModel.shouldProbeLoopbackDevBackend(environment: [:], debugBuild: false))
-        XCTAssertFalse(AppModel.shouldProbeLoopbackDevBackend(environment: ["FIREWATCH_URL": "http://127.0.0.1:8765"], debugBuild: true))
-    }
 
     func testAnnotationRemoteEmptyVsMissingSemantics() async throws {
         let presentEmpty = WorkspaceSyncCoordinator(request: { _, _, _, _ in
@@ -187,5 +180,56 @@ final class WorkspaceSyncTests: XCTestCase {
         }, defaults: suiteDefaults)
         let absent = try await missing.pullAnnotation(account: "acct-test", symbol: "sh600519", period: "day", adjustment: "qfq")
         XCTAssertNil(absent)
+    }
+
+    func testLocalGuestIsStableAcrossRestartsAndSeparateFromUsers() {
+        let first = AppModel.localClientID(in: suiteDefaults)
+        XCTAssertEqual(first, AppModel.localClientID(in: suiteDefaults))
+        XCTAssertNotNil(UUID(uuidString: first))
+        suiteDefaults.set("user:" + first, forKey: "native-guest-id")
+        let next = AppModel.localClientID(in: suiteDefaults)
+        XCTAssertNotEqual(first, next)
+        XCTAssertNotNil(UUID(uuidString: next))
+    }
+
+    func testInterruptedSaveWaitsForOriginalAccount() async throws {
+        let key = WorkspaceSyncCoordinator.researchDocKey
+        let local = JSONValue.array([.text("saved")])
+        suiteDefaults.set(["acct-A": try JSONEncoder().encode(local)], forKey: key)
+        var writes: [String] = []
+        let sync = WorkspaceSyncCoordinator(request: { path, method, body, account in
+            if method == "PUT" {
+                writes.append(account ?? "")
+                XCTAssertEqual(body?["value"], local)
+            }
+            return .object(["value": .null, "revision": .number(0)])
+        }, defaults: suiteDefaults)
+        sync.scheduleUpload(key: key, value: local, account: "acct-A")
+        sync.discardRequests()
+        await sync.pullAndMigrate(account: "acct-B")
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertTrue(writes.isEmpty)
+        await sync.pullAndMigrate(account: "acct-A")
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertEqual(writes, ["acct-A"])
+        XCTAssertFalse(sync.isPending(key, account: "acct-A"))
+    }
+
+    func testLateResponseCannotReplaceAnotherAccountsMessages() async throws {
+        let remote = [ChatMessage(role: .user, text: "仅属于 A")]
+        let value = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(remote))
+        let sync = WorkspaceSyncCoordinator(request: { path, _, _, _ in
+            if path.hasSuffix("native-research-history") {
+                return .object(["value": value, "revision": .number(1)])
+            }
+            return .object(["value": .null, "revision": .number(0)])
+        }, defaults: suiteDefaults)
+        let model = AppModel(clientID: "test-late", workspaceSync: sync)
+        model.activeAccountID = "acct-B"
+        await sync.pullAndMigrate(account: "acct-A")
+        XCTAssertTrue(model.messages.isEmpty)
+        XCTAssertNotEqual(model.researchAccountID, "acct-B")
+        let cached = suiteDefaults.dictionary(forKey: "native-research-history")?["acct-A"] as? Data
+        XCTAssertNotNil(cached)
     }
 }

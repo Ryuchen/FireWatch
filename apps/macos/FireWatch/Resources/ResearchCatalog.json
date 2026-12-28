@@ -1,0 +1,433 @@
+{
+  "skills": [
+    {
+      "id": "firewatcher-stock-screening",
+      "name": "吹哨人 A 股选股",
+      "version": "1.0",
+      "summary": "按同日证据排序，核对多周期金叉、放量突破和相对强弱。",
+      "prompt": "按吹哨人方法筛选所选 A 股，比较多周期趋势、量价突破与相对强弱。",
+      "command": "/firewatcher-stock-screening",
+      "channels": [
+        "报价快照",
+        "日 K 线",
+        "A 股分钟 K 线"
+      ],
+      "required": "日 K 线",
+      "max_symbols": 20,
+      "aliases": [
+        "screen",
+        "选股",
+        "a股选股"
+      ],
+      "accepts_dataset": true,
+      "workflows": [
+        {
+          "name": "板块与自选股横评",
+          "detail": "比较同日多周期趋势、前高、量比与相对强弱。",
+          "prompt": "筛选当前范围的 A 股，横评 15、30、60 分钟共振、放量突破和相对强弱，逐只列出复核位。",
+          "evidence": "腾讯财经或研究 JSON",
+          "depth": "standard"
+        },
+        {
+          "name": "筑底与放量突破",
+          "detail": "核对低点、收盘接受度与回踩失守条件。",
+          "prompt": "检查当前范围的筑底、放量突破与回踩，区分盘中触及和收盘确认，列出失效价位。",
+          "evidence": "腾讯财经或研究 JSON",
+          "depth": "standard"
+        },
+        {
+          "name": "金叉持有复盘",
+          "detail": "检查近 15 日真实金叉、趋势退出与未结束样本。",
+          "prompt": "复盘近 15 个交易日 15、30、60 分钟的金叉持有，分别列出穿越组合、严格多头的退出样本与数据缺口。",
+          "evidence": "分钟 K 线 · 交易日历可随文件提供",
+          "depth": "deep"
+        },
+        {
+          "name": "连板与跨年龙头",
+          "detail": "核验涨停收盘日期、连板覆盖与突破后的表现。",
+          "prompt": "复盘当前范围的近 15 个交易日连板和跨年龙头线索，区分已核验的最长连板与窗口内的涨停次数，核对突破与回踩。",
+          "evidence": "涨停价与交易日历由研究 JSON 提供",
+          "depth": "standard"
+        },
+        {
+          "name": "分单资金复核",
+          "detail": "按 15、30、60 分钟展示超大单与大单合计净额。",
+          "prompt": "复核当前范围 15、30、60 分钟分单资金流，列出同日净额、区间结束时间、金额单位和覆盖缺口。",
+          "evidence": "分单序列与金额单位由研究 JSON 提供",
+          "depth": "standard"
+        },
+        {
+          "name": "业绩、估值与合同",
+          "detail": "横评扣非利润、现金流、PE 与合同披露阶段。",
+          "prompt": "横评当前范围的业绩、估值和合同，核对扣非利润、现金流、PE 与合同披露阶段，并列出证据来源。",
+          "evidence": "财报、市值与合同来源由研究 JSON 提供",
+          "depth": "standard"
+        }
+      ],
+      "enabled": true,
+      "kind": "builtin"
+    },
+    {
+      "id": "reports",
+      "name": "机构研报检索",
+      "version": "1.0",
+      "summary": "按机构或标题关键词查找官方研报并返回原文链接。",
+      "prompt": "列出近期收录的机构研报",
+      "command": "/reports",
+      "channels": [],
+      "required": "机构研报索引",
+      "max_symbols": 6,
+      "aliases": [
+        "研报"
+      ],
+      "accepts_dataset": false,
+      "enabled": true,
+      "kind": "builtin"
+    },
+    {
+      "id": "trend",
+      "name": "多周期趋势",
+      "version": "1.0",
+      "summary": "核对 15、30、60 分钟的均线排列、金叉和共振。",
+      "prompt": "分析所选标的的 15、30、60 分钟趋势。",
+      "command": "/trend",
+      "channels": [
+        "报价快照",
+        "A 股分钟 K 线"
+      ],
+      "required": "A 股分钟 K 线",
+      "max_symbols": 6,
+      "aliases": [
+        "趋势",
+        "多周期"
+      ],
+      "accepts_dataset": false,
+      "enabled": true,
+      "kind": "builtin"
+    },
+    {
+      "id": "breakout",
+      "name": "量价突破",
+      "version": "1.0",
+      "summary": "比对前 20 个交易日高点与均量，区分收盘突破和放量确认。",
+      "prompt": "检查所选标的是否形成放量收盘突破。",
+      "command": "/breakout",
+      "channels": [
+        "报价快照",
+        "日 K 线"
+      ],
+      "required": "日 K 线",
+      "max_symbols": 6,
+      "aliases": [
+        "突破",
+        "量价"
+      ],
+      "accepts_dataset": false,
+      "enabled": true,
+      "kind": "builtin"
+    },
+    {
+      "id": "sector",
+      "name": "板块横评",
+      "version": "1.0",
+      "summary": "用同一交易日的量价、周期趋势和相对强弱比较板块样本。",
+      "prompt": "比较所选范围内的量价信号和相对强弱。",
+      "command": "/sector",
+      "channels": [
+        "报价快照",
+        "日 K 线",
+        "A 股分钟 K 线"
+      ],
+      "required": "日 K 线",
+      "max_symbols": 20,
+      "aliases": [
+        "板块",
+        "横评",
+        "筛选"
+      ],
+      "accepts_dataset": false,
+      "enabled": true,
+      "kind": "builtin"
+    },
+    {
+      "id": "review",
+      "name": "强势股复盘",
+      "version": "1.0",
+      "summary": "梳理突破位置、分歧后的复核条件和历史对照片段。",
+      "prompt": "复盘所选标的的突破与历史对照，列出下一步观察条件。",
+      "command": "/review",
+      "channels": [
+        "报价快照",
+        "日 K 线"
+      ],
+      "required": "日 K 线",
+      "max_symbols": 6,
+      "aliases": [
+        "复盘",
+        "龙头"
+      ],
+      "accepts_dataset": false,
+      "enabled": true,
+      "kind": "builtin"
+    }
+  ],
+  "providers": [
+    {
+      "name": "OpenAI",
+      "base_url": "https://api.openai.com/v1",
+      "requires_key": true,
+      "id": "openai"
+    },
+    {
+      "name": "DeepSeek",
+      "base_url": "https://api.deepseek.com",
+      "requires_key": true,
+      "id": "deepseek"
+    },
+    {
+      "name": "Ollama",
+      "base_url": "http://127.0.0.1:11434",
+      "requires_key": false,
+      "id": "ollama"
+    },
+    {
+      "name": "自定义（OpenAI 兼容）",
+      "base_url": "",
+      "requires_key": false,
+      "id": "custom"
+    }
+  ],
+  "research": {
+    "sectors": {
+      "PCB": [
+        {
+          "symbol": "sz002815",
+          "name": "崇达技术",
+          "name_en": "Suntak"
+        },
+        {
+          "symbol": "sz002463",
+          "name": "沪电股份",
+          "name_en": "WUS Printed Circuit"
+        },
+        {
+          "symbol": "sz300476",
+          "name": "胜宏科技",
+          "name_en": "Victory Giant"
+        },
+        {
+          "symbol": "sz002916",
+          "name": "深南电路",
+          "name_en": "Shennan Circuits"
+        },
+        {
+          "symbol": "sh688183",
+          "name": "生益电子",
+          "name_en": "Shengyi Electronics"
+        },
+        {
+          "symbol": "sh603228",
+          "name": "景旺电子",
+          "name_en": "Kinwong"
+        }
+      ],
+      "封测": [
+        {
+          "symbol": "sh600584",
+          "name": "长电科技",
+          "name_en": "JCET"
+        },
+        {
+          "symbol": "sz002156",
+          "name": "通富微电",
+          "name_en": "Tongfu Microelectronics"
+        },
+        {
+          "symbol": "sz002185",
+          "name": "华天科技",
+          "name_en": "Huatian Technology"
+        },
+        {
+          "symbol": "sh600667",
+          "name": "太极实业",
+          "name_en": null
+        },
+        {
+          "symbol": "sh688372",
+          "name": "伟测科技",
+          "name_en": null
+        },
+        {
+          "symbol": "sz002077",
+          "name": "大港股份",
+          "name_en": null
+        }
+      ],
+      "家装": [
+        {
+          "symbol": "sz002081",
+          "name": "金螳螂",
+          "name_en": null
+        },
+        {
+          "symbol": "sh600629",
+          "name": "华建集团",
+          "name_en": null
+        },
+        {
+          "symbol": "sz002949",
+          "name": "华阳国际",
+          "name_en": null
+        },
+        {
+          "symbol": "sh603833",
+          "name": "欧派家居",
+          "name_en": null
+        },
+        {
+          "symbol": "sh603816",
+          "name": "顾家家居",
+          "name_en": null
+        },
+        {
+          "symbol": "sz002043",
+          "name": "兔宝宝",
+          "name_en": null
+        }
+      ],
+      "昇腾": [
+        {
+          "symbol": "sz000158",
+          "name": "常山北明",
+          "name_en": null
+        },
+        {
+          "symbol": "sh600839",
+          "name": "四川长虹",
+          "name_en": "Sichuan Changhong"
+        },
+        {
+          "symbol": "sz000034",
+          "name": "神州数码",
+          "name_en": null
+        },
+        {
+          "symbol": "sz000409",
+          "name": "云鼎科技",
+          "name_en": null
+        },
+        {
+          "symbol": "sh600186",
+          "name": "莲花控股",
+          "name_en": null
+        },
+        {
+          "symbol": "sz002815",
+          "name": "崇达技术",
+          "name_en": "Suntak"
+        }
+      ]
+    },
+    "sources": {
+      "provider": "tencent",
+      "quotes": true,
+      "daily": true,
+      "intraday": true,
+      "interval": 1
+    },
+    "source_profiles": [
+      {
+        "id": "tencent",
+        "name": "腾讯财经",
+        "mode": "在线行情",
+        "coverage": "A 股、美股、港股的报价与日线 · 部分日股与韩股报价 · A 股分钟线"
+      },
+      {
+        "id": "yahoo",
+        "name": "Yahoo Finance",
+        "mode": "补充行情",
+        "coverage": "日经、韩国、新加坡的日线及补充报价"
+      },
+      {
+        "id": "dataset",
+        "name": "研究 JSON",
+        "mode": "本地导入",
+        "coverage": "行情与基准 · 官方涨停价 · 分单资金流 · 带来源的财报、市值和合同公告"
+      },
+      {
+        "id": "apilot",
+        "name": "AlphaPilot/apilot",
+        "mode": "公开数据目录",
+        "coverage": "美股、A 股与加密永续的拆股复权日线/小时线（可选依赖）"
+      }
+    ]
+  },
+  "holidays": {
+    "2025": [
+      "2025-01-01",
+      "2025-01-28",
+      "2025-01-29",
+      "2025-01-30",
+      "2025-01-31",
+      "2025-02-01",
+      "2025-02-02",
+      "2025-02-03",
+      "2025-02-04",
+      "2025-04-04",
+      "2025-04-05",
+      "2025-04-06",
+      "2025-05-01",
+      "2025-05-02",
+      "2025-05-03",
+      "2025-05-04",
+      "2025-05-05",
+      "2025-05-31",
+      "2025-06-01",
+      "2025-06-02",
+      "2025-10-01",
+      "2025-10-02",
+      "2025-10-03",
+      "2025-10-04",
+      "2025-10-05",
+      "2025-10-06",
+      "2025-10-07",
+      "2025-10-08"
+    ],
+    "2026": [
+      "2026-01-01",
+      "2026-01-02",
+      "2026-01-03",
+      "2026-02-15",
+      "2026-02-16",
+      "2026-02-17",
+      "2026-02-18",
+      "2026-02-19",
+      "2026-02-20",
+      "2026-02-21",
+      "2026-02-22",
+      "2026-02-23",
+      "2026-04-04",
+      "2026-04-05",
+      "2026-04-06",
+      "2026-05-01",
+      "2026-05-02",
+      "2026-05-03",
+      "2026-05-04",
+      "2026-05-05",
+      "2026-06-19",
+      "2026-06-20",
+      "2026-06-21",
+      "2026-09-25",
+      "2026-09-26",
+      "2026-09-27",
+      "2026-10-01",
+      "2026-10-02",
+      "2026-10-03",
+      "2026-10-04",
+      "2026-10-05",
+      "2026-10-06",
+      "2026-10-07"
+    ]
+  },
+  "calendar_url": "https://www.sse.com.cn/disclosure/dealinstruc/closed/"
+}

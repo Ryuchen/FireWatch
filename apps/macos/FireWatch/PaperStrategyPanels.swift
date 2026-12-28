@@ -30,33 +30,38 @@ struct PaperStrategyWorkspace: View {
             VStack(alignment: .leading, spacing: FWSpacing.xl) {
                 if let error = paperStore.error { ErrorBanner(text: error) { Task { await load() } } }
                 if let status = paperStore.status { StatusMessage(text: status) }
-                GlassPanel {
+                FWSection {
                     VStack(alignment: .leading, spacing: FWSpacing.lg) {
-                        HStack { SectionHeader(title: "策略与计划"); Spacer(); Button("从回测接入") { Task { await prepareDeploy() } }.buttonStyle(FWPrimaryButtonStyle()) }
+                        HStack { SectionHeader(title: "策略与计划"); Spacer(); Button("从回测接入") { Task { await prepareDeploy() } }.buttonStyle(.fwPrimary) }
                         if paperStore.strategies.isEmpty && !paperStore.loading { EmptyState(title: "尚未接入策略", detail: "选择一条已保存的回测记录，生成下一交易日模拟计划。") }
                         if !paperStore.strategies.isEmpty {
                             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                                FWFormRow(label: "已接入策略") {
+                                FWField("已接入策略") {
                                     FWDropdown(
-                                        selection: $strategyID,
+                                        selection: Binding(get: { strategyID }, set: { id in
+                                            guard id != strategyID else { return }
+                                            strategyID = id
+                                            planID = ""
+                                            paperStore.preview = nil
+                                            Task { await loadPlans() }
+                                        }),
                                         options: paperStore.strategies.map { row in
                                             FWDropdownOption(
                                                 value: row.id,
-                                                label: "\(row.definition.name) · \(row.variant ?? "top")"
+                                                label: "\(row.definition?.name ?? row.label ?? "内置放量突破") · \(row.variant ?? "top")"
                                             )
                                         },
-                                        minWidth: 360
+                                        fillWidth: true
                                     )
-                                    .onChange(of: strategyID) { _, _ in planID = ""; paperStore.preview = nil; Task { await loadPlans() } }
                                 }
-                                FWFormRow(label: "模拟计划") {
+                                FWField("模拟计划") {
                                     FWDropdown(
                                         selection: $planID,
                                         options: paperStore.plans.map { row in
                                             FWDropdownOption(value: row.id, label: "\(row.signalDay) → \(row.executionDay)")
                                         },
                                         placeholder: "暂无模拟计划",
-                                        minWidth: 360
+                                        fillWidth: true
                                     )
                                     .onChange(of: planID) { _, _ in paperStore.preview = nil }
                                 }
@@ -65,23 +70,23 @@ struct PaperStrategyWorkspace: View {
                     }
                 }
                 if model.market != .CN {
-                    GlassPanel { EmptyState(title: "策略执行目前面向 A 股", detail: "切换至 A 股市场后可生成和确认模拟计划。") }
+                    FWSection { EmptyState(title: "策略执行目前面向 A 股", detail: "切换至 A 股市场后可生成和确认模拟计划。") }
                 } else if !paperStore.strategies.isEmpty {
                     ControlPanel(controls: paperStore.controls, reason: $reason, busy: busy, action: control)
-                    GlassPanel {
+                    FWSection {
                         VStack(alignment: .leading, spacing: FWSpacing.md) {
                             SectionHeader(title: "开盘计划", subtitle: plan?.canExecute == true ? "可确认执行" : "等待执行窗口")
                             HStack(spacing: FWSpacing.sm) {
-                                Button("生成下一交易日计划") { Task { await action("prepare") } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy)
-                                Text("撮合").font(FWTypography.caption).foregroundStyle(FWColors.muted)
+                                Button("生成下一交易日计划") { Task { await action("prepare") } }.buttonStyle(.fwSecondary).disabled(busy)
+                                Text("撮合").fwText(.label).foregroundStyle(FWColors.muted)
                                 FWDropdown(selection: $matching, options: [FWDropdownOption(value: "open", label: "开盘价"), FWDropdownOption(value: "book_ioc", label: "对手一档 IOC")], minWidth: 140)
-                                Button("开盘预检") { Task { await action("preview") } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy || plan == nil)
-                                Button("确认模拟执行") { Task { await action("execute") } }.buttonStyle(FWPrimaryButtonStyle()).disabled(busy || plan?.canExecute != true)
+                                Button("开盘预检") { Task { await action("preview") } }.buttonStyle(.fwSecondary).disabled(busy || plan == nil)
+                                Button("确认模拟执行") { Task { await action("execute") } }.buttonStyle(.fwPrimary).disabled(busy || plan?.canExecute != true)
                             }
                             if busy { ProgressView().controlSize(.small) }
                             if let plan {
                                 Text("信号日 \(plan.signalDay) · 执行日 \(plan.executionDay) · 资金基准 \(Money.format(plan.capital?.int ?? 0))")
-                                    .font(.callout).foregroundStyle(.secondary)
+                                    .fwText(.caption).foregroundStyle(FWColors.quiet)
                                 FWDataTable<FWTableJSONRow>(
                                     columns: fwJSONTableColumns([
                                         (key: "symbol", title: "证券代码", numeric: false, signed: false),
@@ -91,9 +96,18 @@ struct PaperStrategyWorkspace: View {
                                         (key: "reason", title: "信号依据", numeric: false, signed: false),
                                         (key: "state", title: "状态", numeric: false, signed: false),
                                     ]),
-                                    rows: fwJSONRows(jsonRows(plan.outcome)),
+                                    rows: fwJSONRows(jsonRows(plan.outcome ?? plan.orders)),
                                     emptyText: "暂无计划明细"
                                 )
+                                ForEach(plan.orders) { order in
+                                    if let key = order.orderID {
+                                        HStack {
+                                            Text("\(order.symbol) · \(order.side == "buy" ? "买入" : "卖出") · \(key.prefix(8))").fwText(.detail)
+                                            Spacer()
+                                            DecisionLinkButton(kind: .order, target: plan.id + "/" + key, symbols: [order.symbol], side: order.side)
+                                        }
+                                    }
+                                }
                                 if !plan.skipped.isEmpty { DisclosureGroup("计划筛除记录（\(plan.skipped.count)）") { FWDataTable<FWTableJSONRow>(
                                     columns: fwJSONTableColumns([
                                         (key: "symbol", title: "代码", numeric: false, signed: false),
@@ -102,13 +116,13 @@ struct PaperStrategyWorkspace: View {
                                     rows: fwJSONRows(jsonRows(plan.skipped)),
                                     emptyText: "无筛除记录"
                                 ) } }
-                            } else { Text("尚无模拟计划，请先生成。").foregroundStyle(.secondary) }
+                            } else { Text("尚无模拟计划，请先生成。").foregroundStyle(FWColors.quiet) }
                         }
                     }
                     if let preview = paperStore.preview {
                         let table = previewTable(preview)
-                        GlassPanel { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "预检结果", subtitle: "执行时将重新核对行情与账户余额")
-                            Text(previewCaption(preview)).font(.caption).foregroundStyle(.secondary)
+                        FWSection { VStack(alignment: .leading, spacing: FWSpacing.lg) { SectionHeader(title: "预检结果", subtitle: "执行时将重新核对行情与账户余额")
+                            Text(previewCaption(preview)).fwText(.detail).foregroundStyle(FWColors.quiet)
                             HStack { MetricView(label: "预检前现金", value: Money.format(preview.cashBefore?.int ?? 0)); MetricView(label: "预检后现金", value: Money.format(preview.cashAfter?.int ?? 0)) }
                             FWDataTable<FWTableJSONRow>(
                                 columns: fwJSONTableColumns(table.columns.map { col in
@@ -120,10 +134,10 @@ struct PaperStrategyWorkspace: View {
                             )
                             let riskyOrders = preview.orders.filter { $0.risk != nil }
                             if !riskyOrders.isEmpty {
-                                Text("订单风控详情").font(.headline)
+                                Text("订单风控详情").fwText(.cardTitle)
                                 ForEach(riskyOrders) { order in
                                     if let risk = order.risk {
-                                        GlassPanel {
+                                        FWSection {
                                             OrderRiskView(risk: risk)
                                         }
                                     }
@@ -133,25 +147,25 @@ struct PaperStrategyWorkspace: View {
                     }
                     if let performance = paperStore.performance { StrategyPerformanceView(report: performance) }
                 }
-                if paperStore.loading && paperStore.strategies.isEmpty { GlassPanel { LoadingBlock(rows: 4) } }
+                if paperStore.loading && paperStore.strategies.isEmpty { FWSection { LoadingBlock(rows: 4) } }
             }
         }.task(id: model.activeAccountID) { await load() }.sheet(isPresented: $deployOpen) { deploySheet }
     }
 
     var deploySheet: some View {
         VStack(alignment: .leading, spacing: FWSpacing.lg) {
-            PageHeader(title: "从回测接入模拟盘", subtitle: "选择一条已保存的回测记录生成模拟策略")
+            FWDialogHeader(title: "从回测接入模拟盘", subtitle: "选择一条已保存的回测记录生成模拟策略")
             VStack(alignment: .leading, spacing: FWSpacing.md) {
-                FWFormRow(label: "回测记录", labelWidth: 96) {
+                FWField("回测记录") {
                     FWDropdown(
                         selection: $deployRun,
                         options: paperStore.deployOptions.map { run in
                             FWDropdownOption(value: run.id, label: "\(run.label ?? "A 股样本") · \(run.start ?? "") 至 \(run.end ?? "")")
                         },
-                        minWidth: 360
+                        fillWidth: true
                     )
                 }
-                FWFormRow(label: "执行版本", labelWidth: 96) {
+                FWField("执行版本") {
                     FWSegmentedControl(
                         options: [FWSegmentedOption(value: "all", label: "所有确认信号"), FWSegmentedOption(value: "top", label: "同日第一名 / 集中度限制")],
                         selection: $deployVariant
@@ -159,18 +173,38 @@ struct PaperStrategyWorkspace: View {
                 }
             }
             if let error = paperStore.error { ErrorBanner(text: error) }
-            HStack { Spacer(); Button("取消") { deployOpen = false }.buttonStyle(FWSecondaryButtonStyle()); Button("接入") { Task { await deploy() } }.buttonStyle(FWPrimaryButtonStyle()).disabled(deployRun.isEmpty || busy) }
-        }.padding(FWSpacing.xxl).frame(width: 580)
+            HStack { Spacer(); Button("取消") { deployOpen = false }.buttonStyle(.fwSecondary); Button("接入") { Task { await deploy() } }.buttonStyle(.fwPrimary).disabled(deployRun.isEmpty || busy) }
+        }.fwDialog()
     }
 
     func load() async {
+        let target = model.strategyTarget
+        model.strategyTarget = nil
         await paperStore.loadStrategies(account: model.activeAccountID)
-        strategyID = paperStore.strategies.contains { $0.id == strategyID } ? strategyID : paperStore.strategies.first?.id ?? ""
-        await loadPlans()
+        guard !Task.isCancelled, paperStore.error == nil else { return }
+        if let target {
+            paperStore.preview = nil
+            guard paperStore.strategies.contains(where: { $0.id == target.strategy }) else {
+                paperStore.error = "找不到对应模拟策略，请核对账户和策略记录。"
+                return
+            }
+            strategyID = target.strategy
+            planID = target.plan ?? ""
+        } else if !paperStore.strategies.contains(where: { $0.id == strategyID }) {
+            strategyID = paperStore.strategies.first?.id ?? ""
+        }
+        await loadPlans(expected:target?.plan)
     }
-    func loadPlans() async {
+    func loadPlans(expected: String? = nil) async {
         guard !strategyID.isEmpty else { paperStore.plans = []; paperStore.performance = nil; return }
-        await paperStore.loadPlans(strategyID: strategyID, account: model.activeAccountID)
+        let id = strategyID
+        await paperStore.loadPlans(strategyID: id, account: model.activeAccountID)
+        guard !Task.isCancelled, strategyID == id else { return }
+        if let expected, !paperStore.plans.contains(where: { $0.id == expected }) {
+            planID = ""
+            if paperStore.error == nil { paperStore.error = "对应模拟计划不可用，请从计划列表核对历史记录。" }
+            return
+        }
         planID = paperStore.plans.contains { $0.id == planID } ? planID : paperStore.plans.first?.id ?? ""
         await paperStore.loadPerformance(strategyID: strategyID, account: model.activeAccountID)
     }
@@ -185,17 +219,22 @@ struct PaperStrategyWorkspace: View {
         busy = false
     }
     func action(_ name: String) async {
-        guard let plan else { return }
+        guard !busy, !strategyID.isEmpty, name == "prepare" || plan != nil else { return }
         busy = true
-        await paperStore.planAction(planID: plan.id, strategyID: strategyID, action: name,
-            revision: plan.revision?.int ?? 0, matching: matching == "book_ioc", account: model.activeAccountID)
-        if name == "execute" { await changed() }
+        await paperStore.planAction(planID: plan?.id ?? "", strategyID: strategyID, action: name,
+            revision: plan?.revision?.int ?? 0, matching: matching == "book_ioc", account: model.activeAccountID)
+        if name == "prepare", paperStore.error == nil { planID = paperStore.plans.first?.id ?? "" }
+        if name == "execute", paperStore.error == nil { await changed() }
         busy = false
     }
     func control(_ name: String) async {
+        guard !busy else { return }
         busy = true
-        await paperStore.updateControls(pausedBy: paperStore.controls?.pausedBy, account: model.activeAccountID)
-        reason = ""
+        await paperStore.updateControls(action: name, reason: reason, account: model.activeAccountID)
+        if paperStore.error == nil {
+            reason = ""
+            if !strategyID.isEmpty { await paperStore.loadPlans(strategyID: strategyID, account: model.activeAccountID) }
+        }
         busy = false
     }
 
@@ -213,7 +252,7 @@ struct PaperStrategyWorkspace: View {
 
     func previewTable(_ preview: PlanPreviewDTO) -> (columns: [RecordColumn], rows: [JSONValue]) {
         let audited = preview.orders.contains { $0.risk != nil }
-        let book = matching == "book_ioc"
+        let book = preview.matching == "book_ioc"
         var columns: [RecordColumn] = [RecordColumn(key: "symbol", title: "证券代码"), RecordColumn(key: "state", title: "预检结果"),
             RecordColumn(key: "quantity", title: "预计股数"), RecordColumn(key: "price", title: "预计价格"),
             RecordColumn(key: "amount", title: "成交金额"), RecordColumn(key: "fee", title: "预计费用")]
@@ -222,21 +261,18 @@ struct PaperStrategyWorkspace: View {
         let rows: [JSONValue] = preview.orders.map { order in
             var copy: [String: JSONValue] = [:]
             copy["symbol"] = .text(order.symbol)
-            copy["state"] = .text(order.state ?? "—")
-            copy["quantity"] = .number(Double(order.quantity?.int ?? 0))
-            copy["price"] = .number(Double(order.price?.int ?? 0))
-            copy["amount"] = .number(Double(order.amount?.int ?? 0))
-            copy["fee"] = .number(Double(order.fee?.int ?? 0))
+            copy["state"] = .text(order.blockedReason ?? order.remainderReason ?? order.state ?? "—")
+            copy["quantity"] = order.quantity?.int.map { .number(Double($0)) }
+            copy["price"] = order.price?.double.map(JSONValue.number)
+            copy["amount"] = order.amount?.int.map { .number(Double($0)) }
+            copy["fee"] = order.fee?.int.map { .number(Double($0)) }
             if let risk = order.risk, let approved = risk.approvedQuantity {
                 copy["approved_quantity"] = .number(Double(approved.int ?? 0))
             }
             if book, let bookInfo = order.book {
-                let bid = bookInfo.bid.first?.price?.double
-                let ask = bookInfo.ask.first?.price?.double
-                var evidence: [String] = []
-                if let bid { evidence.append("买一 \(String(format: "%.2f", bid))") }
-                if let ask { evidence.append("卖一 \(String(format: "%.2f", ask))") }
-                copy["book_text"] = .text("委托 \(order.requestedQuantity?.int ?? 0) 股 · 余 \(order.remainingQuantity?.int ?? 0) 股 · \(evidence.isEmpty ? "盘口待核对" : evidence.joined(separator: " · "))")
+                let side = bookInfo.side == "bid" ? "买一" : "卖一"
+                let price = bookInfo.price?.double.map { String(format: "%.2f", $0) } ?? "—"
+                copy["book_text"] = .text("委托 \(order.requestedQuantity?.int ?? 0) 股 · 余 \(order.remainingQuantity?.int ?? 0) 股 · \(side) \(price)")
             }
             return .object(copy)
         }
@@ -250,25 +286,25 @@ struct ControlPanel: View {
     let busy: Bool
     let action: (String) async -> Void
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "账户级风控", subtitle: controls?.pausedBy == nil ? "策略可运行" : "当前已暂停")
-                Text(scopeCaption).font(.caption).foregroundStyle(.secondary)
-                HStack(spacing: FWSpacing.sm) { TextField("操作原因（会记录到风控事件）", text: $reason).textFieldStyle(GlassTextFieldStyle())
-                    Button(controls?.pausedBy == nil ? "暂停策略" : "恢复策略") { Task { await action(controls?.pausedBy == nil ? "pause" : "resume") } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy)
-                    Button("撤销待执行计划") { Task { await action("cancel_pending") } }.buttonStyle(FWSecondaryButtonStyle()).disabled(busy) }
+                Text(scopeCaption).fwText(.detail).foregroundStyle(FWColors.quiet)
+                HStack(spacing: FWSpacing.sm) { fwInput("操作原因（会记录到风控事件）", text: $reason).textFieldStyle(FWTextFieldStyle())
+                    Button(controls?.pausedBy == nil ? "暂停策略" : "恢复策略") { Task { await action(controls?.pausedBy == nil ? "pause" : "resume") } }.buttonStyle(.fwSecondary).disabled(busy)
+                    Button("撤销待执行计划") { Task { await action("cancel_pending") } }.buttonStyle(.fwSecondary).disabled(busy) }
                 if let events = controls?.events, !events.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        Text("风控事件历史").font(.headline)
+                        Text("风控事件历史").fwText(.cardTitle)
                         VStack(alignment: .leading, spacing: FWSpacing.xs) {
                             ForEach(events) { event in
                                 HStack(alignment: .top, spacing: FWSpacing.md) {
                                     Badge(text: eventLabel(event.action), tone: eventTone(event.action))
                                     VStack(alignment: .leading, spacing: FWSpacing.xxs) {
                                         Text("\(event.at) · 操作 #\(event.seq?.int ?? 0)\(event.orders != nil ? " · 撤回 \(event.orders?.int ?? 0) 笔委托" : "")")
-                                            .font(.caption).foregroundStyle(.secondary)
+                                            .fwText(.caption).foregroundStyle(FWColors.quiet)
                                         if let reasonText = event.reason, !reasonText.isEmpty {
-                                            Text(reasonText).font(.caption)
+                                            Text(reasonText).fwText(.detail)
                                         }
                                     }
                                 }
@@ -297,10 +333,10 @@ struct ControlPanel: View {
 
     func eventTone(_ value: String) -> Color {
         switch value {
-        case "pause": return .orange
-        case "resume": return .green
-        case "cancel_pending": return .red
-        default: return .secondary
+        case "pause": return FWColors.warningText
+        case "resume": return FWColors.connected
+        case "cancel_pending": return FWColors.upText
+        default: return FWColors.quiet
         }
     }
 }
@@ -308,12 +344,12 @@ struct ControlPanel: View {
 struct StrategyPerformanceView: View {
     let report: StrategyPerformanceDTO
     var body: some View {
-        GlassPanel {
+        FWSection {
             VStack(alignment: .leading, spacing: FWSpacing.lg) {
                 SectionHeader(title: "策略收盘绩效", subtitle: "按可核对的收盘价计算")
-                Text(countsCaption).font(.caption).foregroundStyle(.secondary)
+                Text(countsCaption).fwText(.detail).foregroundStyle(FWColors.quiet)
                 if report.counts.awaitingClose > 0 {
-                    Text("本交易日已成交 \(report.counts.awaitingClose) 笔，收盘后计入绩效。").font(.caption).foregroundStyle(.secondary)
+                    Text("本交易日已成交 \(report.counts.awaitingClose) 笔，收盘后计入绩效。").fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
                 let summary = report.summary
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: FWSpacing.md)], spacing: FWSpacing.lg) {
@@ -322,19 +358,19 @@ struct StrategyPerformanceView: View {
                     MetricView(label: "浮动盈亏", value: Money.format(summary.unrealized?.int ?? 0))
                     MetricView(label: "最大回撤额", value: Money.format(summary.drawdown?.int ?? 0))
                 }
-                Text(coverageCaption).font(.caption).foregroundStyle(.secondary)
+                Text(coverageCaption).fwText(.detail).foregroundStyle(FWColors.quiet)
                 if summary.intervened ?? 0 > 0 {
-                    Text("\(summary.intervened ?? 0) 次持仓出现账户其他成交，介入后累计盈亏和全期回撤待核对。").font(.caption).foregroundStyle(.orange)
+                    Text("\(summary.intervened ?? 0) 次持仓出现账户其他成交，介入后累计盈亏和全期回撤待核对。").fwText(.detail).foregroundStyle(FWColors.warningText)
                 }
                 if let peak = summary.peakDay, let trough = summary.troughDay, (summary.drawdown?.int ?? 0) > 0 {
-                    Text("最大收盘回撤区间 · \(peak) 至 \(trough)").font(.caption).foregroundStyle(.secondary)
+                    Text("最大收盘回撤区间 · \(peak) 至 \(trough)").fwText(.detail).foregroundStyle(FWColors.quiet)
                 }
                 if !report.missingCalendarYears.isEmpty {
-                    Text("交易日历待核对 · " + report.missingCalendarYears.joined(separator: "、")).font(.caption).foregroundStyle(.orange)
+                    Text("交易日历待核对 · " + report.missingCalendarYears.map(String.init).joined(separator: "、")).fwText(.detail).foregroundStyle(FWColors.warningText)
                 }
                 if !report.issues.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        Text("待核对记录（\(report.issues.count)）").font(.headline)
+                        Text("待核对记录（\(report.issues.count)）").fwText(.cardTitle)
                         FWDataTable<FWTableJSONRow>(
                             columns: fwJSONTableColumns([
                                 (key: "day", title: "交易日", numeric: false, signed: false),
@@ -349,7 +385,7 @@ struct StrategyPerformanceView: View {
                 }
                 if !report.rounds.isEmpty {
                     VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                        Text("持仓与平仓明细（\(report.rounds.count)）").font(.headline)
+                        Text("持仓与平仓明细（\(report.rounds.count)）").fwText(.cardTitle)
                         FWDataTable<FWTableJSONRow>(
                             columns: fwJSONTableColumns([
                                 (key: "symbol", title: "证券代码", numeric: false, signed: false),
@@ -366,7 +402,7 @@ struct StrategyPerformanceView: View {
                     }
                 }
                 VStack(alignment: .leading, spacing: FWSpacing.sm) {
-                    Text("每日收盘盈亏").font(.headline)
+                    Text("每日收盘盈亏").fwText(.cardTitle)
                     FWDataTable<FWTableJSONRow>(
                         columns: fwJSONTableColumns([
                             (key: "date", title: "交易日", numeric: false, signed: false),
@@ -416,11 +452,11 @@ struct OrderRiskView: View {
         VStack(alignment: .leading, spacing: FWSpacing.sm) {
             HStack {
                 Label(status, systemImage: status == "通过" ? "checkmark.shield" : "exclamationmark.shield")
-                    .font(.callout.weight(.semibold))
+                    .fwText(.cardTitle)
                     .foregroundStyle(statusColor)
                 Spacer()
                 Text("预算 \(risk.requestedQuantity?.int ?? 0) 股 · 核准 \(risk.approvedQuantity?.int ?? 0) 股")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .fwText(.detail).foregroundStyle(FWColors.quiet)
             }
             HStack(spacing: FWSpacing.lg) {
                 MetricView(label: "预检前现金", value: Money.format(risk.cashBefore?.int ?? 0))
@@ -431,21 +467,20 @@ struct OrderRiskView: View {
             }
             if let matched = risk.matchedQuantity?.int, matched > 0 {
                 Text("撮合 \(matched) 股 · 金额 \(Money.format(risk.matchedAmount?.int ?? 0)) · 费用 \(Money.format(risk.matchedFee?.int ?? 0)) · 开盘估值 \(Money.format(risk.matchedOpenValue?.int ?? 0))")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .fwText(.detail).foregroundStyle(FWColors.quiet)
             }
             if !risk.limits.isEmpty {
                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                    Text("敞口限额").font(.caption).foregroundStyle(.secondary)
+                    Text("敞口限额").fwText(.label).foregroundStyle(FWColors.muted)
                     ForEach(Array(risk.limits.enumerated()), id: \.offset) { _, limit in
                         HStack {
-                            Text(limitName(limit)).font(.callout)
-                            Text("\(limit.pct?.double ?? 0)%").font(.caption).foregroundStyle(.secondary)
+                            Text(limitName(limit)).fwText(.body)
+                            Text("\(limit.pct?.double ?? 0)%").fwText(.detail).foregroundStyle(FWColors.quiet)
                             Spacer()
                             Text("\(Money.format(limit.before?.int ?? 0)) → \(Money.format(limit.after?.int ?? 0)) / 上限 \(Money.format(limit.ceiling?.int ?? 0))")
-                                .font(.caption).monospacedDigit()
+                                .fwText(.detail).monospacedDigit()
                             if limit.binding == true {
-                                Text("原委托超限").font(.caption2).padding(.horizontal, FWSpacing.xs).padding(.vertical, FWSpacing.xxs)
-                                    .background(.orange.opacity(0.2), in: Capsule())
+                                Badge(text: "原委托超限", tone: FWColors.warningText)
                             }
                         }
                     }
@@ -453,10 +488,10 @@ struct OrderRiskView: View {
             }
             if let missing = risk.missingMarks, !missing.isEmpty {
                 VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                    Text("持仓开盘估值待核对").font(.caption).foregroundStyle(.secondary)
+                    Text("持仓开盘估值待核对").fwText(.detail).foregroundStyle(FWColors.quiet)
                     ForEach(Array(missing.enumerated()), id: \.offset) { _, item in
                         Text("\(item.symbol) · \(item.reason ?? "—")")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .fwText(.detail).foregroundStyle(FWColors.quiet)
                     }
                 }
             }
@@ -465,7 +500,7 @@ struct OrderRiskView: View {
                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
                         ForEach(Array(risk.holdings.enumerated()), id: \.offset) { _, stock in
                             Text("\(displayTicker(stock.symbol)) · \(stock.quantity?.int ?? 0) 股 · \(Money.format(stock.value?.int ?? 0))\(holdingGroups(stock))")
-                                .font(.caption).monospacedDigit()
+                                .fwText(.detail).monospacedDigit()
                         }
                     }
                 }
@@ -486,9 +521,9 @@ struct OrderRiskView: View {
 
     var statusColor: Color {
         switch status {
-        case "通过": .green
-        case "已缩量", "持仓待估值": .orange
-        default: .red
+        case "通过": FWColors.connected
+        case "已缩量", "持仓待估值": FWColors.warningText
+        default: FWColors.upText
         }
     }
 }

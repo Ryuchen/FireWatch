@@ -14,20 +14,8 @@ updates:
       prefix: ci
       include: scope
 
-  - package-ecosystem: pip
-    directory: /apps/api
-    target-branch: develop
-    schedule:
-      interval: weekly
-      day: monday
-      time: "09:00"
-      timezone: Asia/Shanghai
-    commit-message:
-      prefix: deps
-      include: scope
-
-  - package-ecosystem: npm
-    directory: /apps/web
+  - package-ecosystem: swift
+    directory: /apps/macos
     target-branch: develop
     schedule:
       interval: weekly

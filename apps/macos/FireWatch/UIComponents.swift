@@ -16,7 +16,7 @@ enum RecordText {
         "side": "方向", "quantity": "数量（股）", "price": "价格", "amount": "成交金额",
         "fee": "费用", "fees": "费用", "cash": "可用资金", "balance": "余额", "basis": "含费成本",
         "realized": "已实现盈亏", "unrealized": "浮动盈亏", "profit": "净盈亏", "delta": "资金变动",
-        "net_contributions": "净入金", "value": "市值", "equity": "资产", "total_return": "总盈亏",
+        "net_contributions": "净入金", "contributed": "累计充值", "value": "市值", "equity": "资产", "total_return": "总盈亏",
         "filled_at": "成交时间", "note": "交易笔记", "state": "状态", "status": "状态",
         "reason": "原因", "revision": "版本", "positions": "持仓数", "return_pct": "区间收益",
         "total_return_pct": "累计收益", "annualized_return_pct": "年化收益", "benchmark_pct": "基准收益",
@@ -35,7 +35,7 @@ enum RecordText {
     ]
 
     static let moneyKeys: Set<String> = ["cash", "balance", "basis", "realized", "unrealized", "profit", "delta",
-        "net_contributions", "value", "equity", "total_return", "amount", "fee", "fees", "capital", "initial",
+        "net_contributions", "contributed", "value", "equity", "total_return", "amount", "fee", "fees", "capital", "initial",
         "cost", "proceeds", "pnl", "drawdown", "daily_move", "expectancy_cents", "average_win_cents", "average_loss_cents"]
     static let percentKeys: Set<String> = ["return_pct", "total_return_pct", "annualized_return_pct", "benchmark_pct",
         "excess_return_pct", "max_drawdown_pct", "drawdown_pct", "volatility_pct", "win_rate_pct", "turnover_pct",
@@ -65,8 +65,8 @@ struct LoadingBlock: View {
         VStack(alignment: .leading, spacing: FWSpacing.md) {
             ForEach(0..<rows, id: \.self) { index in
                 RoundedRectangle(cornerRadius: FWRadius.control)
-                    .fill(.quaternary.opacity(0.7))
-                    .frame(height: index == 0 ? 32 : 52)
+                    .fill(FWColors.track)
+                    .frame(height: index == 0 ? 28 : 36)
                     .frame(maxWidth: index == 0 ? 280 : .infinity)
             }
         }
@@ -85,7 +85,7 @@ struct RecordTable: View {
         VStack(spacing: 0) {
             HStack(spacing: FWSpacing.md) {
                 ForEach(columns) { column in
-                    Text(column.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(column.title).fwText(.label).foregroundStyle(FWColors.muted)
                         .frame(width: column.width, alignment: .leading)
                         .frame(maxWidth: column.width == nil ? 220 : nil, alignment: .leading)
                 }
@@ -94,14 +94,14 @@ struct RecordTable: View {
             .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
             Divider()
             if rows.isEmpty {
-                Text("暂无记录").foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(FWSpacing.xxl)
+                Text("暂无记录").foregroundStyle(FWColors.quiet).frame(maxWidth: .infinity).padding(FWSpacing.xxl)
             } else {
                 ForEach(Array(rows.prefix(limit).enumerated()), id: \.offset) { _, row in
                     Button { onSelect?(row) } label: {
                         HStack(spacing: FWSpacing.md) {
                             ForEach(columns) { column in
                                 Text(RecordText.value(row[column.key], key: column.key, currency: row["currency"]?.stringValue ?? currency))
-                                    .font(.callout).monospacedDigit().lineLimit(2)
+                                    .fwText(.body).monospacedDigit().lineLimit(2)
                                     .frame(width: column.width, alignment: .leading)
                                     .frame(maxWidth: column.width == nil ? 220 : nil, alignment: .leading)
                             }
@@ -111,7 +111,7 @@ struct RecordTable: View {
                     }
                     .buttonStyle(.plain)
                     .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.md)
-                    .background(onSelect == nil ? Color.clear : Color.accentColor.opacity(0.025))
+                    .background(onSelect == nil ? Color.clear : FWColors.accent.opacity(0.025))
                     Divider().opacity(0.5)
                 }
             }
@@ -129,15 +129,15 @@ struct RecordInspector: View {
             VStack(alignment: .leading, spacing: FWSpacing.md) {
                 ForEach(object.keys.filter { !excluded.contains($0) }.sorted(), id: \.self) { key in
                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                        Text(RecordText.label(key)).font(.caption).foregroundStyle(.secondary)
+                        Text(RecordText.label(key)).fwText(.label).foregroundStyle(FWColors.muted)
                         Text(RecordText.value(object[key], key: key, currency: object["currency"]?.stringValue))
-                            .font(.callout).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            .fwText(.body).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     }
                     if key != object.keys.sorted().last { Divider().opacity(0.5) }
                 }
             }
         } else {
-            Text("选择一条记录查看明细").foregroundStyle(.secondary)
+            Text("选择一条记录查看明细").foregroundStyle(FWColors.quiet)
         }
     }
 }
@@ -147,7 +147,7 @@ struct StatusMessage: View {
     var body: some View {
         HStack(spacing: FWSpacing.sm) {
             FWIcon("lucide-circle-check", size: 14)
-            Text(text).font(FWTypography.body).fixedSize(horizontal: false, vertical: true)
+            Text(text).fwText(.body).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
         .foregroundStyle(FWColors.connected)
@@ -159,63 +159,61 @@ struct StatusMessage: View {
     }
 }
 
-struct FWFormRow<Content: View>: View {
-    let label: String
-    var labelWidth: CGFloat = 112
-    var alignment: VerticalAlignment = .center
-    let content: Content
-
-    init(label: String, labelWidth: CGFloat = 112, alignment: VerticalAlignment = .center, @ViewBuilder content: () -> Content) {
-        self.label = label
-        self.labelWidth = labelWidth
-        self.alignment = alignment
-        self.content = content()
-    }
-
-    var body: some View {
-        HStack(alignment: alignment, spacing: FWSpacing.lg) {
-            Text(label)
-                .font(FWTypography.body)
-                .foregroundStyle(FWColors.muted)
-                .padding(.top, alignment == .top ? FWSpacing.sm : 0)
-                .frame(width: labelWidth, alignment: .leading)
-            content
-                .frame(maxWidth: 560, alignment: .leading)
-        }
-    }
-}
-
 struct FWField<Content: View>: View {
     let label: String
+    let error: String?
     let content: Content
 
-    init(_ label: String, @ViewBuilder content: () -> Content) {
+    init(_ label: String, error: String? = nil, @ViewBuilder content: () -> Content) {
         self.label = label
+        self.error = error
         self.content = content()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: FWSpacing.xs) {
+        VStack(alignment: .leading, spacing: FWSpacing.sm) {
             Text(label)
-                .font(FWTypography.caption)
+                .fwText(.label)
                 .foregroundStyle(FWColors.muted)
-                .lineLimit(1)
+                .frame(minHeight: 20, alignment: .leading)
             content
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityLabel(label)
+            if let error {
+                Text(error)
+                    .fwText(.detail).foregroundStyle(FWColors.errorText)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
+private struct FWFieldBorder: ViewModifier {
+    nonisolated init() {}
+
+    @FocusState private var focused: Bool
+    @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: FWRadius.control)
+        content
+            .focused($focused)
+            .foregroundStyle(enabled ? FWColors.ink : FWColors.disabledText)
+            .background(enabled ? FWColors.canvas : FWColors.disabledBg, in: shape)
+            .overlay(shape.strokeBorder(FWColors.fieldLine).allowsHitTesting(false))
+            .fwFocusRing(focused)
+    }
+}
+
 extension View {
-    func fwEditorBox(minHeight: CGFloat = 88) -> some View {
-        self
-            .font(FWTypography.body)
+    func fwEditorBox(minHeight: CGFloat = 88, monospaced: Bool = false) -> some View {
+        fwText(monospaced ? .code : .body)
             .scrollContentBackground(.hidden)
             .padding(FWSpacing.sm)
             .frame(minHeight: minHeight, alignment: .topLeading)
-            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.control))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
+            .modifier(FWFieldBorder())
     }
 
     func busy(_ value: Bool) -> some View {
@@ -223,16 +221,22 @@ extension View {
     }
 }
 
-struct GlassTextFieldStyle: TextFieldStyle {
+func fwInput(_ label: String, text: Binding<String>) -> TextField<Text> {
+    TextField(label, text: text, prompt: Text(label).foregroundColor(FWColors.quiet))
+}
+
+func fwSecret(_ label: String, text: Binding<String>) -> SecureField<Text> {
+    SecureField(label, text: text, prompt: Text(label).foregroundColor(FWColors.quiet))
+}
+
+struct FWTextFieldStyle: TextFieldStyle {
     func _body(configuration: TextField<_Label>) -> some View {
         configuration
             .textFieldStyle(.plain)
-            .font(FWTypography.body)
-            .padding(.horizontal, FWSpacing.md).padding(.vertical, FWSpacing.sm)
+            .fwText(.detail)
+            .padding(.horizontal, FWSpacing.md)
             .frame(minHeight: FWLayout.controlHeight)
-            .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.lighterBorder, lineWidth: 1))
-            .foregroundStyle(FWColors.ink)
+            .modifier(FWFieldBorder())
     }
 }
 
@@ -242,11 +246,11 @@ struct Badge: View {
 
     var body: some View {
         Text(text)
-            .font(.caption.weight(.medium))
+            .fwText(.label)
             .padding(.horizontal, FWSpacing.sm)
             .padding(.vertical, 4)
-            .background((tone ?? FWColors.accent).opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill))
-            .foregroundStyle(tone ?? FWColors.accent)
+            .background(tone == FWColors.research ? FWColors.researchBg : (tone ?? FWColors.accent).opacity(0.1), in: RoundedRectangle(cornerRadius: FWRadius.pill))
+            .foregroundStyle(tone ?? FWColors.accentText)
     }
 }
 

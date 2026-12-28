@@ -561,7 +561,7 @@ enum AssetFormat {
 func formatDegradedEntries(_ entries: [JSONValue]?) -> String {
     guard let entries, !entries.isEmpty else { return "" }
     let adapters: [String: String] = [
-        "tencent": "腾讯财经", "eastmoney": "东方财富", "sina": "新浪财经", "sina_futures": "新浪期货",
+        "tencent": "腾讯财经", "eastmoney": "东方财富", "sina": "新浪财经", "sina_etf": "新浪基金", "sina_futures": "新浪期货",
         "local_compute": "本地计算", "yahoo": "Yahoo Finance", "binance": "币安", "coingecko": "CoinGecko",
     ]
     let reasons: [String: String] = [

@@ -2,6 +2,25 @@ import XCTest
 @testable import FireWatch
 
 final class ModelTests: XCTestCase {
+    @MainActor func testStopResearchDropsOnlyAnEmptyReply() async {
+        let model = AppModel()
+        let question = ChatMessage(role: .user, text: "查看来源")
+        model.messages = [question, ChatMessage(role: .assistant, text: "")]
+        model.researchBusy = true
+        model.stopResearch()
+        XCTAssertFalse(model.researchBusy)
+        XCTAssertEqual(model.messages.map(\.text), [question.text])
+        model.messages.append(ChatMessage(role: .assistant, text: "已收到的内容"))
+        model.stopResearch()
+        XCTAssertEqual(model.messages.map(\.text), [question.text, "已收到的内容"])
+
+        model.messages = [question]
+        model.researchBusy = true
+        await model.askResearch()
+        XCTAssertEqual(model.messages.count, 1)
+        model.stopResearch()
+    }
+
     func testJSONValueSupportsNestedBusinessPayloads() throws {
         let data = Data(#"{"symbol":"sh600519","price":1468.5,"active":true,"tags":["CN","蓝筹"],"meta":{"stale":false}}"#.utf8)
         let value = try JSONDecoder().decode(JSONValue.self, from: data)
@@ -21,18 +40,50 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(Money.format(20_000_000, currency: "CNY"), "¥200,000.00")
     }
 
+    func testFillUsesExactUnitPriceAndRoundsOnlyTheTotal() {
+        XCTAssertEqual(Money.decimalString(7), "0.07")
+        XCTAssertEqual(Money.decimalString(123_045), "1230.45")
+        XCTAssertEqual(Money.fillCents(price: "7.8125", quantity: 100), 78_125)
+        XCTAssertEqual(Money.fillCents(price: "1.005", quantity: 1), 101)
+        XCTAssertEqual(Money.fillCents(price: "10000", quantity: 10_000_000), 10_000_000_000_000)
+        XCTAssertNil(Money.fillCents(price: "1", quantity: 0))
+        XCTAssertNil(Money.fillCents(price: "1", quantity: 10_000_001))
+        for price in ["0", "-1", "0.00001", "nan", "1e2", "9999999999.9999"] {
+            XCTAssertNil(Money.fillCents(price: price, quantity: 10_000_000))
+        }
+    }
+
+    func testPaperLedgerDisplaysShareCountsPricesAndMinorUnits() throws {
+        let data = Data(#"{"symbol":"hk00700","side":"buy","filled_at":"2026-12-18 10:05","currency":"HKD","quantity":"100","price":"7.8125","amount":78125,"realized":null}"#.utf8)
+        let fill = try JSONDecoder().decode(PaperFillDTO.self, from: data)
+        let row = try XCTUnwrap(jsonRows([fill]).first)
+        let currency = row["currency"]?.stringValue
+        XCTAssertEqual(currency, "HKD")
+        XCTAssertEqual(RecordText.value(row["quantity"], key: "quantity"), "100")
+        XCTAssertEqual(RecordText.value(row["price"], key: "price"), "7.8125")
+        XCTAssertEqual(RecordText.value(row["amount"], key: "amount", currency: currency), "HK$781.25")
+        XCTAssertEqual(RecordText.value(row["realized"], key: "realized"), "—")
+        XCTAssertEqual(RecordText.value(.number(0), key: "contributed", currency: "SGD"), "S$0.00")
+        let rate = try JSONDecoder().decode(FlexibleDouble.self, from: Data(#""2.5""#.utf8))
+        XCTAssertEqual(jsonRows([rate]).first?.doubleValue, 2.5)
+    }
+
     func testWorkspaceCoversEveryNativeBusinessSection() {
         XCTAssertEqual(WorkspaceSection.allCases.map(\.rawValue), [
+            "today", "decisions", "statements", "reviews",
             "overview", "stocks", "briefs", "research", "mind", "skills", "paper", "portfolio", "allocation", "evolution", "tracking", "dataSources", "settings",
         ])
         XCTAssertEqual(WorkspaceSection.overview.title, "市场观测台")
+        XCTAssertEqual(Set(WorkspaceSection.groups.flatMap { $0 }), Set(WorkspaceSection.allCases))
+        XCTAssertEqual(WorkspaceSection.groups.flatMap { $0 }.count, WorkspaceSection.allCases.count)
+        XCTAssertTrue(WorkspaceSection.allCases.allSatisfy { $0.lucideIcon != "lucide-inbox" })
         XCTAssertEqual(WorkspaceSection.tracking.title, "跟踪任务")
         XCTAssertEqual(WorkspaceSection.portfolio.title, "策略回测")
         XCTAssertEqual(WorkspaceSection.allocation.title, "组合优化")
         XCTAssertEqual(WorkspaceSection.dataSources.title, "数据源")
     }
 
-    func testMarketAndStrategyIdentifiersMatchBackendContracts() {
+    func testMarketAndStrategyIdentifiersMatchStorageContracts() {
         XCTAssertEqual(Market.allCases.map(\.rawValue), ["CN", "US", "HK", "JP", "KR", "SG"])
         XCTAssertEqual(StrategyTemplate.allCases.map(\.rawValue),
                        ["breakout", "ma_cross", "rsi_reversion", "boll_reversion"])
@@ -46,7 +97,7 @@ final class ModelTests: XCTestCase {
     }
 
     @MainActor
-    func testNativeClientIdentifierMatchesBackendContract() async {
+    func testNativeClientIdentifierMatchesStorageContract() async {
         let model = AppModel()
         let id = await model.api.clientID
         XCTAssertNotNil(UUID(uuidString: id))
@@ -56,8 +107,8 @@ final class ModelTests: XCTestCase {
     func testAPIErrorKeepsActionableChineseMessages() {
         XCTAssertEqual(APIError.unauthorized.message, "登录已失效，请重新登录。")
         XCTAssertEqual(APIError.http(status: 409, detail: "版本冲突").message, "版本冲突")
-        XCTAssertEqual(APIError.http(status: 503, detail: nil).message, "本地服务暂时不可用，请确认后端已启动后重试。")
-        XCTAssertEqual(APIError.offline.message, "无法连接本地后端，请确认服务已启动。")
+        XCTAssertEqual(APIError.http(status: 503, detail: nil).message, "暂时无法完成操作，请稍后重试。")
+        XCTAssertEqual(APIError.offline.message, "暂时无法取得所需数据，请检查网络和本机数据。")
     }
 
     func testQuoteParsesCatalogSnapshotFields() throws {
@@ -88,7 +139,7 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(quote.ask.map(\.size), [150])
     }
 
-    func testPoolMetricUnitsAndFactorsMatchWebContract() {
+    func testPoolMetricUnitsAndFactorsMatchCatalog() {
         XCTAssertEqual(PoolMetric.pe.label, "市盈率")
         XCTAssertEqual(PoolMetric.marketCap.unit, "亿")
         XCTAssertEqual(PoolMetric.marketCap.factor, 1e8)

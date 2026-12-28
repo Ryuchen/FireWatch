@@ -1,18 +1,20 @@
 import SwiftUI
 
-struct GlassPanel<Content: View>: View {
+struct FWSection<Content: View>: View {
     let content: Content
     init(@ViewBuilder content: () -> Content) { self.content = content() }
 
     var body: some View {
-        content
-            .padding(FWLayout.cardPadding)
+        VStack(alignment: .leading, spacing: FWSpacing.md) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous)
-                .stroke(FWColors.border, lineWidth: 1))
-            .shadow(color: Color.black.opacity(0.03), radius: 1.5, x: 0, y: 1)
-            .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 6)
+            .padding(.top, FWLayout.cardPadding)
+            .overlay(alignment: .top) { FWDivider() }
+    }
+}
+
+struct FWDivider: View {
+    var body: some View {
+        Rectangle().fill(FWColors.border).frame(height: 1).accessibilityHidden(true)
     }
 }
 
@@ -21,11 +23,51 @@ struct PageHeader: View {
     var subtitle: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xs) {
-            Text(title).font(FWTypography.pageTitle).foregroundStyle(FWColors.ink)
+            Text(title).fwText(.pageTitle).foregroundStyle(FWColors.ink)
+                .frame(minHeight: 26, alignment: .leading)
             if let subtitle {
-                Text(subtitle).font(FWTypography.pageSubtitle).foregroundStyle(FWColors.muted)
+                Text(subtitle).fwText(.detail).foregroundStyle(FWColors.quiet)
             }
         }
+    }
+}
+
+struct FWDialogHeader: View {
+    let title: String
+    var subtitle: String? = nil
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        HStack(alignment: .top, spacing: FWSpacing.md) {
+            VStack(alignment: .leading, spacing: FWSpacing.xs) {
+                Text(title).fwText(.sectionTitle)
+                    .frame(minHeight: 28).foregroundStyle(FWColors.ink)
+                if let subtitle {
+                    Text(subtitle).fwText(.detail).foregroundStyle(FWColors.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 0)
+            Button { dismiss() } label: {
+                FWIcon("lucide-x", size: 16)
+                    .foregroundStyle(FWColors.muted)
+                    .frame(width: 28, height: 28).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("关闭").accessibilityLabel("关闭")
+            .keyboardShortcut(.cancelAction)
+        }
+    }
+}
+
+extension View {
+    func fwDialog(width: CGFloat = 420) -> some View {
+        padding(FWSpacing.xl)
+            .frame(width: width, alignment: .leading)
+            .fwText(.body)
+            .foregroundStyle(FWColors.ink)
+            .background(FWColors.panel)
+            .presentationBackground(FWColors.panel)
     }
 }
 
@@ -34,11 +76,32 @@ struct SectionHeader: View {
     var subtitle: String? = nil
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: FWSpacing.sm) {
-            Text(title).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
+            Text(title).fwText(.sectionTitle).foregroundStyle(FWColors.ink)
+                .frame(minHeight: 24, alignment: .leading).layoutPriority(1)
             if let subtitle {
                 Spacer()
-                Text(subtitle).font(FWTypography.cardSubtitle).foregroundStyle(FWColors.quiet)
+                Text(subtitle).fwText(.detail).foregroundStyle(FWColors.quiet)
             }
+        }
+    }
+}
+
+struct FWSummary: View {
+    let icon: String
+    let title: String
+    let value: String
+    let note: String
+    var tone: Color = FWColors.muted
+
+    var body: some View {
+        FWSection {
+            HStack(spacing: FWSpacing.sm) {
+                Text(title).fwText(.label).foregroundStyle(FWColors.muted)
+                Spacer(minLength: 0)
+                FWIcon(icon, size: 16).foregroundStyle(tone)
+            }
+            Text(value).fwText(.pageTitle).monospacedDigit().foregroundStyle(FWColors.ink).lineLimit(1)
+            Text(note).fwText(.detail).foregroundStyle(FWColors.quiet).lineLimit(2)
         }
     }
 }
@@ -49,8 +112,9 @@ struct MetricView: View {
     var tone: Color? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: FWSpacing.xs) {
-            Text(label).font(FWTypography.metricLabel).foregroundStyle(FWColors.muted)
-            Text(value).font(FWTypography.metricValue).foregroundStyle(tone ?? FWColors.ink)
+            Text(label).fwText(.label).foregroundStyle(FWColors.muted)
+            Text(value).fwText(.pageTitle).monospacedDigit().foregroundStyle(tone ?? FWColors.ink)
+                .lineLimit(1).help(value)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -61,18 +125,18 @@ struct ErrorBanner: View {
     var retry: (() -> Void)? = nil
     var body: some View {
         HStack(alignment: .center, spacing: FWSpacing.md) {
-            FWIcon("lucide-triangle-alert", size: 16).foregroundStyle(FWColors.up)
-            Text(text).font(FWTypography.body).foregroundStyle(FWColors.ink).fixedSize(horizontal: false, vertical: true)
+            FWIcon("lucide-triangle-alert", size: 16).foregroundStyle(FWColors.errorText)
+            Text(text).fwText(.detail).foregroundStyle(FWColors.errorText).fixedSize(horizontal: false, vertical: true)
             Spacer()
             if let retry {
                 Button("重试", action: retry)
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                     .controlSize(.small)
             }
         }
         .padding(FWSpacing.md)
-        .background(FWColors.up.opacity(0.08), in: RoundedRectangle(cornerRadius: FWRadius.control))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.up.opacity(0.2), lineWidth: 1))
+        .background(FWColors.errorBg, in: RoundedRectangle(cornerRadius: FWRadius.control))
+        .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.errorText.opacity(0.2), lineWidth: 1))
     }
 }
 
@@ -83,8 +147,9 @@ struct EmptyState: View {
     var body: some View {
         VStack(spacing: FWSpacing.md) {
             FWIcon(LucideMapping.lucide(systemImage), size: 26).foregroundStyle(FWColors.quiet)
-            Text(title).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
-            Text(detail).font(FWTypography.body).foregroundStyle(FWColors.muted)
+            Text(title).fwText(.sectionTitle).foregroundStyle(FWColors.ink)
+                .frame(minHeight: 24, alignment: .leading).layoutPriority(1)
+            Text(detail).fwText(.detail).foregroundStyle(FWColors.quiet)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
@@ -103,6 +168,7 @@ struct StartupSkeleton: View {
             }
             .padding(FWSpacing.xl)
             .frame(width: FWLayout.sidebarWidth)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
             .background(FWColors.navSurface)
             VStack(spacing: FWSpacing.lg) {
                 HStack {
@@ -110,7 +176,7 @@ struct StartupSkeleton: View {
                     Spacer()
                     RoundedRectangle(cornerRadius: FWRadius.control).fill(FWColors.track).frame(width: 100, height: 32)
                 }
-                Text("正在恢复会话并准备工作台…").font(FWTypography.body).foregroundStyle(FWColors.muted)
+                Text("正在恢复会话并准备工作台…").fwText(.detail).foregroundStyle(FWColors.quiet)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: FWSpacing.md), count: 4), spacing: FWSpacing.md) {
                     ForEach(0..<4, id: \.self) { _ in
                         RoundedRectangle(cornerRadius: FWRadius.card).fill(FWColors.track.opacity(0.5)).frame(height: 110)
@@ -134,6 +200,7 @@ struct StartupSkeleton: View {
                 }
             }
             .padding(FWSpacing.xxl)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .background(FWColors.canvas)
     }
@@ -149,17 +216,11 @@ struct SymbolText: View {
 }
 
 extension View {
-    func glassInset() -> some View {
+    func fwInset() -> some View {
         padding(FWSpacing.md)
             .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.control).stroke(FWColors.border, lineWidth: 1))
     }
 
-    func fwCard() -> some View {
-        padding(FWLayout.cardPadding)
-            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-    }
 }
 
 struct FWPage<Trailing: View, Bar: View, Content: View>: View {
@@ -190,6 +251,7 @@ struct FWPage<Trailing: View, Bar: View, Content: View>: View {
                 Spacer(minLength: FWSpacing.lg)
                 trailing
             }
+            .frame(minHeight: 44)
             bar
             if scrolls {
                 ScrollView {

@@ -36,18 +36,22 @@ struct DataSourcesView: View {
                             Text(loading ? "刷新中…" : "刷新")
                         }
                     }
-                    .buttonStyle(FWSecondaryButtonStyle())
+                    .buttonStyle(.fwSecondary)
                     .disabled(loading)
                 }
             },
             bar: {
-                DSTabBar(selection: $tab)
+                FWSegmentedControl(
+                    options: DSPageTab.allCases.map { FWSegmentedOption(value: $0, label: $0.title) },
+                    selection: $tab
+                )
+                .frame(maxWidth: 504, alignment: .leading)
             },
             content: {
                 if let error { ErrorBanner(text: error) { Task { await load() } } }
                 summaryStrip
                 if loading && warehouse == nil && feeds == nil {
-                    DSPanel { LoadingBlock(rows: 6) }
+                    FWSection { LoadingBlock(rows: 6) }
                 } else {
                     tabContent
                 }
@@ -57,22 +61,22 @@ struct DataSourcesView: View {
     }
 
     private var summaryStrip: some View {
-        let healthRows = mergedHealthRows(warehouse: warehouse)
+        let healthRows = mergedHealthRows(warehouse: warehouse, providers: model.providers.map(\.id))
         let healthyCount = healthRows.filter { !$0.missing && $0.ok }.count
         let arb = arbitrationSummary(warehouse: warehouse, feeds: feeds)
         let symbolCount = warehouse?.symbols?.int ?? coverageBySymbol(warehouse?.coverage).count
         let initial = loading && warehouse == nil && feeds == nil
         return LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 16), count: 4), spacing: 16) {
-            DSSummaryCard(icon: "lucide-layers", title: "已接入服务商",
+            FWSummary(icon: "lucide-layers", title: "已接入服务商",
                           value: initial ? "—" : "\(model.providers.count)", note: "公开能力与免费源一览")
-            DSSummaryCard(icon: "lucide-heart-pulse", title: "通道健康",
+            FWSummary(icon: "lucide-heart-pulse", title: "通道健康",
                           value: initial ? "—" : "\(healthyCount)/\(healthRows.count)", note: "正常通道 / 统计通道",
-                          tone: healthyCount > 0 ? FWColors.down : FWColors.warning)
-            DSSummaryCard(icon: "lucide-network", title: "实时仲裁",
+                          tone: healthyCount > 0 ? FWColors.downText : FWColors.warningText)
+            FWSummary(icon: "lucide-network", title: "实时仲裁",
                           value: initial ? "—" : "\(arb.agreeCount) 一致",
                           note: arb.divergedCount > 0 ? "不一致 \(arb.divergedCount) 个" : "暂无分歧标的",
-                          tone: arb.divergedCount > 0 ? FWColors.up : FWColors.accent)
-            DSSummaryCard(icon: "lucide-database", title: "本地仓库证券",
+                          tone: arb.divergedCount > 0 ? FWColors.errorText : FWColors.accent)
+            FWSummary(icon: "lucide-database", title: "本地仓库证券",
                           value: initial ? "—" : "\(symbolCount)", note: "已收录 K 线覆盖", tone: FWColors.accent)
         }
     }
@@ -83,7 +87,7 @@ struct DataSourcesView: View {
         case .providers:
             ProviderGridSection(providers: model.providers)
         case .health:
-            ProviderHealthSection(feeds: feeds, rows: mergedHealthRows(warehouse: warehouse))
+            ProviderHealthSection(feeds: feeds, rows: mergedHealthRows(warehouse: warehouse, providers: model.providers.map(\.id)))
         case .arbitration:
             ArbitrationSection(summary: arbitrationSummary(warehouse: warehouse, feeds: feeds))
         case .coverage:
@@ -127,7 +131,7 @@ struct DataSourcesView: View {
     }
 }
 
-// MARK: - Pure data mapping (shared semantics with Web data-sources-view-model.js)
+// MARK: - Pure data mapping
 
 struct DSHealthRow {
     let provider: String
@@ -152,10 +156,10 @@ struct DSHealthRow {
     }
 }
 
-func mergedHealthRows(warehouse: WarehouseDTO?) -> [DSHealthRow] {
+func mergedHealthRows(warehouse: WarehouseDTO?, providers:[String] = []) -> [DSHealthRow] {
     let health = warehouse?.health ?? []
     var byProvider: [String: ProviderHealthDTO] = [:]
-    var orderedNames = providerNames
+    var orderedNames = providers.isEmpty ? providerNames : providers
     for item in health {
         let name = item.provider
         if byProvider[name] == nil { byProvider[name] = item }
@@ -221,11 +225,11 @@ func arbitrationSummary(warehouse: WarehouseDTO?, feeds: FeedsDTO?) -> DSArbitra
 }
 
 func dsArbStateMeta(_ row: DSArbRow) -> (label: String, color: Color) {
-    if row.state == "unavailable" { return ("备源不可用", FWColors.warning) }
+    if row.state == "unavailable" { return ("备源不可用", FWColors.warningText) }
     if row.state == "single_channel" || row.secondary == nil { return ("只有单通道", FWColors.muted) }
     switch row.state {
-    case "agree": return ("一致", FWColors.down)
-    case "diverge": return ("不一致", FWColors.up)
+    case "agree": return ("一致", FWColors.downText)
+    case "diverge": return ("不一致", FWColors.errorText)
     default: return ("待核验", FWColors.muted)
     }
 }
@@ -247,89 +251,13 @@ func dsArbDiffText(_ row: DSArbRow) -> String {
 
 // MARK: - Shared UI pieces
 
-private struct DSTabBar: View {
-    @Binding var selection: DSPageTab
-
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(DSPageTab.allCases) { item in
-                let selected = selection == item
-                Button {
-                    withAnimation(.easeOut(duration: 0.15)) { selection = item }
-                } label: {
-                    Text(item.title)
-                        .font(.system(size: 13, weight: selected ? .semibold : .regular))
-                        .foregroundStyle(selected ? FWColors.accentText : FWColors.ink)
-                        .lineLimit(1)
-                        .frame(width: 104, height: 32)
-                        .background(selected ? FWColors.panel : Color.clear,
-                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .stroke(selected ? FWColors.border : Color.clear, lineWidth: 1)
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .frame(width: 104, height: 32)
-                .contentShape(Rectangle())
-            }
-        }
-        .padding(4)
-        .background(FWColors.inset, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-        .fixedSize(horizontal: true, vertical: false)
-    }
-}
-
-private struct DSPanel<Content: View>: View {
-    let content: Content
-    init(@ViewBuilder content: () -> Content) { self.content = content() }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) { content }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-    }
-}
-
-private struct DSSummaryCard: View {
-    let icon: String
-    let title: String
-    let value: String
-    let note: String
-    var tone: Color = FWColors.accent
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text(title).font(.system(size: 12)).foregroundStyle(FWColors.muted)
-                Spacer(minLength: 0)
-                FWIcon(icon, size: 16).foregroundStyle(tone)
-            }
-            .frame(height: 16)
-            Text(value)
-                .font(.system(size: 24, weight: .semibold)).monospacedDigit()
-                .lineSpacing(0)
-                .foregroundStyle(FWColors.ink)
-            Text(note).font(.system(size: 12)).foregroundStyle(FWColors.quiet).lineLimit(1)
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 108, alignment: .topLeading)
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-    }
-}
-
 private struct DSBadge: View {
     let text: String
-    var color: Color = FWColors.accent
+    var color: Color = FWColors.accentText
     var body: some View {
         HStack(spacing: 4) {
             Circle().fill(color).frame(width: 5, height: 5)
-            Text(text).font(.system(size: 11, weight: .medium)).lineSpacing(0).lineLimit(1)
+            Text(text).fwText(.label).lineLimit(1)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
@@ -346,7 +274,7 @@ private struct DSEmptyText: View {
     let text: String
     var body: some View {
         Text(text)
-            .font(.system(size: 13))
+            .fwText(.detail)
             .foregroundStyle(FWColors.muted)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -382,45 +310,45 @@ private struct ProviderCard: View {
     }
 
     private var badgeInfo: (text: String, color: Color) {
-        if provider.official { return ("官方", FWColors.accent) }
-        if provider.requiresKey { return ("需密钥", FWColors.warning) }
-        return ("免费", FWColors.down)
+        if provider.official { return ("官方", FWColors.accentText) }
+        if provider.requiresKey { return ("需密钥", FWColors.warningText) }
+        return ("免费", FWColors.downText)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 8) {
-                Text(provider.name).font(FWTypography.sectionTitle).foregroundStyle(FWColors.ink)
+                Text(provider.name).fwText(.sectionTitle).foregroundStyle(FWColors.ink)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 DSBadge(text: badgeInfo.text, color: badgeInfo.color)
             }
 
             Text(metaText)
-                .font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                .fwText(.detail).foregroundStyle(FWColors.quiet)
                 .fixedSize(horizontal: false, vertical: true)
 
             DSTableDivider()
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("支持能力").font(.system(size: 11, weight: .medium)).foregroundStyle(FWColors.quiet)
+                Text("支持能力").fwText(.label).foregroundStyle(FWColors.muted)
                     .frame(height: 14, alignment: .leading)
                 ForEach(provider.capabilities.prefix(5)) { capability in
                     HStack(spacing: 8) {
                         FWIcon(capabilityIcon(capability.name), size: 12).foregroundStyle(FWColors.quiet)
                             .frame(width: 12, height: 12)
                         Text(capabilityLabel(capability.name))
-                            .font(.system(size: 12, weight: .medium)).foregroundStyle(FWColors.ink).lineLimit(1)
+                            .fwText(.cardTitle).foregroundStyle(FWColors.ink).lineLimit(1)
                         Spacer(minLength: 0)
                         Text(capability.markets.isEmpty ? "通用" : capability.markets.joined(separator: " "))
-                            .font(.system(size: 11).monospacedDigit())
+                            .fwText(.caption).monospacedDigit()
                             .foregroundStyle(FWColors.muted).lineLimit(1)
                     }
                     .frame(height: 20)
                 }
                 if provider.capabilities.count > 5 {
                     Text("+\(provider.capabilities.count - 5) 项能力")
-                        .font(.system(size: 11)).foregroundStyle(FWColors.quiet).lineLimit(1)
+                        .fwText(.caption).foregroundStyle(FWColors.quiet).lineLimit(1)
                 }
             }
 
@@ -432,15 +360,15 @@ private struct ProviderCard: View {
                     FWIcon("lucide-key-round", size: 12).foregroundStyle(FWColors.quiet)
                         .frame(width: 12, height: 12)
                     Text(provider.requiresKey ? "需配置 API 密钥后使用" : "免密钥直接接入")
-                        .font(.system(size: 12))
-                        .foregroundStyle(provider.requiresKey ? FWColors.warning : FWColors.muted)
+                        .fwText(.detail)
+                        .foregroundStyle(provider.requiresKey ? FWColors.warningText : FWColors.muted)
                         .lineLimit(1)
                 }
             }
         }
         .padding(16)
         .frame(maxWidth: .infinity, minHeight: 260, maxHeight: .infinity, alignment: .topLeading)
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
+        .background(FWColors.canvas, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
     }
 
@@ -478,7 +406,7 @@ private struct ProviderHealthSection: View {
     let rows: [DSHealthRow]
 
     var body: some View {
-        DSPanel {
+        FWSection {
             SectionHeader(title: "通道健康", subtitle: "本机仓库记录与实时仲裁延迟")
             FWDataTable<DSHealthRow>(
                 columns: healthColumns,
@@ -494,8 +422,8 @@ private struct ProviderHealthSection: View {
             FWTableColumn(id: "state", title: "状态", width: .fixed(90), alignment: .leading) { row in
                 AnyView(Group {
                     if row.missing { DSBadge(text: "待核验", color: FWColors.muted) }
-                    else if row.ok { DSBadge(text: "正常", color: FWColors.down) }
-                    else { DSBadge(text: "异常", color: FWColors.up) }
+                    else if row.ok { DSBadge(text: "正常", color: FWColors.downText) }
+                    else { DSBadge(text: "异常", color: FWColors.errorText) }
                 })
             },
             FWTableColumn.number("errors", "失败次数", width: .fixed(80)) { row in "\(row.errors)" },
@@ -505,13 +433,13 @@ private struct ProviderHealthSection: View {
                 let delays = providerDelays(detail, provider: row.provider)
                 return AnyView(VStack(alignment: .leading, spacing: 2) {
                     if !delays.isEmpty {
-                        Text(delays).font(.system(size: 12)).foregroundStyle(FWColors.accent).fixedSize(horizontal: false, vertical: true)
+                        Text(delays).fwText(.detail).foregroundStyle(FWColors.accentText).fixedSize(horizontal: false, vertical: true)
                     }
                     if let lastError = row.lastError, !row.ok {
-                        Text("最近错误：\(lastError)").font(.system(size: 12)).foregroundStyle(FWColors.upText)
+                        Text("最近错误：\(lastError)").fwText(.detail).foregroundStyle(FWColors.errorText)
                             .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     } else if row.missing {
-                        Text("后端本轮没有该通道的健康记录").font(.system(size: 12)).foregroundStyle(FWColors.quiet)
+                        Text("本轮没有该通道的健康记录").fwText(.detail).foregroundStyle(FWColors.quiet)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 })
@@ -526,7 +454,7 @@ private struct ArbitrationSection: View {
     let summary: DSArbitrationSummary
 
     var body: some View {
-        DSPanel {
+        FWSection {
             SectionHeader(title: "实时通道仲裁", subtitle: summary.caption)
             FWDataTable<DSArbRow>(
                 columns: arbColumns,
@@ -563,7 +491,7 @@ private struct CoverageSection: View {
     }
 
     var body: some View {
-        DSPanel {
+        FWSection {
             SectionHeader(title: "本机仓库覆盖", subtitle: caption)
             FWDataTable<CoverageEntry>(
                 columns: coverageColumns,
@@ -578,14 +506,14 @@ private struct CoverageSection: View {
             FWTableColumn.text("symbol", "证券代码", width: .fixed(100)) { row in displayCodeUpper(row.symbol) },
             FWTableColumn(id: "state", title: "状态", width: .fixed(84), alignment: .leading) { row in
                 let incomplete = coverageIncomplete(row)
-                return AnyView(DSBadge(text: incomplete ? "不完整" : "完整", color: incomplete ? FWColors.warning : FWColors.down))
+                return AnyView(DSBadge(text: incomplete ? "不完整" : "完整", color: incomplete ? FWColors.warningText : FWColors.downText))
             },
-            FWTableColumn.text("qfq", "前复权区间", width: .fixed(190)) { row in spanText(row.qfq) },
+            FWTableColumn.text("qfq", "前复权区间", width: .fixed(190)) { row in row.exemptFromAdjustment ? "不适用" : spanText(row.qfq) },
             FWTableColumn.text("raw", "不复权区间", width: .fixed(190)) { row in spanText(row.raw) },
             FWTableColumn(id: "source", title: "来源 / 最近同步", width: .flex(min: 180), alignment: .leading) { row in
                 AnyView(VStack(alignment: .leading, spacing: 2) {
-                    Text(providerLabel(row.provider ?? "未知通道")).font(.system(size: 12)).foregroundStyle(FWColors.muted).lineLimit(1)
-                    Text("同步 \(compactTime(row.syncedAt))").font(.system(size: 12)).foregroundStyle(FWColors.quiet).lineLimit(1)
+                    Text(providerLabel(row.provider ?? "未知通道")).fwText(.detail).foregroundStyle(FWColors.muted).lineLimit(1)
+                    Text("同步 \(compactTime(row.syncedAt))").fwText(.caption).foregroundStyle(FWColors.quiet).lineLimit(1)
                 })
             }
         ]
@@ -601,6 +529,7 @@ private struct CoverageSection: View {
 }
 
 struct CoverageEntry {
+    var exemptFromAdjustment:Bool { MarketSymbol.isIndex(symbol) && qfq == nil }
     var symbol: String
     var raw: CoverageDTO?
     var qfq: CoverageDTO?
@@ -617,7 +546,7 @@ private struct CalendarSection: View {
     private let marketNames = ["CN": "A 股", "HK": "港股", "US": "美股"]
 
     var body: some View {
-        DSPanel {
+        FWSection {
             SectionHeader(title: "交易日历", subtitle: "本地 bar 存在即视为交易日")
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(orderedMarkets, id: \.self) { market in
@@ -636,18 +565,18 @@ private struct CalendarSection: View {
             : hasGap ? "缺口：\(info.holes.joined(separator: "；"))" : ""
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text(name).font(.system(size: 13, weight: .semibold)).foregroundStyle(FWColors.ink)
+                Text(name).fwText(.cardTitle).foregroundStyle(FWColors.ink)
                 Spacer(minLength: 0)
                 if payload == nil { DSBadge(text: "不可用", color: FWColors.muted) }
-                else if hasGap { DSBadge(text: info.wholeRange ? "历史未回填" : "存在缺口", color: FWColors.warning) }
-                else { DSBadge(text: "无连续缺口", color: FWColors.down) }
+                else if hasGap { DSBadge(text: info.wholeRange ? "历史未回填" : "存在缺口", color: FWColors.warningText) }
+                else { DSBadge(text: "无连续缺口", color: FWColors.downText) }
             }
             Text(payload == nil ? "日历端点不可用" : metaText)
-                .font(.system(size: 12)).foregroundStyle(FWColors.muted)
+                .fwText(.detail).foregroundStyle(FWColors.quiet)
                 .fixedSize(horizontal: false, vertical: true)
             if payload != nil && !detail.isEmpty {
                 Text(detail)
-                    .font(.system(size: 12)).foregroundStyle(FWColors.warningText)
+                    .fwText(.detail).foregroundStyle(FWColors.warningText)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -665,6 +594,7 @@ func compactTime(_ raw: String?) -> String {
 
 func providerLabel(_ provider: String) -> String {
     ["tencent": "腾讯财经", "sina": "新浪", "eastmoney": "东方财富", "yahoo": "Yahoo Finance",
+     "sina_directory": "新浪行情目录", "sina_etf": "新浪基金", "sina_futures": "新浪期货", "sse": "上海证券交易所", "coingecko": "CoinGecko", "binance": "Binance",
      "edgar": "SEC EDGAR", "cninfo": "巨潮资讯", "warehouse": "本机仓库",
      "hkex": "披露易 HKEXnews", "csindex": "中证指数", "nasdaq": "Nasdaq"][provider] ?? provider
 }
@@ -729,11 +659,12 @@ func coverageLine(_ entry: CoverageEntry) -> String {
     }
     let provider = entry.provider ?? "—"
     let synced = entry.syncedAt ?? "无记录"
-    return "\(basisSpan(entry.qfq, "前复权")) · \(basisSpan(entry.raw, "不复权")) · \(providerLabel(provider)) · 最近同步 \(synced)"
+    let adjusted = entry.exemptFromAdjustment ? "前复权不适用" : basisSpan(entry.qfq, "前复权")
+    return "\(adjusted) · \(basisSpan(entry.raw, "不复权")) · \(providerLabel(provider)) · 最近同步 \(synced)"
 }
 
 func coverageIncomplete(_ entry: CoverageEntry) -> Bool {
-    entry.qfq == nil || entry.raw == nil
+    entry.raw == nil || (entry.qfq == nil && !entry.exemptFromAdjustment)
 }
 
 func calendarLine(_ payload: CalendarDTO?, marketName: String) -> (name: String, head: String, holes: [String], wholeRange: Bool) {

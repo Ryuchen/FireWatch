@@ -2,7 +2,7 @@ import AppKit
 import Combine
 import SwiftUI
 
-struct FWDropdownOption<Value: Hashable>: Identifiable {
+struct FWDropdownOption<Value: Hashable>: Identifiable, Equatable {
     let value: Value
     let label: String
     var disabled: Bool = false
@@ -22,21 +22,25 @@ func dropdownPopoverWidth(triggerWidth: CGFloat, maxTextWidth: CGFloat, viewport
     let avail = max(160, viewportWidth - 24)
     let minW = min(max(160, triggerWidth), avail)
     let maxW = min(max(480, triggerWidth), avail)
-    let contentWidth = maxTextWidth + 62
+    let contentWidth = maxTextWidth + 48
     return min(max(contentWidth, minW), maxW)
 }
 
 func dropdownRowHeight(label: String, maxTextWidth: CGFloat) -> CGFloat {
-    let font = NSFont.systemFont(ofSize: 13, weight: .medium)
-    let width = (label as NSString).size(withAttributes: [.font: font]).width
-    let lines = max(1, Int(ceil(width / max(1, maxTextWidth))))
-    return max(44, CGFloat(lines) * 18 + 24)
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.minimumLineHeight = FWTypography.detail.lineHeight
+    let bounds = (label as NSString).boundingRect(
+        with: CGSize(width: max(1, maxTextWidth), height: .greatestFiniteMagnitude),
+        options: [.usesLineFragmentOrigin, .usesFontLeading],
+        attributes: [.font: FWTypography.face(13), .paragraphStyle: paragraph]
+    )
+    return max(32, ceil(bounds.height) + 12)
 }
 
 func dropdownPopoverHeight(labels: [String], maxTextWidth: CGFloat, viewportHeight: CGFloat) -> CGFloat {
     let rows = labels.isEmpty ? [""] : labels
-    let contentH = rows.reduce(0.0) { $0 + dropdownRowHeight(label: $1, maxTextWidth: maxTextWidth) } + 12
-    let maxH = max(64, min(368, viewportHeight * 0.58))
+    let contentH = rows.reduce(0.0) { $0 + dropdownRowHeight(label: $1, maxTextWidth: maxTextWidth) } + 8
+    let maxH = max(40, min(328, viewportHeight * 0.58))
     return min(maxH, contentH)
 }
 
@@ -63,17 +67,6 @@ func dropdownPanelOrigin(anchor: CGRect, cardSize: CGSize, visibleFrame: CGRect,
         else { y = min(max(belowY, minY), max(minY, maxY)) }
     }
     return CGPoint(x: x, y: y)
-}
-
-private struct FWDropdownChevron: Shape {
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        let y0 = rect.minY + rect.height * 0.2
-        p.move(to: CGPoint(x: rect.minX, y: y0))
-        p.addLine(to: CGPoint(x: rect.midX, y: rect.maxY - rect.height * 0.12))
-        p.addLine(to: CGPoint(x: rect.maxX, y: y0))
-        return p
-    }
 }
 
 private final class FWAnchorBox {
@@ -104,64 +97,63 @@ private struct FWDropdownOptionsList<Value: Hashable>: View {
     @State private var hoveredValue: Value?
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                if options.isEmpty {
-                    Text("暂无可用选项")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(FWColors.quiet)
-                        .padding(.horizontal, 12)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                } else {
-                    ForEach(options.indices, id: \.self) { index in
-                        optionRow(options[index], index: index)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if options.isEmpty {
+                        Text("暂无可用选项")
+                            .fwText(.detail)
+                            .foregroundStyle(FWColors.quiet)
+                            .padding(.horizontal, 8)
+                            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                    } else {
+                        ForEach(options.indices, id: \.self) { index in
+                            optionRow(options[index], index: index).id(index)
+                        }
                     }
                 }
+                .padding(FWSpacing.xs)
             }
-            .padding(6)
+            .onChange(of: highlightIndex, initial: true) { _, index in
+                hoveredValue = nil
+                proxy.scrollTo(index)
+            }
         }
-        .scrollIndicators(.automatic)
         .frame(width: width, height: height, alignment: .topLeading)
-        .background(FWColors.panel, in: RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: FWRadius.card, style: .continuous).stroke(FWColors.border, lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.14), radius: 16, x: 0, y: 12)
-        .shadow(color: Color.black.opacity(0.08), radius: 4, x: 0, y: 2)
-        .padding(32)
+        .background(FWColors.panel)
+        .clipShape(RoundedRectangle(cornerRadius: FWRadius.card))
+        .overlay(RoundedRectangle(cornerRadius: FWRadius.card).strokeBorder(FWColors.border))
+        .shadow(color: Color.black.opacity(0.14), radius: 8, y: 4)
+        .padding(16)
     }
 
     private func optionRow(_ option: FWDropdownOption<Value>, index: Int) -> some View {
-        let isSelected = option.value == selectedValue
-        let isHovered = hoveredValue == option.value
-        let isActive = (isHovered || (hoveredValue == nil && index == highlightIndex)) && !option.disabled
-        return Button {
-            if !option.disabled { onSelect(option.value) }
-        } label: {
-            HStack(spacing: 12) {
+        let selected = option.value == selectedValue
+        let active = hoveredValue.map { $0 == option.value } ?? (index == highlightIndex)
+        return Button { onSelect(option.value) } label: {
+            HStack(spacing: FWSpacing.sm) {
                 Text(option.label)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(option.disabled ? FWColors.quiet : (isSelected ? FWColors.accent : FWColors.ink))
+                    .fwText(.detail)
+                    .foregroundStyle(option.disabled ? FWColors.quiet : FWColors.ink)
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-                if isSelected {
-                    FWIcon("lucide-check", size: 14)
-                        .foregroundStyle(option.disabled ? FWColors.quiet : FWColors.accent)
-                }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                FWIcon("lucide-check", size: 16)
+                    .foregroundStyle(FWColors.accentText)
+                    .opacity(selected ? 1 : 0)
+                    .accessibilityHidden(true)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(isActive ? FWColors.hover : (isSelected && !option.disabled ? FWColors.accentDim : Color.clear),
-                        in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous)
-                .stroke(isActive ? FWColors.lighterBorder : Color.clear, lineWidth: 1))
+            .padding(.horizontal, FWSpacing.sm)
+            .frame(minHeight: dropdownRowHeight(label: option.label, maxTextWidth: maxTextWidth))
+            .background(active && !option.disabled ? FWColors.hover : .clear, in: RoundedRectangle(cornerRadius: 4))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(option.disabled)
-        .onHover { h in
-            hoveredValue = h ? option.value : (hoveredValue == option.value ? nil : hoveredValue)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .onHover { inside in
+            if inside { hoveredValue = option.value }
+            else if hoveredValue == option.value { hoveredValue = nil }
         }
     }
 }
@@ -191,11 +183,14 @@ private final class FWDropdownPanelController: ObservableObject {
         let anchorScreen = window.convertToScreen(anchor.convert(anchor.bounds, to: nil))
         let visibleFrame = window.screen?.visibleFrame ?? NSScreen.main?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
         let labels = options.isEmpty ? ["暂无可用选项"] : options.map(\.label)
-        let font = NSFont.systemFont(ofSize: 13, weight: .medium)
+        let font = FWTypography.face(13)
         let maxTextWidth = labels.map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 80
         let width = dropdownPopoverWidth(triggerWidth: anchor.bounds.width, maxTextWidth: maxTextWidth, viewportWidth: visibleFrame.width)
-        let textWidth = width - 24 - 12 - 26
-        let height = dropdownPopoverHeight(labels: labels, maxTextWidth: max(40, textWidth), viewportHeight: visibleFrame.height)
+        let textWidth = width - 48
+        let space = max(anchorScreen.minY - visibleFrame.minY, visibleFrame.maxY - anchorScreen.maxY) - 16
+        let height = min(max(40, space), dropdownPopoverHeight(
+            labels: labels, maxTextWidth: textWidth, viewportHeight: visibleFrame.height
+        ))
 
         let selectedIndex = options.firstIndex(where: { $0.value == selected }) ?? 0
         currentHighlight = max(0, selectedIndex)
@@ -204,7 +199,7 @@ private final class FWDropdownPanelController: ObservableObject {
             currentHighlight = enabledIndices[0]
         }
 
-        let margin: CGFloat = 32
+        let margin: CGFloat = 16
         let cardSize = CGSize(width: width, height: height)
         let origin = dropdownPanelOrigin(anchor: anchorScreen, cardSize: cardSize, visibleFrame: visibleFrame, preferAbove: preferAbove)
         cardScreenRect = CGRect(origin: origin, size: cardSize)
@@ -213,6 +208,7 @@ private final class FWDropdownPanelController: ObservableObject {
                                 width: width + margin * 2, height: height + margin * 2)
         let p = NSPanel(contentRect: panelFrame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isFloatingPanel = true
+        p.appearance = window.effectiveAppearance
         p.level = NSWindow.Level(rawValue: max(NSWindow.Level.popUpMenu.rawValue, window.level.rawValue))
         p.isOpaque = false
         p.backgroundColor = .clear
@@ -268,6 +264,9 @@ private final class FWDropdownPanelController: ObservableObject {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, self.panel != nil else { return event }
             switch event.keyCode {
+            case 48:
+                self.close()
+                return event
             case 53:
                 self.close()
                 return nil
@@ -331,77 +330,76 @@ struct FWDropdown<Value: Hashable>: View {
     var compact: Bool = false
     var fillWidth: Bool = false
     var compactIcon: String? = nil
-    var fieldStyle: Bool = false
-    var boxHeight: CGFloat? = nil
+    var allowsHover = true
+    var inlineLabel: String? = nil
 
     @StateObject private var controller = FWDropdownPanelController()
     @State private var anchorBox = FWAnchorBox()
     @State private var hovering = false
     @State private var isOpen = false
+    @FocusState private var focused: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     private var selectedLabel: String {
         dropdownSelectedLabel(selection: selection, options: options, placeholder: placeholder)
     }
 
-    private var resolvedHeight: CGFloat {
-        boxHeight ?? (compact ? 36 : 38)
-    }
-
-    private var triggerBackground: Color {
-        if !isEnabled { return FWColors.inset }
-        if isOpen { return FWColors.panel }
-        return hovering ? FWColors.inset : FWColors.panel
-    }
-
-    private var triggerBorder: Color {
-        if !isEnabled { return FWColors.border }
-        return isOpen ? FWColors.accent : FWColors.lighterBorder
-    }
-
     var body: some View {
-        Button { togglePanel() } label: {
+        let shape = RoundedRectangle(cornerRadius: FWRadius.control)
+        let hasValue = options.contains { $0.value == selection }
+        Button(action: togglePanel) {
             Group {
                 if compact {
                     FWIcon(compactIcon ?? "lucide-chevron-down", size: 16)
-                        .foregroundStyle(isEnabled ? FWColors.navMuted : FWColors.quiet)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                        .foregroundStyle(FWColors.muted)
+                        .frame(width: FWLayout.controlHeight)
                 } else {
-                    HStack(spacing: 12) {
-                        Text(selectedLabel)
-                            .font(.system(size: 13, weight: .medium).monospacedDigit())
-                            .foregroundStyle(isEnabled ? FWColors.ink : FWColors.quiet)
+                    HStack(spacing: FWSpacing.sm) {
+                        Text(inlineLabel ?? selectedLabel)
+                            .fwText(.detail).monospacedDigit()
+                            .foregroundStyle(!isEnabled || !hasValue ? FWColors.quiet : (inlineLabel == nil ? FWColors.ink : FWColors.muted))
                             .lineLimit(1)
-                            .truncationMode(.tail)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        FWDropdownChevron()
-                            .stroke(FWColors.quiet, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
-                            .frame(width: 8, height: 8)
-                            .padding(.trailing, 2)
+                            .frame(maxWidth: .infinity, alignment: inlineLabel == nil ? .leading : .trailing)
+                        FWIcon("lucide-chevron-down", size: 14)
+                            .foregroundStyle(FWColors.quiet)
                             .rotationEffect(.degrees(isOpen ? 180 : 0))
-                            .animation(.easeOut(duration: 0.15), value: isOpen)
+                            .animation(.easeOut(duration: 0.14), value: isOpen)
                     }
-                    .padding(.horizontal, 12)
-                    .frame(maxWidth: .infinity, minHeight: resolvedHeight, maxHeight: resolvedHeight, alignment: .center)
+                    .padding(.leading, FWSpacing.md)
+                    .padding(.trailing, FWSpacing.sm)
+                    .frame(minWidth: fillWidth ? 0 : minWidth, maxWidth: fillWidth ? .infinity : nil)
                 }
             }
-            .background(triggerBackground, in: RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous)
-                .stroke(triggerBorder, lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: FWRadius.control, style: .continuous))
+            .frame(height: inlineLabel == nil ? FWLayout.controlHeight : 28)
+            .background(allowsHover && hovering ? FWColors.inset : background, in: shape)
+            .overlay(shape.strokeBorder(inlineLabel == nil ? FWColors.fieldLine : Color.clear))
+            .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .frame(minWidth: compact ? resolvedHeight : (fillWidth ? 0 : minWidth),
-               maxWidth: compact ? resolvedHeight : (fillWidth ? .infinity : nil),
-               minHeight: resolvedHeight, maxHeight: resolvedHeight)
         .fixedSize(horizontal: !fillWidth, vertical: true)
-        .onHover { h in hovering = h }
+        .focused($focused)
+        .fwFocusRing(isOpen || focused)
+        .accessibilityLabel("选择")
+        .accessibilityValue(selectedLabel)
+        .accessibilityHint("展开选项")
+        .onHover { if allowsHover { hovering = $0 } }
+        .onKeyPress(keys: [.downArrow, .upArrow, .return]) { _ in
+            guard isEnabled, !isOpen else { return .ignored }
+            togglePanel()
+            return .handled
+        }
         .background(FWDropdownAnchorProbe { view in
             anchorBox.view = view
             if controller.isOpen { controller.close() }
         })
+        .onChange(of: options) { controller.close() }
+        .onChange(of: isEnabled) { controller.close() }
         .onDisappear { controller.close() }
+    }
+
+    private var background: Color {
+        if inlineLabel != nil { return .clear }
+        return isEnabled ? FWColors.canvas : FWColors.inset
     }
 
     private func togglePanel() {

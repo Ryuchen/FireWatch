@@ -1,5 +1,7 @@
 # Governance Maps — Phase 0 Baseline
 
+Historical snapshot. See the [native architecture](../architecture.md) for the current implementation.
+
 Baseline: `172466a` (develop, 2026-12-08). Method: AST import graph (Tarjan SCC over 80 modules), regex probes (httpx / sqlite / retry / env), route-surface scan, LOC inventory, structure walks. Re-run the probes after each batch; deviations and findings get dated.
 
 ## 1. Architecture Map
@@ -93,7 +95,7 @@ Baseline: `172466a` (develop, 2026-12-08). Method: AST import graph (Tarjan SCC 
 - Fan-in hubs (foundation): sources 44 · data 16 · breaker 13 · server 13 (tests) · tracking 12 · station_history 11 · accounts 9 · chat 9 · paper 9 · universe 8 · plan 8 · market 8 · warehouse 8 · regional 7 · portfolio 7.
 - Fan-out hubs (orchestrators): server 24 · chat 15 · market 11 · paper_strategy 10 · portfolio 9.
 - Direction: wiring (server) → domains → foundation. **Tier-0 foundation** (guard-enforced purity): `firewatch_sources`, `firewatch_breaker`, `firewatch_config`, `firewatch_http`, `firewatch_retry` — internal imports stay inside the tier (`firewatch_retry` → `firewatch_breaker`). Foundation stays low fan-out (sources 0 deps, breaker 0, data 4). Tests import domains + server; hermetic via MockTransport / `_silent_baostock` stubs.
-- Frontend orchestration: web `main.js` imports 32 modules; flutter `main.dart` (806) orchestrates three workspace part-files (research / money / account) after the G007 `_Desk` decomposition.
+- Frontend orchestration: `apps/web/src/main.js` and the native SwiftUI workbench under `apps/macos/FireWatch`.
 
 ## 3. State Ownership Map
 
@@ -112,7 +114,6 @@ Backend persistence:
 
 Web (`apps/web/src`): `dom.js` (leaf DOM primitives — `$`/el/icon/button/option/empty; G006 stage 1); `format.js` (leaf numeric-display primitives — `money`/`clamp`; D-format); `quote-format.js` (leaf pure quote→display transforms — `priceText`/`changeText`/`changeSign`/`quoteTime`; G006 stage 2); `portfolio-performance.js` (derived-report rendering + offline HTML, G017); `state.js` (173) shared domain helpers; `market-state.js` (64), `research-state.js` (146), `paper-state.js` (159), `mind-state.js` (188) per-workspace; `main.js` (2121) orchestrator.
 
-Flutter (`apps/flutter/lib`): `main.dart` (806) orchestrator + `updateState` mutator; workspace part-files `account_workspace` (1239: `_Workspace` UI + `_AccountContent` CRUD + dialogs), `money_workspace` (1210: `_LedgerContent` + `_MoneyContent`), `research_workspace` (531: `_ResearchContent`), plus `accounts` (447), `report_library` (292), `classic_controls` (218), `table_sort` (206). G007 moved ~1170 LOC of `_Desk` god-widget behavior into the three workspaces; `decomposition_test.dart` pins the 900-LOC budget. Config via `FIREWATCH_URL` dart-define (default loopback).
 
 Native macOS (`apps/macos/FireWatch`): `APIClient` is the single HTTP boundary; `AppModel` owns account/market state, native WebSockets and account-scoped local research history; feature files separate market, research, paper, backtest and settings views. `DesignTokens.swift` maps shared semantic tokens to SwiftUI. No WKWebView or duplicate financial engine.
 
@@ -133,10 +134,10 @@ Native macOS (`apps/macos/FireWatch`): `APIClient` is the single HTTP boundary; 
 ## 5. Tech-Solution Inventory
 
 - **Backend**: FastAPI + uvicorn; httpx (async) for all HTTP; sqlite3 stdlib for persistence; raw TCP (baostock wire protocol); canonical retry policy (`firewatch_retry` — `with_retry` / `with_retry_sync`, breaker-integrated); hypothesis ×14 property tests; unittest + MockTransport hermetic pattern; `_silent_baostock` stubs.
-- **Web**: Vite + vanilla JS (no framework); `node --test`; happy-dom wire tests; fast-check ×6 property tests; `css_usage_lint.py`; Apple Liquid Glass tokens/materials + critical inline startup skeleton and async MiSans; DESIGN.md tokens (google design.md format) + drift tests ×9 (`test_design_tokens.py`).
-- **Flutter**: classic Flutter; gen-l10n (en/zh arb); `dart_usage_scan.py`; 18 tests.
+- **Web**: Vite + vanilla JS (no framework); `node --test`; happy-dom wire tests; fast-check ×6 property tests; `css_usage_lint.py`; shared semantic tokens + critical inline startup skeleton and async MiSans; DESIGN.md tokens (google design.md format) + drift tests ×9 (`test_design_tokens.py`).
+- **macOS**: SwiftUI, Swift Package tests and Xcode release packaging with an embedded backend.
 - **Tooling**: ruff E,F,W @140 (`apps/api/pyproject.toml`); actionlint; CI `gate` job (single required check); dependabot; CodeQL.
-- **Root scripts**: `sync_research_index.py` (cron), `css_usage_lint.py`, `dart_usage_scan.py`.
+- **Root scripts**: `sync_research_index.py` (cron), `css_usage_lint.py`.
 
 ## 6. Spec-Deviation List
 

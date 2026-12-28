@@ -189,7 +189,7 @@ struct ChartAnnotationListView: View {
 
     var body: some View {
         ScrollView {
-            GlassPanel {
+            FWSection {
                 VStack(alignment: .leading, spacing: FWSpacing.md) {
                     SectionHeader(title: "图表标注", subtitle: "线段 / 矩形 · 按账户-证券-周期隔离存储")
                     addForm
@@ -201,12 +201,18 @@ struct ChartAnnotationListView: View {
                             ForEach(annotations) { annotation in
                                 HStack(spacing: FWSpacing.md) {
                                     VStack(alignment: .leading, spacing: FWSpacing.xs) {
-                                        Text(annotation.label).font(.callout)
-                                        Text(annotation.id.uuidString.prefix(8)).font(.caption2).foregroundStyle(.secondary)
+                                        Text(annotation.label).fwText(.body)
+                                        Text(annotation.id.uuidString.prefix(8)).fwText(.caption).foregroundStyle(FWColors.quiet)
                                     }
                                     Spacer()
+                                    DecisionCapture(symbol: symbol, origin: "图表标注",
+                                        item: DecisionEvidence(text: annotation.label, source: .chart,
+                                            key: "\(symbol)/\(period)/\(adjustment)/\(annotation.id.uuidString)",
+                                            origin: "用户标注 · \(symbol) · \(period) · \(adjustment)",
+                                            occurred: annotation.end.time, known: Date().ISO8601Format(), localOnly: true),
+                                        title: "存入决策").disabled(MarketSymbol.isIndex(symbol))
                                     Button("删除", role: .destructive) { delete(annotation) }
-                                        .buttonStyle(FWSecondaryButtonStyle())
+                                        .buttonStyle(.fwSecondary)
                                         .controlSize(.small)
                                 }
                                 .padding(FWSpacing.sm)
@@ -229,14 +235,14 @@ struct ChartAnnotationListView: View {
             )
             .frame(maxWidth: 360, alignment: .leading)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: FWSpacing.md), GridItem(.flexible())], spacing: FWSpacing.md) {
-                FWField("起点时间") { TextField("YYYY-MM-DD", text: $startTime).textFieldStyle(GlassTextFieldStyle()) }
-                FWField("起点价格") { TextField("0.0000", text: $startPrice).textFieldStyle(GlassTextFieldStyle()) }
-                FWField("终点时间") { TextField("YYYY-MM-DD", text: $endTime).textFieldStyle(GlassTextFieldStyle()) }
-                FWField("终点价格") { TextField("0.0000", text: $endPrice).textFieldStyle(GlassTextFieldStyle()) }
+                FWField("起点时间") { fwInput("YYYY-MM-DD", text: $startTime).textFieldStyle(FWTextFieldStyle()) }
+                FWField("起点价格") { fwInput("0.0000", text: $startPrice).textFieldStyle(FWTextFieldStyle()) }
+                FWField("终点时间") { fwInput("YYYY-MM-DD", text: $endTime).textFieldStyle(FWTextFieldStyle()) }
+                FWField("终点价格") { fwInput("0.0000", text: $endPrice).textFieldStyle(FWTextFieldStyle()) }
             }
             HStack {
-                Button("添加标注") { add() }.buttonStyle(FWPrimaryButtonStyle())
-                Button("清空当前视图标注") { clear() }.buttonStyle(FWSecondaryButtonStyle())
+                Button("添加标注") { add() }.buttonStyle(.fwPrimary)
+                Button("清空当前视图标注") { clear() }.buttonStyle(.fwSecondary)
             }
         }
     }
